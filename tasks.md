@@ -5392,6 +5392,13 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   (`DB_URL`, `--environment`, the Keycloak address) said in the upgrade guide, and the database suites run.
 - [x] **AU-193 (S, Android, privacy) — A plan that was left stays in memory.** **Fixed 2026-12-24.** Found by the review of AG-31: each plan's view model stayed in the session's store, with the plan and its tasks, against MA-8.8.
   **Acceptance:** leaving a plan clears its model; a move that runs is still answered, on the plan if it was opened again; tests of both.
+- [x] **AU-194 (S, web) — The schedule health page shows the critical path test as "600%", and codes and English names reach the screen.** **Fixed 2026-12-25.** Found while measuring the web unit tests (AU-156): the page waited for a
+  unit that the service never sent. **Acceptance:** the check says how far the finish moved; the names of the checks, the CEO dashboard's decisions and the stand-ins for a missing name are in every language; a test reads the
+  service's list of checks and units. Left: the notes of the checks are the service's English, marked so; the texts have no reviewer yet.
+- [ ] **AU-195 (M, web, part service) — Other places where a code or an English phrase of the service reaches the screen.** Found by the review of AU-194, each read on both sides: the phases on `/lifecycle`; the gate on `/ledger`; why a
+  forecast stands first (`earned-value`); the explanations and the missing drum on `/pipeline`; why there is no fever reading (`FeverChart.svelte`); the messages on `/me/notifications`; "person-1" for a masked person (`leveling`,
+  `critical-chain`); the English label of *Apply* on `leveling`. The list came from a search by pattern and may not be complete. **Acceptance:** each is in the reader's language where the service sends a code; where it sends only a
+  sentence, the sentence is marked as English (`ServiceText.svelte`) or the service sends a code beside it.
 - [x] **AU-191 (S) — An outage while a person signs in with the provider is shown as a refusal.** **Fixed 2026-12-24.** Found by the review of AU-156's tests: a provider or session store that could not answer
   when the person came back gave "sign-in failed" and not "unavailable" (PR-10 says that an outage is not a refusal); the request for the provider's signing keys had no time limit; and the error code in
   the callback's address went into the log as it came. **Acceptance:** each has a test that fails without its fix. Left: not tried with a real provider that is down.

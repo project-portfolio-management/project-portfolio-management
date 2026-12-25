@@ -3069,13 +3069,12 @@ export const PAGES_EN = {
   "l.scheduling_view.not_enough_data": "Not enough data.",
   "l.scheduling_view.not_enough_data_2": "Not enough data: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Must pass: a {v}-business-day delay has to move the finish",
-  "l.scheduling_view.at_least_business_days": "At least {limit} business days",
+    "Must pass: a delay of {v} business days has to move the finish by at least as many",
   "l.scheduling_view.at_most": "at most",
   "l.scheduling_view.at_least": "at least",
   "l.scheduling_view.no_figure": "No figure",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Finish moved {count} of {of} business days",
+    "A delay of {of} business days moved the finish by {count} business days",
   "l.scheduling_view.of": "{toFixed} ({count} of {of})",
   "l.scheduling_view.of_2": "{value}% ({count} of {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10350,6 +10349,27 @@ export const PAGES_EN = {
     "{name} has been deleted. It is in no figure.",
   "p.plans.pid.costs.labour": "Labour",
   "p.plans.pid.costs.expenses": "Expenses",
+  "l.enum.health_check.missing_logic": "Missing logic",
+  "l.enum.health_check.leads": "Leads (negative lag)",
+  "l.enum.health_check.lags": "Lags (positive lag)",
+  "l.enum.health_check.relationship_types":
+    "Relationship types (finish-to-start share)",
+  "l.enum.health_check.hard_constraints": "Hard constraints",
+  "l.enum.health_check.high_float": "High float",
+  "l.enum.health_check.negative_float": "Negative float",
+  "l.enum.health_check.high_duration": "High duration",
+  "l.enum.health_check.invalid_dates": "Invalid dates",
+  "l.enum.health_check.missed_tasks": "Missed tasks",
+  "l.enum.health_check.critical_path_test": "Critical path test",
+  "l.enum.health_check.cpli": "Critical path length index",
+  "l.enum.health_check.bei": "Baseline execution index",
+  "l.enum.health_of.incomplete": "incomplete tasks",
+  "l.enum.health_of.links": "relationships into incomplete tasks",
+  "l.enum.health_of.scheduled": "incomplete scheduled tasks",
+  "l.enum.health_of.with_duration": "incomplete tasks with a duration",
+  "l.enum.health_of.timed": "incomplete tasks with a duration above zero",
+  "l.enum.health_of.all": "tasks",
+  "l.enum.health_of.due": "tasks baselined to finish by the status date",
 } as const;
 
 /** A key in the page and component catalogue. */

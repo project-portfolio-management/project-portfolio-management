@@ -16,10 +16,12 @@ import type {
 } from "#lib/api/ppm.js";
 import { businessDays } from "./units.js";
 import { t } from "./i18n.svelte.js";
+import { enumLabel } from "./enum-labels.js";
 import {
   formatBasisPoints,
   formatDate,
   formatDecimal,
+  formatNumber,
   formatPercent,
   formatPercentValue,
 } from "#lib/locale-format.js";
@@ -89,10 +91,8 @@ export function healthReason(reason: string | null | undefined): string {
 /** What the check was held to, in words. */
 export function thresholdSentence(c: Pick<HealthCheck, "threshold">): string {
   const { op, limit, unit } = c.threshold;
-  if (unit === "result")
-    return t("l.scheduling_view.must_pass_a_business_day", { v: limit ?? 0 });
   if (unit === "days")
-    return t("l.scheduling_view.at_least_business_days", { limit });
+    return t("l.scheduling_view.must_pass_a_business_day", { v: limit ?? 0 });
   const word =
     op === "<="
       ? t("l.scheduling_view.at_most")
@@ -104,10 +104,31 @@ export function thresholdSentence(c: Pick<HealthCheck, "threshold">): string {
   return `${word[0]?.toUpperCase()}${word.slice(1)} ${formatPercentValue(limit)}`;
 }
 
+/** A check's name in the reader's language; one this page does not know keeps the service's English name. */
+export function healthName(c: Pick<HealthCheck, "key" | "name">): string {
+  const word = enumLabel("health_check", c.key);
+  return word === c.key ? c.name : word;
+}
+
+/** What each check that finds a share counts, as a word of the catalogue (`l.enum.health_of`). */
+export const HEALTH_OF: Record<string, string> = {
+  missing_logic: "incomplete",
+  leads: "links",
+  lags: "links",
+  relationship_types: "links",
+  hard_constraints: "incomplete",
+  high_float: "scheduled",
+  negative_float: "scheduled",
+  high_duration: "with_duration",
+  invalid_dates: "all",
+  resources: "timed",
+  missed_tasks: "due",
+};
+
 /** What was found, in words. Null-value checks say there is nothing to show. */
 export function healthValue(c: HealthCheck): string {
   if (c.value === null) return t("l.scheduling_view.no_figure");
-  if (c.threshold.unit === "result")
+  if (c.threshold.unit === "days")
     return t("l.scheduling_view.finish_moved_of_business_days", {
       count: c.count,
       of: c.of,
@@ -118,11 +139,12 @@ export function healthValue(c: HealthCheck): string {
       count: c.count,
       of: c.of,
     });
+  const counted = HEALTH_OF[c.key];
   return t("l.scheduling_view.of_2", {
-    value: c.value,
+    value: formatNumber(c.value, { maximumFractionDigits: 1 }),
     count: c.count,
     of: c.of,
-    of_what: c.of_what,
+    of_what: counted ? enumLabel("health_of", counted) : c.of_what,
   });
 }
 

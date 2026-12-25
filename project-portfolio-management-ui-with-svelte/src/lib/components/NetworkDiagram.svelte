@@ -122,7 +122,7 @@
           >
             <title>{n.title}</title>
             <rect width={W} height={H} rx="6" />
-            <text x="8" y="19" class="t">{st.marker} {trim(n.title ?? "(untitled)")}</text>
+            <text x="8" y="19" class="t">{st.marker} {trim(n.title ?? t("c.CpmTable.untitled"))}</text>
             <text x="8" y="38" class="s">{t("c.NetworkDiagram.float", { slice: formatDayMonth(n.early_start), slice2: formatDayMonth(n.early_finish), total_float: n.total_float })}</text>
           </g>
         {/if}

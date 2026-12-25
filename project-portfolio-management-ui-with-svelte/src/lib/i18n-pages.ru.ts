@@ -3210,13 +3210,12 @@ export const PAGES_RU: Record<PageKey, string> &
   "l.scheduling_view.not_enough_data": "Недостаточно данных.",
   "l.scheduling_view.not_enough_data_2": "Недостаточно данных: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Обязательна: задержка на {v} рабочих дней должна сдвигать завершение",
-  "l.scheduling_view.at_least_business_days": "Не менее {limit} рабочих дней",
+    "Обязательна: задержка на {v} раб. дн. должна сдвигать завершение не меньше чем на столько же",
   "l.scheduling_view.at_most": "не более",
   "l.scheduling_view.at_least": "не менее",
   "l.scheduling_view.no_figure": "Нет значения",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Завершение сдвинулось в {count} из {of} рабочих дней",
+    "Задержка на {of} раб. дн. сдвинула завершение на {count} раб. дн.",
   "l.scheduling_view.of": "{toFixed} ({count} из {of})",
   "l.scheduling_view.of_2": "{value}% ({count} из {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10799,4 +10798,26 @@ export const PAGES_RU: Record<PageKey, string> &
     "{name}: удалено. Ни в одной цифре этого нет.",
   "p.plans.pid.costs.labour": "Труд",
   "p.plans.pid.costs.expenses": "Расходы",
+  "l.enum.health_check.missing_logic": "Отсутствующие связи",
+  "l.enum.health_check.leads": "Опережения (отрицательная задержка)",
+  "l.enum.health_check.lags": "Задержки (положительные)",
+  "l.enum.health_check.relationship_types":
+    "Типы связей (доля «окончание — начало»)",
+  "l.enum.health_check.hard_constraints": "Жёсткие ограничения",
+  "l.enum.health_check.high_float": "Большой резерв времени",
+  "l.enum.health_check.negative_float": "Отрицательный резерв времени",
+  "l.enum.health_check.high_duration": "Большая длительность",
+  "l.enum.health_check.invalid_dates": "Недопустимые даты",
+  "l.enum.health_check.missed_tasks": "Просроченные задачи",
+  "l.enum.health_check.critical_path_test": "Проверка критического пути",
+  "l.enum.health_check.cpli": "Индекс длины критического пути",
+  "l.enum.health_check.bei": "Индекс выполнения базового плана",
+  "l.enum.health_of.incomplete": "незавершённых задач",
+  "l.enum.health_of.links": "связей, ведущих к незавершённым задачам",
+  "l.enum.health_of.scheduled": "незавершённых задач в графике",
+  "l.enum.health_of.with_duration": "незавершённых задач с длительностью",
+  "l.enum.health_of.timed": "незавершённых задач с длительностью больше нуля",
+  "l.enum.health_of.all": "задач",
+  "l.enum.health_of.due":
+    "задач, которые по базовому плану должны были завершиться к дате статуса",
 };

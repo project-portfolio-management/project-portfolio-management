@@ -16,6 +16,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 25 December
+
+- **The schedule health page showed the critical path test as "600%" (AU-194)**, on every plan with a critical path; it says now how many business days the finish moved. The names of the checks, a decision on the CEO
+  dashboard and the words for a missing title or portfolio are in the reader's language, not in English or in the service's codes. The new texts are machine-written and unreviewed.
+
 ## 24 December (version 0.3.2 on crates.io)
 
 - **testcontainers 0.29 (Dependabot's pull request 86, whose lock file did not match).** It is used by the tests alone. It no longer brings `astral-tokio-tar`, which nobody maintains, so the exception for

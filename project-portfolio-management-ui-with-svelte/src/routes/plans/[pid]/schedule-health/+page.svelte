@@ -18,7 +18,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type ScheduleHealth } from "#lib/api/ppm.js";
-  import { healthReason, healthResult, healthSummary, healthValue, offenderHref, thresholdSentence } from "#lib/scheduling-view.js";
+  import { healthName, healthReason, healthResult, healthSummary, healthValue, offenderHref, thresholdSentence } from "#lib/scheduling-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -34,7 +34,7 @@
 
   type Check = ScheduleHealth["checks"][number];
   const columns: DataGridColumn[] = $derived([
-    { id: "name", header: t("p.plans.pid.schedule_health.check"), rowHeader: true, format: (v, r) => `${r.id}. ${v}` },
+    { id: "name", header: t("p.plans.pid.schedule_health.check"), rowHeader: true, accessor: (r) => { const c = rowOf<Check>(r); return `${c.id}. ${healthName(c)}`; } },
     { id: "result", header: t("p.plans.pid.schedule_health.result"), accessor: (r) => healthResult(rowOf<Check>(r)).text, cell: resultCell, cellClass: (c) => ({ fail: "cell-red health-fail", na: "cell-grey health-na", pass: "" })[healthResult(rowOf<Check>(c.row)).kind] },
     { id: "found", header: t("p.plans.pid.schedule_health.what_was_found"), accessor: (r) => { const c = rowOf<Check>(r); return c.pass === null ? healthReason(c.reason) : healthValue(c); } },
     { id: "held", header: t("p.plans.pid.schedule_health.held_to"), accessor: (r) => thresholdSentence(rowOf<Check>(r)) },

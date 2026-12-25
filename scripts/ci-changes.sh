@@ -181,6 +181,7 @@ while IFS= read -r path; do
         project-portfolio-management-service-with-rust/domain/src/benefit_validation.rs|\
         project-portfolio-management-service-with-rust/domain/src/governance.rs|\
         project-portfolio-management-service-with-rust/domain/src/director_pack.rs|\
+        project-portfolio-management-service-with-rust/domain/src/schedule_health.rs|\
         project-portfolio-management-service-with-rust/tests/fixtures/merge-cases.json|\
         project-portfolio-management-service-with-rust/openapi.json|\
         project-portfolio-management-service-with-rust/api-routes.txt)

@@ -140,7 +140,7 @@
     ),
   );
 
-  const titleOf = $derived(new Map((cpm?.nodes ?? []).map((n) => [n.pid, n.title ?? "(untitled)"])));
+  const titleOf = $derived(new Map((cpm?.nodes ?? []).map((n) => [n.pid, n.title ?? t("c.CpmTable.untitled")])));
   const node = $derived<CpmNode | null>(cpm?.nodes.find((n) => n.pid === selected) ?? null);
   // The selected task as stored, scheduled or not (AU-162).
   const stored = $derived(cpmTask(cpm, selected));

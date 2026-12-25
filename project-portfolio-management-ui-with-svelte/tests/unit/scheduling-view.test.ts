@@ -1,9 +1,14 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
+import { i18n } from "../../src/lib/i18n.svelte";
 import {
+  HEALTH_OF,
   confidenceText,
   criticalityText,
   finishEffectText,
   gapCell,
+  healthName,
   healthReason,
   healthResult,
   healthSummary,
@@ -108,6 +113,117 @@ describe("schedule health words", () => {
         }),
       ),
     ).toBe("0.75 (15 of 20)");
+  });
+  // AU-194: the page showed "600% (600 of 600 one critical task)".
+  it("says how many business days the critical path test moved the finish, not a percentage", () => {
+    const test = check({
+      key: "critical_path_test",
+      name: "Critical path test",
+      of_what: "one critical task",
+      count: 598,
+      of: 600,
+      value: 598,
+      threshold: { op: "pass", limit: 600, unit: "days" },
+    });
+    expect(healthValue(test)).toBe(
+      "A delay of 600 business days moved the finish by 598 business days",
+    );
+    expect(thresholdSentence(test)).toBe(
+      "Must pass: a delay of 600 business days has to move the finish by at least as many",
+    );
+  });
+  it("shows a share in the reader's own number format", () => {
+    const share = check({ value: 33.3 });
+    expect(healthValue(share)).toBe("33.3% (1 of 5 incomplete tasks)");
+    i18n.set("de-001");
+    expect(healthValue(share)).toBe("33,3 % (1 von 5 unerledigten Aufgaben)");
+    i18n.set("en-001");
+  });
+  it("keeps the service's words for a check it does not know", () => {
+    const later = check({
+      key: "a_later_check",
+      name: "A later check",
+      of_what: "later things",
+    });
+    expect(healthName(later)).toBe("A later check");
+    expect(healthValue(later)).toBe("20% (1 of 5 later things)");
+  });
+  describe("the service's own checks", () => {
+    const rules = readFileSync(
+      join(
+        process.cwd(),
+        "../project-portfolio-management-service-with-rust/domain/src/schedule_health.rs",
+      ),
+      "utf8",
+    ).split("#[cfg(test)]")[0]!;
+    // `make(id, key, name, of_what, threshold`: the threshold is a share, or says its unit.
+    const checks = [
+      ...rules.matchAll(
+        /make\(\s*(\d+),\s*"(\w+)",\s*"([^"]+)",\s*"([^"]+)",\s*(?:pct_threshold\(|Threshold \{[^}]*?unit: "(\w+)")/g,
+      ),
+    ].map(([, id, key, name, ofWhat, unit]) => ({
+      id: Number(id),
+      key: key!,
+      name: name!,
+      ofWhat: ofWhat!,
+      unit: unit ?? "percent",
+    }));
+
+    it("are the fourteen this test read", () => {
+      expect(checks.map((c) => c.id)).toEqual(
+        Array.from({ length: 14 }, (_, i) => i + 1),
+      );
+    });
+    it("are of a unit the page has words for", () => {
+      expect([...new Set(checks.map((c) => c.unit))].sort()).toEqual([
+        "days",
+        "milli",
+        "percent",
+      ]);
+    });
+    it("have a sentence for each reason that one cannot be computed", () => {
+      const reasons = [
+        ...rules.matchAll(/"((?:no|nothing)_[a-z_]+|cycle)"/g),
+      ].map((m) => m[1]!);
+      expect(new Set(reasons).size).toBeGreaterThanOrEqual(10);
+      expect(
+        reasons.filter((r) => healthReason(r) === `Not enough data: ${r}`),
+      ).toEqual([]);
+    });
+    it("have the service's name in English, and a name of their own in every other language", () => {
+      for (const locale of i18n.locales) {
+        i18n.set(locale);
+        const names = checks.map((c) => healthName({ key: c.key, name: "" }));
+        expect(new Set(names).size, locale).toBe(14);
+        if (locale.startsWith("en"))
+          expect(names).toEqual(checks.map((c) => c.name));
+        else
+          expect(
+            names.filter((n, i) => n === "" || n === checks[i]!.name),
+            locale,
+          ).toEqual([]);
+      }
+      i18n.set("en-001");
+    });
+    it("say what a share is a share of in the reader's language", () => {
+      const shares = checks.filter((c) => c.unit === "percent");
+      expect(Object.keys(HEALTH_OF).sort()).toEqual(
+        shares.map((c) => c.key).sort(),
+      );
+      for (const c of shares) {
+        const row = check({ key: c.key, of_what: "NOT TRANSLATED" });
+        expect(healthValue(row), c.key).toContain(
+          c.ofWhat.replace("that have a", "with a"),
+        );
+        for (const locale of i18n.locales) {
+          i18n.set(locale);
+          expect(healthValue(row), locale).not.toContain("NOT TRANSLATED");
+          if (!locale.startsWith("en"))
+            expect(healthValue(row), locale).not.toMatch(/\btasks?\b/);
+        }
+        i18n.set("en-001");
+      }
+    });
   });
   it("summarizes and links offenders to the task on the critical-path page", () => {
     expect(healthSummary({ passed: 12, failed: 1, not_computable: 1 })).toBe(

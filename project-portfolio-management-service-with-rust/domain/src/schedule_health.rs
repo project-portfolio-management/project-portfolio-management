@@ -180,7 +180,7 @@ pub struct Threshold {
     /// The limit (percent, thousandths or business days — see `unit`); `None` for a
     /// pass/fail test.
     pub limit: Option<i64>,
-    /// `percent`, `milli` (thousandths of a ratio), `days` or `result`.
+    /// `percent`, `milli` (thousandths of a ratio) or `days`. The web page words a finding by it.
     pub unit: &'static str,
 }
 

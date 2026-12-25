@@ -3180,13 +3180,12 @@ export const PAGES_FR: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "Données insuffisantes.",
   "l.scheduling_view.not_enough_data_2": "Données insuffisantes : {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Doit réussir : un retard de {v} jours ouvrés doit déplacer la fin",
-  "l.scheduling_view.at_least_business_days": "Au moins {limit} jours ouvrés",
+    "Doit réussir : un retard de {v} jours ouvrés doit déplacer la fin d'au moins autant",
   "l.scheduling_view.at_most": "au plus",
   "l.scheduling_view.at_least": "au moins",
   "l.scheduling_view.no_figure": "Aucun chiffre",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Fin déplacée de {count} sur {of} jours ouvrés",
+    "Un retard de {of} jours ouvrés a déplacé la fin de {count} jours ouvrés",
   "l.scheduling_view.of": "{toFixed} ({count} sur {of})",
   "l.scheduling_view.of_2": "{value} % ({count} sur {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10785,4 +10784,26 @@ export const PAGES_FR: Record<PageKey, string> = {
     "{name} a été supprimé. Il n'entre dans aucun chiffre.",
   "p.plans.pid.costs.labour": "Main-d'œuvre",
   "p.plans.pid.costs.expenses": "Dépenses",
+  "l.enum.health_check.missing_logic": "Logique manquante",
+  "l.enum.health_check.leads": "Avances (décalage négatif)",
+  "l.enum.health_check.lags": "Décalages (positifs)",
+  "l.enum.health_check.relationship_types":
+    "Types de relation (part de fin à début)",
+  "l.enum.health_check.hard_constraints": "Contraintes strictes",
+  "l.enum.health_check.high_float": "Marge élevée",
+  "l.enum.health_check.negative_float": "Marge négative",
+  "l.enum.health_check.high_duration": "Durée longue",
+  "l.enum.health_check.invalid_dates": "Dates non valides",
+  "l.enum.health_check.missed_tasks": "Tâches manquées",
+  "l.enum.health_check.critical_path_test": "Test du chemin critique",
+  "l.enum.health_check.cpli": "Indice de longueur du chemin critique",
+  "l.enum.health_check.bei": "Indice d'exécution de la référence",
+  "l.enum.health_of.incomplete": "tâches inachevées",
+  "l.enum.health_of.links": "relations vers des tâches inachevées",
+  "l.enum.health_of.scheduled": "tâches inachevées planifiées",
+  "l.enum.health_of.with_duration": "tâches inachevées ayant une durée",
+  "l.enum.health_of.timed": "tâches inachevées d'une durée supérieure à zéro",
+  "l.enum.health_of.all": "tâches",
+  "l.enum.health_of.due":
+    "tâches qui, selon la référence, devaient se terminer au plus tard à la date d'état",
 };

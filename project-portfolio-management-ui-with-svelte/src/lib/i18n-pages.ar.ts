@@ -3025,13 +3025,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "لا توجد بيانات كافية.",
   "l.scheduling_view.not_enough_data_2": "لا توجد بيانات كافية: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "يجب أن ينجح: تأخير بمقدار {v} أيام عمل يجب أن يحرّك موعد الانتهاء",
-  "l.scheduling_view.at_least_business_days": "{limit} أيام عمل على الأقل",
+    "يجب أن ينجح: تأخير بمقدار {v} يوم عمل يجب أن يحرّك موعد الانتهاء بالمقدار نفسه على الأقل",
   "l.scheduling_view.at_most": "على الأكثر",
   "l.scheduling_view.at_least": "على الأقل",
   "l.scheduling_view.no_figure": "لا رقم",
   "l.scheduling_view.finish_moved_of_business_days":
-    "تحرّك موعد الانتهاء {count} من {of} أيام عمل",
+    "تأخير بمقدار {of} يوم عمل حرّك موعد الانتهاء بمقدار {count} يوم عمل",
   "l.scheduling_view.of": "{toFixed} ({count} من {of})",
   "l.scheduling_view.of_2": "{value}% ({count} من {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10021,4 +10020,26 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.frontier.member_deleted_since": "حُذف {name}. لا يدخل في أي رقم.",
   "p.plans.pid.costs.labour": "العمالة",
   "p.plans.pid.costs.expenses": "المصروفات",
+  "l.enum.health_check.missing_logic": "روابط مفقودة",
+  "l.enum.health_check.leads": "تقديم (فاصل سالب)",
+  "l.enum.health_check.lags": "فواصل (موجبة)",
+  "l.enum.health_check.relationship_types":
+    "أنواع العلاقات (نسبة من الانتهاء إلى البدء)",
+  "l.enum.health_check.hard_constraints": "قيود صارمة",
+  "l.enum.health_check.high_float": "فائض زمني كبير",
+  "l.enum.health_check.negative_float": "فائض زمني سالب",
+  "l.enum.health_check.high_duration": "مدة طويلة",
+  "l.enum.health_check.invalid_dates": "تواريخ غير صالحة",
+  "l.enum.health_check.missed_tasks": "مهام فائتة",
+  "l.enum.health_check.critical_path_test": "اختبار المسار الحرج",
+  "l.enum.health_check.cpli": "مؤشر طول المسار الحرج",
+  "l.enum.health_check.bei": "مؤشر تنفيذ خط الأساس",
+  "l.enum.health_of.incomplete": "مهام غير مكتملة",
+  "l.enum.health_of.links": "علاقات تؤدي إلى مهام غير مكتملة",
+  "l.enum.health_of.scheduled": "مهام مجدولة غير مكتملة",
+  "l.enum.health_of.with_duration": "مهام غير مكتملة لها مدة",
+  "l.enum.health_of.timed": "مهام غير مكتملة مدتها أكبر من صفر",
+  "l.enum.health_of.all": "مهام",
+  "l.enum.health_of.due":
+    "مهام كان مقررًا في خط الأساس انتهاؤها بحلول تاريخ الحالة",
 };

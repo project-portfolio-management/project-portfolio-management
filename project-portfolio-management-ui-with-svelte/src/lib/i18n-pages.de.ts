@@ -3185,13 +3185,12 @@ export const PAGES_DE: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "Nicht genügend Daten.",
   "l.scheduling_view.not_enough_data_2": "Nicht genügend Daten: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Muss bestehen: Eine Verzögerung von {v} Arbeitstagen muss das Ende verschieben",
-  "l.scheduling_view.at_least_business_days": "Mindestens {limit} Arbeitstage",
+    "Muss bestehen: Eine Verzögerung von {v} Arbeitstagen muss das Ende um mindestens ebenso viele verschieben",
   "l.scheduling_view.at_most": "höchstens",
   "l.scheduling_view.at_least": "mindestens",
   "l.scheduling_view.no_figure": "Kein Wert",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Ende um {count} von {of} Arbeitstagen verschoben",
+    "Eine Verzögerung von {of} Arbeitstagen hat das Ende um {count} Arbeitstage verschoben",
   "l.scheduling_view.of": "{toFixed} ({count} von {of})",
   "l.scheduling_view.of_2": "{value} % ({count} von {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10831,4 +10830,26 @@ export const PAGES_DE: Record<PageKey, string> = {
     "{name} wurde gelöscht. Es steckt in keiner Zahl.",
   "p.plans.pid.costs.labour": "Personal",
   "p.plans.pid.costs.expenses": "Ausgaben",
+  "l.enum.health_check.missing_logic": "Fehlende Logik",
+  "l.enum.health_check.leads": "Vorläufe (negativer Zeitabstand)",
+  "l.enum.health_check.lags": "Zeitabstände (positiv)",
+  "l.enum.health_check.relationship_types":
+    "Beziehungsarten (Anteil Ende-Anfang)",
+  "l.enum.health_check.hard_constraints": "Harte Einschränkungen",
+  "l.enum.health_check.high_float": "Großer Puffer",
+  "l.enum.health_check.negative_float": "Negativer Puffer",
+  "l.enum.health_check.high_duration": "Lange Dauer",
+  "l.enum.health_check.invalid_dates": "Ungültige Termine",
+  "l.enum.health_check.missed_tasks": "Versäumte Aufgaben",
+  "l.enum.health_check.critical_path_test": "Test des kritischen Pfads",
+  "l.enum.health_check.cpli": "Index der Länge des kritischen Pfads",
+  "l.enum.health_check.bei": "Index der Ausführung nach Basisplan",
+  "l.enum.health_of.incomplete": "unerledigten Aufgaben",
+  "l.enum.health_of.links": "Beziehungen zu unerledigten Aufgaben",
+  "l.enum.health_of.scheduled": "unerledigten Aufgaben im Terminplan",
+  "l.enum.health_of.with_duration": "unerledigten Aufgaben mit einer Dauer",
+  "l.enum.health_of.timed": "unerledigten Aufgaben mit einer Dauer über null",
+  "l.enum.health_of.all": "Aufgaben",
+  "l.enum.health_of.due":
+    "Aufgaben, die laut Basisplan bis zum Stichtag enden sollten",
 };

@@ -3174,13 +3174,12 @@ export const PAGES_ES: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "No hay datos suficientes.",
   "l.scheduling_view.not_enough_data_2": "No hay datos suficientes: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Debe aprobarse: un retraso de {v} días hábiles tiene que mover la finalización",
-  "l.scheduling_view.at_least_business_days": "Al menos {limit} días hábiles",
+    "Debe aprobarse: un retraso de {v} días hábiles tiene que mover la finalización al menos otros tantos",
   "l.scheduling_view.at_most": "como máximo",
   "l.scheduling_view.at_least": "al menos",
   "l.scheduling_view.no_figure": "Sin cifra",
   "l.scheduling_view.finish_moved_of_business_days":
-    "La finalización se movió {count} de {of} días hábiles",
+    "Un retraso de {of} días hábiles movió la finalización {count} días hábiles",
   "l.scheduling_view.of": "{toFixed} ({count} de {of})",
   "l.scheduling_view.of_2": "{value} % ({count} de {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10711,4 +10710,26 @@ export const PAGES_ES: Record<PageKey, string> = {
     "{name} se ha eliminado. No está en ninguna cifra.",
   "p.plans.pid.costs.labour": "Mano de obra",
   "p.plans.pid.costs.expenses": "Gastos",
+  "l.enum.health_check.missing_logic": "Lógica faltante",
+  "l.enum.health_check.leads": "Adelantos (desfase negativo)",
+  "l.enum.health_check.lags": "Desfases (positivos)",
+  "l.enum.health_check.relationship_types":
+    "Tipos de relación (proporción de fin a inicio)",
+  "l.enum.health_check.hard_constraints": "Restricciones estrictas",
+  "l.enum.health_check.high_float": "Holgura alta",
+  "l.enum.health_check.negative_float": "Holgura negativa",
+  "l.enum.health_check.high_duration": "Duración larga",
+  "l.enum.health_check.invalid_dates": "Fechas no válidas",
+  "l.enum.health_check.missed_tasks": "Tareas incumplidas",
+  "l.enum.health_check.critical_path_test": "Prueba de la ruta crítica",
+  "l.enum.health_check.cpli": "Índice de longitud de la ruta crítica",
+  "l.enum.health_check.bei": "Índice de ejecución de la línea base",
+  "l.enum.health_of.incomplete": "tareas incompletas",
+  "l.enum.health_of.links": "relaciones hacia tareas incompletas",
+  "l.enum.health_of.scheduled": "tareas incompletas programadas",
+  "l.enum.health_of.with_duration": "tareas incompletas con duración",
+  "l.enum.health_of.timed": "tareas incompletas con duración mayor que cero",
+  "l.enum.health_of.all": "tareas",
+  "l.enum.health_of.due":
+    "tareas que según la línea base debían terminar a más tardar en la fecha de estado",
 };

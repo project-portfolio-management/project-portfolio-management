@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the critical path test of the schedule health was shown as a percentage (AU-194, 2026-12-25)
+
+- **On every plan with a critical path the check said "600% (600 of 600 one critical task)".** It says now how far the finish moved ("A delay of 600 business days moved the finish by 600 business days"), and what it is held to. The page waited for a
+  unit, `result`, that the service never sent. The verdict beside it (pass or fail) was right.
+- The names of the fourteen checks, and what each counts, are in the reader's language; they were in English everywhere. A share is in the reader's number format ("33,3 %" in German).
+- The CEO dashboard showed a decision's code (`approved_with_conditions`) and "(unassigned)" in every language. Both are in words. So is "(untitled)" on the critical path's bars and diagram, though the service gives every task a title.
+- 20 new texts, and the sentences on how far the finish moved and has to move written again, in 14 languages. **They are machine-written and no speaker has reviewed them.**
+- Not done: other pages still show codes or English of the service (AU-195 lists them). The notes under the checks are still the service's English, marked as English. Two tables of reasons for a skipped risk hold the word "incomplete" in English; the service has a reason for every risk it skips, so
+  it should not be seen. Arabic has one word for a decision that is approved and one that is committed; that is for a speaker to decide.
+
 ### Added — unit tests of the web server's settings (AU-156, 2026-12-24)
 
 - `tests/unit/server-settings.test.ts` checks what the server makes of its environment: when the provider, Redis and the demonstration are on, the lengths of a session, what stops the start, and what it warns

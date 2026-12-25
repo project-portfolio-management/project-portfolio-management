@@ -63,7 +63,9 @@ export type EnumGroup =
   | "moscow"
   | "finding"
   | "constraint"
-  | "work_class";
+  | "work_class"
+  | "health_check"
+  | "health_of";
 
 /** Values whose word another part of the interface already has: a list of choices, say. The same word is used for both. */
 const SAME_AS: Partial<Record<EnumGroup, Record<string, StringKey>>> = {
@@ -189,6 +191,7 @@ const SAME_AS: Partial<Record<EnumGroup, Record<string, StringKey>>> = {
     week: "p.resources.week",
     month: "p.resources.month",
   },
+  health_check: { resources: "p.resources.resources" },
   radar_ring: {
     hold: "p.plans.pid.governance.hold",
     unclassified: "p.resources.unclassified",

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "../../src/lib/i18n.svelte";
 import {
   cpmBars,
   cpmTask,
@@ -165,6 +166,18 @@ describe("cpmBars", () => {
       state: "float",
     });
     expect(a!.label).toContain("critical path");
+  });
+  it("says in the reader's language that a task has no title", () => {
+    const untitled = {
+      ...node("a", "2026-10-05", "2026-10-07", "2026-10-07", 0),
+      title: null,
+    };
+    const bar = () => cpmBars([untitled])!.bars[0]!;
+    expect(bar().title).toBe("(untitled)");
+    i18n.set("de-001");
+    expect(bar().title).toBe("(ohne Titel)");
+    expect(bar().label).toContain("(ohne Titel)");
+    i18n.set("en-001");
   });
   it("marks where the latest finish sits when float is negative", () => {
     const c = cpmBars([

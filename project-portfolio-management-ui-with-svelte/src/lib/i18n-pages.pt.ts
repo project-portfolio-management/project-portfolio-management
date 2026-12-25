@@ -3163,13 +3163,12 @@ export const PAGES_PT: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "Dados insuficientes.",
   "l.scheduling_view.not_enough_data_2": "Dados insuficientes: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Deve passar: um atraso de {v} dias úteis tem de mover o término",
-  "l.scheduling_view.at_least_business_days": "Pelo menos {limit} dias úteis",
+    "Deve passar: um atraso de {v} dias úteis tem de deslocar o término em pelo menos outros tantos",
   "l.scheduling_view.at_most": "no máximo",
   "l.scheduling_view.at_least": "pelo menos",
   "l.scheduling_view.no_figure": "Sem valor",
   "l.scheduling_view.finish_moved_of_business_days":
-    "O término mudou em {count} de {of} dias úteis",
+    "Um atraso de {of} dias úteis deslocou o término em {count} dias úteis",
   "l.scheduling_view.of": "{toFixed} ({count} de {of})",
   "l.scheduling_view.of_2": "{value}% ({count} de {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10690,4 +10689,26 @@ export const PAGES_PT: Record<PageKey, string> = {
     "{name} foi excluído. Não está em nenhum número.",
   "p.plans.pid.costs.labour": "Mão de obra",
   "p.plans.pid.costs.expenses": "Despesas",
+  "l.enum.health_check.missing_logic": "Lógica ausente",
+  "l.enum.health_check.leads": "Antecipações (defasagem negativa)",
+  "l.enum.health_check.lags": "Defasagens (positivas)",
+  "l.enum.health_check.relationship_types":
+    "Tipos de relação (proporção de término a início)",
+  "l.enum.health_check.hard_constraints": "Restrições rígidas",
+  "l.enum.health_check.high_float": "Folga alta",
+  "l.enum.health_check.negative_float": "Folga negativa",
+  "l.enum.health_check.high_duration": "Duração longa",
+  "l.enum.health_check.invalid_dates": "Datas inválidas",
+  "l.enum.health_check.missed_tasks": "Tarefas não concluídas no prazo",
+  "l.enum.health_check.critical_path_test": "Teste do caminho crítico",
+  "l.enum.health_check.cpli": "Índice de extensão do caminho crítico",
+  "l.enum.health_check.bei": "Índice de execução da linha de base",
+  "l.enum.health_of.incomplete": "tarefas incompletas",
+  "l.enum.health_of.links": "relações que chegam a tarefas incompletas",
+  "l.enum.health_of.scheduled": "tarefas incompletas agendadas",
+  "l.enum.health_of.with_duration": "tarefas incompletas com duração",
+  "l.enum.health_of.timed": "tarefas incompletas com duração maior que zero",
+  "l.enum.health_of.all": "tarefas",
+  "l.enum.health_of.due":
+    "tarefas que, pela linha de base, deveriam terminar até a data de referência",
 };

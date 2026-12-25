@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "../../src/lib/i18n.svelte";
 import {
   decisionLines,
   escalatedRisks,
@@ -51,6 +52,18 @@ describe("health tile", () => {
       port("green", [0, 0, 1]),
     ]);
     expect(overrunPortfolios(h)).toEqual(["Alpha"]);
+  });
+  it("names the plans outside a portfolio in the reader's language", () => {
+    const h = health([
+      port("red", [1, 0, 0], {
+        portfolio: null,
+        overrun_currencies: ["GBP"],
+      }),
+    ]);
+    expect(overrunPortfolios(h)).toEqual(["(unassigned)"]);
+    i18n.set("de-001");
+    expect(overrunPortfolios(h)).toEqual(["(nicht zugewiesen)"]);
+    i18n.set("en-001");
   });
 });
 
@@ -119,17 +132,56 @@ describe("decisionLines", () => {
     ) => ({ at, kind, decision, subject: { pid: "x", name } }) as never;
     const r = decisionLines(
       [
-        d("2026-10-01T00:00:00Z", "merge", "done", null),
-        d("2026-10-04T00:00:00Z", "gate_review", "Approved", "Apollo"),
-        d("2026-10-03T00:00:00Z", "proposal", "Rejected", "Zed"),
+        d("2026-10-01T00:00:00Z", "merge", "merged", null),
+        d(
+          "2026-10-04T00:00:00Z",
+          "gate_review",
+          "approved_with_conditions",
+          "Apollo",
+        ),
+        d("2026-10-03T00:00:00Z", "proposal", "rejected", "Zed"),
       ],
       2,
     );
     expect(r.lines.map((l) => l.text)).toEqual([
-      "Gate review: Approved — Apollo",
-      "Proposal: Rejected — Zed",
+      "Gate review: approved with conditions — Apollo",
+      "Proposal: rejected — Zed",
     ]);
     expect(r.lines[0]!.at).toBe("2026-10-04T00:00:00Z");
     expect(r.more).toBe(1);
+  });
+  // AU-194: the service's code was shown as it came.
+  it("never shows a decision's code, in any language", () => {
+    const codes = [
+      "approved",
+      "approved_with_conditions",
+      "hold",
+      "rejected",
+      "promoted",
+      "committed",
+      "merged",
+    ];
+    for (const locale of i18n.locales) {
+      i18n.set(locale);
+      const { lines } = decisionLines(
+        codes.map((decision) => ({
+          at: "2026-10-04T00:00:00Z",
+          kind: "gate_review",
+          decision,
+          subject: { pid: "x", name: null },
+        })) as never,
+        codes.length,
+      );
+      const shown = lines.map((l) => l.text.split(": ").at(-1)!);
+      expect(shown).toHaveLength(codes.length);
+      if (locale.startsWith("en"))
+        expect(shown).toContain("approved with conditions");
+      else
+        expect(
+          shown.filter((s) => codes.includes(s)),
+          locale,
+        ).toEqual([]);
+    }
+    i18n.set("en-001");
   });
 });

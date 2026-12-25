@@ -8,6 +8,7 @@ import type {
   KpiView,
   MilestoneView,
 } from "#lib/api/ppm.js";
+import { enumLabel } from "./enum-labels.js";
 import { t } from "./i18n.svelte.js";
 
 export type Rag = "red" | "amber" | "green";
@@ -58,7 +59,7 @@ export function overdueMilestones(health: ExecutiveHealth): number {
 export function overrunPortfolios(health: ExecutiveHealth): string[] {
   return health.portfolios
     .filter((p) => p.overrun_currencies.length > 0)
-    .map((p) => p.portfolio?.name ?? "(unassigned)");
+    .map((p) => p.portfolio?.name ?? t("p.risk.unassigned"));
 }
 
 const KPI_RANK: Record<string, number> = {
@@ -130,7 +131,7 @@ export function decisionLines(
   return {
     lines: sorted.slice(0, n).map((d, i) => ({
       key: `${d.at}-${i}`,
-      text: `${DECISION_TEXT[d.kind] ?? d.kind}: ${d.decision}${d.subject.name ? ` — ${d.subject.name}` : ""}`,
+      text: `${DECISION_TEXT[d.kind] ?? d.kind}: ${enumLabel("gate_decision", d.decision)}${d.subject.name ? ` — ${d.subject.name}` : ""}`,
       at: d.at,
     })),
     more: Math.max(0, sorted.length - n),

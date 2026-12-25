@@ -3141,13 +3141,12 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "Data tidak cukup.",
   "l.scheduling_view.not_enough_data_2": "Data tidak cukup: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Harus lulus: keterlambatan {v} hari kerja harus menggeser penyelesaian",
-  "l.scheduling_view.at_least_business_days": "Setidaknya {limit} hari kerja",
+    "Harus lulus: keterlambatan {v} hari kerja harus menggeser penyelesaian setidaknya sebanyak itu",
   "l.scheduling_view.at_most": "paling banyak",
   "l.scheduling_view.at_least": "setidaknya",
   "l.scheduling_view.no_figure": "Tidak ada angka",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Penyelesaian bergeser {count} dari {of} hari kerja",
+    "Keterlambatan {of} hari kerja menggeser penyelesaian sebanyak {count} hari kerja",
   "l.scheduling_view.of": "{toFixed} ({count} dari {of})",
   "l.scheduling_view.of_2": "{value}% ({count} dari {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10620,4 +10619,26 @@ export const PAGES_ID: Record<PageKey, string> = {
     "{name} telah dihapus. Tidak masuk dalam angka mana pun.",
   "p.plans.pid.costs.labour": "Tenaga kerja",
   "p.plans.pid.costs.expenses": "Pengeluaran",
+  "l.enum.health_check.missing_logic": "Logika yang hilang",
+  "l.enum.health_check.leads": "Lead (jeda negatif)",
+  "l.enum.health_check.lags": "Jeda (positif)",
+  "l.enum.health_check.relationship_types":
+    "Jenis hubungan (porsi selesai ke mulai)",
+  "l.enum.health_check.hard_constraints": "Batasan keras",
+  "l.enum.health_check.high_float": "Kelonggaran besar",
+  "l.enum.health_check.negative_float": "Kelonggaran negatif",
+  "l.enum.health_check.high_duration": "Durasi panjang",
+  "l.enum.health_check.invalid_dates": "Tanggal tidak valid",
+  "l.enum.health_check.missed_tasks": "Tugas yang terlewat",
+  "l.enum.health_check.critical_path_test": "Uji jalur kritis",
+  "l.enum.health_check.cpli": "Indeks panjang jalur kritis",
+  "l.enum.health_check.bei": "Indeks pelaksanaan baseline",
+  "l.enum.health_of.incomplete": "tugas yang belum selesai",
+  "l.enum.health_of.links": "hubungan ke tugas yang belum selesai",
+  "l.enum.health_of.scheduled": "tugas terjadwal yang belum selesai",
+  "l.enum.health_of.with_duration": "tugas belum selesai yang memiliki durasi",
+  "l.enum.health_of.timed": "tugas belum selesai dengan durasi lebih dari nol",
+  "l.enum.health_of.all": "tugas",
+  "l.enum.health_of.due":
+    "tugas yang menurut baseline harus selesai paling lambat pada tanggal status",
 };

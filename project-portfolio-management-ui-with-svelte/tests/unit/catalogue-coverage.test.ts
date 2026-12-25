@@ -320,6 +320,25 @@ describe("no literal English in browser dialogs", () => {
   });
 });
 
+// AU-194: "(untitled)" and "(unassigned)" stood in for a missing name in five places, in English on every page. A pattern: it
+// sees a word in brackets and the four words below, not every English phrase.
+describe("no literal English for a missing name", () => {
+  it("takes the words for what is absent from the catalogue", () => {
+    const literal =
+      /(\?\?|\|\||[?:])\s*["'`](\([A-Za-z]|(Untitled|Unassigned|Unnamed|Unknown)\b)/;
+    const root = join(process.cwd(), "src");
+    const found = walk(root)
+      .concat(walkTs(root))
+      .flatMap((file) => {
+        const text = readFileSync(file, "utf8");
+        return literal.test(text)
+          ? [file.replace(process.cwd() + "/", "")]
+          : [];
+      });
+    expect(found).toEqual([]);
+  });
+});
+
 // CQ-23: a page key nothing refers to is dead text that translators still have to read.
 describe("no unused page keys", () => {
   /** Groups whose keys are built or handed over as a set, so a search for the key cannot see them. */

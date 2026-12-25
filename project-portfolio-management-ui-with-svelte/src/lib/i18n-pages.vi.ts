@@ -3143,13 +3143,12 @@ export const PAGES_VI: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "Không đủ dữ liệu.",
   "l.scheduling_view.not_enough_data_2": "Không đủ dữ liệu: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Phải đạt: việc chậm {v} ngày làm việc phải làm lùi ngày kết thúc",
-  "l.scheduling_view.at_least_business_days": "Ít nhất {limit} ngày làm việc",
+    "Phải đạt: việc chậm {v} ngày làm việc phải làm ngày kết thúc lùi ít nhất bấy nhiêu ngày",
   "l.scheduling_view.at_most": "nhiều nhất",
   "l.scheduling_view.at_least": "ít nhất",
   "l.scheduling_view.no_figure": "Không có số liệu",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Ngày kết thúc dịch chuyển {count} trên {of} ngày làm việc",
+    "Việc chậm {of} ngày làm việc làm ngày kết thúc dịch chuyển {count} ngày làm việc",
   "l.scheduling_view.of": "{toFixed} ({count} trên {of})",
   "l.scheduling_view.of_2": "{value}% ({count} trên {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10492,4 +10491,26 @@ export const PAGES_VI: Record<PageKey, string> = {
     "{name} đã bị xóa. Nó không nằm trong con số nào.",
   "p.plans.pid.costs.labour": "Nhân công",
   "p.plans.pid.costs.expenses": "Chi phí khác",
+  "l.enum.health_check.missing_logic": "Thiếu liên kết logic",
+  "l.enum.health_check.leads": "Gối đầu (độ trễ âm)",
+  "l.enum.health_check.lags": "Độ trễ (dương)",
+  "l.enum.health_check.relationship_types":
+    "Loại quan hệ (tỷ lệ kết thúc đến bắt đầu)",
+  "l.enum.health_check.hard_constraints": "Ràng buộc cứng",
+  "l.enum.health_check.high_float": "Dự trữ lớn",
+  "l.enum.health_check.negative_float": "Dự trữ âm",
+  "l.enum.health_check.high_duration": "Thời lượng dài",
+  "l.enum.health_check.invalid_dates": "Ngày không hợp lệ",
+  "l.enum.health_check.missed_tasks": "Nhiệm vụ bị lỡ",
+  "l.enum.health_check.critical_path_test": "Kiểm tra đường găng",
+  "l.enum.health_check.cpli": "Chỉ số độ dài đường găng",
+  "l.enum.health_check.bei": "Chỉ số thực hiện theo đường cơ sở",
+  "l.enum.health_of.incomplete": "nhiệm vụ chưa hoàn thành",
+  "l.enum.health_of.links": "quan hệ đến nhiệm vụ chưa hoàn thành",
+  "l.enum.health_of.scheduled": "nhiệm vụ chưa hoàn thành đã có trong lịch",
+  "l.enum.health_of.with_duration": "nhiệm vụ chưa hoàn thành có thời lượng",
+  "l.enum.health_of.timed": "nhiệm vụ chưa hoàn thành có thời lượng lớn hơn 0",
+  "l.enum.health_of.all": "nhiệm vụ",
+  "l.enum.health_of.due":
+    "nhiệm vụ theo đường cơ sở phải kết thúc chậm nhất vào ngày báo cáo trạng thái",
 };

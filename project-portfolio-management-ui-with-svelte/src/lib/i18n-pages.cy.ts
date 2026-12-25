@@ -3157,13 +3157,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.scheduling_view.not_enough_data": "Dim digon o ddata.",
   "l.scheduling_view.not_enough_data_2": "Dim digon o ddata: {reason}",
   "l.scheduling_view.must_pass_a_business_day":
-    "Rhaid pasio: mae oedi o {v} diwrnod gwaith yn gorfod symud y diwedd",
-  "l.scheduling_view.at_least_business_days": "O leiaf {limit} diwrnod gwaith",
+    "Rhaid pasio: mae'n rhaid i oedi o {v} diwrnod gwaith symud y diwedd o leiaf yr un nifer",
   "l.scheduling_view.at_most": "hyd at",
   "l.scheduling_view.at_least": "o leiaf",
   "l.scheduling_view.no_figure": "Dim ffigur",
   "l.scheduling_view.finish_moved_of_business_days":
-    "Symudodd y diwedd {count} o {of} diwrnod gwaith",
+    "Symudodd oedi o {of} diwrnod gwaith y diwedd o {count} diwrnod gwaith",
   "l.scheduling_view.of": "{toFixed} ({count} o {of})",
   "l.scheduling_view.of_2": "{value}% ({count} o {of} {of_what})",
   "l.scheduling_view.passed_failed_not_computable":
@@ -10597,4 +10596,26 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Mae {name} wedi'i ddileu. Nid yw mewn unrhyw ffigur.",
   "p.plans.pid.costs.labour": "Llafur",
   "p.plans.pid.costs.expenses": "Treuliau",
+  "l.enum.health_check.missing_logic": "Rhesymeg ar goll",
+  "l.enum.health_check.leads": "Achub y blaen (oediad negyddol)",
+  "l.enum.health_check.lags": "Oediadau (oediad cadarnhaol)",
+  "l.enum.health_check.relationship_types":
+    "Mathau o berthynas (cyfran gorffen i ddechrau)",
+  "l.enum.health_check.hard_constraints": "Cyfyngiadau caled",
+  "l.enum.health_check.high_float": "Llac uchel",
+  "l.enum.health_check.negative_float": "Llac negyddol",
+  "l.enum.health_check.high_duration": "Hyd uchel",
+  "l.enum.health_check.invalid_dates": "Dyddiadau annilys",
+  "l.enum.health_check.missed_tasks": "Tasgau a fethwyd",
+  "l.enum.health_check.critical_path_test": "Prawf y llwybr critigol",
+  "l.enum.health_check.cpli": "Mynegai hyd y llwybr critigol",
+  "l.enum.health_check.bei": "Mynegai cyflawni'r llinell sylfaen",
+  "l.enum.health_of.incomplete": "tasg anghyflawn",
+  "l.enum.health_of.links": "perthynas i dasgau anghyflawn",
+  "l.enum.health_of.scheduled": "tasg anghyflawn ar yr amserlen",
+  "l.enum.health_of.with_duration": "tasg anghyflawn â hyd",
+  "l.enum.health_of.timed": "tasg anghyflawn â hyd mwy na sero",
+  "l.enum.health_of.all": "tasg",
+  "l.enum.health_of.due":
+    "tasg i fod i orffen erbyn dyddiad y statws yn ôl y llinell sylfaen",
 };

@@ -273,7 +273,7 @@ export function cpmBars(
     const st = floatState(n);
     return {
       pid: n.pid,
-      title: n.title ?? "(untitled)",
+      title: n.title ?? t("c.CpmTable.untitled"),
       startPct: pct(es),
       widthPct: ((ef - es + 1) / days) * 100,
       floatPct: lf > ef ? ((lf - ef) / days) * 100 : 0,
@@ -281,7 +281,7 @@ export function cpmBars(
       state: st.key,
       marker: st.marker,
       label: t("l.cpm_view.to", {
-        v: n.title ?? "(untitled)",
+        v: n.title ?? t("c.CpmTable.untitled"),
         early_start: n.early_start,
         early_finish: n.early_finish,
         floatLabel: floatLabel(n),

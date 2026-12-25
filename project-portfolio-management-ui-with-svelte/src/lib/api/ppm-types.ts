@@ -400,7 +400,7 @@ export interface HealthCheck {
   threshold: {
     op: string;
     limit: number | null;
-    unit: "percent" | "milli" | "days" | "result";
+    unit: "percent" | "milli" | "days";
   };
   /** Null when the check cannot be computed (never a pass). */
   pass: boolean | null;

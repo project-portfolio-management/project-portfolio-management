@@ -55,7 +55,7 @@ const HEALTH = {
   calendar: "default",
   baseline: null,
   tasks: 3,
-  passed: 1,
+  passed: 2,
   failed: 1,
   not_computable: 1,
   all_pass: false,
@@ -90,6 +90,20 @@ const HEALTH = {
       note: null,
     },
     {
+      id: 12,
+      key: "critical_path_test",
+      name: "Critical path test",
+      of_what: "one critical task",
+      count: 600,
+      of: 600,
+      value: 600,
+      threshold: { op: "pass", limit: 600, unit: "days" },
+      pass: true,
+      reason: null,
+      offenders: [],
+      note: null,
+    },
+    {
       id: 14,
       key: "bei",
       name: "Baseline execution index",
@@ -113,7 +127,7 @@ test("schedule health: a check that cannot be computed is not a pass, and offend
   await page.goto(`/en-001/plans/${PLAN}/schedule-health`);
   await expect(page.getByText("not a DCMA assessment")).toBeVisible();
   await expect(
-    page.getByText("1 passed, 1 failed, 1 not computable."),
+    page.getByText("2 passed, 1 failed, 1 not computable."),
   ).toBeVisible();
   const bei = page.getByRole("row", { name: /Baseline execution index/ });
   await expect(bei).toContainText("Not computable");
@@ -121,6 +135,11 @@ test("schedule health: a check that cannot be computed is not a pass, and offend
     "Not enough data: No schedule baseline has been taken",
   );
   await expect(bei).not.toContainText(/\bPass\b/);
+  await expect(
+    page.getByRole("row", { name: /Critical path test/ }),
+  ).toContainText(
+    "A delay of 600 business days moved the finish by 600 business days",
+  );
   await page.getByText("1 task", { exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Build the thing" }),

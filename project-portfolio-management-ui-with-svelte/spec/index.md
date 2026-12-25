@@ -4085,6 +4085,17 @@ The service says when an answer is not the whole, and the page that shows it say
 
 The weekly digest (`plans_not_measured`) is read by no page; its notification says it itself.
 
+### The service's codes and names are put into words (AU-194)
+
+A page is to show no code of the service, nor its English name for something of a closed set. Done so far for the three below; the places still open are in AU-195 (`tasks.md`).
+
+- **Schedule health** (`src/lib/scheduling-view.ts`): each of the fourteen checks has its name and what it counts in the reader's language, found by the check's `key`; the service's own English stands only for a check
+  that the page does not know. A finding is worded by the threshold's `unit`: `percent` is a share, `milli` a ratio, and `days` (the critical path test) the
+  delay that was added and the business days that the finish moved, which are not a part of each other: the delay is worked on the assignee's days and the move is counted in the plan's. A unit test reads the
+  service's fourteen checks, so a new one, or a new unit, fails it. The notes under a check stay the service's, marked as English.
+- **CEO dashboard:** a decision is in words, as on the executive page, and plans outside a portfolio are called "unassigned" in the reader's language.
+- **A task without a title** is called so in the reader's language on the bars, the network diagram and the critical path page. A test refuses the usual English stand-ins in the source ("(untitled)", "Unknown").
+
 ## What a task's state means (AU-168, in the interface)
 
 A plan's workflow may give its states any name. A page asks what a state means (`src/lib/task-state.ts`, `isFinished`, from `GET /api/plans/{pid}/workflow`) and never

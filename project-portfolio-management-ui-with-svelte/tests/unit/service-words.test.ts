@@ -1,6 +1,6 @@
 // AU-195: a code of the service is shown in the reader's language. The codes are read from the service's own source, so a
-// new one without words fails here. Not covered: the kinds of notification, which are written in fifteen files of the service; the two
-// that had no words are named below.
+// new one without words fails here. The kinds of notification are in
+// `notification-kinds.test.ts`.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -77,11 +77,6 @@ describe("the service's codes have words in every language (AU-195)", () => {
         expect(w).not.toContain("_");
       });
     }
-  });
-
-  it("the two kinds of notification that were shown as a code", () => {
-    for (const kind of ["director_pack_issued", "delivery_exception_breach"])
-      expect(enumLabel("notify_kind", kind)).not.toBe(kind);
   });
 
   it("says why there is no drum and no fever reading from the code, not from the English sentence", () => {

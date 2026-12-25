@@ -224,9 +224,10 @@ named_reads = {
     ("option-values.test.ts", f"{service}/domain/src"): [f"{service}/domain/src/{n}.rs" for n in ("governance", "strategy")],
     ("review-records.test.ts", ".."): ["governance/welsh-translation-review.md", "governance/translation-reviews/de-001.csv"],
     ("dependabot-groups.test.ts", ".."): [".github/dependabot.yml", "project-portfolio-management.github.io/package.json"],
-    # Reads every file under the service's src for the words of the audit trail. Not mapped: that would run the web tests before a
+    # These two read every file under the service's src, for the words of the audit trail and of a notification. Not mapped: that would run the web tests before a
     # push for almost every change of the service. GitHub's CI runs them for each pull request and each push to main.
     ("audit-view.test.ts", f"{service}/src"): [],
+    ("notification-kinds.test.ts", f"{service}/src"): [],
 }
 for source, folder in sorted(unnamed_reads ^ set(named_reads)):
     missing.append(f"{source}: reads under '{folder}'; name its files in named_reads (an empty list if it reads none), or remove the entry")

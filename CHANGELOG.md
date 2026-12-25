@@ -18,7 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
-- **The Android job on GitHub waits up to about four minutes when Maven Central refuses a download (AU-198)**, not three seconds. All three attempts of one run had failed so. Tried against a local server that refuses; a passing run on GitHub is still to be seen.
+- **A test reads the kinds of notification from the service, those it writes and those a person can switch off, so a new one without words on `/me/notifications` fails in CI (AU-199).** Every kind has words today, so nothing changes on the page. Not done: a new call that writes a kind does not run the test before a push.
+- **The Android job on GitHub waits up to about four minutes when Maven Central refuses a download (AU-198)**, not three seconds. All three attempts of one run had failed so. Tried against a local server that refuses. The job has passed on GitHub since, probably without meeting a refusal, so the wait has not been seen at work there.
 - **The coverage of the web unit tests can be measured: `pnpm run test:coverage` (AU-156, part of slice d).** They run 29.07% of the lines: 91.12% of the TypeScript modules, 12.05% of the components and 0.55% of the pages. Pages and components
   are tested in a browser, which these figures leave out. New tests cover the words for a code in every language, the framework forms, the what-if texts, the display preferences and the widgets' words. No behaviour changed. Not done: CI does not
   run the command, and no threshold is set (OQ-28).

@@ -201,6 +201,7 @@ while IFS= read -r path; do
         project-portfolio-management-service-with-rust/src/controllers/strategy.rs|\
         project-portfolio-management-service-with-rust/src/controllers/bulk.rs|\
         project-portfolio-management-service-with-rust/src/controllers/approvals.rs|\
+        project-portfolio-management-service-with-rust/domain/src/notification_prefs.rs|\
         project-portfolio-management-service-with-rust/tests/fixtures/merge-cases.json|\
         project-portfolio-management-service-with-rust/openapi.json|\
         project-portfolio-management-service-with-rust/api-routes.txt)

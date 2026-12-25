@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **The coverage of the web unit tests can be measured: `pnpm run test:coverage` (AU-156, part of slice d).** They run 29.07% of the lines: 91.12% of the TypeScript modules, 12.05% of the components and 0.55% of the pages. Pages and components
+  are tested in a browser, which these figures leave out. New tests cover the words for a code in every language, the framework forms, the what-if texts, the display preferences and the widgets' words. No behaviour changed. Not done: CI does not
+  run the command, and no threshold is set (OQ-28).
 - **The checks before a push run the web tests for eleven more service files, and for Dependabot's settings and the website's `package.json`, which those tests read (AU-197).** The check of that list looked for a test's path only from the test's own folder, so it found none of the paths that start in the
   web directory. GitHub's CI runs every web test for each pull request and each push to `main`. Not done: one web test reads every file under the service's `src`, for the words of the audit trail, and a change there does not run it
   before a push; and a file added to a test that is listed by hand is not noticed.

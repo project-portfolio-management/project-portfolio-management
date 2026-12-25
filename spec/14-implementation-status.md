@@ -33,7 +33,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | Documented API paths | 565 | path keys in the service's `openapi.json` |
 | Service tests | 2484, plus 614 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1649 | `it(` / `test(` lines in `tests/unit` |
+| Front-end unit tests (vitest) | 1663 | `it(` / `test(` lines in `tests/unit` |
 | Front-end end-to-end tests (Playwright) | 930 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 

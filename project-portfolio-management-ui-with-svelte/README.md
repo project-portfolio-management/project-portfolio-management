@@ -166,6 +166,7 @@ dashboard / capacity views) consume those and the PPM endpoints.
 pnpm run check         # svelte-check (strict, 0 errors / 0 warnings)
 pnpm run build
 npx vitest run         # unit suite (tests/unit, jsdom)
+pnpm run test:coverage # the same with line coverage (../COVERAGE.md)
 pkill -f 'vite preview'   # clear a stale preview server first
 npx playwright test    # e2e (tests/e2e): builds, serves `vite preview` on :4173
 npx playwright test --project=mobile   # 390x844 audit of every route

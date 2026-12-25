@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { t } from "../../src/lib/i18n.svelte";
 import {
   formOf,
   frameworkBody,
   frameworkProblems,
   linkBody,
   linkProblems,
+  recordOf,
+  sourceText,
   summary,
   systemText,
   type FrameworkForm,
@@ -359,5 +362,94 @@ describe("versionOffer (CF-4)", () => {
       from: 2,
       to: 3,
     });
+  });
+});
+
+describe("a stored framework", () => {
+  const governance = {
+    pid: "g1",
+    name: "Board",
+    description: "Monthly",
+    decision_model: "steering_committee",
+    review_cadence_days: 30,
+    reporting_cadence_days: 14,
+    escalation_path: [{ level: 2, body: "Sponsor", trigger: "Slip" }],
+    decision_rights: [
+      { decision: "Scope", decides: "Board", consulted: null },
+      { decision: "Money", decides: "Sponsor", consulted: "Finance" },
+    ],
+    forums: [{ name: "Review", cadence: "monthly", purpose: "Decide" }],
+  } as unknown as Framework;
+  const ways = {
+    pid: "w1",
+    name: "Team",
+    description: null,
+    methodology: "scrum",
+    cadence_days: 14,
+    wip_limit: null,
+    definition_of_ready: "Sized",
+    definition_of_done: "Shipped",
+    ceremonies: [{ name: "Demo", cadence: "fortnightly", purpose: null }],
+  } as unknown as Framework;
+
+  it("comes back from its form unchanged", () => {
+    for (const [family, stored] of [
+      ["governance-frameworks", governance],
+      ["ways-of-working", ways],
+    ] as const) {
+      const { pid: _pid, ...sent } = stored as unknown as Record<
+        string,
+        unknown
+      >;
+      expect(frameworkBody(family, formOf(stored), stored, null)).toEqual(sent);
+    }
+  });
+  it("is read out with each list in one line", () => {
+    expect(summary("governance-frameworks", governance)).toEqual(
+      expect.arrayContaining([
+        [t("p.frameworks.rights"), "Scope → Board; Money → Sponsor"],
+        [t("p.frameworks.forums"), "Review (monthly)"],
+        [t("p.frameworks.path"), "2: Sponsor"],
+      ]),
+    );
+    expect(summary("ways-of-working", ways)).toEqual(
+      expect.arrayContaining([
+        [t("p.frameworks.methodology"), "Scrum"],
+        [t("p.frameworks.ready"), "Sized"],
+        [t("p.frameworks.done"), "Shipped"],
+        [t("p.frameworks.ceremonies"), "Demo (fortnightly)"],
+      ]),
+    );
+  });
+  it("is taken from its own family, and says where it comes from", () => {
+    const answer = {
+      source: "own",
+      ways_of_working: ways,
+      governance_framework: governance,
+    } as unknown as FrameworkInForce;
+    expect(recordOf("ways-of-working", answer)).toBe(ways);
+    expect(recordOf("governance-frameworks", answer)).toBe(governance);
+    expect(recordOf("ways-of-working", null)).toBeNull();
+    expect(
+      recordOf("ways-of-working", {
+        source: "none",
+      } as unknown as FrameworkInForce),
+    ).toBeNull();
+    const words = (["own", "inherited", "none"] as const).map((source) =>
+      sourceText({ source } as FrameworkInForce),
+    );
+    expect(words).toEqual([
+      "set on this plan",
+      "inherited from a plan above",
+      "none",
+    ]);
+  });
+  it("is refused with a text that is too long, and a link with a tool on the wrong kind", () => {
+    expect(
+      frameworkProblems("ways-of-working", form({ done: "x".repeat(100_000) })),
+    ).toHaveLength(1);
+    expect(
+      linkProblems(link({ kind: "docs", system: "jira" as never })),
+    ).toHaveLength(1);
   });
 });

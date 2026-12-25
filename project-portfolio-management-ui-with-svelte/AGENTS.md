@@ -270,6 +270,7 @@ pnpm dev                       # http://localhost:5173 (needs the service for re
 pnpm run check                 # svelte-kit sync + svelte-check (strict; 0/0 expected)
 pnpm run build
 npx vitest run                 # unit suite (same as `pnpm test`)
+pnpm run test:coverage         # the same with line coverage (../COVERAGE.md); no threshold, not run in CI
 pkill -f 'vite preview'        # free port 4173 if a stale preview is running
 npx playwright test            # e2e: builds, then `vite preview` on :4173
 npx playwright test --project=mobile   # just the 390x844 audit

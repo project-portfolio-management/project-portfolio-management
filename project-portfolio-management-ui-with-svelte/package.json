@@ -16,6 +16,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "format": "prettier --write src",
     "lint": "prettier --check src tests playwright.config.ts playwright.real.config.ts vite.config.ts tsconfig.json eslint.config.js && eslint --max-warnings 0 src tests"
@@ -43,6 +44,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.15.0",

@@ -46,7 +46,7 @@ agents read it: `security-reviewer`, `database-reviewer`, `rust-reviewer` and `u
 ## Coverage
 
 [`COVERAGE.md`](COVERAGE.md) records the service workspace's test coverage (cargo-llvm-cov, CI's `coverage` job),
-its baseline by crate, and where tests are most needed. No threshold is set yet; do not add one without the
+its baseline by crate, and where tests are most needed, and the web unit tests' (`pnpm run test:coverage`). No threshold is set yet; do not add one without the
 maintainers' decision.
 
 ## Gates

@@ -7,6 +7,7 @@
 **/build
 **/test-results
 **/playwright-report
+project-portfolio-management-ui-with-svelte/coverage
 **/.env
 **/.env.*
 !**/.env.example

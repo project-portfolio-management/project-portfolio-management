@@ -5449,14 +5449,15 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.
-- [ ] **AU-156 (L, in slices; the gate waits for OQ-28) — Test coverage.** Service crate 97.44% of lines, web unit tests 28.49%, iOS package 39.7%, Android
+- [ ] **AU-156 (L, in slices; the gate waits for OQ-28) — Test coverage.** Service crate 97.44% of lines, web unit tests 29.07% (TypeScript modules 91.12%), iOS package 39.7%, Android
   not measured. **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android
   figures are measured in CI; (c) the service crate reaches 99%, starting with `bulk.rs`, `automation.rs`, `webhooks.rs`, `relay.rs`,
   `scheduler.rs` and `reconcile_approvals.rs`; (d) the web modules under 99% get tests, starting with the session, sign-in and proxy code. A line
   that runs without a check of its result does not count as done. **Progress, 2026-12-24, (d):** the API proxy, both routes of the sign-in with a provider, the
   `/verify` page and the idle sign-out have unit tests of their refusals; 45 rules were broken one at a time and each is caught. No new figure was measured (no coverage tool is
   installed for the web unit tests). The same day: the settings in `config.ts`, the choice of the session store, the idle limit at start and the demonstration sign-in, with 28 more rules
-  broken. Left in (d): the web modules outside the session, sign-in and proxy code.
+  broken. **2026-12-25:** `pnpm run test:coverage` measures the web unit tests (`COVERAGE.md`), and the words for a code, the framework forms, the what-if texts, the display preferences and the
+  widgets' words have tests; fourteen rules were broken one at a time; five were missed at first (four of them found by the review), and their checks were added. Left in (d): `api/ppm.ts` and the other modules under 99%.
 - [x] **AU-157 (S, documents) — Statements that are no longer true.** **Done 2026-12-23;** why 50.25% and 98.09% differ was not looked for. Done 2026-12-22 for `spec/10`, `spec/14`, `spec/mobile-apps.md` and the notes on SC-8,
   PJ-10 and CC-5. **Then left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
   (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and

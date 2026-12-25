@@ -12,7 +12,7 @@ runs; what was not measured is said. **No threshold is set**: this page is the b
 | | |
 |---|---|
 | Tool | cargo-llvm-cov 0.9.1, installed with `cargo install cargo-llvm-cov --version 0.9.1 --locked` (it replaced cargo-tarpaulin) |
-| Code | the service workspace (`project-portfolio-management-service-with-rust`): the service, the domain, datetime and migration crates. The matcher and the UI are not measured |
+| Code | the service workspace (`project-portfolio-management-service-with-rust`): the service, the domain, datetime and migration crates. The matcher is not measured; the web UI's unit tests are, below |
 | Metric | line coverage: lines run at least once over lines that can run |
 | Engine | LLVM source-based coverage (`-C instrument-coverage`), on macOS and Linux alike |
 | Configuration | [`llvm-cov.sh`](project-portfolio-management-service-with-rust/llvm-cov.sh) (no database), and `llvm-cov.sh --db` (the database suites too) |
@@ -45,6 +45,22 @@ exclusion lists identical and refuses an exclusion that names nothing.
 **Not measured:** the `keycloak` and `fluvio` features (built with default features only, so their code is not
 compiled); the `keycloak_container` and `fluvio_relay` suites (they need Podman or a broker); `load_test` (it needs a
 running service); doctests; branch coverage (not enabled).
+
+## The web UI's unit tests (measured 2026-12-25)
+
+`pnpm run test:coverage` in `project-portfolio-management-ui-with-svelte` runs the unit tests with Vitest's own tool (`@vitest/coverage-v8`) and counts every
+`.ts` and `.svelte` file under `src`, also one that no test loads. The report is `coverage/index.html` there (ignored by Git).
+
+| Part | Lines run by the unit tests |
+|---|---|
+| All | 29.07% (8,449 of 29,063) |
+| TypeScript modules | 91.12% (7,656 of 8,402) |
+| Components | 12.05% (712 of 5,907) |
+| Pages and layouts | 0.55% (81 of 14,754) |
+
+Pages and components are tested in a browser by Playwright, whose runs are **not** in these figures, so the figure for all does not say how much of the UI is
+tested. CI does not run this command, and no threshold is set. The module with the most lines not run is `src/lib/api/ppm.ts` (383 of 725 are): most of its methods are
+one line that names a path, and `client-routes.test.ts` checks those paths against the service's list without calling them.
 
 ## Baseline (measured 2026-11-18)
 

@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — the coverage of the unit tests can be measured (AU-156, 2026-12-25)
+
+- `pnpm run test:coverage` counts every file under `src`; the figures are in the repository's `COVERAGE.md`. It adds one development dependency, `@vitest/coverage-v8`. CI does not run it, and no threshold is set.
+- Unit tests of the words for a code in every language, the framework forms, the what-if texts, the display preferences and the widgets' words. They do not show that a translation is right.
+
 ### Fixed — three kinds of thing left out of a Microsoft Project import were shown as codes (AU-196, 2026-12-25)
 
 - The report of an import headed its groups with `task`, `duration` and `baseline` in every language. They are "Tasks skipped or with a shortened title", "Durations converted or rounded" and "Baselines not imported".

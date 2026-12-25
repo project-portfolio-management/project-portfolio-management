@@ -8,5 +8,6 @@ dist
 .DS_Store
 *.log
 test-results
+coverage
 playwright-report
 .vite

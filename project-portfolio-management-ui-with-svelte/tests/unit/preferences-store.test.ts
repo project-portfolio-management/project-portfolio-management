@@ -119,4 +119,60 @@ describe("the display preferences store", () => {
     await display.sync(true);
     expect(listSavedViews).toHaveBeenCalledTimes(1);
   });
+
+  it("hides sections and shows them all again, on the device and on the account", async () => {
+    const display = await fresh();
+    await display.set({ simple: true }, false);
+    await display.setSectionHidden("/okrs", true, false);
+    expect(display.prefs).toEqual({ simple: true, hidden: ["/okrs"] });
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")).toEqual({
+      simple: true,
+      hidden: ["/okrs"],
+    });
+    expect(display.status).toBe("device");
+    expect(createSavedView).not.toHaveBeenCalled();
+
+    await display.setSectionHidden("/kpis", true, true);
+    expect(display.status).toBe("account");
+    expect(createSavedView.mock.lastCall?.[0].filter).toEqual({
+      simple: true,
+      hidden: ["/okrs", "/kpis"],
+    });
+
+    await display.showAllSections(true);
+    expect(display.prefs).toEqual({ simple: true });
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")).toEqual({
+      simple: true,
+    });
+    expect(createSavedView.mock.lastCall?.[0].filter).toEqual({ simple: true });
+  });
+
+  it("keeps the device's choices when the account cannot be read at sign-in", async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ dyslexia: true }));
+    listSavedViews.mockRejectedValue(new Error("down"));
+    const display = await fresh();
+    await display.sync(true);
+    expect(display.prefs).toEqual({ dyslexia: true });
+  });
+
+  it("works when the device's storage is blocked or holds nonsense", async () => {
+    localStorage.setItem(STORAGE_KEY, "{not json");
+    const display = await fresh();
+    expect(display.prefs).toEqual({});
+    const refuse = () => {
+      throw new Error("blocked");
+    };
+    const blocked = [
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse),
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse),
+    ];
+    try {
+      const refused = await fresh();
+      expect(refused.prefs).toEqual({});
+      await refused.set({ simple: true }, false);
+      expect(refused.prefs).toEqual({ simple: true });
+    } finally {
+      for (const b of blocked) b.mockRestore();
+    }
+  });
 });

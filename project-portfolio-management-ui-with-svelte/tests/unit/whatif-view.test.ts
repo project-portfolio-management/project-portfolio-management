@@ -5,6 +5,7 @@ import {
   deltaText,
   describeEdit,
   finishText,
+  isStale,
   labourUnknown,
   leftOutTexts,
 } from "../../src/lib/whatif-view";
@@ -109,6 +110,14 @@ describe("buildEdit", () => {
         constraintDate: "",
       }),
       form({ kind: "remove_link", link: "" }),
+      form({ kind: "duration", task: "", days: "2" }),
+      form({ kind: "constraint", task: "", constraint: "" }),
+      form({
+        kind: "constraint",
+        task: "t",
+        constraint: "alap",
+        constraintDate: "2026-10-07",
+      }),
     ])
       expect(err(buildEdit(f))).toBe(true);
   });
@@ -146,6 +155,28 @@ describe("words", () => {
         name,
       ),
     ).toBe("Clear the constraint on “Build”");
+  });
+  it("describes a move and a removed link", () => {
+    expect(
+      describeEdit(
+        { op: "move", task_pid: "a", start_date: "2026-10-07" },
+        name,
+      ),
+    ).toBe("Start “Build” on 2026-10-07");
+    expect(
+      describeEdit({ op: "remove_link", link_pid: "12345678-90ab" }, name),
+    ).toContain("12345678");
+  });
+  it("says when a finish appears or goes, and when the plan has changed", () => {
+    expect(
+      finishText({ finish: { before: null, after: "2026-10-09" } } as never),
+    ).toContain("2026-10-09");
+    const gone = finishText({
+      finish: { before: "2026-10-09", after: null },
+    } as never);
+    expect(gone).toContain("no longer has");
+    expect(isStale(409)).toBe(true);
+    expect(isStale(422)).toBe(false);
   });
   it("states the finish plainly", () => {
     expect(

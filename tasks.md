@@ -4596,8 +4596,10 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
 - [x] **AU-49 (S, UI) — Plural forms for Russian counts** (for example `l.import_view.task` and
   `dependency` had only `one` and `other`, so Russian read wrongly for 2 to 4). Done 2026-12-05 (uncommitted); the
   Arabic half is AU-60.
-- [ ] **AU-60 (M, UI) — Plural forms for Arabic and Welsh counts**: both hold only `one` and `other` for all 148 groups,
-  though each language has six categories. Best written or checked by a speaker.
+- [x] **AU-60 (M, UI) — Plural forms for Arabic and Welsh counts**: both held only `one` and `other` for all 150 groups,
+  though each language has six categories. Done 2026-12-25: Arabic has a form for 2, 3 to 10, 11 to 99, and 100 and more in
+  every group; Welsh changes the counted noun after 1, 2, 3 and 6. Machine-written: **no speaker has read them.** Zero has
+  no form of its own (it reads `other`). Fourteen Arabic sentences that take in such a phrase were reworded, so its case fits.
 - [x] **AU-48 (S, UI) — The Welsh for "Follow this device" (`chrome.theme_system`) is German** (the `cy-001` block of
   `i18n.svelte.ts`). Find why no catalogue test caught it. Done 2026-12-05 (uncommitted).
 - [x] **AU-12 (M, UI) — Plan selectors reach every plan** (funding, import, and the other first-page-only selectors), and

@@ -7,7 +7,13 @@
 
 import type { PageKey } from "./i18n-pages";
 
-export const PAGES_AR: Record<PageKey, string> = {
+/** Arabic's own forms of each plural group: English has none of them, so they are not `PageKey`s (AU-60). */
+type Own<K> = K extends `${infer Base}_other`
+  ? `${Base}_${"two" | "few" | "many"}`
+  : never;
+
+export const PAGES_AR: Record<PageKey, string> &
+  Partial<Record<Own<PageKey>, string>> = {
   "c.CalendarMonth.next_month": "الشهر التالي",
   "p.calendar.day": "اليوم",
   "p.calendar.agenda": "جدول الأعمال",
@@ -228,6 +234,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "c.CommandPalette.cmd_my_work": "عملي",
   "c.CommandPalette.cmd_new_plan": "خطة جديدة",
   "c.CommandPalette.count_one": "{n} نتيجة",
+  "c.CommandPalette.count_two": "نتيجتان ({n})",
+  "c.CommandPalette.count_few": "{n} نتائج",
+  "c.CommandPalette.count_many": "{n} نتيجة",
   "c.CommandPalette.count_other": "{n} نتيجة",
   "c.CommandPalette.failed":
     "البحث في الخطط غير متاح حاليًا. الأوامر لا تزال تعمل.",
@@ -255,6 +264,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "c.PasteTasks.col_status": "الحالة",
   "c.PasteTasks.col_title": "العنوان",
   "c.PasteTasks.create_one": "إنشاء مهمة واحدة",
+  "c.PasteTasks.create_two": "إنشاء مهمتين ({n})",
+  "c.PasteTasks.create_few": "إنشاء {n} مهام",
+  "c.PasteTasks.create_many": "إنشاء {n} مهمة",
   "c.PasteTasks.create_other": "إنشاء {n} مهمة",
   "c.PasteTasks.done": "تم",
   "c.PasteTasks.failed": "لم ينجح اللصق.",
@@ -615,7 +627,10 @@ export const PAGES_AR: Record<PageKey, string> = {
     "ألغِ تحديد قسم لإخفائه من الشريط العلوي. يبقى على بُعد خطوة واحدة عبر عنوانه، ويمكنك إظهاره مجددًا من هنا. لا يُحفظ شيء حتى تخفي قسمًا، لذا تصلك الأقسام المضافة لاحقًا.",
   "p.display.sections_legend": "إظهار هذه الأقسام",
   "p.display.sections_hidden_count_one": "{n} قسم مخفي",
-  "p.display.sections_hidden_count_other": "{n} أقسام مخفية",
+  "p.display.sections_hidden_count_two": "قسمان مخفيان ({n})",
+  "p.display.sections_hidden_count_few": "{n} أقسام مخفية",
+  "p.display.sections_hidden_count_many": "{n} قسمًا مخفيًا",
+  "p.display.sections_hidden_count_other": "{n} قسم مخفي",
   "p.display.sections_none_hidden": "لا قسم مخفي.",
   "p.display.sections_show_all": "إظهار كل الأقسام",
   "p.display.week_start_title": "أول يوم في الأسبوع",
@@ -783,6 +798,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.lifecycle.lifecycle_ppm": "دورة الحياة — PPM",
   "p.lifecycle.live": "نشط",
   "p.lifecycle.live_items_one": "عنصر نشط واحد ({total}) · حد التوقف {stall}",
+  "p.lifecycle.live_items_two": "عنصران نشطان ({total}) · حد التوقف {stall}",
+  "p.lifecycle.live_items_few": "{total} عناصر نشطة · حد التوقف {stall}",
+  "p.lifecycle.live_items_many": "{total} عنصرًا نشطًا · حد التوقف {stall}",
   "p.lifecycle.live_items_other": "{total} عنصر نشط · حد التوقف {stall}",
   "p.lifecycle.phase": "المرحلة",
   "p.lifecycle.share": "الحصة",
@@ -1664,7 +1682,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.prioritization.no_plans_match_that_filter": "لا خطط تطابق هذا المرشح.",
   "p.prioritization.none": "لا شيء",
   "p.prioritization.of_plans_one": "{length} من أصل {scored_of} خطة",
-  "p.prioritization.of_plans_other": "{length} من أصل {scored_of} خطط",
+  "p.prioritization.of_plans_two": "{length} من أصل خطتين ({scored_of})",
+  "p.prioritization.of_plans_few": "{length} من أصل {scored_of} خطط",
+  "p.prioritization.of_plans_many": "{length} من أصل {scored_of} خطة",
+  "p.prioritization.of_plans_other": "{length} من أصل {scored_of} خطة",
   "p.prioritization.plan": "الخطة",
   "p.prioritization.points": "النقاط",
   "p.prioritization.prioritization": "تحديد الأولويات",
@@ -1798,7 +1819,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.tolerance.risk": "المخاطر",
   "l.tolerance.resources": "الموارد",
   "l.tolerance.day_one": "يوم واحد ({n})",
-  "l.tolerance.day_other": "{n} أيام",
+  "l.tolerance.day_two": "يومان ({n})",
+  "l.tolerance.day_few": "{n} أيام",
+  "l.tolerance.day_many": "{n} يومًا",
+  "l.tolerance.day_other": "{n} يوم",
   "l.tolerance.score": "الدرجة {n}",
   "l.tolerance.points": "{n} نقطة فوق 100%",
   "l.tolerance.field_time": "الحد (أيام تقويمية من التأخير)",
@@ -2045,8 +2069,14 @@ export const PAGES_AR: Record<PageKey, string> = {
     "هل تريد حذف الخطة «{name}»؟ ستختفي من كل القوائم، ولا يمكن لهذه الصفحة استعادتها.",
   "p.task.hidden_links_one":
     "رابط آخر ({n}) يؤدي إلى مهمة في خطة لا يمكنك رؤيتها.",
-  "p.task.hidden_links_other":
+  "p.task.hidden_links_two":
+    "رابطان آخران ({n}) يؤديان إلى مهام في خطط لا يمكنك رؤيتها.",
+  "p.task.hidden_links_few":
     "{n} روابط أخرى تؤدي إلى مهام في خطط لا يمكنك رؤيتها.",
+  "p.task.hidden_links_many":
+    "{n} رابطًا آخر يؤدي إلى مهام في خطط لا يمكنك رؤيتها.",
+  "p.task.hidden_links_other":
+    "{n} رابط آخر يؤدي إلى مهام في خطط لا يمكنك رؤيتها.",
   "p.task.add_link_heading": "الربط بمهمة أخرى",
   "p.task.f_kind": "هذه المهمة",
   "p.task.f_other": "المهمة الأخرى",
@@ -2084,14 +2114,20 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.notifications.inbox_heading": "صندوق الوارد",
   "p.notifications.unread_only": "عرض غير المقروءة فقط",
   "p.notifications.unread_count_one": "{n} إشعار غير مقروء.",
-  "p.notifications.unread_count_other": "{n} إشعارات غير مقروءة.",
+  "p.notifications.unread_count_two": "إشعاران غير مقروءين ({n}).",
+  "p.notifications.unread_count_few": "{n} إشعارات غير مقروءة.",
+  "p.notifications.unread_count_many": "{n} إشعارًا غير مقروء.",
+  "p.notifications.unread_count_other": "{n} إشعار غير مقروء.",
   "p.notifications.inbox_tz": "تُحسب الأيام بمنطقتك الزمنية، {tz}.",
   "p.notifications.inbox_empty": "لا شيء في صندوق الوارد.",
   "p.notifications.inbox_unread_empty": "لا شيء غير مقروء.",
   "p.notifications.status_unread": "غير مقروء",
   "p.notifications.status_read": "مقروء",
   "p.notifications.digest_count_one": "ملخص يومي من {n} إشعار",
-  "p.notifications.digest_count_other": "ملخص يومي من {n} إشعارات",
+  "p.notifications.digest_count_two": "ملخص يومي من إشعارين ({n})",
+  "p.notifications.digest_count_few": "ملخص يومي من {n} إشعارات",
+  "p.notifications.digest_count_many": "ملخص يومي من {n} إشعارًا",
+  "p.notifications.digest_count_other": "ملخص يومي من {n} إشعار",
   "p.notifications.open_subject": "فتح الخطة",
   "p.notifications.mark_read": "تعليم كمقروء",
   "p.notifications.mark_read_named": "تعليم كمقروء: {message}",
@@ -2128,7 +2164,10 @@ export const PAGES_AR: Record<PageKey, string> = {
     "لا يُعرض هنا سبب فشل الإرسال، لأن السبب قد يقتبس العنوان السرّي.",
   "p.notifications.no_deliveries": "لم يُرسل شيء إلى هذه الوجهة بعد.",
   "p.notifications.attempts_one": "{n} محاولة",
-  "p.notifications.attempts_other": "{n} محاولات",
+  "p.notifications.attempts_two": "محاولتان ({n})",
+  "p.notifications.attempts_few": "{n} محاولات",
+  "p.notifications.attempts_many": "{n} محاولة",
+  "p.notifications.attempts_other": "{n} محاولة",
   "p.notifications.delivered_at": "أُرسل {date}",
   "p.notifications.next_attempt": "المحاولة التالية {date}",
   "p.notifications.close_deliveries": "إغلاق عمليات التسليم",
@@ -2277,12 +2316,24 @@ export const PAGES_AR: Record<PageKey, string> = {
     "كل مستوى تصعيد عدد صحيح مختلف من 1 إلى 9، مع من يتلقاه وما الذي يرفعه إليه.",
   "p.frameworks.confirm_shared_one":
     "هذا مشترك: الحفظ يغيّره أيضًا لخطة أخرى واحدة ({n}).",
-  "p.frameworks.confirm_shared_other":
+  "p.frameworks.confirm_shared_two":
+    "هذا مشترك: الحفظ يغيّره أيضًا لخطتين أخريين ({n}).",
+  "p.frameworks.confirm_shared_few":
     "هذا مشترك: الحفظ يغيّره أيضًا لـ {n} خطط أخرى.",
+  "p.frameworks.confirm_shared_many":
+    "هذا مشترك: الحفظ يغيّره أيضًا لـ {n} خطة أخرى.",
+  "p.frameworks.confirm_shared_other":
+    "هذا مشترك: الحفظ يغيّره أيضًا لـ {n} خطة أخرى.",
   "p.frameworks.confirm_problem_one":
     "حدّد المربع لتأكيد التغيير لخطة أخرى واحدة ({n}).",
-  "p.frameworks.confirm_problem_other":
+  "p.frameworks.confirm_problem_two":
+    "حدّد المربع لتأكيد التغيير لخطتين أخريين ({n}).",
+  "p.frameworks.confirm_problem_few":
     "حدّد المربع لتأكيد التغيير لـ {n} خطط أخرى.",
+  "p.frameworks.confirm_problem_many":
+    "حدّد المربع لتأكيد التغيير لـ {n} خطة أخرى.",
+  "p.frameworks.confirm_problem_other":
+    "حدّد المربع لتأكيد التغيير لـ {n} خطة أخرى.",
   "p.frameworks.deleted": "حُذف {name}.",
   "p.frameworks.delete": "حذف {name} (لا أحد يتبعه)",
   "p.frameworks.text_problem": "التعريف 10000 حرف على الأكثر.",
@@ -2404,9 +2455,15 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.tolerances.escalate_all_intro":
     "كل بُعد يتجاوز حد التسامح ولم يُصعَّد بعد يحصل على تصعيد عند أول مستوى في مسار التصعيد. لا يُصعَّد شيء تلقائيًا.",
   "p.tolerances.escalated_one": "رُفع تصعيد واحد ({n}).",
-  "p.tolerances.escalated_other": "رُفع {n} تصعيدات.",
+  "p.tolerances.escalated_two": "رُفع تصعيدان ({n}).",
+  "p.tolerances.escalated_few": "رُفع {n} تصعيدات.",
+  "p.tolerances.escalated_many": "رُفع {n} تصعيدًا.",
+  "p.tolerances.escalated_other": "رُفع {n} تصعيد.",
   "p.tolerances.escalations_one": "تصعيد مفتوح واحد ({n})",
-  "p.tolerances.escalations_other": "{n} تصعيدات مفتوحة",
+  "p.tolerances.escalations_two": "تصعيدان مفتوحان ({n})",
+  "p.tolerances.escalations_few": "{n} تصعيدات مفتوحة",
+  "p.tolerances.escalations_many": "{n} تصعيدًا مفتوحًا",
+  "p.tolerances.escalations_other": "{n} تصعيد مفتوح",
   "p.resources.rbs.by_role": "حسب الدور",
   "p.resources.rbs.show_tasks": "إظهار المهام المفتوحة لـ {role}",
   "p.resources.rbs.hide_tasks": "إخفاء المهام المفتوحة لـ {role}",
@@ -2600,60 +2657,144 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.verify.sign_in_link": "رابط تسجيل الدخول",
   "p.milestones.milestone_by_due_date_one":
     "معلم واحد ({length})، حسب تاريخ الاستحقاق",
-  "p.milestones.milestone_by_due_date_other":
+  "p.milestones.milestone_by_due_date_two":
+    "معلمان ({length})، حسب تاريخ الاستحقاق",
+  "p.milestones.milestone_by_due_date_few":
     "{length} معالم، حسب تاريخ الاستحقاق",
+  "p.milestones.milestone_by_due_date_many":
+    "{length} معلمًا، حسب تاريخ الاستحقاق",
+  "p.milestones.milestone_by_due_date_other":
+    "{length} معلم، حسب تاريخ الاستحقاق",
   "p.okrs.objective_least_progressed_first_one":
     "هدف واحد ({length})، الأقل تقدمًا أولًا",
-  "p.okrs.objective_least_progressed_first_other":
+  "p.okrs.objective_least_progressed_first_two":
+    "هدفان ({length})، الأقل تقدمًا أولًا",
+  "p.okrs.objective_least_progressed_first_few":
     "{length} أهداف، الأقل تقدمًا أولًا",
+  "p.okrs.objective_least_progressed_first_many":
+    "{length} هدفًا، الأقل تقدمًا أولًا",
+  "p.okrs.objective_least_progressed_first_other":
+    "{length} هدف، الأقل تقدمًا أولًا",
   "p.plans.pid.board.blocked_calendar_day_one":
     "معطّلة يومًا تقويميًا واحدًا ({blocked_days})",
-  "p.plans.pid.board.blocked_calendar_day_other":
+  "p.plans.pid.board.blocked_calendar_day_two":
+    "معطّلة يومين تقويميين ({blocked_days})",
+  "p.plans.pid.board.blocked_calendar_day_few":
     "معطّلة {blocked_days} أيام تقويمية",
+  "p.plans.pid.board.blocked_calendar_day_many":
+    "معطّلة {blocked_days} يومًا تقويميًا",
+  "p.plans.pid.board.blocked_calendar_day_other":
+    "معطّلة {blocked_days} يوم تقويمي",
   "p.plans.pid.calendar.holiday_one": "عطلة واحدة ({length}): {join}",
-  "p.plans.pid.calendar.holiday_other": "{length} عطلات: {join}",
+  "p.plans.pid.calendar.holiday_two": "عطلتان ({length}): {join}",
+  "p.plans.pid.calendar.holiday_few": "{length} عطلات: {join}",
+  "p.plans.pid.calendar.holiday_many": "{length} عطلة: {join}",
+  "p.plans.pid.calendar.holiday_other": "{length} عطلة: {join}",
   "p.plans.pid.costs.for_across_one":
     "{money} مقابل {hoursText} عبر قيد واحد ({entries}).",
-  "p.plans.pid.costs.for_across_other":
+  "p.plans.pid.costs.for_across_two":
+    "{money} مقابل {hoursText} عبر قيدين ({entries}).",
+  "p.plans.pid.costs.for_across_few":
     "{money} مقابل {hoursText} عبر {entries} قيود.",
+  "p.plans.pid.costs.for_across_many":
+    "{money} مقابل {hoursText} عبر {entries} قيدًا.",
+  "p.plans.pid.costs.for_across_other":
+    "{money} مقابل {hoursText} عبر {entries} قيد.",
   "p.plans.pid.earned_value.plan_below_have_no_figures_one":
     "خطة واحدة ({plans_without_figures}) أدناه ليس لها أرقام بعد (لا خط أساس أو لا شيء لقياسه) ولا تُخمَّن أرقامها.",
-  "p.plans.pid.earned_value.plan_below_have_no_figures_other":
+  "p.plans.pid.earned_value.plan_below_have_no_figures_two":
+    "خطتان ({plans_without_figures}) أدناه ليس لهما أرقام بعد (لا خط أساس أو لا شيء لقياسه) ولا تُخمَّن أرقامهما.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_few":
     "{plans_without_figures} خطط أدناه ليس لها أرقام بعد (لا خط أساس أو لا شيء لقياسه) ولا تُخمَّن أرقامها.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_many":
+    "{plans_without_figures} خطة أدناه ليس لها أرقام بعد (لا خط أساس أو لا شيء لقياسه) ولا تُخمَّن أرقامها.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_other":
+    "{plans_without_figures} خطة أدناه ليس لها أرقام بعد (لا خط أساس أو لا شيء لقياسه) ولا تُخمَّن أرقامها.",
   "p.plans.pid.flow.finished_without_ever_moving_backwar_one":
     "انتهت دون أن تعود إلى الخلف قط ({rework_count} عودة إلى الخلف). اقرأ هذا بجانب الإنتاجية: ارتفاع الإنتاجية مع انخفاض المردود يعني عملًا يُعاد إلى نفسه.",
-  "p.plans.pid.flow.finished_without_ever_moving_backwar_other":
+  "p.plans.pid.flow.finished_without_ever_moving_backwar_two":
+    "انتهت دون أن تعود إلى الخلف قط (عودتان إلى الخلف: {rework_count}). اقرأ هذا بجانب الإنتاجية: ارتفاع الإنتاجية مع انخفاض المردود يعني عملًا يُعاد إلى نفسه.",
+  "p.plans.pid.flow.finished_without_ever_moving_backwar_few":
     "انتهت دون أن تعود إلى الخلف قط ({rework_count} عودات إلى الخلف). اقرأ هذا بجانب الإنتاجية: ارتفاع الإنتاجية مع انخفاض المردود يعني عملًا يُعاد إلى نفسه.",
+  "p.plans.pid.flow.finished_without_ever_moving_backwar_many":
+    "انتهت دون أن تعود إلى الخلف قط ({rework_count} عودة إلى الخلف). اقرأ هذا بجانب الإنتاجية: ارتفاع الإنتاجية مع انخفاض المردود يعني عملًا يُعاد إلى نفسه.",
+  "p.plans.pid.flow.finished_without_ever_moving_backwar_other":
+    "انتهت دون أن تعود إلى الخلف قط ({rework_count} عودة إلى الخلف). اقرأ هذا بجانب الإنتاجية: ارتفاع الإنتاجية مع انخفاض المردود يعني عملًا يُعاد إلى نفسه.",
   "p.plans.pid.flow.of_items_finish_within_this_one":
     "{percent} من العناصر تنتهي ضمن هذه المدة، من أصل عنصر منتهٍ واحد ({sample})",
-  "p.plans.pid.flow.of_items_finish_within_this_other":
+  "p.plans.pid.flow.of_items_finish_within_this_two":
+    "{percent} من العناصر تنتهي ضمن هذه المدة، من أصل عنصرين منتهيين ({sample})",
+  "p.plans.pid.flow.of_items_finish_within_this_few":
     "{percent} من العناصر تنتهي ضمن هذه المدة، من أصل {sample} عناصر منتهية",
+  "p.plans.pid.flow.of_items_finish_within_this_many":
+    "{percent} من العناصر تنتهي ضمن هذه المدة، من أصل {sample} عنصرًا منتهيًا",
+  "p.plans.pid.flow.of_items_finish_within_this_other":
+    "{percent} من العناصر تنتهي ضمن هذه المدة، من أصل {sample} عنصر منتهٍ",
   "p.plans.pid.joint_risk.risk_affect_both_the_schedule_one":
     "خطر واحد ({length}) يؤثر في الجدول الزمني والتكلفة معًا: يقع مرة واحدة ويؤثر في كليهما.",
-  "p.plans.pid.joint_risk.risk_affect_both_the_schedule_other":
+  "p.plans.pid.joint_risk.risk_affect_both_the_schedule_two":
+    "خطران ({length}) يؤثران في الجدول الزمني والتكلفة معًا: كل منهما يقع مرة واحدة ويؤثر في كليهما.",
+  "p.plans.pid.joint_risk.risk_affect_both_the_schedule_few":
     "{length} مخاطر تؤثر في الجدول الزمني والتكلفة معًا: كل منها يقع مرة واحدة ويؤثر في كليهما.",
+  "p.plans.pid.joint_risk.risk_affect_both_the_schedule_many":
+    "{length} خطرًا يؤثر في الجدول الزمني والتكلفة معًا: كل منها يقع مرة واحدة ويؤثر في كليهما.",
+  "p.plans.pid.joint_risk.risk_affect_both_the_schedule_other":
+    "{length} خطر يؤثر في الجدول الزمني والتكلفة معًا: كل منها يقع مرة واحدة ويؤثر في كليهما.",
   "p.plans.pid.leveling.apply_move_one": "تطبيق تنقل واحد ({length})",
-  "p.plans.pid.leveling.apply_move_other": "تطبيق {length} تنقلات",
+  "p.plans.pid.leveling.apply_move_two": "تطبيق تنقلين ({length})",
+  "p.plans.pid.leveling.apply_move_few": "تطبيق {length} تنقلات",
+  "p.plans.pid.leveling.apply_move_many": "تطبيق {length} تنقلًا",
+  "p.plans.pid.leveling.apply_move_other": "تطبيق {length} تنقل",
   "p.plans.pid.leveling.business_day_one": "يوم عمل واحد ({delay_days})",
-  "p.plans.pid.leveling.business_day_other": "{delay_days} أيام عمل",
+  "p.plans.pid.leveling.business_day_two": "يوما عمل ({delay_days})",
+  "p.plans.pid.leveling.business_day_few": "{delay_days} أيام عمل",
+  "p.plans.pid.leveling.business_day_many": "{delay_days} يوم عمل",
+  "p.plans.pid.leveling.business_day_other": "{delay_days} يوم عمل",
   "p.plans.pid.leveling.other_task_would_be_pushed_one":
     "ستُدفع مهمة أخرى واحدة ({length}) نتيجةً لذلك",
-  "p.plans.pid.leveling.other_task_would_be_pushed_other":
+  "p.plans.pid.leveling.other_task_would_be_pushed_two":
+    "ستُدفع مهمتان أخريان ({length}) نتيجةً لذلك",
+  "p.plans.pid.leveling.other_task_would_be_pushed_few":
     "ستُدفع {length} مهام أخرى نتيجةً لذلك",
+  "p.plans.pid.leveling.other_task_would_be_pushed_many":
+    "ستُدفع {length} مهمة أخرى نتيجةً لذلك",
+  "p.plans.pid.leveling.other_task_would_be_pushed_other":
+    "ستُدفع {length} مهمة أخرى نتيجةً لذلك",
   "p.plans.pid.onboarding.checklist_about_people_not_shown_one":
     "قائمة تحقق واحدة ({hidden}) تخص الأشخاص غير معروضة لك.",
-  "p.plans.pid.onboarding.checklist_about_people_not_shown_other":
+  "p.plans.pid.onboarding.checklist_about_people_not_shown_two":
+    "قائمتا تحقق ({hidden}) تخصان الأشخاص غير معروضتين لك.",
+  "p.plans.pid.onboarding.checklist_about_people_not_shown_few":
     "{hidden} قوائم تحقق تخص الأشخاص غير معروضة لك.",
+  "p.plans.pid.onboarding.checklist_about_people_not_shown_many":
+    "{hidden} قائمة تحقق تخص الأشخاص غير معروضة لك.",
+  "p.plans.pid.onboarding.checklist_about_people_not_shown_other":
+    "{hidden} قائمة تحقق تخص الأشخاص غير معروضة لك.",
   "p.plans.pid.schedule_health.preset_thresholds_task_one":
     "· الإعداد المسبق {preset} (العتبات: {source}) · مهمة واحدة ({tasks})",
-  "p.plans.pid.schedule_health.preset_thresholds_task_other":
+  "p.plans.pid.schedule_health.preset_thresholds_task_two":
+    "· الإعداد المسبق {preset} (العتبات: {source}) · مهمتان ({tasks})",
+  "p.plans.pid.schedule_health.preset_thresholds_task_few":
     "· الإعداد المسبق {preset} (العتبات: {source}) · {tasks} مهام",
+  "p.plans.pid.schedule_health.preset_thresholds_task_many":
+    "· الإعداد المسبق {preset} (العتبات: {source}) · {tasks} مهمة",
+  "p.plans.pid.schedule_health.preset_thresholds_task_other":
+    "· الإعداد المسبق {preset} (العتبات: {source}) · {tasks} مهمة",
   "p.plans.pid.schedule_health.task_one": "مهمة واحدة ({length})",
-  "p.plans.pid.schedule_health.task_other": "{length} مهام",
+  "p.plans.pid.schedule_health.task_two": "مهمتان ({length})",
+  "p.plans.pid.schedule_health.task_few": "{length} مهام",
+  "p.plans.pid.schedule_health.task_many": "{length} مهمة",
+  "p.plans.pid.schedule_health.task_other": "{length} مهمة",
   "p.plans.pid.schedule_risk.chance_of_adding_business_day_one":
     "{title}: احتمال {probability_percent}% لإضافة يوم عمل واحد ({impact_days})",
-  "p.plans.pid.schedule_risk.chance_of_adding_business_day_other":
+  "p.plans.pid.schedule_risk.chance_of_adding_business_day_two":
+    "{title}: احتمال {probability_percent}% لإضافة يومي عمل ({impact_days})",
+  "p.plans.pid.schedule_risk.chance_of_adding_business_day_few":
     "{title}: احتمال {probability_percent}% لإضافة {impact_days} أيام عمل",
+  "p.plans.pid.schedule_risk.chance_of_adding_business_day_many":
+    "{title}: احتمال {probability_percent}% لإضافة {impact_days} يوم عمل",
+  "p.plans.pid.schedule_risk.chance_of_adding_business_day_other":
+    "{title}: احتمال {probability_percent}% لإضافة {impact_days} يوم عمل",
   "p.plans.pid.wbs.move_up": "نقل {title} لأعلى",
   "p.plans.pid.wbs.move_down": "نقل {title} لأسفل",
   "p.plans.pid.wbs.moved": "نُقل {title}.",
@@ -2668,10 +2809,16 @@ export const PAGES_AR: Record<PageKey, string> = {
     "هذه الخطة كبيرة جدًا: تغطي الأرقام كل المهام، لكن قد تنقص بعض أسماء المهام أدناه.",
   "p.plans.pid.wbs.could_not_move": "تعذّر نقل المهمة: {reason}",
   "p.plans.pid.wbs.sub_task_one": "(مهمة فرعية واحدة: {children})",
-  "p.plans.pid.wbs.sub_task_other": "({children} مهام فرعية)",
+  "p.plans.pid.wbs.sub_task_two": "(مهمتان فرعيتان: {children})",
+  "p.plans.pid.wbs.sub_task_few": "({children} مهام فرعية)",
+  "p.plans.pid.wbs.sub_task_many": "({children} مهمة فرعية)",
+  "p.plans.pid.wbs.sub_task_other": "({children} مهمة فرعية)",
   "p.plans.pid.wbs.links": "الروابط",
   "p.plans.pid.wbs.link_one": "· رابط واحد ({links})",
-  "p.plans.pid.wbs.link_other": "· {links} روابط",
+  "p.plans.pid.wbs.link_two": "· رابطان ({links})",
+  "p.plans.pid.wbs.link_few": "· {links} روابط",
+  "p.plans.pid.wbs.link_many": "· {links} رابطًا",
+  "p.plans.pid.wbs.link_other": "· {links} رابط",
   "p.common.plan_search_found": "الخطط التي عُثر عليها: {n}",
   "p.common.plan_search_more":
     "قد توجد خطط مطابقة أكثر مما يظهر. جرّب كلمات أخرى.",
@@ -2690,7 +2837,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "c.NetworkDiagram.task_summary_critical":
     "{title}، من {early_start} إلى {early_finish}، فائض زمني {total_float} يوم عمل، على المسار الحرج",
   "c.NetworkDiagram.lag_one": "، تأخير يوم عمل واحد ({lag_days})",
-  "c.NetworkDiagram.lag_other": "، تأخير {lag_days} أيام عمل",
+  "c.NetworkDiagram.lag_two": "، تأخير يومي عمل ({lag_days})",
+  "c.NetworkDiagram.lag_few": "، تأخير {lag_days} أيام عمل",
+  "c.NetworkDiagram.lag_many": "، تأخير {lag_days} يوم عمل",
+  "c.NetworkDiagram.lag_other": "، تأخير {lag_days} يوم عمل",
   "c.KpiCard.direction_higher": "أعلى",
   "c.KpiCard.direction_lower": "أدنى",
   "c.CalendarMonth.legend": "– ليس يوم عمل   ✕ عطلة   A غياب مسجَّل",
@@ -2701,12 +2851,22 @@ export const PAGES_AR: Record<PageKey, string> = {
   "c.CostRiskView.dist_triangular": "مثلثي",
   "c.CostRiskView.risks_without_cost_one":
     "خطر واحد ({count}) في السجل بلا حقول تكلفة وليس جزءًا من هذا.",
-  "c.CostRiskView.risks_without_cost_other":
+  "c.CostRiskView.risks_without_cost_two":
+    "خطران ({count}) في السجل بلا حقول تكلفة وليسا جزءًا من هذا.",
+  "c.CostRiskView.risks_without_cost_few":
     "{count} من مخاطر السجل بلا حقول تكلفة وليست جزءًا من هذا.",
+  "c.CostRiskView.risks_without_cost_many":
+    "{count} خطرًا في السجل بلا حقول تكلفة وليس جزءًا من هذا.",
+  "c.CostRiskView.risks_without_cost_other":
+    "{count} خطر في السجل بلا حقول تكلفة وليس جزءًا من هذا.",
   "c.CumulativeFlow.hide_the_numbers": "إخفاء الأرقام",
   "c.CumulativeFlow.show_the_numbers": "إظهار الأرقام",
   "c.CostRiskView.scope_all_one": "كل الخطط التي يمكنك قراءتها ({plans} خطة)",
-  "c.CostRiskView.scope_all_other": "كل الخطط التي يمكنك قراءتها ({plans} خطط)",
+  "c.CostRiskView.scope_all_two":
+    "كل الخطط التي يمكنك قراءتها (خطتان: {plans})",
+  "c.CostRiskView.scope_all_few": "كل الخطط التي يمكنك قراءتها ({plans} خطط)",
+  "c.CostRiskView.scope_all_many": "كل الخطط التي يمكنك قراءتها ({plans} خطة)",
+  "c.CostRiskView.scope_all_other": "كل الخطط التي يمكنك قراءتها ({plans} خطة)",
   "c.CostRiskView.scope_this_plan": "هذه الخطة",
   "c.MilestoneCard.reason": "السبب",
   "c.MilestoneCard.reason_required_open":
@@ -2721,12 +2881,24 @@ export const PAGES_AR: Record<PageKey, string> = {
     "{added} أُضيفت و{removed} أُزيلت منذ ذلك الحين.",
   "c.VarianceTable.finish_later_one":
     "ينتهي تنفيذ الخطة بعد خط الأساس بيوم عمل واحد ({days}){note}.",
-  "c.VarianceTable.finish_later_other":
+  "c.VarianceTable.finish_later_two":
+    "ينتهي تنفيذ الخطة بعد خط الأساس بيومي عمل ({days}){note}.",
+  "c.VarianceTable.finish_later_few":
     "ينتهي تنفيذ الخطة بعد خط الأساس بـ{days} أيام عمل{note}.",
+  "c.VarianceTable.finish_later_many":
+    "ينتهي تنفيذ الخطة بعد خط الأساس بـ{days} يوم عمل{note}.",
+  "c.VarianceTable.finish_later_other":
+    "ينتهي تنفيذ الخطة بعد خط الأساس بـ{days} يوم عمل{note}.",
   "c.VarianceTable.finish_earlier_one":
     "ينتهي تنفيذ الخطة قبل خط الأساس بيوم عمل واحد ({days}){note}.",
-  "c.VarianceTable.finish_earlier_other":
+  "c.VarianceTable.finish_earlier_two":
+    "ينتهي تنفيذ الخطة قبل خط الأساس بيومي عمل ({days}){note}.",
+  "c.VarianceTable.finish_earlier_few":
     "ينتهي تنفيذ الخطة قبل خط الأساس بـ{days} أيام عمل{note}.",
+  "c.VarianceTable.finish_earlier_many":
+    "ينتهي تنفيذ الخطة قبل خط الأساس بـ{days} يوم عمل{note}.",
+  "c.VarianceTable.finish_earlier_other":
+    "ينتهي تنفيذ الخطة قبل خط الأساس بـ{days} يوم عمل{note}.",
   "c.VarianceTable.check_removed":
     " (راجع المهام المُزالة: حذف العمل ليس تحسنًا)",
   "p.plans.pid.critical_path.finishes": "ينتهي في {date}.",
@@ -2765,8 +2937,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.critical_path.moved_start_by": " البدء {days}",
   "p.plans.pid.flow.overdue_one":
     "عنصر واحد ({count}) تجاوز التوقع بالفعل. العنصر المتقادم هو الشيء الوحيد في هذه الصفحة الذي لا يزال بإمكانك تغيير نتيجته.",
-  "p.plans.pid.flow.overdue_other":
+  "p.plans.pid.flow.overdue_two":
+    "عنصران ({count}) تجاوزا التوقع بالفعل. العنصر المتقادم هو الشيء الوحيد في هذه الصفحة الذي لا يزال بإمكانك تغيير نتيجته.",
+  "p.plans.pid.flow.overdue_few":
     "{count} عناصر تجاوزت التوقع بالفعل. العنصر المتقادم هو الشيء الوحيد في هذه الصفحة الذي لا يزال بإمكانك تغيير نتيجته.",
+  "p.plans.pid.flow.overdue_many":
+    "{count} عنصرًا تجاوز التوقع بالفعل. العنصر المتقادم هو الشيء الوحيد في هذه الصفحة الذي لا يزال بإمكانك تغيير نتيجته.",
+  "p.plans.pid.flow.overdue_other":
+    "{count} عنصر تجاوز التوقع بالفعل. العنصر المتقادم هو الشيء الوحيد في هذه الصفحة الذي لا يزال بإمكانك تغيير نتيجته.",
   "p.plans.pid.flow.classified_with": "مصنَّف باستخدام {map}:",
   "p.plans.pid.flow.map_override": "تجاوز خاص بالنشر",
   "p.plans.pid.flow.map_default": "الخريطة الافتراضية",
@@ -2777,8 +2955,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.joint_risk.dist_pert": "PERT",
   "p.plans.pid.joint_risk.dist_triangular": "مثلثي",
   "p.plans.pid.leveling.applied_one": "طُبِّق {ok} من {requested} نقل{refused}.",
-  "p.plans.pid.leveling.applied_other":
+  "p.plans.pid.leveling.applied_two":
+    "طُبِّق {ok} من عمليتي نقل ({requested}){refused}.",
+  "p.plans.pid.leveling.applied_few":
     "طُبِّق {ok} من {requested} عمليات نقل{refused}.",
+  "p.plans.pid.leveling.applied_many":
+    "طُبِّق {ok} من {requested} عملية نقل{refused}.",
+  "p.plans.pid.leveling.applied_other":
+    "طُبِّق {ok} من {requested} عملية نقل{refused}.",
   "p.plans.pid.leveling.applied_refused": "؛ رُفض {refused}",
   "p.plans.pid.leveling.proposal_summary":
     "التقويم: {calendar} · الحمل {load}% لكل مهمة · المهام الحرجة {critical} تُنقل",
@@ -2787,8 +2971,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.onboarding.due": "، مستحق في {date}",
   "p.plans.pid.schedule_risk.risks_without_schedule_one":
     "خطر واحد ({count}) في السجل بلا حقول جدول زمني وليس جزءًا من هذا.",
-  "p.plans.pid.schedule_risk.risks_without_schedule_other":
+  "p.plans.pid.schedule_risk.risks_without_schedule_two":
+    "خطران ({count}) في السجل بلا حقول جدول زمني وليسا جزءًا من هذا.",
+  "p.plans.pid.schedule_risk.risks_without_schedule_few":
     "{count} من مخاطر السجل بلا حقول جدول زمني وليست جزءًا من هذا.",
+  "p.plans.pid.schedule_risk.risks_without_schedule_many":
+    "{count} خطرًا في السجل بلا حقول جدول زمني وليس جزءًا من هذا.",
+  "p.plans.pid.schedule_risk.risks_without_schedule_other":
+    "{count} خطر في السجل بلا حقول جدول زمني وليس جزءًا من هذا.",
   "p.resources.from_date": "من {date}",
   "p.resources.to_date": "إلى {date}",
   "p.kpis.none": "لا مؤشرات KPI بعد.",
@@ -2886,9 +3076,11 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.cpm_view.has_no_start_date_and": "ليس له تاريخ بدء ولا شيء قبله مجدول",
   "l.cpm_view.has_a_date_outside_the": "له تاريخ خارج النطاق المدعوم",
   "l.cpm_view.slipped": "متأخر",
-  "l.cpm_view.finishes_later_than_baselined": "ينتهي بعد خط الأساس بـ{d}",
+  "l.cpm_view.finishes_later_than_baselined":
+    "ينتهي بعد خط الأساس، والفارق {d}",
   "l.cpm_view.pulled_in": "مقدَّم",
-  "l.cpm_view.finishes_earlier_than_baselined": "ينتهي قبل خط الأساس بـ{d}",
+  "l.cpm_view.finishes_earlier_than_baselined":
+    "ينتهي قبل خط الأساس، والفارق {d}",
   "l.cpm_view.on_baseline": "وفق خط الأساس",
   "l.cpm_view.finishes_when_it_was_baselined":
     "ينتهي في الموعد المحدد في خط الأساس",
@@ -2946,11 +3138,11 @@ export const PAGES_AR: Record<PageKey, string> = {
     "مقابل {target}: يمكن إنجاز العمل المتبقي بنسبة {ratioText} من كفاءة تكلفة العمل حتى الآن (TCPI {ratioText2}).",
   "l.ev_view.earned": "{date}: المكتسب {ev_minor}",
   "l.ev_view.spent": "{date}: المصروف {ac_minor}",
-  "l.import_view.would_create": "سيُنشئ",
-  "l.import_view.created": "أُنشئ",
+  "l.import_view.would_create": "ستُنشأ",
+  "l.import_view.created": "أُنشئت",
   "l.import_view.and": "{verb} {plural} و{upd} {tasks_updated}{tail}.",
   "l.import_view.preview_the_import": "معاينة الاستيراد",
-  "l.import_view.import": "استيراد {plural}",
+  "l.import_view.import": "استيراد: {plural}",
   "l.kpi_view.target_or_more_red_at":
     "الهدف {target_value} أو أكثر؛ أحمر عند {red_value} أو أقل{u}",
   "l.kpi_view.target_or_less_red_at":
@@ -2961,17 +3153,17 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.milestone_view.some_open_tasks_cannot_be":
     " (بعض المهام المفتوحة لا يمكن جدولتها، لذا قد يكون هذا مبكرًا)",
   "l.milestone_view.forecast_to_finish_after_it":
-    "يُتوقع الانتهاء في {forecast}، بعد {businessDays} من موعد الاستحقاق ({due}){partial}.",
+    "يُتوقع الانتهاء في {forecast}، بعد موعد الاستحقاق ({due})، والفارق {businessDays}{partial}.",
   "l.milestone_view.forecast_to_finish_on_the":
     "يُتوقع الانتهاء في تاريخ الاستحقاق، {due}{partial}.",
   "l.milestone_view.forecast_to_finish_before_it":
-    "يُتوقع الانتهاء في {forecast}، قبل {businessDays} من موعد الاستحقاق ({due}){partial}.",
+    "يُتوقع الانتهاء في {forecast}، قبل موعد الاستحقاق ({due})، والفارق {businessDays}{partial}.",
   "l.milestone_view.of_them_later": "، {later_moves} منها إلى وقت لاحق",
   "l.milestone_view.back_on_its_original_date": "عاد إلى تاريخه الأصلي",
   "l.milestone_view.later_than_the_original":
-    "بعد التاريخ الأصلي {original_due} بـ{calendarDays}",
+    "بعد التاريخ الأصلي {original_due}، والفارق {calendarDays}",
   "l.milestone_view.earlier_than_the_original":
-    "قبل التاريخ الأصلي {original_due} بـ{calendarDays}",
+    "قبل التاريخ الأصلي {original_due}، والفارق {calendarDays}",
   "l.milestone_view.originally_due_now":
     "كان مستحقًا أصلًا في {original_due}؛ {times}{later}؛ الآن {net}.",
   "l.milestone_view.on": " في {achieved_on}",
@@ -3611,19 +3803,40 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.leveling": "تسوية الموارد",
   "p.plans.pid.cost_and_schedule_risk": "مخاطر التكلفة والجدول الزمني",
   "p.common.business_day_one": "يوم عمل واحد ({n})",
-  "p.common.business_day_other": "{n} أيام عمل",
+  "p.common.business_day_two": "يوما عمل ({n})",
+  "p.common.business_day_few": "{n} أيام عمل",
+  "p.common.business_day_many": "{n} يوم عمل",
+  "p.common.business_day_other": "{n} يوم عمل",
   "p.common.calendar_day_one": "يوم تقويمي واحد ({n})",
-  "p.common.calendar_day_other": "{n} أيام تقويمية",
+  "p.common.calendar_day_two": "يومان تقويميان ({n})",
+  "p.common.calendar_day_few": "{n} أيام تقويمية",
+  "p.common.calendar_day_many": "{n} يومًا تقويميًا",
+  "p.common.calendar_day_other": "{n} يوم تقويمي",
   "l.milestone_view.rescheduled_one": "أُعيدت جدولته مرة واحدة ({count})",
-  "l.milestone_view.rescheduled_other": "أُعيدت جدولته {count} مرات",
+  "l.milestone_view.rescheduled_two": "أُعيدت جدولته مرتين ({count})",
+  "l.milestone_view.rescheduled_few": "أُعيدت جدولته {count} مرات",
+  "l.milestone_view.rescheduled_many": "أُعيدت جدولته {count} مرة",
+  "l.milestone_view.rescheduled_other": "أُعيدت جدولته {count} مرة",
   "l.milestone_view.open_of_linked_one":
     "{open_tasks} من {linked_tasks} مهمة لا تزال مفتوحة",
-  "l.milestone_view.open_of_linked_other":
+  "l.milestone_view.open_of_linked_two":
+    "{open_tasks} من مهمتين ({linked_tasks}) لا تزال مفتوحة",
+  "l.milestone_view.open_of_linked_few":
     "{open_tasks} من {linked_tasks} مهام لا تزال مفتوحة",
+  "l.milestone_view.open_of_linked_many":
+    "{open_tasks} من {linked_tasks} مهمة لا تزال مفتوحة",
+  "l.milestone_view.open_of_linked_other":
+    "{open_tasks} من {linked_tasks} مهمة لا تزال مفتوحة",
   "l.cpm_view.restricted_one":
     "تبعية واحدة ({n}) لخطة لا يمكنك رؤيتها مستبعدة من هذه التواريخ.",
-  "l.cpm_view.restricted_other":
+  "l.cpm_view.restricted_two":
+    "تبعيتان ({n}) لخطة لا يمكنك رؤيتها مستبعدتان من هذه التواريخ.",
+  "l.cpm_view.restricted_few":
     "{n} تبعيات لخطة لا يمكنك رؤيتها مستبعدة من هذه التواريخ.",
+  "l.cpm_view.restricted_many":
+    "{n} تبعية لخطة لا يمكنك رؤيتها مستبعدة من هذه التواريخ.",
+  "l.cpm_view.restricted_other":
+    "{n} تبعية لخطة لا يمكنك رؤيتها مستبعدة من هذه التواريخ.",
   "l.cpm_view.monday": "الاثنين",
   "l.cpm_view.tuesday": "الثلاثاء",
   "l.cpm_view.wednesday": "الأربعاء",
@@ -3639,27 +3852,60 @@ export const PAGES_AR: Record<PageKey, string> = {
     "{word}: CPI {ratio}، صُرف أكثر مما اكتسبه العمل بمقدار {money}.",
   "l.ev_view.tasks_counted_one":
     "احتُسبت مهمة واحدة ({count})، موزونة {weighting}؛ {how}",
-  "l.ev_view.tasks_counted_other":
+  "l.ev_view.tasks_counted_two":
+    "احتُسبت مهمتان ({count})، موزونتان {weighting}؛ {how}",
+  "l.ev_view.tasks_counted_few":
     "احتُسبت {count} مهام، موزونة {weighting}؛ {how}",
+  "l.ev_view.tasks_counted_many":
+    "احتُسبت {count} مهمة، موزونة {weighting}؛ {how}",
+  "l.ev_view.tasks_counted_other":
+    "احتُسبت {count} مهمة، موزونة {weighting}؛ {how}",
   "l.ev_view.equally": "بالتساوي",
   "l.onboarding_view.would_move_one": "سيُنقل عنصر واحد ({n}) إلى {to}.",
-  "l.onboarding_view.would_move_other": "ستُنقل {n} عناصر إلى {to}.",
+  "l.onboarding_view.would_move_two": "سيُنقل عنصران ({n}) إلى {to}.",
+  "l.onboarding_view.would_move_few": "ستُنقل {n} عناصر إلى {to}.",
+  "l.onboarding_view.would_move_many": "سيُنقل {n} عنصرًا إلى {to}.",
+  "l.onboarding_view.would_move_other": "سيُنقل {n} عنصر إلى {to}.",
   "l.onboarding_view.would_release_one":
     "سيُحرَّر عنصر واحد ({n}): تُلغى إسنادات المهام والمخاطر، وتُزال الحجوزات والأدوار.",
-  "l.onboarding_view.would_release_other":
+  "l.onboarding_view.would_release_two":
+    "سيُحرَّر عنصران ({n}): تُلغى إسنادات المهام والمخاطر، وتُزال الحجوزات والأدوار.",
+  "l.onboarding_view.would_release_few":
     "ستُحرَّر {n} عناصر: تُلغى إسنادات المهام والمخاطر، وتُزال الحجوزات والأدوار.",
+  "l.onboarding_view.would_release_many":
+    "سيُحرَّر {n} عنصرًا: تُلغى إسنادات المهام والمخاطر، وتُزال الحجوزات والأدوار.",
+  "l.onboarding_view.would_release_other":
+    "سيُحرَّر {n} عنصر: تُلغى إسنادات المهام والمخاطر، وتُزال الحجوزات والأدوار.",
   "l.whatif_view.set_duration_one":
     "تعيين «{name}» على يوم عمل واحد ({duration_days})",
-  "l.whatif_view.set_duration_other":
+  "l.whatif_view.set_duration_two":
+    "تعيين «{name}» على يومي عمل ({duration_days})",
+  "l.whatif_view.set_duration_few":
     "تعيين «{name}» على {duration_days} أيام عمل",
+  "l.whatif_view.set_duration_many":
+    "تعيين «{name}» على {duration_days} يوم عمل",
+  "l.whatif_view.set_duration_other":
+    "تعيين «{name}» على {duration_days} يوم عمل",
   "l.work_view.over_capacity_one":
     "فوق السعة في يوم تقويمي واحد ({days_over}) (من {from} إلى {to}): هذا يطلب أكثر مما يستطيع الشخص تقديمه.",
-  "l.work_view.over_capacity_other":
+  "l.work_view.over_capacity_two":
+    "فوق السعة في يومين تقويميين ({days_over}) (من {from} إلى {to}): هذا يطلب أكثر مما يستطيع الشخص تقديمه.",
+  "l.work_view.over_capacity_few":
     "فوق السعة في {days_over} أيام تقويمية (من {from} إلى {to}): هذا يطلب أكثر مما يستطيع الشخص تقديمه.",
+  "l.work_view.over_capacity_many":
+    "فوق السعة في {days_over} يومًا تقويميًا (من {from} إلى {to}): هذا يطلب أكثر مما يستطيع الشخص تقديمه.",
+  "l.work_view.over_capacity_other":
+    "فوق السعة في {days_over} يوم تقويمي (من {from} إلى {to}): هذا يطلب أكثر مما يستطيع الشخص تقديمه.",
   "p.plans.pid.handover.done_one": "تم: سُلِّم عنصر واحد ({count}) وسُجِّل.",
-  "p.plans.pid.handover.done_other": "تم: سُلِّمت {count} عناصر وسُجِّلت.",
+  "p.plans.pid.handover.done_two": "تم: سُلِّم عنصران ({count}) وسُجِّلا.",
+  "p.plans.pid.handover.done_few": "تم: سُلِّمت {count} عناصر وسُجِّلت.",
+  "p.plans.pid.handover.done_many": "تم: سُلِّم {count} عنصرًا وسُجِّل.",
+  "p.plans.pid.handover.done_other": "تم: سُلِّم {count} عنصر وسُجِّل.",
   "p.plans.pid.what_if.committed_one": "اعتُمد: سُجِّل تغيير واحد ({count}).",
-  "p.plans.pid.what_if.committed_other": "اعتُمد: سُجِّلت {count} تغييرات.",
+  "p.plans.pid.what_if.committed_two": "اعتُمد: سُجِّل تغييران ({count}).",
+  "p.plans.pid.what_if.committed_few": "اعتُمد: سُجِّلت {count} تغييرات.",
+  "p.plans.pid.what_if.committed_many": "اعتُمد: سُجِّل {count} تغييرًا.",
+  "p.plans.pid.what_if.committed_other": "اعتُمد: سُجِّل {count} تغيير.",
   "l.import_view.mspdi_hint":
     "في Microsoft Project استخدم ملف → حفظ باسم → تنسيق XML. لا يمكن قراءة ملف ‎.mpp.",
   "c.CalendarMonth.january": "يناير",
@@ -3683,15 +3929,24 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.ev_view.word_behind": "متأخر",
   "l.ev_view.slipping": "يتأخر",
   "l.import_view.task_one": "مهمة واحدة ({n})",
-  "l.import_view.task_other": "{n} مهام",
+  "l.import_view.task_two": "مهمتان ({n})",
+  "l.import_view.task_few": "{n} مهام",
+  "l.import_view.task_many": "{n} مهمة",
+  "l.import_view.task_other": "{n} مهمة",
   "l.import_view.dependency_one": "تبعية واحدة ({n})",
-  "l.import_view.dependency_other": "{n} تبعيات",
-  "l.import_view.word_update": "تحديث",
-  "l.import_view.word_updated": "محدَّث",
+  "l.import_view.dependency_two": "تبعيتان ({n})",
+  "l.import_view.dependency_few": "{n} تبعيات",
+  "l.import_view.dependency_many": "{n} تبعية",
+  "l.import_view.dependency_other": "{n} تبعية",
+  "l.import_view.word_update": "تُحدَّث",
+  "l.import_view.word_updated": "حُدِّثت",
   "l.import_view.in_the_file":
     "في الملف: {tasks}؛ {links}. الخطة غير موجودة بعد، لذا يأتي التقرير الكامل مع الاستيراد.",
   "l.rbs.headcount_one": "شخص واحد ({headcount})",
-  "l.rbs.headcount_other": "{headcount} أشخاص",
+  "l.rbs.headcount_two": "شخصان ({headcount})",
+  "l.rbs.headcount_few": "{headcount} أشخاص",
+  "l.rbs.headcount_many": "{headcount} شخصًا",
+  "l.rbs.headcount_other": "{headcount} شخص",
   "l.scheduling_view.exactly": "بالضبط",
   "l.scheduling_view.strength_strong": "قوي",
   "l.scheduling_view.strength_moderate": "متوسط",
@@ -3700,8 +3955,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "غير مسند",
   "p.plans.pid.costs.recorded_one":
     "سُجِّل {recorded} قيد وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
-  "p.plans.pid.costs.recorded_other":
+  "p.plans.pid.costs.recorded_two":
+    "سُجِّل قيدا وقت ({recorded})؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
+  "p.plans.pid.costs.recorded_few":
     "سُجِّلت {recorded} قيود وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
+  "p.plans.pid.costs.recorded_many":
+    "سُجِّل {recorded} قيد وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
+  "p.plans.pid.costs.recorded_other":
+    "سُجِّل {recorded} قيد وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
   "c.CostRiskView.histogram_label":
     "مدرج تكراري للتكلفة المحاكاة بعملة {currency}، مع تعليم P50 وP80 وP90 والميزانية",
   "c.CumulativeFlow.chart_label":
@@ -3783,7 +4044,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.issues.none_match": "لا مشكلات مطابقة.",
   "p.issues.loading": "جارٍ التحميل…",
   "p.issues.count_one": "مشكلة واحدة ({n})، الأخطر أولًا",
-  "p.issues.count_other": "{n} مشكلات، الأخطر أولًا",
+  "p.issues.count_two": "مشكلتان ({n})، الأخطر أولًا",
+  "p.issues.count_few": "{n} مشكلات، الأخطر أولًا",
+  "p.issues.count_many": "{n} مشكلة، الأخطر أولًا",
+  "p.issues.count_other": "{n} مشكلة، الأخطر أولًا",
   "p.issues.truncated": "يُعرض أول {n}؛ ضيّق المرشحات لرؤية الباقي.",
   "p.issues.title_col": "المشكلة",
   "p.issues.kind_col": "النوع",
@@ -4014,7 +4278,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plan_templates.none_saved": "لم يُحفظ أي قالب بعد. احفظ واحدًا من صفحة خطة.",
   "p.plan_templates.none_starters": "لا توجد قوالب بداية مضمّنة.",
   "p.plan_templates.plans_count_one": "{count} خطة",
-  "p.plan_templates.plans_count_other": "{count} خطط",
+  "p.plan_templates.plans_count_two": "خطتان ({count})",
+  "p.plan_templates.plans_count_few": "{count} خطط",
+  "p.plan_templates.plans_count_many": "{count} خطة",
+  "p.plan_templates.plans_count_other": "{count} خطة",
   "p.plan_templates.needs_start": "يحتاج إلى تاريخ بداية",
   "p.plan_templates.could_not_load_list": "تعذر تحميل القوالب.",
   "p.plan_templates.one_title": "قالب خطة",
@@ -4027,7 +4294,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plan_templates.holds_says":
     "كل خطة، وعدد مهامها، ومعالمها بالأيام بعد البداية. لا يُحفظ أي شخص.",
   "p.plan_templates.tasks_count_one": "{count} مهمة",
-  "p.plan_templates.tasks_count_other": "{count} مهام",
+  "p.plan_templates.tasks_count_two": "مهمتان ({count})",
+  "p.plan_templates.tasks_count_few": "{count} مهام",
+  "p.plan_templates.tasks_count_many": "{count} مهمة",
+  "p.plan_templates.tasks_count_other": "{count} مهمة",
   "p.plan_templates.milestone_at": "{name}: اليوم {days}",
   "p.plan_templates.start_heading": "بدء خطط منه",
   "p.plan_templates.start_says":
@@ -4066,8 +4336,14 @@ export const PAGES_AR: Record<PageKey, string> = {
     "حُفظ. الخطط: {plans}؛ المهام: {tasks}؛ المعالم: {milestones}.",
   "p.plan_templates.omitted_one":
     "تُركت {count} خطة تحت هذه الخطة لأنك لا تستطيع قراءتها.",
-  "p.plan_templates.omitted_other":
+  "p.plan_templates.omitted_two":
+    "تُركت خطتان ({count}) تحت هذه الخطة لأنك لا تستطيع قراءتهما.",
+  "p.plan_templates.omitted_few":
     "تُركت {count} خطط تحت هذه الخطة لأنك لا تستطيع قراءتها.",
+  "p.plan_templates.omitted_many":
+    "تُركت {count} خطة تحت هذه الخطة لأنك لا تستطيع قراءتها.",
+  "p.plan_templates.omitted_other":
+    "تُركت {count} خطة تحت هذه الخطة لأنك لا تستطيع قراءتها.",
   "p.plan_templates.open_template": "فتح القالب",
   "p.plan_templates.name_taken": "يوجد قالب بهذا الاسم بالفعل. اختر اسمًا آخر.",
   "p.plan_templates.could_not_save": "لم يُحفظ القالب.",
@@ -4118,6 +4394,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.confidence.save": "إضافة التقييم",
   "p.confidence.saved_exception_one":
     "أُضيف. لهذه الخطة الآن استثناء مفتوح: يجب استكماله خلال {hours} ساعة.",
+  "p.confidence.saved_exception_two":
+    "أُضيف. لهذه الخطة الآن استثناء مفتوح: يجب استكماله خلال ساعتين ({hours}).",
+  "p.confidence.saved_exception_few":
+    "أُضيف. لهذه الخطة الآن استثناء مفتوح: يجب استكماله خلال {hours} ساعات.",
+  "p.confidence.saved_exception_many":
+    "أُضيف. لهذه الخطة الآن استثناء مفتوح: يجب استكماله خلال {hours} ساعة.",
   "p.confidence.saved_exception_other":
     "أُضيف. لهذه الخطة الآن استثناء مفتوح: يجب استكماله خلال {hours} ساعة.",
   "p.confidence.saved": "أُضيف.",
@@ -4130,6 +4412,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.confidence.title": "ثقة الإنجاز",
   "p.exceptions.a_plan": "خطة",
   "p.exceptions.breached_one": "مخالَف: لم يُستكمل خلال {hours} ساعة من فتحه.",
+  "p.exceptions.breached_two":
+    "مخالَف: لم يُستكمل خلال ساعتين ({hours}) من فتحه.",
+  "p.exceptions.breached_few": "مخالَف: لم يُستكمل خلال {hours} ساعات من فتحه.",
+  "p.exceptions.breached_many": "مخالَف: لم يُستكمل خلال {hours} ساعة من فتحه.",
   "p.exceptions.breached_other": "مخالَف: لم يُستكمل خلال {hours} ساعة من فتحه.",
   "p.exceptions.cancel": "إلغاء",
   "p.thresholds.could_not_load": "تعذّر تحميل الفرز والعتبات.",
@@ -4155,8 +4441,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.thresholds.now_forecast": "تُتجاوز عندما يكون الانتهاء المتوقع بعد {date}.",
   "p.thresholds.now_red_packs_one":
     "تُتجاوز عندما تكون الثقة حمراء في {n} حزمة صادرة على التوالي.",
+  "p.thresholds.now_red_packs_two":
+    "تُتجاوز عندما تكون الثقة حمراء في حزمتين صادرتين ({n}) على التوالي.",
+  "p.thresholds.now_red_packs_few":
+    "تُتجاوز عندما تكون الثقة حمراء في {n} حزم صادرة على التوالي.",
+  "p.thresholds.now_red_packs_many":
+    "تُتجاوز عندما تكون الثقة حمراء في {n} حزمة صادرة على التوالي.",
   "p.thresholds.now_red_packs_other":
-    "تُتجاوز عندما تكون الثقة حمراء في {n} من الحزم الصادرة على التوالي.",
+    "تُتجاوز عندما تكون الثقة حمراء في {n} حزمة صادرة على التوالي.",
   "p.thresholds.opened_by_threshold": "فُتح لأن إحدى عتبات البرنامج تُجووزت.",
   "p.thresholds.problem_action":
     "اختر الإيقاف المؤقت أو إعادة الضبط أو الإيقاف أو التجاوز.",
@@ -4177,8 +4469,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.thresholds.save_threshold": "حفظ العتبة",
   "p.thresholds.save_triage": "تسجيل الفرز",
   "p.thresholds.sweep_done_one": "فُحصت {checked} عتبة؛ وفُتح {n} استثناء.",
-  "p.thresholds.sweep_done_other":
-    "فُحصت {checked} عتبة؛ وفُتح {n} من الاستثناءات.",
+  "p.thresholds.sweep_done_two": "فُحصت {checked} عتبة؛ وفُتح استثناءان ({n}).",
+  "p.thresholds.sweep_done_few": "فُحصت {checked} عتبة؛ وفُتحت {n} استثناءات.",
+  "p.thresholds.sweep_done_many": "فُحصت {checked} عتبة؛ وفُتح {n} استثناءً.",
+  "p.thresholds.sweep_done_other": "فُحصت {checked} عتبة؛ وفُتح {n} استثناء.",
   "p.thresholds.sweep_item": "{programme}: {kind}، {outcome}",
   "p.thresholds.sweep_list": "العتبات المتجاوزة",
   "p.thresholds.sweep_unknown_list": "العتبات التي تعذّر فحصها",
@@ -4233,6 +4527,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.exceptions.f_status": "عرض",
   "p.exceptions.intro_one":
     "يُفتح الاستثناء حين تبلغ ثقة إنجاز الخطة الكهرماني/الأحمر أو الأحمر. ويجب استكماله خلال {hours} ساعة، ولا يُغلق إلا بقرار مسجّل.",
+  "p.exceptions.intro_two":
+    "يُفتح الاستثناء حين تبلغ ثقة إنجاز الخطة الكهرماني/الأحمر أو الأحمر. ويجب استكماله خلال ساعتين ({hours})، ولا يُغلق إلا بقرار مسجّل.",
+  "p.exceptions.intro_few":
+    "يُفتح الاستثناء حين تبلغ ثقة إنجاز الخطة الكهرماني/الأحمر أو الأحمر. ويجب استكماله خلال {hours} ساعات، ولا يُغلق إلا بقرار مسجّل.",
+  "p.exceptions.intro_many":
+    "يُفتح الاستثناء حين تبلغ ثقة إنجاز الخطة الكهرماني/الأحمر أو الأحمر. ويجب استكماله خلال {hours} ساعة، ولا يُغلق إلا بقرار مسجّل.",
   "p.exceptions.intro_other":
     "يُفتح الاستثناء حين تبلغ ثقة إنجاز الخطة الكهرماني/الأحمر أو الأحمر. ويجب استكماله خلال {hours} ساعة، ولا يُغلق إلا بقرار مسجّل.",
   "p.exceptions.is_closed": "مغلق {when}",
@@ -4260,7 +4560,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.exceptions.title": "الاستثناءات",
   "p.exceptions.unchanged": "لم يتغير شيء، فلم يُرسل شيء.",
   "p.exceptions.worsened_one": "ساء {count} مرة منذ فتحه",
-  "p.exceptions.worsened_other": "ساء {count} مرات منذ فتحه",
+  "p.exceptions.worsened_two": "ساء مرتين ({count}) منذ فتحه",
+  "p.exceptions.worsened_few": "ساء {count} مرات منذ فتحه",
+  "p.exceptions.worsened_many": "ساء {count} مرة منذ فتحه",
+  "p.exceptions.worsened_other": "ساء {count} مرة منذ فتحه",
   "p.exceptions.worst": "أسوأ ثقة: {value}",
   "p.aims.aims_heading": "الأهداف الاستراتيجية",
   "p.aims.aims_legend": "الأهداف التي هي أهداف استراتيجية",
@@ -4320,9 +4623,15 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.programme.gates_saved": "حُفظت تواريخ البوابات.",
   "p.programme.gates_unchanged": "لم يتغير أي تاريخ بوابة، فلم يُرسل شيء.",
   "p.programme.held_allocations_one": "{count} تخصيص مُعلَّم، لم يُحذف.",
-  "p.programme.held_allocations_other": "{count} تخصيصات معلَّمة، لم تُحذف.",
+  "p.programme.held_allocations_two": "تخصيصان ({count}) مُعلَّمان، لم يُحذفا.",
+  "p.programme.held_allocations_few": "{count} تخصيصات معلَّمة، لم تُحذف.",
+  "p.programme.held_allocations_many": "{count} تخصيصًا مُعلَّمًا، لم يُحذف.",
+  "p.programme.held_allocations_other": "{count} تخصيص مُعلَّم، لم يُحذف.",
   "p.programme.held_benefits_one": "{count} منفعة محفوظة في السجل.",
-  "p.programme.held_benefits_other": "{count} منافع محفوظة في السجل.",
+  "p.programme.held_benefits_two": "منفعتان ({count}) محفوظتان في السجل.",
+  "p.programme.held_benefits_few": "{count} منافع محفوظة في السجل.",
+  "p.programme.held_benefits_many": "{count} منفعة محفوظة في السجل.",
+  "p.programme.held_benefits_other": "{count} منفعة محفوظة في السجل.",
   "p.programme.held_heading": "ما يزال البرنامج يحتفظ به",
   "p.programme.held_money": "المال: المخطط {planned}، الفعلي {actual}.",
   "p.programme.history_heading": "القرارات، الأحدث أولًا",
@@ -4349,15 +4658,24 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.programme.buffer_by_days": "عدد من أيام العمل",
   "p.programme.buffer_by_rule": "نصف العمل الحرج في الخط الأساسي، مقرّبًا لأعلى",
   "p.programme.buffer_declared_one": "صُرّح به: احتياطي من {days} يوم عمل.",
-  "p.programme.buffer_declared_other": "صُرّح به: احتياطي من {days} أيام عمل.",
+  "p.programme.buffer_declared_two": "صُرّح به: احتياطي من يومي عمل ({days}).",
+  "p.programme.buffer_declared_few": "صُرّح به: احتياطي من {days} أيام عمل.",
+  "p.programme.buffer_declared_many": "صُرّح به: احتياطي من {days} يوم عمل.",
+  "p.programme.buffer_declared_other": "صُرّح به: احتياطي من {days} يوم عمل.",
   "p.programme.buffer_heading": "احتياطي المشروع",
   "p.programme.buffer_says":
     "الوقت المحجوز في نهاية البرنامج لامتصاص التأخير. يضع المخطط ما استُهلك منه مقابل ما أُنجز من العمل الحرج. لا يحل تصريح محل سابق أبدًا؛ والأحدث هو الاحتياطي. ويُستخدم بدلًا منه خطة احتياطي السلسلة الحرجة حيث توجد.",
   "p.programme.buffer_history": "التصريحات، الأحدث أولًا",
   "p.programme.buffer_was_days_one": "{days} يوم عمل، مصرّح به",
-  "p.programme.buffer_was_days_other": "{days} أيام عمل، مصرّح بها",
+  "p.programme.buffer_was_days_two": "يوما عمل ({days})، مصرّح بهما",
+  "p.programme.buffer_was_days_few": "{days} أيام عمل، مصرّح بها",
+  "p.programme.buffer_was_days_many": "{days} يوم عمل، مصرّح به",
+  "p.programme.buffer_was_days_other": "{days} يوم عمل، مصرّح به",
   "p.programme.buffer_was_rule_one": "{days} يوم عمل، حسب القاعدة",
-  "p.programme.buffer_was_rule_other": "{days} أيام عمل، حسب القاعدة",
+  "p.programme.buffer_was_rule_two": "يوما عمل ({days})، حسب القاعدة",
+  "p.programme.buffer_was_rule_few": "{days} أيام عمل، حسب القاعدة",
+  "p.programme.buffer_was_rule_many": "{days} يوم عمل، حسب القاعدة",
+  "p.programme.buffer_was_rule_other": "{days} يوم عمل، حسب القاعدة",
   "p.programme.could_not_declare_buffer": "لم يُصرَّح بالاحتياطي.",
   "p.programme.could_not_load_buffer": "تعذرت قراءة احتياطي المشروع.",
   "p.programme.declare_buffer": "التصريح بالاحتياطي",
@@ -4683,7 +5001,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.change_requests.none_match": "لا طلبات تغيير مطابقة.",
   "p.change_requests.loading": "جارٍ التحميل…",
   "p.change_requests.count_one": "طلب تغيير واحد ({n})، الأحدث أولًا",
-  "p.change_requests.count_other": "{n} طلبات تغيير، الأحدث أولًا",
+  "p.change_requests.count_two": "طلبا تغيير ({n})، الأحدث أولًا",
+  "p.change_requests.count_few": "{n} طلبات تغيير، الأحدث أولًا",
+  "p.change_requests.count_many": "{n} طلب تغيير، الأحدث أولًا",
+  "p.change_requests.count_other": "{n} طلب تغيير، الأحدث أولًا",
   "p.change_requests.title_col": "طلب التغيير",
   "p.change_requests.kind_col": "النوع",
   "p.change_requests.status_col": "الحالة",
@@ -5587,7 +5908,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.ledger.refused_line":
     "لا يمكن للبند السحب من ذلك التخصيص: يجب أن يكون لهما مصدر التمويل والعملة نفسيهما.",
   "p.ledger.rows_read_one": "قُرئ صف واحد ({n}).",
-  "p.ledger.rows_read_other": "قُرئت {n} صفوف.",
+  "p.ledger.rows_read_two": "قُرئ صفان ({n}).",
+  "p.ledger.rows_read_few": "قُرئت {n} صفوف.",
+  "p.ledger.rows_read_many": "قُرئ {n} صفًا.",
+  "p.ledger.rows_read_other": "قُرئ {n} صف.",
   "p.ledger.to_funding": "أضف مصادر التمويل في صفحة التمويل",
   "p.ledger.unmatched_heading": "رموز تكلفة غير مربوطة ببند يمكنك قراءته",
   "p.signoffs.nav": "اعتماد المعالم",
@@ -6176,14 +6500,20 @@ export const PAGES_AR: Record<PageKey, string> = {
     "أنت تتابع هذا: يصلك إشعار بالتعليقات والتغييرات الجديدة.",
   "p.discussion.you_do_not_follow": "أنت لا تتابع هذا.",
   "p.discussion.followers_one": "يتابعه {n} شخص.",
-  "p.discussion.followers_other": "يتابعه {n} أشخاص.",
+  "p.discussion.followers_two": "يتابعه شخصان ({n}).",
+  "p.discussion.followers_few": "يتابعه {n} أشخاص.",
+  "p.discussion.followers_many": "يتابعه {n} شخصًا.",
+  "p.discussion.followers_other": "يتابعه {n} شخص.",
   "p.discussion.follow": "متابعة",
   "p.discussion.unfollow": "إلغاء المتابعة",
   "p.discussion.followed": "أنت تتابع هذا الآن.",
   "p.discussion.unfollowed": "لم تعد تتابع هذا.",
   "p.discussion.reactions_label": "التفاعلات",
   "p.discussion.reaction_named_one": "{reaction}: {n} شخص",
-  "p.discussion.reaction_named_other": "{reaction}: {n} أشخاص",
+  "p.discussion.reaction_named_two": "{reaction}: شخصان ({n})",
+  "p.discussion.reaction_named_few": "{reaction}: {n} أشخاص",
+  "p.discussion.reaction_named_many": "{reaction}: {n} شخصًا",
+  "p.discussion.reaction_named_other": "{reaction}: {n} شخص",
   "p.discussion.r_thumbs_up": "إعجاب",
   "p.discussion.r_heart": "قلب",
   "p.discussion.r_celebrate": "احتفال",
@@ -6310,9 +6640,15 @@ export const PAGES_AR: Record<PageKey, string> = {
     "قابل للفوترة {billable}، غير قابل للفوترة {non_billable}: {total} في المجموع.",
   "p.timesheet.omitted": "إدخالات مستبعدة لأنها في خطط لا يمكنك قراءتها: {n}.",
   "p.timesheet.hours_one": "{n} ساعة",
-  "p.timesheet.hours_other": "{n} ساعات",
+  "p.timesheet.hours_two": "ساعتان",
+  "p.timesheet.hours_few": "{n} ساعات",
+  "p.timesheet.hours_many": "{n} ساعة",
+  "p.timesheet.hours_other": "{n} ساعة",
   "p.timesheet.minutes_one": "{n} دقيقة",
-  "p.timesheet.minutes_other": "{n} دقائق",
+  "p.timesheet.minutes_two": "دقيقتان",
+  "p.timesheet.minutes_few": "{n} دقائق",
+  "p.timesheet.minutes_many": "{n} دقيقة",
+  "p.timesheet.minutes_other": "{n} دقيقة",
   "p.timesheet.duration_hm": "{h} {m}",
   "p.timesheet.submit": "إرسال هذا الأسبوع للاعتماد",
   "p.timesheet.submit_again": "إرسال هذا الأسبوع للاعتماد مرة أخرى",
@@ -6515,8 +6851,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.deescalation.run_heading": "الأرباع المحققة على التوالي",
   "p.deescalation.run_one":
     "تحقق {n} ربع منتهٍ على التوالي، من أصل {need} تطلبها القاعدة.",
+  "p.deescalation.run_two":
+    "تحقق ربعان منتهيان ({n}) على التوالي، من أصل {need} تطلبها القاعدة.",
+  "p.deescalation.run_few":
+    "تحققت {n} أرباع منتهية على التوالي، من أصل {need} تطلبها القاعدة.",
+  "p.deescalation.run_many":
+    "تحقق {n} ربعًا منتهيًا على التوالي، من أصل {need} تطلبها القاعدة.",
   "p.deescalation.run_other":
-    "تحققت {n} من الأرباع المنتهية على التوالي، من أصل {need} تطلبها القاعدة.",
+    "تحقق {n} ربع منتهٍ على التوالي، من أصل {need} تطلبها القاعدة.",
   "p.deescalation.rule_satisfied":
     "القاعدة مستوفاة. تقدير ذلك متروك للراعي؛ ولا يتغير المستوى من تلقاء نفسه.",
   "p.deescalation.rule_not_satisfied": "القاعدة غير مستوفاة بعد.",
@@ -6527,6 +6869,12 @@ export const PAGES_AR: Record<PageKey, string> = {
     "لا توجد بطاقة أداء يقرؤها المتتبع، لذا تُحسب المعايير فقط. عيّن واحدة كذلك عند إضافتها أدناه.",
   "p.deescalation.hidden_kpis_one":
     "{n} مقياس رئيسي في بطاقة الأداء هذه يتبع خطة لا يُسمح لك بقراءتها: لا يُعرض هنا ولا يُحسب.",
+  "p.deescalation.hidden_kpis_two":
+    "مقياسان رئيسيان ({n}) في بطاقة الأداء هذه يتبعان خططًا لا يُسمح لك بقراءتها: لا يُعرضان هنا ولا يُحسبان.",
+  "p.deescalation.hidden_kpis_few":
+    "{n} من المقاييس الرئيسية في بطاقة الأداء هذه تتبع خططًا لا يُسمح لك بقراءتها: لا تُعرض هنا ولا تُحسب.",
+  "p.deescalation.hidden_kpis_many":
+    "{n} من المقاييس الرئيسية في بطاقة الأداء هذه تتبع خططًا لا يُسمح لك بقراءتها: لا تُعرض هنا ولا تُحسب.",
   "p.deescalation.hidden_kpis_other":
     "{n} من المقاييس الرئيسية في بطاقة الأداء هذه تتبع خططًا لا يُسمح لك بقراءتها: لا تُعرض هنا ولا تُحسب.",
   "p.deescalation.quarters_label": "كل ربع منتهٍ",
@@ -6635,8 +6983,12 @@ export const PAGES_AR: Record<PageKey, string> = {
     "لا توجد مقاييس رئيسية للاختيار. أضفها في صفحة المقاييس الرئيسية، أو من القالب أدناه.",
   "p.deescalation.save_kpis": "حفظ المقاييس الرئيسية",
   "p.deescalation.kpis_saved_one": "تضم بطاقة الأداء الآن {n} مقياسًا رئيسيًا.",
-  "p.deescalation.kpis_saved_other":
+  "p.deescalation.kpis_saved_two":
+    "تضم بطاقة الأداء الآن مقياسين رئيسيين ({n}).",
+  "p.deescalation.kpis_saved_few":
     "تضم بطاقة الأداء الآن {n} من المقاييس الرئيسية.",
+  "p.deescalation.kpis_saved_many": "تضم بطاقة الأداء الآن {n} مقياسًا رئيسيًا.",
+  "p.deescalation.kpis_saved_other": "تضم بطاقة الأداء الآن {n} مقياس رئيسي.",
   "p.deescalation.problem_kpis_max":
     "تضم بطاقة الأداء {max} مقياسًا رئيسيًا على الأكثر.",
   "p.deescalation.refused_kpis":
@@ -6655,8 +7007,11 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.deescalation.f_red": "الخط الأحمر",
   "p.deescalation.add_measures": "إضافة المقاييس",
   "p.deescalation.measures_added_one": "أُضيف {n} مقياس إلى بطاقة الأداء.",
-  "p.deescalation.measures_added_other":
+  "p.deescalation.measures_added_two": "أُضيف مقياسان ({n}) إلى بطاقة الأداء.",
+  "p.deescalation.measures_added_few":
     "أُضيفت {n} من المقاييس إلى بطاقة الأداء.",
+  "p.deescalation.measures_added_many": "أُضيف {n} مقياسًا إلى بطاقة الأداء.",
+  "p.deescalation.measures_added_other": "أُضيف {n} مقياس إلى بطاقة الأداء.",
   "p.deescalation.problem_pick_one": "اختر مقياسًا واحدًا على الأقل.",
   "p.deescalation.problem_whole": "{measure}: الهدف والخط الأحمر عددان صحيحان.",
   "p.deescalation.problem_red_higher":
@@ -6692,9 +7047,15 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.phase.none": "لم تُسجَّل أي مرحلة بعد: الانتقال الأول يكون إلى البدء.",
   "p.phase.time_heading": "الوقت في كل مرحلة",
   "p.phase.days_in_one": "{phase}: {days} يوم",
-  "p.phase.days_in_other": "{phase}: {days} أيام",
+  "p.phase.days_in_two": "{phase}: يومان ({days})",
+  "p.phase.days_in_few": "{phase}: {days} أيام",
+  "p.phase.days_in_many": "{phase}: {days} يومًا",
+  "p.phase.days_in_other": "{phase}: {days} يوم",
   "p.phase.visits_one": "دخلتها {visits} مرة",
-  "p.phase.visits_other": "دخلتها {visits} مرات",
+  "p.phase.visits_two": "دخلتها مرتين ({visits})",
+  "p.phase.visits_few": "دخلتها {visits} مرات",
+  "p.phase.visits_many": "دخلتها {visits} مرة",
+  "p.phase.visits_other": "دخلتها {visits} مرة",
   "p.phase.current": "الآن",
   "p.phase.check_heading": "فحص البدء",
   "p.phase.check_says":
@@ -6824,11 +7185,20 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.status.now_heading": "أين تقف الخطة",
   "p.status.no_update": "لم يُنشر أي تحديث للحالة بعد.",
   "p.status.cadence_is_one": "يُتوقع تحديث كل يوم.",
-  "p.status.cadence_is_other": "يُتوقع تحديث كل {n} يومًا.",
+  "p.status.cadence_is_two": "يُتوقع تحديث كل يومين ({n}).",
+  "p.status.cadence_is_few": "يُتوقع تحديث كل {n} أيام.",
+  "p.status.cadence_is_many": "يُتوقع تحديث كل {n} يومًا.",
+  "p.status.cadence_is_other": "يُتوقع تحديث كل {n} يوم.",
   "p.status.standing_overdue_one":
     "كان التحديث التالي مستحقًا في {date}: وهو متأخر {n} يومًا.",
-  "p.status.standing_overdue_other":
+  "p.status.standing_overdue_two":
+    "كان التحديث التالي مستحقًا في {date}: وهو متأخر يومين ({n}).",
+  "p.status.standing_overdue_few":
     "كان التحديث التالي مستحقًا في {date}: وهو متأخر {n} أيام.",
+  "p.status.standing_overdue_many":
+    "كان التحديث التالي مستحقًا في {date}: وهو متأخر {n} يومًا.",
+  "p.status.standing_overdue_other":
+    "كان التحديث التالي مستحقًا في {date}: وهو متأخر {n} يوم.",
   "p.status.standing_due": "يستحق تحديث اليوم، {date}.",
   "p.status.standing_next": "يستحق التحديث التالي في {date}.",
   "p.status.no_cadence":
@@ -6870,8 +7240,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.status.unchanged": "لم يتغير شيء، لذا لم يُرسل شيء.",
   "p.status.problem_cadence": "الإيقاع عدد صحيح من الأيام من {min} إلى {max}.",
   "p.status.cadence_saved_one": "يُتوقع الآن تحديث كل يوم؛ تبدأ الساعة اليوم.",
-  "p.status.cadence_saved_other":
+  "p.status.cadence_saved_two":
+    "يُتوقع الآن تحديث كل يومين ({n})؛ تبدأ الساعة اليوم.",
+  "p.status.cadence_saved_few":
+    "يُتوقع الآن تحديث كل {n} أيام؛ تبدأ الساعة اليوم.",
+  "p.status.cadence_saved_many":
     "يُتوقع الآن تحديث كل {n} يومًا؛ تبدأ الساعة اليوم.",
+  "p.status.cadence_saved_other":
+    "يُتوقع الآن تحديث كل {n} يوم؛ تبدأ الساعة اليوم.",
   "p.status.could_not_save": "تعذّر حفظ الإيقاع",
   "p.status.refused_gone": "تلك الخطة لم تعد موجودة.",
   "p.status.history_heading": "كل التحديثات، الأحدث أولًا",
@@ -7053,16 +7429,32 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown": "لا يمكن توقّع نهاية الخطة.",
   "p.plan_change_requests.forecast_moved_one":
     "ستنتهي مهمة واحدة في يوم مختلف.",
+  "p.plan_change_requests.forecast_moved_two":
+    "ستنتهي مهمتان ({n}) في يوم مختلف.",
+  "p.plan_change_requests.forecast_moved_few": "ستنتهي {n} مهام في يوم مختلف.",
+  "p.plan_change_requests.forecast_moved_many": "ستنتهي {n} مهمة في يوم مختلف.",
   "p.plan_change_requests.forecast_moved_other":
-    "ستنتهي {n} مهام في يوم مختلف.",
+    "ستنتهي {n} مهمة في يوم مختلف.",
   "p.plan_change_requests.forecast_later_one":
     "{title}: ينتهي بعد يوم عمل واحد",
-  "p.plan_change_requests.forecast_later_other":
+  "p.plan_change_requests.forecast_later_two":
+    "{title}: ينتهي بعد يومي عمل ({n})",
+  "p.plan_change_requests.forecast_later_few":
     "{title}: ينتهي بعد {n} أيام عمل",
+  "p.plan_change_requests.forecast_later_many":
+    "{title}: ينتهي بعد {n} يوم عمل",
+  "p.plan_change_requests.forecast_later_other":
+    "{title}: ينتهي بعد {n} يوم عمل",
   "p.plan_change_requests.forecast_earlier_one":
     "{title}: ينتهي قبل يوم عمل واحد",
-  "p.plan_change_requests.forecast_earlier_other":
+  "p.plan_change_requests.forecast_earlier_two":
+    "{title}: ينتهي قبل يومي عمل ({n})",
+  "p.plan_change_requests.forecast_earlier_few":
     "{title}: ينتهي قبل {n} أيام عمل",
+  "p.plan_change_requests.forecast_earlier_many":
+    "{title}: ينتهي قبل {n} يوم عمل",
+  "p.plan_change_requests.forecast_earlier_other":
+    "{title}: ينتهي قبل {n} يوم عمل",
   "p.plan_change_requests.a_task": "مهمة",
   "p.plan_change_requests.forecast_labour":
     "ستتغيّر تكلفة العمل المخطّطة بمقدار {amount}.",
@@ -7129,7 +7521,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.register_completeness.switch_off":
     "«لا سجل، لا مال» معطّل: يمضي الإفراج عن بند ميزانية أو حجز تخصيص مؤكد على برنامج غير مكتمل، ويُحفظ التحذير في سجل التدقيق.",
   "p.register_completeness.count_one": "{complete} من {n} برنامج مكتمل.",
-  "p.register_completeness.count_other": "{complete} من {n} برامج مكتملة.",
+  "p.register_completeness.count_two": "المكتمل {complete} من برنامجين ({n}).",
+  "p.register_completeness.count_few": "{complete} من {n} برامج مكتملة.",
+  "p.register_completeness.count_many": "{complete} من {n} برنامجًا مكتملة.",
+  "p.register_completeness.count_other": "{complete} من {n} برنامج مكتملة.",
   "p.register_completeness.none": "لا يوجد برنامج يمكنك قراءته.",
   "p.register_completeness.loading": "جارٍ التحميل…",
   "p.register_completeness.could_not_load": "تعذّر تحميل اكتمال السجل.",
@@ -7252,6 +7647,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.meetings.none_chosen": "لم يُختر أي مقترح، فلم يُرسل شيء.",
   "p.meetings.checked_one":
     "تم التحقق دون كتابة شيء: المقترحات الجاهزة {n}، وغير الجاهزة {dropped}.",
+  "p.meetings.checked_two":
+    "تم التحقق دون كتابة شيء: المقترحات الجاهزة {n}، وغير الجاهزة {dropped}.",
+  "p.meetings.checked_few":
+    "تم التحقق دون كتابة شيء: المقترحات الجاهزة {n}، وغير الجاهزة {dropped}.",
+  "p.meetings.checked_many":
+    "تم التحقق دون كتابة شيء: المقترحات الجاهزة {n}، وغير الجاهزة {dropped}.",
   "p.meetings.checked_other":
     "تم التحقق دون كتابة شيء: المقترحات الجاهزة {n}، وغير الجاهزة {dropped}.",
   "p.meetings.ready": "جاهز، دون مكلَّف.",
@@ -7262,9 +7663,21 @@ export const PAGES_AR: Record<PageKey, string> = {
     "تغيّرت المقترحات منذ التحقق منها: تحقق منها مرة أخرى.",
   "p.meetings.confirm_tasks_one":
     "هل تريد إنشاء مهام عددها {n} من إجراءات {title}؟ يحصل الإجراء على مهمة واحدة فقط.",
+  "p.meetings.confirm_tasks_two":
+    "هل تريد إنشاء مهام عددها {n} من إجراءات {title}؟ يحصل الإجراء على مهمة واحدة فقط.",
+  "p.meetings.confirm_tasks_few":
+    "هل تريد إنشاء مهام عددها {n} من إجراءات {title}؟ يحصل الإجراء على مهمة واحدة فقط.",
+  "p.meetings.confirm_tasks_many":
+    "هل تريد إنشاء مهام عددها {n} من إجراءات {title}؟ يحصل الإجراء على مهمة واحدة فقط.",
   "p.meetings.confirm_tasks_other":
     "هل تريد إنشاء مهام عددها {n} من إجراءات {title}؟ يحصل الإجراء على مهمة واحدة فقط.",
   "p.meetings.tasks_made_one":
+    "عدد المهام المنشأة: {n}؛ وكل مهمة مرتبطة تحت إجرائها.",
+  "p.meetings.tasks_made_two":
+    "عدد المهام المنشأة: {n}؛ وكل مهمة مرتبطة تحت إجرائها.",
+  "p.meetings.tasks_made_few":
+    "عدد المهام المنشأة: {n}؛ وكل مهمة مرتبطة تحت إجرائها.",
+  "p.meetings.tasks_made_many":
     "عدد المهام المنشأة: {n}؛ وكل مهمة مرتبطة تحت إجرائها.",
   "p.meetings.tasks_made_other":
     "عدد المهام المنشأة: {n}؛ وكل مهمة مرتبطة تحت إجرائها.",
@@ -7328,6 +7741,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.lessons.loading": "جارٍ تحميل الدروس…",
   "p.lessons.none": "لا دروس بعد.",
   "p.lessons.count_one": "عدد الدروس: {n}.",
+  "p.lessons.count_two": "عدد الدروس: {n}.",
+  "p.lessons.count_few": "عدد الدروس: {n}.",
+  "p.lessons.count_many": "عدد الدروس: {n}.",
   "p.lessons.count_other": "عدد الدروس: {n}.",
   "p.lessons.recorded_on": "سُجِّل في {date}",
   "p.lessons.recorded_on_by": "سُجِّل في {date} بواسطة {who}",
@@ -7353,6 +7769,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.lessons.show_refs": "عرض ما يشير إليه",
   "p.lessons.problem_target": "اختر سجلًا أولًا.",
   "p.lessons.refs_count_one": "عدد البنود التي تشير إليه: {n}.",
+  "p.lessons.refs_count_two": "عدد البنود التي تشير إليه: {n}.",
+  "p.lessons.refs_count_few": "عدد البنود التي تشير إليه: {n}.",
+  "p.lessons.refs_count_many": "عدد البنود التي تشير إليه: {n}.",
   "p.lessons.refs_count_other": "عدد البنود التي تشير إليه: {n}.",
   "p.lessons.refs_meetings": "بنود الاجتماعات",
   "p.lessons.refs_lessons": "الدروس التي تشير إليه",
@@ -7493,16 +7912,26 @@ export const PAGES_AR: Record<PageKey, string> = {
     "لم تعد تلك الخطة موجودة، أو لا يمكنك قراءتها.",
   "p.forecast.could_not_read_rollup": "تعذّرت قراءة التوقع المجمَّع.",
   "p.forecast.rollup_line_one": "من {name}: قُرئت {n} خطة، {date}.",
-  "p.forecast.rollup_line_other": "من {name}: قُرئت {n} خطط، {date}.",
+  "p.forecast.rollup_line_two": "من {name}: قُرئت خطتان ({n})، {date}.",
+  "p.forecast.rollup_line_few": "من {name}: قُرئت {n} خطط، {date}.",
+  "p.forecast.rollup_line_many": "من {name}: قُرئت {n} خطة، {date}.",
+  "p.forecast.rollup_line_other": "من {name}: قُرئت {n} خطة، {date}.",
   "p.forecast.rollup_unreadable":
     "الخطط المستبعدة من هذا التوقع لتعذّر جمع خط أساس ميزانيتها: {n}.",
   "p.forecast.rollup_truncated":
     "الشجرة أكبر مما تمرّ عليه الخدمة؛ والأرقام تغطي جزءًا منها.",
   "p.forecast.rollup_revisits_one": "وُصلت {n} خطة مرتين وعُدّت مرة واحدة.",
-  "p.forecast.rollup_revisits_other": "وُصلت {n} خطط مرتين وعُدّت مرة واحدة.",
+  "p.forecast.rollup_revisits_two": "وُصلت خطتان ({n}) مرتين وعُدّتا مرة واحدة.",
+  "p.forecast.rollup_revisits_few": "وُصلت {n} خطط مرتين وعُدّت مرة واحدة.",
+  "p.forecast.rollup_revisits_many": "وُصلت {n} خطة مرتين وعُدّت مرة واحدة.",
+  "p.forecast.rollup_revisits_other": "وُصلت {n} خطة مرتين وعُدّت مرة واحدة.",
   "p.forecast.rollup_no_currency_one": "{n} خطة ليست لها عملة للتوقع ولم تُضف.",
+  "p.forecast.rollup_no_currency_two":
+    "خطتان ({n}) ليست لهما عملة للتوقع ولم تُضافا.",
+  "p.forecast.rollup_no_currency_few": "{n} خطط ليست لها عملة للتوقع ولم تُضف.",
+  "p.forecast.rollup_no_currency_many": "{n} خطة ليست لها عملة للتوقع ولم تُضف.",
   "p.forecast.rollup_no_currency_other":
-    "{n} خطط ليست لها عملة للتوقع ولم تُضف.",
+    "{n} خطة ليست لها عملة للتوقع ولم تُضف.",
   "p.forecast.rollup_empty": "لا توجد خطة هنا لها توقع.",
   "p.value.heading": "القيمة المحققة",
   "p.value.says":
@@ -7512,8 +7941,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.value.measured_share": "أدلة مقيسة: {pct} من نقاط القيمة",
   "p.value.ttv_one":
     "الوقت حتى القيمة: الوسيط {p50} يومًا تقويميًا، المئين 85 {p85} ({n} ملاحظة)",
-  "p.value.ttv_other":
+  "p.value.ttv_two":
+    "الوقت حتى القيمة: الوسيط {p50} يومًا تقويميًا، المئين 85 {p85} (ملاحظتان: {n})",
+  "p.value.ttv_few":
     "الوقت حتى القيمة: الوسيط {p50} يومًا تقويميًا، المئين 85 {p85} ({n} ملاحظات)",
+  "p.value.ttv_many":
+    "الوقت حتى القيمة: الوسيط {p50} يومًا تقويميًا، المئين 85 {p85} ({n} ملاحظة)",
+  "p.value.ttv_other":
+    "الوقت حتى القيمة: الوسيط {p50} يومًا تقويميًا، المئين 85 {p85} ({n} ملاحظة)",
   "p.value.ttv_absent": "الوقت حتى القيمة غير مذكور: {reason}",
   "p.value.adoption":
     "التبنّي: {pct} ({active} من {target} مستخدمين نشطين خلال {days} يومًا)",
@@ -7588,8 +8023,14 @@ export const PAGES_AR: Record<PageKey, string> = {
     "تُستمد النتيجة الذكية من الأدلة التي يحتفظ بها النظام؛ أما WSJF وRICE فتُحسبان من تقديرات شخص، تُحدَّد لكل خطة من زر التقديرات الخاص بها. الخطة التي ينقصها أي مُدخل يحتاجه النموذج تبقى بلا نتيجة وتأتي في الأخير، ولا تُعطى صفرًا أبدًا. الشريحة خاصة بالنتيجة الذكية.",
   "p.scoring.of_plans_one":
     "{length} من أصل {scored_of} خطة، مرتبة حسب {model}",
-  "p.scoring.of_plans_other":
+  "p.scoring.of_plans_two":
+    "{length} من أصل خطتين ({scored_of})، مرتبة حسب {model}",
+  "p.scoring.of_plans_few":
     "{length} من أصل {scored_of} خطط، مرتبة حسب {model}",
+  "p.scoring.of_plans_many":
+    "{length} من أصل {scored_of} خطة، مرتبة حسب {model}",
+  "p.scoring.of_plans_other":
+    "{length} من أصل {scored_of} خطة، مرتبة حسب {model}",
   "p.scoring.ranked_by": "الخطط مرتبة حسب {model}",
   "p.scoring.waiting_for": "بانتظار",
   "p.scoring.open": "التقديرات",
@@ -7692,11 +8133,17 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.frontier.axis_cost": "تكلفة الخطط المختارة",
   "p.frontier.axis_value": "القيمة (مجموع النتيجة الذكية)",
   "p.frontier.chart_points_one": "{n} سقف للميزانية.",
-  "p.frontier.chart_points_other": "{n} سقوف للميزانية.",
+  "p.frontier.chart_points_two": "سقفان للميزانية ({n}).",
+  "p.frontier.chart_points_few": "{n} سقوف للميزانية.",
+  "p.frontier.chart_points_many": "{n} سقفًا للميزانية.",
+  "p.frontier.chart_points_other": "{n} سقف للميزانية.",
   "p.frontier.chart_best": "أعلى قيمة، {value}، تكلّف {cost}.",
   "p.frontier.chart_dominated_one": "{n} سقف لا يشتري قيمة أكثر من سقف أرخص.",
-  "p.frontier.chart_dominated_other":
-    "{n} سقوف لا تشتري قيمة أكثر من سقف أرخص.",
+  "p.frontier.chart_dominated_two":
+    "سقفان ({n}) لا يشتريان قيمة أكثر من سقف أرخص.",
+  "p.frontier.chart_dominated_few": "{n} سقوف لا تشتري قيمة أكثر من سقف أرخص.",
+  "p.frontier.chart_dominated_many": "{n} سقفًا لا يشتري قيمة أكثر من سقف أرخص.",
+  "p.frontier.chart_dominated_other": "{n} سقف لا يشتري قيمة أكثر من سقف أرخص.",
   "p.frontier.legend_efficient": "يشتري قيمة أكثر",
   "p.frontier.legend_dominated": "لا يشتري قيمة أكثر من سقف أرخص",
   "p.frontier.no_points": "لا نقاط على الحد.",
@@ -7711,7 +8158,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.frontier.choice_at": "ما يختاره سقف قدره {cap}",
   "p.frontier.choice_of": "ما اختارته {name}",
   "p.frontier.chosen_count_one": "اختيرت {n} خطة من {of}.",
-  "p.frontier.chosen_count_other": "اختيرت {n} خطط من {of}.",
+  "p.frontier.chosen_count_two": "اختيرت خطتان ({n}) من {of}.",
+  "p.frontier.chosen_count_few": "اختيرت {n} خطط من {of}.",
+  "p.frontier.chosen_count_many": "اختيرت {n} خطة من {of}.",
+  "p.frontier.chosen_count_other": "اختيرت {n} خطة من {of}.",
   "p.frontier.col_plan": "الخطة في الاختيار",
   "p.frontier.col_chosen": "مختارة أم لا",
   "p.frontier.col_score": "نتيجتها الذكية",
@@ -7758,7 +8208,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.frontier.status_draft": "مسودة",
   "p.frontier.status_committed": "معتمد",
   "p.frontier.violations_one": "{n} قيد مكسور",
-  "p.frontier.violations_other": "{n} قيود مكسورة",
+  "p.frontier.violations_two": "قيدان مكسوران ({n})",
+  "p.frontier.violations_few": "{n} قيود مكسورة",
+  "p.frontier.violations_many": "{n} قيدًا مكسورًا",
+  "p.frontier.violations_other": "{n} قيد مكسور",
   "p.frontier.compare_note":
     "B ناقص A، عملة واحدة في كل مرة؛ لا تُجمع العملات معًا أبدًا.",
   "p.intake.edit": "تحرير",
@@ -7797,6 +8250,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.intake.window": "السجل من {from} إلى {to}، بفترات من {days} يومًا.",
   "p.intake.at_least_label_one":
     "في الفترة {n} القادمة ({days} يومًا)، على الأقل",
+  "p.intake.at_least_label_two":
+    "في الفترتين القادمتين ({n}) ({days} يومًا)، على الأقل",
+  "p.intake.at_least_label_few":
+    "في الفترات {n} القادمة ({days} يومًا)، على الأقل",
+  "p.intake.at_least_label_many":
+    "في الفترات {n} القادمة ({days} يومًا)، على الأقل",
   "p.intake.at_least_label_other":
     "في الفترات {n} القادمة ({days} يومًا)، على الأقل",
   "p.intake.at_least_means": "بثقة 85%: الرقم الذي يُخطَّط عليه",
@@ -7806,7 +8265,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.intake.at_most_label": "على الأكثر",
   "p.intake.at_most_means": "الطرف المتفائل: 85% من المحاولات لا تعتمد أكثر",
   "p.intake.proposals_n_one": "{n} مقترح",
-  "p.intake.proposals_n_other": "{n} مقترحات",
+  "p.intake.proposals_n_two": "مقترحان ({n})",
+  "p.intake.proposals_n_few": "{n} مقترحات",
+  "p.intake.proposals_n_many": "{n} مقترحًا",
+  "p.intake.proposals_n_other": "{n} مقترح",
   "p.intake.absent_history":
     "لا تنبؤ: يحتاج إلى {needed} فترات من السجل على الأقل، والموجود {n}.",
   "p.intake.absent_other": "تعذّر استخلاص تنبؤ من هذا السجل.",
@@ -7827,15 +8289,22 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.planner.day_hours": "في هذا اليوم {hours} ساعة، لأن الساعة تتغير.",
   "p.planner.nothing_planned": "لا شيء مخطط في هذا اليوم.",
   "p.planner.clashes_one": "يتعارض مع {n} فترة أخرى",
-  "p.planner.clashes_other": "يتعارض مع {n} فترات أخرى",
+  "p.planner.clashes_two": "يتعارض مع فترتين أخريين ({n})",
+  "p.planner.clashes_few": "يتعارض مع {n} فترات أخرى",
+  "p.planner.clashes_many": "يتعارض مع {n} فترة أخرى",
+  "p.planner.clashes_other": "يتعارض مع {n} فترة أخرى",
   "p.planner.remove": "إزالة",
   "p.planner.remove_named": "إزالة فترة {title}، {time}",
   "p.planner.confirm_remove":
     "إزالة فترة {title}، {time}؟ لا تتغير المهمة نفسها.",
   "p.planner.removed": "أُزيلت فترة {title}، {time}.",
   "p.planner.omitted_one": "لا تظهر {n} فترة على مهمة لم يعد بإمكانك قراءتها.",
+  "p.planner.omitted_two":
+    "لا تظهر فترتان ({n}) على مهام لم يعد بإمكانك قراءتها.",
+  "p.planner.omitted_few": "لا تظهر {n} فترات على مهام لم يعد بإمكانك قراءتها.",
+  "p.planner.omitted_many": "لا تظهر {n} فترة على مهام لم يعد بإمكانك قراءتها.",
   "p.planner.omitted_other":
-    "لا تظهر {n} فترات على مهام لم يعد بإمكانك قراءتها.",
+    "لا تظهر {n} فترة على مهام لم يعد بإمكانك قراءتها.",
   "p.planner.due_heading": "مستحق في هذا اليوم",
   "p.planner.nothing_due": "لا شيء مُسند إليك مستحق في هذا اليوم.",
   "p.planner.loading": "جارٍ قراءة اليوم…",
@@ -7894,7 +8363,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.watching.says":
     "تُبلَّغ حين يتغير شيء تتابعه. تتابع المهمة حين تنشئها أو تعلّق عليها أو تُسند إليك، ما لم توقف ذلك في خيارات الإشعارات. لا يُبلَّغ أحد آخر بمن يتابع. تظهر الخطة باسمها؛ وكل ما عداها يظهر بنوعه وبداية مرجعه.",
   "p.watching.count_one": "تتابع {n} عنصرًا.",
-  "p.watching.count_other": "تتابع {n} عناصر.",
+  "p.watching.count_two": "تتابع عنصرين ({n}).",
+  "p.watching.count_few": "تتابع {n} عناصر.",
+  "p.watching.count_many": "تتابع {n} عنصرًا.",
+  "p.watching.count_other": "تتابع {n} عنصر.",
   "p.watching.capped": "تظهر أحدث {max} فقط.",
   "p.watching.none": "لا تتابع شيئًا حاليًا.",
   "p.watching.named_plan": "الخطة {name}",
@@ -7964,7 +8436,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.timeentry.f_duration": "الوقت المستغرق",
   "p.timeentry.f_hours": "الساعات",
   "p.timeentry.f_minutes": "الدقائق",
-  "p.timeentry.typed": "هذا {time}.",
+  "p.timeentry.typed": "المدة: {time}.",
   "p.timeentry.f_category": "الفئة",
   "p.timeentry.category_unclassified": "غير مصنف",
   "p.timeentry.category_capex": "إنفاق رأسمالي (capex)",
@@ -7973,8 +8445,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.timeentry.f_note": "ملاحظة (اختيارية)",
   "p.timeentry.record": "تسجيل هذا الوقت",
   "p.timeentry.confirm":
-    "تسجيل {time} في {day} ضمن {plan}؟ لا يمكن تغيير القيد أو إزالته بعد تسجيله.",
-  "p.timeentry.recorded": "سُجّل {time} في {day} ضمن {plan}.",
+    "تسجيل وقت مدته {time} في {day} ضمن {plan}؟ لا يمكن تغيير القيد أو إزالته بعد تسجيله.",
+  "p.timeentry.recorded": "سُجّل وقت مدته {time} في {day} ضمن {plan}.",
   "p.timeentry.problem_plan": "اختر خطة.",
   "p.timeentry.problem_date": "أدخل التاريخ الذي استُغرق فيه الوقت.",
   "p.timeentry.problem_locked":
@@ -8034,7 +8506,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.timereport.total":
     "الإجمالي: {billable} قابل للفوترة، {not_billable} غير قابل للفوترة، {total} معًا.",
   "p.timereport.omitted_one": "أُغفل {n} قيد في خطة لا يمكنك قراءتها.",
-  "p.timereport.omitted_other": "أُغفلت {n} قيود في خطط لا يمكنك قراءتها.",
+  "p.timereport.omitted_two": "أُغفل قيدان ({n}) في خطط لا يمكنك قراءتها.",
+  "p.timereport.omitted_few": "أُغفلت {n} قيود في خطط لا يمكنك قراءتها.",
+  "p.timereport.omitted_many": "أُغفل {n} قيدًا في خطط لا يمكنك قراءتها.",
+  "p.timereport.omitted_other": "أُغفل {n} قيد في خطط لا يمكنك قراءتها.",
   "p.timereport.truncated": "قُرئت أول {max} قيود فقط، فالتقرير غير مكتمل.",
   "p.timereport.csv": "تنزيل تقرير الوقت هذا بصيغة CSV",
   "p.timereport.billable": "قابل للفوترة",
@@ -8068,6 +8543,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.hammock.confirm_make":
     "جعل {title} مهمة شاملة؟ تُمحى بدايتها المخططة، ثم تأتي تواريخها من المهام التي تربطها.",
   "p.hammock.confirm_unmake_one": "إعادة {title} مهمة؟ يزول رابطها ({n}).",
+  "p.hammock.confirm_unmake_two": "إعادة {title} مهمة؟ يزول رابطاها ({n}).",
+  "p.hammock.confirm_unmake_few": "إعادة {title} مهمة؟ تزول روابطها ({n}).",
+  "p.hammock.confirm_unmake_many": "إعادة {title} مهمة؟ تزول روابطها ({n}).",
   "p.hammock.confirm_unmake_other": "إعادة {title} مهمة؟ تزول روابطها ({n}).",
   "p.hammock.confirm_unlink":
     "إزالة الرابط من {hammock} إلى {title}؟ لا تتغير المهمة نفسها.",
@@ -8130,6 +8608,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.crossplan.remove_named": "إزالة التبعية على {other}",
   "p.crossplan.restricted_one":
     "تبعية أخرى ({n}) تربط بمهمة لا تستطيع قراءتها.",
+  "p.crossplan.restricted_two":
+    "تبعيتان أخريان ({n}) تربطان بمهام لا تستطيع قراءتها.",
+  "p.crossplan.restricted_few":
+    "تبعيات أخرى ({n}) تربط بمهام لا تستطيع قراءتها.",
+  "p.crossplan.restricted_many":
+    "تبعيات أخرى ({n}) تربط بمهام لا تستطيع قراءتها.",
   "p.crossplan.restricted_other":
     "تبعيات أخرى ({n}) تربط بمهام لا تستطيع قراءتها.",
   "p.crossplan.see_network": "عرض الجدول الزمني عبر الخطط",
@@ -8172,6 +8656,9 @@ export const PAGES_AR: Record<PageKey, string> = {
     "تُحسب في كل مرة من المهام الفرعية لهذه المهمة، ولا تُخزَّن أبدًا: آخر تاريخ استحقاق بينها، ومجموع نقاطها، والتقدم مرجّحًا بالمقدّرة منها فقط، والوقت المسجل عليها كلها.",
   "p.taskrollup.subtasks": "المهام الفرعية",
   "p.taskrollup.done_of_one": "{done} من {n} منجزة",
+  "p.taskrollup.done_of_two": "{done} من {n} منجزة",
+  "p.taskrollup.done_of_few": "{done} من {n} منجزة",
+  "p.taskrollup.done_of_many": "{done} من {n} منجزة",
   "p.taskrollup.done_of_other": "{done} من {n} منجزة",
   "p.taskrollup.due": "آخر تاريخ استحقاق",
   "p.taskrollup.points": "مجموع النقاط",
@@ -8184,8 +8671,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.taskrollup.absent": "غير معروف.",
   "p.taskrollup.unestimated_one":
     "مهمة فرعية واحدة ({n}) بلا تقدير، فتُترك خارج التقدم (لا تُعدّ صفرًا):",
-  "p.taskrollup.unestimated_other":
+  "p.taskrollup.unestimated_two":
+    "مهمتان فرعيتان ({n}) بلا تقدير، فتُتركان خارج التقدم (لا تُعدّان صفرًا):",
+  "p.taskrollup.unestimated_few":
     "{n} مهام فرعية بلا تقدير، فتُترك خارج التقدم (لا تُعدّ صفرًا):",
+  "p.taskrollup.unestimated_many":
+    "{n} مهمة فرعية بلا تقدير، فتُترك خارج التقدم (لا تُعدّ صفرًا):",
+  "p.taskrollup.unestimated_other":
+    "{n} مهمة فرعية بلا تقدير، فتُترك خارج التقدم (لا تُعدّ صفرًا):",
   "p.taskrollup.unnamed": "مهمة فرعية غير مسماة هنا ({ref})",
   "p.taskrollup.refused_gone":
     "هذه المهمة لم تعد موجودة، أو لم تعد تستطيع قراءتها.",
@@ -8201,17 +8694,29 @@ export const PAGES_AR: Record<PageKey, string> = {
     "مهام هذه الخطة وكل خطة تحتها، معدودة معًا لا بالمتوسط؛ حتى {max} مستوى إلى الأسفل إن تُرك فارغًا.",
   "p.readings.f_depth": "المستويات إلى الأسفل",
   "p.readings.rollup_plans_one": "خطة واحدة ({n}).",
-  "p.readings.rollup_plans_other": "{n} خطط.",
+  "p.readings.rollup_plans_two": "خطتان ({n}).",
+  "p.readings.rollup_plans_few": "{n} خطط.",
+  "p.readings.rollup_plans_many": "{n} خطة.",
+  "p.readings.rollup_plans_other": "{n} خطة.",
   "p.readings.rollup_tasks_one":
     "مهمة ({n}): {finished} منتهية، {wip} قيد التنفيذ، {not_started} لم تبدأ.",
-  "p.readings.rollup_tasks_other":
+  "p.readings.rollup_tasks_two":
+    "مهمتان ({n}): {finished} منتهية، {wip} قيد التنفيذ، {not_started} لم تبدأ.",
+  "p.readings.rollup_tasks_few":
     "{n} مهام: {finished} منتهية، {wip} قيد التنفيذ، {not_started} لم تبدأ.",
+  "p.readings.rollup_tasks_many":
+    "{n} مهمة: {finished} منتهية، {wip} قيد التنفيذ، {not_started} لم تبدأ.",
+  "p.readings.rollup_tasks_other":
+    "{n} مهمة: {finished} منتهية، {wip} قيد التنفيذ، {not_started} لم تبدأ.",
   "p.readings.rollup_times":
     "انتهى معظم العمل (85 من كل 100) خلال {cycle} من بدئه وخلال {lead} من طلبه؛ الوقت في العمل لا في الانتظار: {efficiency}.",
   "p.readings.rollup_truncated": "لم تُعدّ كل الخطط تحتها: بلغت الجولة حدها.",
   "p.readings.rollup_revisits_one":
     "خطة واحدة ({n}) يُوصَل إليها مرتين وتُعدّ مرة.",
-  "p.readings.rollup_revisits_other": "{n} خطط يُوصَل إليها مرتين وتُعدّ مرة.",
+  "p.readings.rollup_revisits_two": "خطتان ({n}) يُوصَل إليهما مرتين وتُعدّان مرة.",
+  "p.readings.rollup_revisits_few": "{n} خطط يُوصَل إليها مرتين وتُعدّ مرة.",
+  "p.readings.rollup_revisits_many": "{n} خطة يُوصَل إليها مرتين وتُعدّ مرة.",
+  "p.readings.rollup_revisits_other": "{n} خطة يُوصَل إليها مرتين وتُعدّ مرة.",
   "p.readings.rollup_table": "التدفق حسب الخطة",
   "p.readings.col_plan": "الخطة",
   "p.readings.col_depth": "المستوى",
@@ -8244,11 +8749,20 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.readings.read_forecast": "قراءة التوقع",
   "p.readings.forecast_history_one":
     "مأخوذ من فترة واحدة ({n}) من {days} أيام.",
-  "p.readings.forecast_history_other": "مأخوذ من {n} فترات من {days} أيام.",
+  "p.readings.forecast_history_two": "مأخوذ من فترتين ({n}) من {days} أيام.",
+  "p.readings.forecast_history_few": "مأخوذ من {n} فترات من {days} أيام.",
+  "p.readings.forecast_history_many": "مأخوذ من {n} فترة من {days} أيام.",
+  "p.readings.forecast_history_other": "مأخوذ من {n} فترة من {days} أيام.",
   "p.readings.forecast_batch_one":
     "عنصر ({n}): نصف المحاكاة ينتهي خلال {p50} أيام، و85 من 100 خلال {p85} أيام، و95 من 100 خلال {p95} أيام.",
-  "p.readings.forecast_batch_other":
+  "p.readings.forecast_batch_two":
+    "عنصران ({n}): نصف المحاكاة ينتهي خلال {p50} أيام، و85 من 100 خلال {p85} أيام، و95 من 100 خلال {p95} أيام.",
+  "p.readings.forecast_batch_few":
     "{n} عناصر: نصف المحاكاة ينتهي خلال {p50} أيام، و85 من 100 خلال {p85} أيام، و95 من 100 خلال {p95} أيام.",
+  "p.readings.forecast_batch_many":
+    "{n} عنصرًا: نصف المحاكاة ينتهي خلال {p50} أيام، و85 من 100 خلال {p85} أيام، و95 من 100 خلال {p95} أيام.",
+  "p.readings.forecast_batch_other":
+    "{n} عنصر: نصف المحاكاة ينتهي خلال {p50} أيام، و85 من 100 خلال {p85} أيام، و95 من 100 خلال {p95} أيام.",
   "p.readings.forecast_no_batch":
     "لا يمكن توقع كم سيستغرق العمل: التاريخ قليل جدًا، أو لم يُنجز فيه شيء.",
   "p.readings.forecast_horizon":
@@ -8264,8 +8778,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.readings.stakeholders": "درجة أصحاب المصلحة",
   "p.readings.nps_one":
     "{score}، من إجابة واحدة ({n}) ({promoters} مروّجون، {detractors} منتقدون)",
-  "p.readings.nps_other":
+  "p.readings.nps_two":
+    "{score}، من إجابتين ({n}) ({promoters} مروّجون، {detractors} منتقدون)",
+  "p.readings.nps_few":
     "{score}، من {n} إجابات ({promoters} مروّجون، {detractors} منتقدون)",
+  "p.readings.nps_many":
+    "{score}، من {n} إجابة ({promoters} مروّجون، {detractors} منتقدون)",
+  "p.readings.nps_other":
+    "{score}، من {n} إجابة ({promoters} مروّجون، {detractors} منتقدون)",
   "p.readings.nps_none": "لا إجابات بعد.",
   "p.readings.earned_value_link": "عرض القيمة المكتسبة كاملة",
   "p.readings.absent_no_baseline":
@@ -8319,9 +8839,15 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.flowmix.f_depth": "المستويات إلى الأسفل ({max} إن كان فارغًا)",
   "p.flowmix.read": "قراءة المزيج",
   "p.flowmix.window_one": "العمل المنجز في آخر يوم ({n}).",
-  "p.flowmix.window_other": "العمل المنجز في آخر {n} أيام.",
+  "p.flowmix.window_two": "العمل المنجز في آخر يومين ({n}).",
+  "p.flowmix.window_few": "العمل المنجز في آخر {n} أيام.",
+  "p.flowmix.window_many": "العمل المنجز في آخر {n} يومًا.",
+  "p.flowmix.window_other": "العمل المنجز في آخر {n} يوم.",
   "p.flowmix.plans_one": "خطة واحدة ({n}) معدودة.",
-  "p.flowmix.plans_other": "{n} خطط معدودة.",
+  "p.flowmix.plans_two": "خطتان معدودتان ({n}).",
+  "p.flowmix.plans_few": "{n} خطط معدودة.",
+  "p.flowmix.plans_many": "{n} خطة معدودة.",
+  "p.flowmix.plans_other": "{n} خطة معدودة.",
   "p.flowmix.truncated": "لم تُعدّ كل الخطط تحتها: بلغت الجولة حدها.",
   "p.flowmix.none": "لم يُنجز عمل في تلك النافذة.",
   "p.flowmix.no_intent": "لا تصرّح الخطة بمزيج مقصود، فلا شيء للمقارنة.",
@@ -8342,7 +8868,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.ccpm.rule_unusable":
     "تعذرت قراءة إعداد قاعدة النشر، فلا تُستخدم إلا التقديرات المعطاة.",
   "p.ccpm.attention_one": "مهمة واحدة ({n}) تحتاج إلى تقديراتها.",
-  "p.ccpm.attention_other": "{n} مهام تحتاج إلى تقديراتها.",
+  "p.ccpm.attention_two": "مهمتان ({n}) تحتاجان إلى تقديراتهما.",
+  "p.ccpm.attention_few": "{n} مهام تحتاج إلى تقديراتها.",
+  "p.ccpm.attention_many": "{n} مهمة تحتاج إلى تقديراتها.",
+  "p.ccpm.attention_other": "{n} مهمة تحتاج إلى تقديراتها.",
   "p.ccpm.more": "تُعرض أول {shown} من {total} مهمة.",
   "p.ccpm.no_tasks": "لا مهام لتقديرها في هذه الخطة.",
   "p.ccpm.table": "التقديرات حسب المهمة",
@@ -8398,7 +8927,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.frozen.unsized": "غير محدد الحجم",
   "p.frozen.untitled": "مهمة بلا عنوان",
   "p.frozen.history_one": "خطة احتياطيات واحدة ({n}) مجمّدة: {dates}.",
-  "p.frozen.history_other": "{n} خطط احتياطيات مجمّدة، الأحدث أولًا: {dates}.",
+  "p.frozen.history_two": "خطتا احتياطيات مجمّدتان ({n})، الأحدث أولًا: {dates}.",
+  "p.frozen.history_few": "{n} خطط احتياطيات مجمّدة، الأحدث أولًا: {dates}.",
+  "p.frozen.history_many": "{n} خطة احتياطيات مجمّدة، الأحدث أولًا: {dates}.",
+  "p.frozen.history_other": "{n} خطة احتياطيات مجمّدة، الأحدث أولًا: {dates}.",
   "p.frozen.could_not_load": "تعذرت قراءة خطة الاحتياطيات المجمّدة.",
   "p.workingtime.heading": "يوم العمل وأسبوع العمل",
   "p.workingtime.says":
@@ -8412,16 +8944,32 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.workingtime.f_days": "الأيام في الأسبوع",
   "p.workingtime.save": "تحديد يوم العمل",
   "p.workingtime.confirm_plan_one":
-    "تحديد يوم عمل هذه الخطة بـ{day}، يوم واحد ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+    "تحديد يوم عمل هذه الخطة: {day}، يومًا واحدًا ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+  "p.workingtime.confirm_plan_two":
+    "تحديد يوم عمل هذه الخطة: {day}، يومين ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+  "p.workingtime.confirm_plan_few":
+    "تحديد يوم عمل هذه الخطة: {day}، {days} أيام في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+  "p.workingtime.confirm_plan_many":
+    "تحديد يوم عمل هذه الخطة: {day}، {days} يومًا في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.confirm_plan_other":
-    "تحديد يوم عمل هذه الخطة بـ{day}، {days} أيام في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+    "تحديد يوم عمل هذه الخطة: {day}، {days} يوم في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.confirm_default_one":
-    "تحديد يوم العمل الافتراضي للمؤسسة بـ{day}، يوم واحد ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+    "تحديد يوم العمل الافتراضي للمؤسسة: {day}، يومًا واحدًا ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+  "p.workingtime.confirm_default_two":
+    "تحديد يوم العمل الافتراضي للمؤسسة: {day}، يومين ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+  "p.workingtime.confirm_default_few":
+    "تحديد يوم العمل الافتراضي للمؤسسة: {day}، {days} أيام في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+  "p.workingtime.confirm_default_many":
+    "تحديد يوم العمل الافتراضي للمؤسسة: {day}، {days} يومًا في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.confirm_default_other":
-    "تحديد يوم العمل الافتراضي للمؤسسة بـ{day}، {days} أيام في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
+    "تحديد يوم العمل الافتراضي للمؤسسة: {day}، {days} يوم في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.saved_one":
-    "حُدد يوم عمل من {day}، يوم واحد ({days}) في الأسبوع.",
-  "p.workingtime.saved_other": "حُدد يوم عمل من {day}، {days} أيام في الأسبوع.",
+    "حُدد يوم عمل مدته {day}، يومًا واحدًا ({days}) في الأسبوع.",
+  "p.workingtime.saved_two":
+    "حُدد يوم عمل مدته {day}، يومين ({days}) في الأسبوع.",
+  "p.workingtime.saved_few": "حُدد يوم عمل مدته {day}، {days} أيام في الأسبوع.",
+  "p.workingtime.saved_many": "حُدد يوم عمل مدته {day}، {days} يومًا في الأسبوع.",
+  "p.workingtime.saved_other": "حُدد يوم عمل مدته {day}، {days} يوم في الأسبوع.",
   "p.workingtime.away_heading": "الوقت بعيدًا عن عمل المشروع",
   "p.workingtime.away_says":
     "إجازة أو عطلة أو إجازة دراسية أو مهمة خارج المشروع، لشخص واحد من يوم أول إلى يوم أخير، كي لا يُقرأ ذلك الوقت خمولًا. الشخص مرجع مثل person: ومعرّف. لا يمكن تغييره أو إزالته بعد تسجيله، لذا يُسأل أولًا؛ ولا تُرسل ملاحظة فارغة.",
@@ -8478,26 +9026,50 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.bulk.choose_none": "لا تختر شيئًا",
   "p.bulk.choose_plan": "اختر خطة",
   "p.bulk.chosen_one": "مهمة واحدة ({n}) مختارة",
-  "p.bulk.chosen_other": "{n} مهام مختارة",
+  "p.bulk.chosen_two": "مهمتان مختارتان ({n})",
+  "p.bulk.chosen_few": "{n} مهام مختارة",
+  "p.bulk.chosen_many": "{n} مهمة مختارة",
+  "p.bulk.chosen_other": "{n} مهمة مختارة",
   "p.bulk.confirm_delete_one":
     "حذف مهمة واحدة ({n})؟ ستختفي من اللوحة ومن كل عروض الخطة.",
-  "p.bulk.confirm_delete_other":
+  "p.bulk.confirm_delete_two":
+    "حذف مهمتين ({n})؟ ستختفيان من اللوحة ومن كل عروض الخطة.",
+  "p.bulk.confirm_delete_few":
     "حذف {n} مهام؟ ستختفي من اللوحة ومن كل عروض الخطة.",
+  "p.bulk.confirm_delete_many":
+    "حذف {n} مهمة؟ ستختفي من اللوحة ومن كل عروض الخطة.",
+  "p.bulk.confirm_delete_other":
+    "حذف {n} مهمة؟ ستختفي من اللوحة ومن كل عروض الخطة.",
   "p.bulk.confirm_move_one":
     "نقل مهمة واحدة ({n}) إلى {plan}؟ تُمسح دورتها ومكوّنها ومهمتها الأم، وتصبح الحالة غير الموجودة في تلك الخطة حالتها الأولى.",
-  "p.bulk.confirm_move_other":
+  "p.bulk.confirm_move_two":
+    "نقل مهمتين ({n}) إلى {plan}؟ تُمسح دورتهما ومكوّنهما ومهمتهما الأم، وتصبح الحالة غير الموجودة في تلك الخطة حالتها الأولى.",
+  "p.bulk.confirm_move_few":
     "نقل {n} مهام إلى {plan}؟ تُمسح دورتها ومكوّنها ومهمتها الأم، وتصبح الحالة غير الموجودة في تلك الخطة حالتها الأولى.",
+  "p.bulk.confirm_move_many":
+    "نقل {n} مهمة إلى {plan}؟ تُمسح دورتها ومكوّنها ومهمتها الأم، وتصبح الحالة غير الموجودة في تلك الخطة حالتها الأولى.",
+  "p.bulk.confirm_move_other":
+    "نقل {n} مهمة إلى {plan}؟ تُمسح دورتها ومكوّنها ومهمتها الأم، وتصبح الحالة غير الموجودة في تلك الخطة حالتها الأولى.",
   "p.bulk.copy": "انسخ إلى الخطة",
   "p.bulk.could_not": "تعذّر تغيير المهام.",
   "p.bulk.could_not_load_plans": "تعذّرت قراءة الخطط.",
   "p.bulk.delete": "احذف المهام المختارة",
   "p.bulk.delete_failed": "لم تُحذف: {titles}.",
   "p.bulk.deleted_gone_one": "كانت مهمة واحدة ({n}) محذوفة من قبل.",
-  "p.bulk.deleted_gone_other": "كانت {n} مهام محذوفة من قبل.",
+  "p.bulk.deleted_gone_two": "كانت مهمتان ({n}) محذوفتين من قبل.",
+  "p.bulk.deleted_gone_few": "كانت {n} مهام محذوفة من قبل.",
+  "p.bulk.deleted_gone_many": "كانت {n} مهمة محذوفة من قبل.",
+  "p.bulk.deleted_gone_other": "كانت {n} مهمة محذوفة من قبل.",
   "p.bulk.deleted_one": "حُذفت مهمة واحدة ({n}).",
-  "p.bulk.deleted_other": "حُذفت {n} مهام.",
+  "p.bulk.deleted_two": "حُذفت مهمتان ({n}).",
+  "p.bulk.deleted_few": "حُذفت {n} مهام.",
+  "p.bulk.deleted_many": "حُذفت {n} مهمة.",
+  "p.bulk.deleted_other": "حُذفت {n} مهمة.",
   "p.bulk.done_one": "تمّ لـ {done} من أصل مهمة واحدة ({requested}).",
-  "p.bulk.done_other": "تمّ لـ {done} من أصل {requested} مهام.",
+  "p.bulk.done_two": "تمّ لـ {done} من أصل مهمتين ({requested}).",
+  "p.bulk.done_few": "تمّ لـ {done} من أصل {requested} مهام.",
+  "p.bulk.done_many": "تمّ لـ {done} من أصل {requested} مهمة.",
+  "p.bulk.done_other": "تمّ لـ {done} من أصل {requested} مهمة.",
   "p.bulk.edit_form": "حدّد حقول المهام المختارة",
   "p.bulk.f_assignee": "المكلَّف",
   "p.bulk.f_due": "تاريخ الاستحقاق",
@@ -8508,8 +9080,14 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.bulk.keep_assignee": "احتفظ بالمكلَّف عند النسخ",
   "p.bulk.mapped_one":
     "كانت لمهمة واحدة ({n}) حالة لا تملكها تلك الخطة، فتبدأ في حالتها الأولى.",
-  "p.bulk.mapped_other":
+  "p.bulk.mapped_two":
+    "كانت لمهمتين ({n}) حالة لا تملكها تلك الخطة، فتبدآن في حالتها الأولى.",
+  "p.bulk.mapped_few":
     "كانت لـ {n} مهام حالة لا تملكها تلك الخطة، فتبدأ في حالتها الأولى.",
+  "p.bulk.mapped_many":
+    "كانت لـ {n} مهمة حالة لا تملكها تلك الخطة، فتبدأ في حالتها الأولى.",
+  "p.bulk.mapped_other":
+    "كانت لـ {n} مهمة حالة لا تملكها تلك الخطة، فتبدأ في حالتها الأولى.",
   "p.bulk.mode_clear": "امسحه",
   "p.bulk.mode_keep": "اتركه كما هو",
   "p.bulk.mode_set": "عيّنه إلى",
@@ -8547,7 +9125,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.ceremony.form": "سجّل مراسم",
   "p.ceremony.heading": "مراسم {name}",
   "p.ceremony.held_count_one": "{kind}: عُقدت مرة واحدة ({n})",
-  "p.ceremony.held_count_other": "{kind}: عُقدت {n} مرات",
+  "p.ceremony.held_count_two": "{kind}: عُقدت مرتين ({n})",
+  "p.ceremony.held_count_few": "{kind}: عُقدت {n} مرات",
+  "p.ceremony.held_count_many": "{kind}: عُقدت {n} مرة",
+  "p.ceremony.held_count_other": "{kind}: عُقدت {n} مرة",
   "p.ceremony.held_saved": "سُجّلت: {kind}.",
   "p.ceremony.kind_daily": "الاجتماع اليومي",
   "p.ceremony.kind_other": "مراسم أخرى",
@@ -8571,25 +9152,43 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.checkins.none": "لا تحديثات بعد.",
   "p.checkins.row": "{date}: القيمة {value}",
   "p.commitment.added_one": "أُضيفت مهمة واحدة ({n}) منذ ذلك: {titles}.",
-  "p.commitment.added_other": "أُضيفت {n} مهام منذ ذلك: {titles}.",
+  "p.commitment.added_two": "أُضيفت مهمتان ({n}) منذ ذلك: {titles}.",
+  "p.commitment.added_few": "أُضيفت {n} مهام منذ ذلك: {titles}.",
+  "p.commitment.added_many": "أُضيفت {n} مهمة منذ ذلك: {titles}.",
+  "p.commitment.added_other": "أُضيفت {n} مهمة منذ ذلك: {titles}.",
   "p.commitment.commit": "التزم بمهام الدورة",
   "p.commitment.confirm_one":
     "الالتزام الآن بالمهمة الواحدة ({n}) في {name}؟ يُؤخذ مرة واحدة ولا يمكن تغييره؛ وتظهر المهام المضافة أو المحذوفة لاحقًا تغييرًا.",
+  "p.commitment.confirm_two":
+    "الالتزام الآن بالمهمتين ({n}) في {name}؟ يُؤخذ مرة واحدة ولا يمكن تغييره؛ وتظهر المهام المضافة أو المحذوفة لاحقًا تغييرًا.",
+  "p.commitment.confirm_few":
+    "الالتزام الآن بالمهام الـ {n} في {name}؟ يُؤخذ مرة واحدة ولا يمكن تغييره؛ وتظهر المهام المضافة أو المحذوفة لاحقًا تغييرًا.",
+  "p.commitment.confirm_many":
+    "الالتزام الآن بالمهام الـ {n} في {name}؟ يُؤخذ مرة واحدة ولا يمكن تغييره؛ وتظهر المهام المضافة أو المحذوفة لاحقًا تغييرًا.",
   "p.commitment.confirm_other":
     "الالتزام الآن بالمهام الـ {n} في {name}؟ يُؤخذ مرة واحدة ولا يمكن تغييره؛ وتظهر المهام المضافة أو المحذوفة لاحقًا تغييرًا.",
   "p.commitment.could_not": "تعذّر الالتزام بالدورة.",
   "p.commitment.heading": "ما التزمت به الدورة",
   "p.commitment.not_yet_one": "لم يُلتزم بعد؛ في الدورة الآن مهمة واحدة ({n}).",
-  "p.commitment.not_yet_other": "لم يُلتزم بعد؛ في الدورة الآن {n} مهام.",
+  "p.commitment.not_yet_two": "لم يُلتزم بعد؛ في الدورة الآن مهمتان ({n}).",
+  "p.commitment.not_yet_few": "لم يُلتزم بعد؛ في الدورة الآن {n} مهام.",
+  "p.commitment.not_yet_many": "لم يُلتزم بعد؛ في الدورة الآن {n} مهمة.",
+  "p.commitment.not_yet_other": "لم يُلتزم بعد؛ في الدورة الآن {n} مهمة.",
   "p.commitment.problem_done":
     "التُزم بهذه الدورة من قبل: لا يُعاد كتابة الالتزام أبدًا.",
   "p.commitment.problem_empty": "لا مهام في هذه الدورة للالتزام بها.",
   "p.commitment.problem_unread": "لم يُقرأ التزام الدورة بعد.",
   "p.commitment.refused_commit": "رفضت الخدمة ذلك: التُزم بهذه الدورة من قبل.",
   "p.commitment.removed_one": "حُذفت مهمة واحدة ({n}) منذ ذلك: {titles}.",
-  "p.commitment.removed_other": "حُذفت {n} مهام منذ ذلك: {titles}.",
+  "p.commitment.removed_two": "حُذفت مهمتان ({n}) منذ ذلك: {titles}.",
+  "p.commitment.removed_few": "حُذفت {n} مهام منذ ذلك: {titles}.",
+  "p.commitment.removed_many": "حُذفت {n} مهمة منذ ذلك: {titles}.",
+  "p.commitment.removed_other": "حُذفت {n} مهمة منذ ذلك: {titles}.",
   "p.commitment.saved_one": "التُزم بمهمة واحدة ({n}).",
-  "p.commitment.saved_other": "التُزم بـ {n} مهام.",
+  "p.commitment.saved_two": "التُزم بمهمتين ({n}).",
+  "p.commitment.saved_few": "التُزم بـ {n} مهام.",
+  "p.commitment.saved_many": "التُزم بـ {n} مهمة.",
+  "p.commitment.saved_other": "التُزم بـ {n} مهمة.",
   "p.commitment.says":
     "مهام الدورة كما هي لحظة الالتزام، تُؤخذ مرة واحدة، فتُقرأ المهمة المضافة أو المحذوفة لاحقًا تغييرًا لا جزءًا من الخطة منذ البداية.",
   "p.commitment.state": "{committed} ملتزم بها؛ و{current} في الدورة الآن.",
@@ -8624,7 +9223,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.hours.unplanned": "{plan}: {hours} مسجّلة",
   "p.hours.unplanned_heading": "وقت سجّله أشخاص بلا حجز على الخطة",
   "p.hours.unplanned_people_one": "(شخص واحد {n})",
-  "p.hours.unplanned_people_other": "({n} أشخاص)",
+  "p.hours.unplanned_people_two": "(شخصان: {n})",
+  "p.hours.unplanned_people_few": "({n} أشخاص)",
+  "p.hours.unplanned_people_many": "({n} شخصًا)",
+  "p.hours.unplanned_people_other": "({n} شخص)",
   "p.hours.window": "من {from} إلى {to}.",
   "p.kpireadings.col_standing": "الوضع",
   "p.kpireadings.counted": "محسوبة",
@@ -8690,9 +9292,15 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.planokr.heading": "درجة أهداف خطة",
   "p.planokr.its_key_results": "النتائج الرئيسية لـ {title}",
   "p.planokr.key_results_one": "نتيجة رئيسية واحدة ({n})",
-  "p.planokr.key_results_other": "{n} نتائج رئيسية",
+  "p.planokr.key_results_two": "نتيجتان رئيسيتان ({n})",
+  "p.planokr.key_results_few": "{n} نتائج رئيسية",
+  "p.planokr.key_results_many": "{n} نتيجة رئيسية",
+  "p.planokr.key_results_other": "{n} نتيجة رئيسية",
   "p.planokr.left_out_one": "هدف واحد ({n}) غير مقيس ومستبعد من الدرجة.",
-  "p.planokr.left_out_other": "{n} أهداف غير مقيسة ومستبعدة من الدرجة.",
+  "p.planokr.left_out_two": "هدفان ({n}) غير مقيسين ومستبعدان من الدرجة.",
+  "p.planokr.left_out_few": "{n} أهداف غير مقيسة ومستبعدة من الدرجة.",
+  "p.planokr.left_out_many": "{n} هدفًا غير مقيس ومستبعد من الدرجة.",
+  "p.planokr.left_out_other": "{n} هدف غير مقيس ومستبعد من الدرجة.",
   "p.planokr.no_objectives": "لا هدف مرتبط بهذه الخطة.",
   "p.planokr.not_measured": "غير مقيس: لا يمكن بعد قياس أي هدف مرتبط بها.",
   "p.planokr.objective_not_measured": "غير مقيس",
@@ -8733,10 +9341,19 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.skillgap.col_status": "الوضع",
   "p.skillgap.could_not": "تعذّرت قراءة فجوات المهارات.",
   "p.skillgap.count_covered_one": "مهارة واحدة ({n}) متوفرة؛",
-  "p.skillgap.count_covered_other": "{n} مهارات متوفرة؛",
+  "p.skillgap.count_covered_two": "مهارتان متوفرتان ({n})؛",
+  "p.skillgap.count_covered_few": "{n} مهارات متوفرة؛",
+  "p.skillgap.count_covered_many": "{n} مهارة متوفرة؛",
+  "p.skillgap.count_covered_other": "{n} مهارة متوفرة؛",
   "p.skillgap.count_missing_one": "مهارة واحدة ({n}) ناقصة؛",
-  "p.skillgap.count_missing_other": "{n} مهارات ناقصة؛",
+  "p.skillgap.count_missing_two": "مهارتان ناقصتان ({n})؛",
+  "p.skillgap.count_missing_few": "{n} مهارات ناقصة؛",
+  "p.skillgap.count_missing_many": "{n} مهارة ناقصة؛",
+  "p.skillgap.count_missing_other": "{n} مهارة ناقصة؛",
   "p.skillgap.count_unknown_one": "واحدة ({n}) غير معروفة.",
+  "p.skillgap.count_unknown_two": "اثنتان ({n}) غير معروفتين.",
+  "p.skillgap.count_unknown_few": "{n} غير معروفة.",
+  "p.skillgap.count_unknown_many": "{n} غير معروفة.",
   "p.skillgap.count_unknown_other": "{n} غير معروفة.",
   "p.skillgap.f_plan": "الخطة",
   "p.skillgap.form": "فجوات المهارات في خطة",
@@ -8767,7 +9384,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.util.none": "لم يسجّل أحد جهدًا أو غيابًا في هذه الفترة.",
   "p.util.over": "عند الطاقة أو فوقها: تحذير لا إنجاز",
   "p.util.people_counted_one": "شخص واحد ({n}) محسوب.",
-  "p.util.people_counted_other": "{n} أشخاص محسوبون.",
+  "p.util.people_counted_two": "شخصان محسوبان ({n}).",
+  "p.util.people_counted_few": "{n} أشخاص محسوبون.",
+  "p.util.people_counted_many": "{n} شخصًا محسوبًا.",
+  "p.util.people_counted_other": "{n} شخص محسوب.",
   "p.util.problem_window": "أدخل الفترة عددًا صحيحًا من الأيام من 1 إلى {max}.",
   "p.util.read": "اقرأ استخدام الطاقة",
   "p.util.refused": "لم تقبل الخدمة هذا السؤال.",
@@ -8783,7 +9403,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.util.unavailable_other": "غير قابل للإبلاغ",
   "p.util.unavailable_small_group": "عدد الأشخاص أقل من أن يُعرض",
   "p.util.window_one": "خلال اليوم الأخير ({n}).",
-  "p.util.window_other": "خلال آخر {n} أيام.",
+  "p.util.window_two": "خلال آخر يومين ({n}).",
+  "p.util.window_few": "خلال آخر {n} أيام.",
+  "p.util.window_many": "خلال آخر {n} يومًا.",
+  "p.util.window_other": "خلال آخر {n} يوم.",
   "p.jobs.title": "الاستيراد والتصدير",
   "p.jobs.title_ppm": "الاستيراد والتصدير — PPM",
   "p.jobs.intro":
@@ -9997,6 +10620,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.value.roi_spent": "التكلفة الفعلية: {spent}",
   "p.value.points_not_money_one":
     "{n} نقطة قيمة ليست مالًا، فلا تدخل في العائد.",
+  "p.value.points_not_money_two":
+    "نقطتا قيمة ({n}) ليستا مالًا، فلا تدخلان في العائد.",
+  "p.value.points_not_money_few":
+    "{n} من نقاط القيمة ليست مالًا، فلا تدخل في العائد.",
+  "p.value.points_not_money_many":
+    "{n} من نقاط القيمة ليست مالًا، فلا تدخل في العائد.",
   "p.value.points_not_money_other":
     "{n} من نقاط القيمة ليست مالًا، فلا تدخل في العائد.",
   "p.common.board_cut":
@@ -10017,6 +10646,12 @@ export const PAGES_AR: Record<PageKey, string> = {
     "العناصر الأصلية المحددة في الخطة كانت ستضع المهمة تحت نفسها، فتُرك أصلها كما كان",
   "p.readings.rollup_board_cut_one":
     "{n} خطة فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
+  "p.readings.rollup_board_cut_two":
+    "خطتان ({n}) فيهما مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
+  "p.readings.rollup_board_cut_few":
+    "{n} من الخطط فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
+  "p.readings.rollup_board_cut_many":
+    "{n} من الخطط فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
   "p.readings.rollup_board_cut_other":
     "{n} من الخطط فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
   "p.plans.pid.what_if.labour_unknown":

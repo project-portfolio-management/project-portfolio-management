@@ -30,6 +30,8 @@ import {
 import { percent } from "../../src/lib/api/tba";
 import { percentText } from "../../src/lib/okr-view";
 import { i18n } from "../../src/lib/i18n.svelte";
+import { PAGES_EN } from "../../src/lib/i18n-pages";
+import { PAGES_CY } from "../../src/lib/i18n-pages.cy";
 import { businessDays } from "../../src/lib/units";
 
 const NBSP = " ";
@@ -270,12 +272,11 @@ describe("no hand-rolled number or date formatting in src/", () => {
 // only go down.
 describe("catalogue strings with a percent sign after a placeholder", () => {
   it("are no more than when the scan was added", () => {
-    const glued = (text: string) =>
-      text.split("\n").filter((line) => line.includes("}%")).length;
-    const en = readFileSync(join(here, "src/lib/i18n-pages.ts"), "utf8");
-    const cy = readFileSync(join(here, "src/lib/i18n-pages.cy.ts"), "utf8");
-    expect(glued(en)).toBeLessThanOrEqual(30);
-    expect(glued(cy)).toBeLessThanOrEqual(30);
+    // By the keys of the English catalogue, so a text is counted once however many plural forms Welsh has (AU-60).
+    const glued = (pages: Record<string, string>) =>
+      Object.keys(PAGES_EN).filter((k) => pages[k]!.includes("}%")).length;
+    expect(glued(PAGES_EN)).toBeLessThanOrEqual(30);
+    expect(glued(PAGES_CY)).toBeLessThanOrEqual(30);
   });
 });
 

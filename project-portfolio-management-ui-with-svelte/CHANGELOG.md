@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — Arabic and Welsh counts had two forms each (AU-60, 2026-12-25)
+
+- Arabic showed its form for 3 to 10 for every count but 1. Each of the 150 counted texts now has a form for 2, for 3 to 10, for 11 to 99, and for 100 and more.
+- Welsh changes the first letter of the counted noun after 1, 2, 3 and 6 ("2 dasg", "6 thasg") in the 97 texts where it does.
+- The new forms are machine-written; no speaker has reviewed them. 0 reads the form for 100 and more, and fourteen Arabic sentences that take in a count phrase were reworded so that its case fits.
+
 ### Fixed — why a key result has no progress was shown as a code (AU-200, 2026-12-25)
 
 - `/okrs` looked for other codes than the service sends, so it showed "Not measurable (no_range)." in place of its sentence. `wrong_way`, a target that goes against the chosen direction, had no words on `/okrs` or in the plan's list of key results.

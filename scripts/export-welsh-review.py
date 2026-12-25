@@ -30,12 +30,22 @@ if out.exists():
     for row in csv.DictReader(out.open(newline="", encoding="utf-8")):
         previous[row["key"]] = row
 
+# Welsh's own plural forms (after 2, 3 and 6), which English has not, are reviewed beside English's "other" (AU-60).
+texts = {}
+for key, text in en.items():
+    if key.endswith("_other"):
+        for form in ("zero", "two", "few", "many"):
+            own = key[: -len("other")] + form
+            if own in cy and own not in en:
+                texts[own] = text
+    texts[key] = text
+
 rows = []
-for key in en:
+for key, english in texts.items():
     old = previous.get(key)
-    same = old and old["english"] == en[key] and old["welsh"] == cy.get(key, "")
+    same = old and old["english"] == english and old["welsh"] == cy.get(key, "")
     rows.append({
-        "key": key, "english": en[key], "welsh": cy.get(key, ""),
+        "key": key, "english": english, "welsh": cy.get(key, ""),
         "reviewed_by": old["reviewed_by"] if same else "",
         "reviewed_on": old["reviewed_on"] if same else "",
         "verdict": old["verdict"] if same else "",

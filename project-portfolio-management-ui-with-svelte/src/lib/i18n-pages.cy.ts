@@ -7,7 +7,13 @@
 
 import type { PageKey } from "./i18n-pages";
 
-export const PAGES_CY: Record<PageKey, string> = {
+/** Welsh's own forms of each plural group: English has none of them, so they are not `PageKey`s (AU-60). */
+type Own<K> = K extends `${infer Base}_other`
+  ? `${Base}_${"two" | "few" | "many"}`
+  : never;
+
+export const PAGES_CY: Record<PageKey, string> &
+  Partial<Record<Own<PageKey>, string>> = {
   "c.CalendarMonth.next_month": "Mis nesaf",
   "p.calendar.day": "Diwrnod",
   "p.calendar.agenda": "Agenda",
@@ -237,6 +243,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.CommandPalette.cmd_my_work": "Fy ngwaith",
   "c.CommandPalette.cmd_new_plan": "Cynllun newydd",
   "c.CommandPalette.count_one": "{n} canlyniad",
+  "c.CommandPalette.count_two": "{n} ganlyniad",
+  "c.CommandPalette.count_few": "{n} chanlyniad",
+  "c.CommandPalette.count_many": "{n} chanlyniad",
   "c.CommandPalette.count_other": "{n} canlyniad",
   "c.CommandPalette.failed":
     "Nid yw chwilio cynlluniau ar gael ar hyn o bryd. Mae gorchmynion yn dal i weithio.",
@@ -263,7 +272,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Nodiadau",
   "c.PasteTasks.col_status": "Statws",
   "c.PasteTasks.col_title": "Teitl",
-  "c.PasteTasks.create_one": "Creu 1 tasg",
+  "c.PasteTasks.create_one": "Creu 1 dasg",
+  "c.PasteTasks.create_two": "Creu {n} dasg",
+  "c.PasteTasks.create_many": "Creu {n} thasg",
   "c.PasteTasks.create_other": "Creu {n} tasg",
   "c.PasteTasks.done": "Wedi'i wneud",
   "c.PasteTasks.failed": "Ni weithiodd y gludo.",
@@ -1723,6 +1734,9 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Nid oes unrhyw gynlluniau'n cyfateb i'r hidlydd hwnnw.",
   "p.prioritization.none": "dim",
   "p.prioritization.of_plans_one": "{length} o {scored_of} cynllun",
+  "p.prioritization.of_plans_two": "{length} o {scored_of} gynllun",
+  "p.prioritization.of_plans_few": "{length} o {scored_of} chynllun",
+  "p.prioritization.of_plans_many": "{length} o {scored_of} chynllun",
   "p.prioritization.of_plans_other": "{length} o {scored_of} cynllun",
   "p.prioritization.plan": "Cynllun",
   "p.prioritization.points": "Pwyntiau",
@@ -1866,6 +1880,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.tolerance.risk": "Risg",
   "l.tolerance.resources": "Adnoddau",
   "l.tolerance.day_one": "{n} diwrnod",
+  "l.tolerance.day_two": "{n} ddiwrnod",
   "l.tolerance.day_other": "{n} diwrnod",
   "l.tolerance.score": "sgôr {n}",
   "l.tolerance.points": "{n} pwynt dros 100%",
@@ -2122,6 +2137,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Dileu'r cynllun “{name}”? Bydd yn gadael pob rhestr, ac ni all y dudalen hon ddod ag ef yn ôl.",
   "p.task.hidden_links_one":
     "Mae {n} cysylltiad arall yn mynd i dasg mewn cynllun na allwch ei weld.",
+  "p.task.hidden_links_two":
+    "Mae {n} gysylltiad arall yn mynd i dasgau mewn cynlluniau na allwch eu gweld.",
+  "p.task.hidden_links_few":
+    "Mae {n} chysylltiad arall yn mynd i dasgau mewn cynlluniau na allwch eu gweld.",
+  "p.task.hidden_links_many":
+    "Mae {n} chysylltiad arall yn mynd i dasgau mewn cynlluniau na allwch eu gweld.",
   "p.task.hidden_links_other":
     "Mae {n} cysylltiad arall yn mynd i dasgau mewn cynlluniau na allwch eu gweld.",
   "p.task.add_link_heading": "Cysylltu â thasg arall",
@@ -2362,10 +2383,22 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Mae pob lefel uwchgyfeirio'n rhif cyfan gwahanol o 1 i 9, gyda phwy sy'n ei glywed a beth sy'n ei anfon yno.",
   "p.frameworks.confirm_shared_one":
     "Mae hwn wedi'i rannu: mae cadw'n ei newid ar gyfer {n} cynllun arall hefyd.",
+  "p.frameworks.confirm_shared_two":
+    "Mae hwn wedi'i rannu: mae cadw'n ei newid ar gyfer {n} gynllun arall hefyd.",
+  "p.frameworks.confirm_shared_few":
+    "Mae hwn wedi'i rannu: mae cadw'n ei newid ar gyfer {n} chynllun arall hefyd.",
+  "p.frameworks.confirm_shared_many":
+    "Mae hwn wedi'i rannu: mae cadw'n ei newid ar gyfer {n} chynllun arall hefyd.",
   "p.frameworks.confirm_shared_other":
     "Mae hwn wedi'i rannu: mae cadw'n ei newid ar gyfer {n} cynllun arall hefyd.",
   "p.frameworks.confirm_problem_one":
     "Ticiwch y blwch i gadarnhau'r newid ar gyfer {n} cynllun arall.",
+  "p.frameworks.confirm_problem_two":
+    "Ticiwch y blwch i gadarnhau'r newid ar gyfer {n} gynllun arall.",
+  "p.frameworks.confirm_problem_few":
+    "Ticiwch y blwch i gadarnhau'r newid ar gyfer {n} chynllun arall.",
+  "p.frameworks.confirm_problem_many":
+    "Ticiwch y blwch i gadarnhau'r newid ar gyfer {n} chynllun arall.",
   "p.frameworks.confirm_problem_other":
     "Ticiwch y blwch i gadarnhau'r newid ar gyfer {n} cynllun arall.",
   "p.frameworks.deleted": "Dilëwyd {name}.",
@@ -2692,7 +2725,11 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.verify.request_a_new_link": "Gofyn am ddolen newydd",
   "p.verify.sign_in_link": "Dolen mewngofnodi",
   "p.milestones.milestone_by_due_date_one":
-    "{length} carreg filltir, yn ôl dyddiad dyledus",
+    "{length} garreg filltir, yn ôl dyddiad dyledus",
+  "p.milestones.milestone_by_due_date_two":
+    "{length} garreg filltir, yn ôl dyddiad dyledus",
+  "p.milestones.milestone_by_due_date_many":
+    "{length} charreg filltir, yn ôl dyddiad dyledus",
   "p.milestones.milestone_by_due_date_other":
     "{length} carreg filltir, yn ôl dyddiad dyledus",
   "p.okrs.objective_least_progressed_first_one":
@@ -2701,16 +2738,30 @@ export const PAGES_CY: Record<PageKey, string> = {
     "{length} amcan, y lleiaf datblygedig yn gyntaf",
   "p.plans.pid.board.blocked_calendar_day_one":
     "wedi'i rwystro {blocked_days} diwrnod calendr",
+  "p.plans.pid.board.blocked_calendar_day_two":
+    "wedi'i rwystro {blocked_days} ddiwrnod calendr",
   "p.plans.pid.board.blocked_calendar_day_other":
     "wedi'i rwystro {blocked_days} diwrnod calendr",
   "p.plans.pid.calendar.holiday_one": "{length} gwyliau: {join}",
   "p.plans.pid.calendar.holiday_other": "{length} gwyliau: {join}",
   "p.plans.pid.costs.for_across_one":
     "{money} am {hoursText} ar draws {entries} cofnod.",
+  "p.plans.pid.costs.for_across_two":
+    "{money} am {hoursText} ar draws {entries} gofnod.",
+  "p.plans.pid.costs.for_across_few":
+    "{money} am {hoursText} ar draws {entries} chofnod.",
+  "p.plans.pid.costs.for_across_many":
+    "{money} am {hoursText} ar draws {entries} chofnod.",
   "p.plans.pid.costs.for_across_other":
     "{money} am {hoursText} ar draws {entries} cofnod.",
   "p.plans.pid.earned_value.plan_below_have_no_figures_one":
     "Nid oes ffigurau eto gan {plans_without_figures} cynllun isod (dim llinell sylfaen na dim i'w fesur) ac ni chânt eu dyfalu.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_two":
+    "Nid oes ffigurau eto gan {plans_without_figures} gynllun isod (dim llinell sylfaen na dim i'w fesur) ac ni chânt eu dyfalu.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_few":
+    "Nid oes ffigurau eto gan {plans_without_figures} chynllun isod (dim llinell sylfaen na dim i'w fesur) ac ni chânt eu dyfalu.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_many":
+    "Nid oes ffigurau eto gan {plans_without_figures} chynllun isod (dim llinell sylfaen na dim i'w fesur) ac ni chânt eu dyfalu.",
   "p.plans.pid.earned_value.plan_below_have_no_figures_other":
     "Nid oes ffigurau eto gan {plans_without_figures} cynllun isod (dim llinell sylfaen na dim i'w fesur) ac ni chânt eu dyfalu.",
   "p.plans.pid.flow.finished_without_ever_moving_backwar_one":
@@ -2728,23 +2779,38 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.leveling.apply_move_one": "Gweithredu {length} symudiad",
   "p.plans.pid.leveling.apply_move_other": "Gweithredu {length} symudiad",
   "p.plans.pid.leveling.business_day_one": "{delay_days} diwrnod gwaith",
+  "p.plans.pid.leveling.business_day_two": "{delay_days} ddiwrnod gwaith",
   "p.plans.pid.leveling.business_day_other": "{delay_days} diwrnod gwaith",
   "p.plans.pid.leveling.other_task_would_be_pushed_one":
-    "Byddai {length} tasg arall yn cael ei gwthio o ganlyniad",
+    "Byddai {length} dasg arall yn cael ei gwthio o ganlyniad",
+  "p.plans.pid.leveling.other_task_would_be_pushed_two":
+    "Byddai {length} dasg arall yn cael eu gwthio o ganlyniad",
+  "p.plans.pid.leveling.other_task_would_be_pushed_many":
+    "Byddai {length} thasg arall yn cael eu gwthio o ganlyniad",
   "p.plans.pid.leveling.other_task_would_be_pushed_other":
     "Byddai {length} tasg arall yn cael eu gwthio o ganlyniad",
   "p.plans.pid.onboarding.checklist_about_people_not_shown_one":
     "Nid yw {hidden} rhestr wirio am bobl yn cael ei dangos i chi.",
+  "p.plans.pid.onboarding.checklist_about_people_not_shown_two":
+    "Nid yw {hidden} restr wirio am bobl yn cael eu dangos i chi.",
   "p.plans.pid.onboarding.checklist_about_people_not_shown_other":
     "Nid yw {hidden} rhestr wirio am bobl yn cael eu dangos i chi.",
   "p.plans.pid.schedule_health.preset_thresholds_task_one":
-    "· rhagosodiad {preset} (trothwyon: {source}) · {tasks} tasg",
+    "· rhagosodiad {preset} (trothwyon: {source}) · {tasks} dasg",
+  "p.plans.pid.schedule_health.preset_thresholds_task_two":
+    "· rhagosodiad {preset} (trothwyon: {source}) · {tasks} dasg",
+  "p.plans.pid.schedule_health.preset_thresholds_task_many":
+    "· rhagosodiad {preset} (trothwyon: {source}) · {tasks} thasg",
   "p.plans.pid.schedule_health.preset_thresholds_task_other":
     "· rhagosodiad {preset} (trothwyon: {source}) · {tasks} tasg",
-  "p.plans.pid.schedule_health.task_one": "{length} tasg",
+  "p.plans.pid.schedule_health.task_one": "{length} dasg",
+  "p.plans.pid.schedule_health.task_two": "{length} dasg",
+  "p.plans.pid.schedule_health.task_many": "{length} thasg",
   "p.plans.pid.schedule_health.task_other": "{length} tasg",
   "p.plans.pid.schedule_risk.chance_of_adding_business_day_one":
     "{title}: {probability_percent}% o siawns o ychwanegu {impact_days} diwrnod gwaith",
+  "p.plans.pid.schedule_risk.chance_of_adding_business_day_two":
+    "{title}: {probability_percent}% o siawns o ychwanegu {impact_days} ddiwrnod gwaith",
   "p.plans.pid.schedule_risk.chance_of_adding_business_day_other":
     "{title}: {probability_percent}% o siawns o ychwanegu {impact_days} diwrnod gwaith",
   "p.plans.pid.wbs.move_up": "Symud {title} i fyny",
@@ -2764,6 +2830,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.wbs.sub_task_one": "({children} is-dasg)",
   "p.plans.pid.wbs.links": "Dolenni",
   "p.plans.pid.wbs.link_one": "· {links} ddolen",
+  "p.plans.pid.wbs.link_two": "· {links} ddolen",
   "p.plans.pid.wbs.link_other": "· {links} dolen",
   "p.plans.pid.wbs.sub_task_other": "({children} is-dasg)",
   "p.common.plan_search_found": "Cynlluniau a ganfuwyd: {n}",
@@ -2785,6 +2852,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.NetworkDiagram.task_summary_critical":
     "{title}, {early_start} i {early_finish}, {total_float} diwrnod gwaith o lac, ar y llwybr critigol",
   "c.NetworkDiagram.lag_one": ", oediad o {lag_days} diwrnod gwaith",
+  "c.NetworkDiagram.lag_two": ", oediad o {lag_days} ddiwrnod gwaith",
   "c.NetworkDiagram.lag_other": ", oediad o {lag_days} diwrnod gwaith",
   "c.KpiCard.direction_higher": "uwch",
   "c.KpiCard.direction_lower": "is",
@@ -2804,6 +2872,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.CumulativeFlow.show_the_numbers": "Dangos y rhifau",
   "c.CostRiskView.scope_all_one":
     "Yr holl {plans} cynllun y gallwch eu darllen",
+  "c.CostRiskView.scope_all_two":
+    "Yr holl {plans} gynllun y gallwch eu darllen",
+  "c.CostRiskView.scope_all_few":
+    "Yr holl {plans} chynllun y gallwch eu darllen",
+  "c.CostRiskView.scope_all_many":
+    "Yr holl {plans} chynllun y gallwch eu darllen",
   "c.CostRiskView.scope_all_other":
     "Yr holl {plans} cynllun y gallwch eu darllen",
   "c.CostRiskView.scope_this_plan": "Y cynllun hwn",
@@ -2820,10 +2894,14 @@ export const PAGES_CY: Record<PageKey, string> = {
     "ychwanegwyd {added} a thynnwyd {removed} ers hynny.",
   "c.VarianceTable.finish_later_one":
     "Mae diwedd y cynllun {days} diwrnod gwaith yn hwyrach na'r llinell sylfaen{note}.",
+  "c.VarianceTable.finish_later_two":
+    "Mae diwedd y cynllun {days} ddiwrnod gwaith yn hwyrach na'r llinell sylfaen{note}.",
   "c.VarianceTable.finish_later_other":
     "Mae diwedd y cynllun {days} diwrnod gwaith yn hwyrach na'r llinell sylfaen{note}.",
   "c.VarianceTable.finish_earlier_one":
     "Mae diwedd y cynllun {days} diwrnod gwaith yn gynharach na'r llinell sylfaen{note}.",
+  "c.VarianceTable.finish_earlier_two":
+    "Mae diwedd y cynllun {days} ddiwrnod gwaith yn gynharach na'r llinell sylfaen{note}.",
   "c.VarianceTable.finish_earlier_other":
     "Mae diwedd y cynllun {days} diwrnod gwaith yn gynharach na'r llinell sylfaen{note}.",
   "c.VarianceTable.check_removed":
@@ -3777,17 +3855,26 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.leveling": "Lefelu",
   "p.plans.pid.cost_and_schedule_risk": "Risg cost ac amserlen",
   "p.common.business_day_one": "{n} diwrnod gwaith",
+  "p.common.business_day_two": "{n} ddiwrnod gwaith",
   "p.common.business_day_other": "{n} diwrnod gwaith",
   "p.common.calendar_day_one": "{n} diwrnod calendr",
+  "p.common.calendar_day_two": "{n} ddiwrnod calendr",
   "p.common.calendar_day_other": "{n} diwrnod calendr",
-  "l.milestone_view.rescheduled_one": "aildrefnwyd {count} gwaith",
+  "l.milestone_view.rescheduled_one": "aildrefnwyd {count} waith",
+  "l.milestone_view.rescheduled_two": "aildrefnwyd {count} waith",
   "l.milestone_view.rescheduled_other": "aildrefnwyd {count} gwaith",
   "l.milestone_view.open_of_linked_one":
-    "{open_tasks} o {linked_tasks} tasg yn dal ar agor",
+    "{open_tasks} o {linked_tasks} dasg yn dal ar agor",
+  "l.milestone_view.open_of_linked_two":
+    "{open_tasks} o {linked_tasks} dasg yn dal ar agor",
+  "l.milestone_view.open_of_linked_many":
+    "{open_tasks} o {linked_tasks} thasg yn dal ar agor",
   "l.milestone_view.open_of_linked_other":
     "{open_tasks} o {linked_tasks} tasg yn dal ar agor",
   "l.cpm_view.restricted_one":
-    "Mae {n} dibyniaeth ar gynllun na allwch ei weld wedi'i gadael allan o'r dyddiadau hyn.",
+    "Mae {n} ddibyniaeth ar gynllun na allwch ei weld wedi'i gadael allan o'r dyddiadau hyn.",
+  "l.cpm_view.restricted_two":
+    "Mae {n} ddibyniaeth ar gynllun na allwch ei weld wedi'u gadael allan o'r dyddiadau hyn.",
   "l.cpm_view.restricted_other":
     "Mae {n} dibyniaeth ar gynllun na allwch ei weld wedi'u gadael allan o'r dyddiadau hyn.",
   "l.cpm_view.monday": "Dydd Llun",
@@ -3806,7 +3893,11 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.ev_view.cost_line_more":
     "{word}: CPI {ratio}, {money} yn fwy wedi'i wario na'r gwaith a enillwyd.",
   "l.ev_view.tasks_counted_one":
-    "Cyfrifwyd {count} tasg, wedi'u pwysoli {weighting}; {how}",
+    "Cyfrifwyd {count} dasg, wedi'u pwysoli {weighting}; {how}",
+  "l.ev_view.tasks_counted_two":
+    "Cyfrifwyd {count} dasg, wedi'u pwysoli {weighting}; {how}",
+  "l.ev_view.tasks_counted_many":
+    "Cyfrifwyd {count} thasg, wedi'u pwysoli {weighting}; {how}",
   "l.ev_view.tasks_counted_other":
     "Cyfrifwyd {count} tasg, wedi'u pwysoli {weighting}; {how}",
   "l.ev_view.equally": "yn gyfartal",
@@ -3818,10 +3909,14 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Byddai {n} eitem yn cael eu rhyddhau: tasgau a risgiau heb eu neilltuo, archebion a rolau wedi'u tynnu.",
   "l.whatif_view.set_duration_one":
     "Gosod “{name}” i {duration_days} diwrnod gwaith",
+  "l.whatif_view.set_duration_two":
+    "Gosod “{name}” i {duration_days} ddiwrnod gwaith",
   "l.whatif_view.set_duration_other":
     "Gosod “{name}” i {duration_days} diwrnod gwaith",
   "l.work_view.over_capacity_one":
     "Dros y capasiti am {days_over} diwrnod calendr ({from} i {to}): mae hyn yn gofyn am fwy nag y gall y person ei roi.",
+  "l.work_view.over_capacity_two":
+    "Dros y capasiti am {days_over} ddiwrnod calendr ({from} i {to}): mae hyn yn gofyn am fwy nag y gall y person ei roi.",
   "l.work_view.over_capacity_other":
     "Dros y capasiti am {days_over} diwrnod calendr ({from} i {to}): mae hyn yn gofyn am fwy nag y gall y person ei roi.",
   "p.plans.pid.handover.done_one":
@@ -3852,15 +3947,21 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.ev_view.word_ahead": "ar y blaen",
   "l.ev_view.word_behind": "ar ei hôl hi",
   "l.ev_view.slipping": "yn llithro",
-  "l.import_view.task_one": "{n} tasg",
+  "l.import_view.task_one": "{n} dasg",
+  "l.import_view.task_two": "{n} dasg",
+  "l.import_view.task_many": "{n} thasg",
   "l.import_view.task_other": "{n} tasg",
-  "l.import_view.dependency_one": "{n} dibyniaeth",
+  "l.import_view.dependency_one": "{n} ddibyniaeth",
+  "l.import_view.dependency_two": "{n} ddibyniaeth",
   "l.import_view.dependency_other": "{n} dibyniaeth",
   "l.import_view.word_update": "diweddaru",
   "l.import_view.word_updated": "diweddarwyd",
   "l.import_view.in_the_file":
     "Yn y ffeil: {tasks}; {links}. Nid yw’r cynllun yn bodoli eto, felly daw’r adroddiad llawn gyda’r mewnforio.",
   "l.rbs.headcount_one": "{headcount} person",
+  "l.rbs.headcount_two": "{headcount} berson",
+  "l.rbs.headcount_few": "{headcount} pherson",
+  "l.rbs.headcount_many": "{headcount} pherson",
   "l.rbs.headcount_other": "{headcount} person",
   "l.scheduling_view.exactly": "yn union",
   "l.scheduling_view.strength_strong": "cryf",
@@ -3870,6 +3971,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "heb ei neilltuo",
   "p.plans.pid.costs.recorded_one":
     "Cofnodwyd {recorded} cofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
+  "p.plans.pid.costs.recorded_two":
+    "Cofnodwyd {recorded} gofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
+  "p.plans.pid.costs.recorded_few":
+    "Cofnodwyd {recorded} chofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
+  "p.plans.pid.costs.recorded_many":
+    "Cofnodwyd {recorded} chofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
   "p.plans.pid.costs.recorded_other":
     "Cofnodwyd {recorded} cofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
   "c.CostRiskView.histogram_label":
@@ -3957,6 +4064,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.issues.none_match": "Nid oes unrhyw faterion yn cyfateb.",
   "p.issues.loading": "Yn llwytho…",
   "p.issues.count_one": "{n} mater, y mwyaf difrifol yn gyntaf",
+  "p.issues.count_two": "{n} fater, y mwyaf difrifol yn gyntaf",
   "p.issues.count_other": "{n} mater, y mwyaf difrifol yn gyntaf",
   "p.issues.truncated":
     "Yn dangos y {n} cyntaf; cyfyngwch yr hidlyddion i weld y gweddill.",
@@ -4193,6 +4301,9 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Nid oes templed wedi'i gadw eto. Cadwch un o dudalen cynllun.",
   "p.plan_templates.none_starters": "Nid oes templedi cychwyn adeiledig.",
   "p.plan_templates.plans_count_one": "{count} cynllun",
+  "p.plan_templates.plans_count_two": "{count} gynllun",
+  "p.plan_templates.plans_count_few": "{count} chynllun",
+  "p.plan_templates.plans_count_many": "{count} chynllun",
   "p.plan_templates.plans_count_other": "{count} cynllun",
   "p.plan_templates.needs_start": "angen dyddiad dechrau",
   "p.plan_templates.could_not_load_list": "Nid oedd modd llwytho'r templedi.",
@@ -4206,6 +4317,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plan_templates.holds_says":
     "Pob cynllun, nifer ei dasgau, a'i gerrig milltir fel dyddiau ar ôl y dechrau. Ni chedwir unrhyw berson.",
   "p.plan_templates.tasks_count_one": "{count} dasg",
+  "p.plan_templates.tasks_count_two": "{count} dasg",
+  "p.plan_templates.tasks_count_many": "{count} thasg",
   "p.plan_templates.tasks_count_other": "{count} tasg",
   "p.plan_templates.milestone_at": "{name}: diwrnod {days}",
   "p.plan_templates.start_heading": "Dechrau cynlluniau ohono",
@@ -4246,6 +4359,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Wedi'i gadw. Cynlluniau: {plans}; tasgau: {tasks}; cerrig milltir: {milestones}.",
   "p.plan_templates.omitted_one":
     "Gadawyd {count} cynllun o dan hwn allan, am na allwch ei ddarllen.",
+  "p.plan_templates.omitted_two":
+    "Gadawyd {count} gynllun o dan hwn allan, am na allwch eu darllen.",
+  "p.plan_templates.omitted_few":
+    "Gadawyd {count} chynllun o dan hwn allan, am na allwch eu darllen.",
+  "p.plan_templates.omitted_many":
+    "Gadawyd {count} chynllun o dan hwn allan, am na allwch eu darllen.",
   "p.plan_templates.omitted_other":
     "Gadawyd {count} cynllun o dan hwn allan, am na allwch eu darllen.",
   "p.plan_templates.open_template": "Agor y templed",
@@ -4455,6 +4574,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.exceptions.title": "Eithriadau",
   "p.exceptions.unchanged": "Ni newidiodd dim, felly ni anfonwyd dim.",
   "p.exceptions.worsened_one": "Wedi gwaethygu {count} waith ers ei agor",
+  "p.exceptions.worsened_two": "Wedi gwaethygu {count} waith ers ei agor",
   "p.exceptions.worsened_other": "Wedi gwaethygu {count} gwaith ers ei agor",
   "p.exceptions.worst": "Hyder gwaethaf: {value}",
   "p.aims.aims_heading": "Nodau strategol",
@@ -4518,10 +4638,14 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ni newidiodd unrhyw ddyddiad porth, felly ni anfonwyd dim.",
   "p.programme.held_allocations_one":
     "Mae {count} dyraniad wedi'i nodi, nid wedi'i ddileu.",
+  "p.programme.held_allocations_two":
+    "Mae {count} ddyraniad wedi'u nodi, nid wedi'u dileu.",
   "p.programme.held_allocations_other":
     "Mae {count} dyraniad wedi'u nodi, nid wedi'u dileu.",
   "p.programme.held_benefits_one":
     "Mae {count} budd yn cael ei gadw ar gofnod.",
+  "p.programme.held_benefits_two":
+    "Mae {count} fudd yn cael eu cadw ar gofnod.",
   "p.programme.held_benefits_other":
     "Mae {count} budd yn cael eu cadw ar gofnod.",
   "p.programme.held_heading": "Beth mae'r rhaglen yn dal i'w ddal",
@@ -4554,6 +4678,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Hanner y gwaith critigol yn y llinell sylfaen, wedi'i dalgrynnu i fyny",
   "p.programme.buffer_declared_one":
     "Wedi'i ddatgan: byffer o {days} diwrnod gwaith.",
+  "p.programme.buffer_declared_two":
+    "Wedi'i ddatgan: byffer o {days} ddiwrnod gwaith.",
   "p.programme.buffer_declared_other":
     "Wedi'i ddatgan: byffer o {days} diwrnod gwaith.",
   "p.programme.buffer_heading": "Byffer prosiect",
@@ -4561,8 +4687,10 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Yr amser a gedwir yn ôl ar ddiwedd y rhaglen i amsugno oedi. Mae'r siart yn gosod faint ohono a ddefnyddiwyd yn erbyn faint o'r gwaith critigol sydd wedi'i wneud. Nid yw datganiad byth yn disodli un cynharach; y diweddaraf yw'r byffer. Defnyddir cynllun byffer cadwyn gritigol yn lle hynny, lle mae un.",
   "p.programme.buffer_history": "Datganiadau, y diweddaraf yn gyntaf",
   "p.programme.buffer_was_days_one": "{days} diwrnod gwaith, wedi'i ddatgan",
+  "p.programme.buffer_was_days_two": "{days} ddiwrnod gwaith, wedi'u datgan",
   "p.programme.buffer_was_days_other": "{days} diwrnod gwaith, wedi'u datgan",
   "p.programme.buffer_was_rule_one": "{days} diwrnod gwaith, yn ôl y rheol",
+  "p.programme.buffer_was_rule_two": "{days} ddiwrnod gwaith, yn ôl y rheol",
   "p.programme.buffer_was_rule_other": "{days} diwrnod gwaith, yn ôl y rheol",
   "p.programme.could_not_declare_buffer": "Ni ddatganwyd y byffer.",
   "p.programme.could_not_load_buffer":
@@ -4912,6 +5040,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.change_requests.none_match": "Nid oes unrhyw geisiadau newid yn cyfateb.",
   "p.change_requests.loading": "Yn llwytho…",
   "p.change_requests.count_one": "{n} cais newid, y diweddaraf yn gyntaf",
+  "p.change_requests.count_two": "{n} gais newid, y diweddaraf yn gyntaf",
+  "p.change_requests.count_few": "{n} chais newid, y diweddaraf yn gyntaf",
+  "p.change_requests.count_many": "{n} chais newid, y diweddaraf yn gyntaf",
   "p.change_requests.count_other": "{n} cais newid, y diweddaraf yn gyntaf",
   "p.change_requests.title_col": "Cais newid",
   "p.change_requests.kind_col": "Math",
@@ -5861,6 +5992,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.ledger.refused_line":
     "Ni all y llinell dynnu ar y dyraniad hwnnw: rhaid iddynt fod â'r un ffynhonnell gyllid a'r un arian cyfred.",
   "p.ledger.rows_read_one": "Darllenwyd {n} rhes.",
+  "p.ledger.rows_read_two": "Darllenwyd {n} res.",
   "p.ledger.rows_read_other": "Darllenwyd {n} rhes.",
   "p.ledger.to_funding": "Ychwanegu ffynonellau cyllid ar y dudalen Cyllid",
   "p.ledger.unmatched_heading":
@@ -6628,6 +6760,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.timesheet.hours_one": "{n} awr",
   "p.timesheet.hours_other": "{n} awr",
   "p.timesheet.minutes_one": "{n} munud",
+  "p.timesheet.minutes_two": "{n} funud",
   "p.timesheet.minutes_other": "{n} munud",
   "p.timesheet.duration_hm": "{h} {m}",
   "p.timesheet.submit": "Anfon yr wythnos hon i'w chymeradwyo",
@@ -7177,9 +7310,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.status.now_heading": "Ble mae'r cynllun yn sefyll",
   "p.status.no_update": "Nid oes diweddariad statws wedi'i bostio eto.",
   "p.status.cadence_is_one": "Disgwylir diweddariad bob dydd.",
+  "p.status.cadence_is_two": "Disgwylir diweddariad bob {n} ddiwrnod.",
   "p.status.cadence_is_other": "Disgwylir diweddariad bob {n} diwrnod.",
   "p.status.standing_overdue_one":
     "Roedd y diweddariad nesaf yn ddyledus ar {date}: mae {n} diwrnod yn hwyr.",
+  "p.status.standing_overdue_two":
+    "Roedd y diweddariad nesaf yn ddyledus ar {date}: mae {n} ddiwrnod yn hwyr.",
   "p.status.standing_overdue_other":
     "Roedd y diweddariad nesaf yn ddyledus ar {date}: mae {n} diwrnod yn hwyr.",
   "p.status.standing_due": "Mae diweddariad yn ddyledus heddiw, {date}.",
@@ -7226,6 +7362,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Mae amlder yn nifer cyfan o ddiwrnodau o {min} i {max}.",
   "p.status.cadence_saved_one":
     "Disgwylir diweddariad bob dydd nawr; mae'r cloc yn dechrau heddiw.",
+  "p.status.cadence_saved_two":
+    "Disgwylir diweddariad bob {n} ddiwrnod nawr; mae'r cloc yn dechrau heddiw.",
   "p.status.cadence_saved_other":
     "Disgwylir diweddariad bob {n} diwrnod nawr; mae'r cloc yn dechrau heddiw.",
   "p.status.could_not_save": "Methu cadw'r amlder",
@@ -7425,14 +7563,22 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ni ellir rhagweld diwedd y cynllun.",
   "p.plan_change_requests.forecast_moved_one":
     "Byddai 1 dasg yn gorffen ar ddiwrnod gwahanol.",
+  "p.plan_change_requests.forecast_moved_two":
+    "Byddai {n} dasg yn gorffen ar ddiwrnod gwahanol.",
+  "p.plan_change_requests.forecast_moved_many":
+    "Byddai {n} thasg yn gorffen ar ddiwrnod gwahanol.",
   "p.plan_change_requests.forecast_moved_other":
     "Byddai {n} tasg yn gorffen ar ddiwrnod gwahanol.",
   "p.plan_change_requests.forecast_later_one":
     "{title}: yn gorffen 1 diwrnod gwaith yn hwyrach",
+  "p.plan_change_requests.forecast_later_two":
+    "{title}: yn gorffen {n} ddiwrnod gwaith yn hwyrach",
   "p.plan_change_requests.forecast_later_other":
     "{title}: yn gorffen {n} diwrnod gwaith yn hwyrach",
   "p.plan_change_requests.forecast_earlier_one":
     "{title}: yn gorffen 1 diwrnod gwaith yn gynharach",
+  "p.plan_change_requests.forecast_earlier_two":
+    "{title}: yn gorffen {n} ddiwrnod gwaith yn gynharach",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: yn gorffen {n} diwrnod gwaith yn gynharach",
   "p.plan_change_requests.a_task": "Tasg",
@@ -7505,6 +7651,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Mae “dim cofrestr, dim arian” i ffwrdd: mae rhyddhau llinell gyllideb neu archebu dyraniad cadarn ar raglen anghyflawn yn mynd yn ei flaen, a chedwir y rhybudd yn y trywydd archwilio.",
   "p.register_completeness.count_one":
     "Mae {complete} o {n} rhaglen yn gyflawn.",
+  "p.register_completeness.count_two":
+    "Mae {complete} o {n} raglen yn gyflawn.",
   "p.register_completeness.count_other":
     "Mae {complete} o {n} rhaglen yn gyflawn.",
   "p.register_completeness.none": "Nid oes rhaglen y gallwch ei darllen.",
@@ -7638,6 +7786,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ni ddewiswyd unrhyw gynnig, felly ni anfonwyd dim.",
   "p.meetings.checked_one":
     "Gwiriwyd, ni ysgrifennwyd dim: mae {n} cynnig yn barod, {dropped} heb fod yn barod.",
+  "p.meetings.checked_two":
+    "Gwiriwyd, ni ysgrifennwyd dim: mae {n} gynnig yn barod, {dropped} heb fod yn barod.",
+  "p.meetings.checked_few":
+    "Gwiriwyd, ni ysgrifennwyd dim: mae {n} chynnig yn barod, {dropped} heb fod yn barod.",
+  "p.meetings.checked_many":
+    "Gwiriwyd, ni ysgrifennwyd dim: mae {n} chynnig yn barod, {dropped} heb fod yn barod.",
   "p.meetings.checked_other":
     "Gwiriwyd, ni ysgrifennwyd dim: mae {n} cynnig yn barod, {dropped} heb fod yn barod.",
   "p.meetings.ready": "Yn barod, heb aseinai.",
@@ -7647,11 +7801,19 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.meetings.check_again":
     "Mae'r cynigion wedi newid ers eu gwirio: gwiriwch hwy eto.",
   "p.meetings.confirm_tasks_one":
-    "Creu {n} tasg o weithredoedd {title}? Caiff gweithred un dasg yn unig.",
+    "Creu {n} dasg o weithredoedd {title}? Caiff gweithred un dasg yn unig.",
+  "p.meetings.confirm_tasks_two":
+    "Creu {n} dasg o weithredoedd {title}? Caiff gweithred un dasg yn unig.",
+  "p.meetings.confirm_tasks_many":
+    "Creu {n} thasg o weithredoedd {title}? Caiff gweithred un dasg yn unig.",
   "p.meetings.confirm_tasks_other":
     "Creu {n} tasg o weithredoedd {title}? Caiff gweithred un dasg yn unig.",
   "p.meetings.tasks_made_one":
-    "Crëwyd {n} tasg; mae wedi'i chysylltu o dan ei gweithred.",
+    "Crëwyd {n} dasg; mae wedi'i chysylltu o dan ei gweithred.",
+  "p.meetings.tasks_made_two":
+    "Crëwyd {n} dasg; mae pob un wedi'i chysylltu o dan ei gweithred.",
+  "p.meetings.tasks_made_many":
+    "Crëwyd {n} thasg; mae pob un wedi'i chysylltu o dan ei gweithred.",
   "p.meetings.tasks_made_other":
     "Crëwyd {n} tasg; mae pob un wedi'i chysylltu o dan ei gweithred.",
   "p.meetings.could_not_check": "Ni ellid gwirio'r cynigion.",
@@ -7715,6 +7877,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.lessons.loading": "Yn llwytho'r gwersi…",
   "p.lessons.none": "Dim gwersi eto.",
   "p.lessons.count_one": "{n} wers.",
+  "p.lessons.count_two": "{n} wers.",
   "p.lessons.count_other": "{n} gwers.",
   "p.lessons.recorded_on": "cofnodwyd ar {date}",
   "p.lessons.recorded_on_by": "cofnodwyd ar {date} gan {who}",
@@ -7999,6 +8162,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Daw'r Sgôr Smart o'r dystiolaeth sydd gan y gwasanaeth; caiff WSJF a RICE eu sgorio o amcangyfrifon person, a osodir ar gyfer pob cynllun o dan ei fotwm Amcangyfrifon. Mae cynllun heb bob mewnbwn sydd ei angen ar fodel heb sgôr ac yn olaf, byth yn sgôr o sero. Mae'r band yn perthyn i'r Sgôr Smart.",
   "p.scoring.of_plans_one":
     "{length} o {scored_of} cynllun, wedi'u trefnu yn ôl {model}",
+  "p.scoring.of_plans_two":
+    "{length} o {scored_of} gynllun, wedi'u trefnu yn ôl {model}",
+  "p.scoring.of_plans_few":
+    "{length} o {scored_of} chynllun, wedi'u trefnu yn ôl {model}",
+  "p.scoring.of_plans_many":
+    "{length} o {scored_of} chynllun, wedi'u trefnu yn ôl {model}",
   "p.scoring.of_plans_other":
     "{length} o {scored_of} cynllun, wedi'u trefnu yn ôl {model}",
   "p.scoring.ranked_by": "Cynlluniau wedi'u trefnu yn ôl {model}",
@@ -8115,10 +8284,19 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.frontier.axis_cost": "Cost y cynlluniau a ddewiswyd",
   "p.frontier.axis_value": "Gwerth (cyfanswm y Sgôr Smart)",
   "p.frontier.chart_points_one": "{n} terfyn cyllideb.",
+  "p.frontier.chart_points_two": "{n} derfyn cyllideb.",
+  "p.frontier.chart_points_few": "{n} therfyn cyllideb.",
+  "p.frontier.chart_points_many": "{n} therfyn cyllideb.",
   "p.frontier.chart_points_other": "{n} terfyn cyllideb.",
   "p.frontier.chart_best": "Mae'r gwerth mwyaf, {value}, yn costio {cost}.",
   "p.frontier.chart_dominated_one":
     "Nid yw {n} terfyn yn prynu mwy o werth nag un rhatach.",
+  "p.frontier.chart_dominated_two":
+    "Nid yw {n} derfyn yn prynu mwy o werth nag un rhatach.",
+  "p.frontier.chart_dominated_few":
+    "Nid yw {n} therfyn yn prynu mwy o werth nag un rhatach.",
+  "p.frontier.chart_dominated_many":
+    "Nid yw {n} therfyn yn prynu mwy o werth nag un rhatach.",
   "p.frontier.chart_dominated_other":
     "Nid yw {n} terfyn yn prynu mwy o werth nag un rhatach.",
   "p.frontier.legend_efficient": "yn prynu mwy o werth",
@@ -8136,6 +8314,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.frontier.choice_at": "Beth mae terfyn o {cap} yn ei ddewis",
   "p.frontier.choice_of": "Beth ddewisodd {name}",
   "p.frontier.chosen_count_one": "Dewiswyd {n} cynllun o {of}.",
+  "p.frontier.chosen_count_two": "Dewiswyd {n} gynllun o {of}.",
+  "p.frontier.chosen_count_few": "Dewiswyd {n} chynllun o {of}.",
+  "p.frontier.chosen_count_many": "Dewiswyd {n} chynllun o {of}.",
   "p.frontier.chosen_count_other": "Dewiswyd {n} cynllun o {of}.",
   "p.frontier.col_plan": "Cynllun yn y dewis",
   "p.frontier.col_chosen": "Wedi'i ddewis neu beidio",
@@ -8189,6 +8370,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.frontier.status_draft": "drafft",
   "p.frontier.status_committed": "wedi'i ymrwymo",
   "p.frontier.violations_one": "{n} cyfyngiad wedi'i dorri",
+  "p.frontier.violations_two": "{n} gyfyngiad wedi'u torri",
+  "p.frontier.violations_few": "{n} chyfyngiad wedi'u torri",
+  "p.frontier.violations_many": "{n} chyfyngiad wedi'u torri",
   "p.frontier.violations_other": "{n} cyfyngiad wedi'u torri",
   "p.frontier.compare_note":
     "B llai A, un arian cyfred ar y tro; ni chaiff arian cyfred byth eu hadio at ei gilydd.",
@@ -8229,6 +8413,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.intake.window": "Hanes o {from} i {to}, mewn cyfnodau o {days} diwrnod.",
   "p.intake.at_least_label_one":
     "Yn y {n} cyfnod nesaf ({days} diwrnod), o leiaf",
+  "p.intake.at_least_label_two":
+    "Yn y {n} gyfnod nesaf ({days} diwrnod), o leiaf",
+  "p.intake.at_least_label_few":
+    "Yn y {n} chyfnod nesaf ({days} diwrnod), o leiaf",
+  "p.intake.at_least_label_many":
+    "Yn y {n} chyfnod nesaf ({days} diwrnod), o leiaf",
   "p.intake.at_least_label_other":
     "Yn y {n} cyfnod nesaf ({days} diwrnod), o leiaf",
   "p.intake.at_least_means": "gyda hyder o 85%: y ffigur i gynllunio arno",
@@ -8239,6 +8429,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.intake.at_most_means":
     "y pen gobeithiol: nid yw 85% o'r treialon yn cymeradwyo mwy",
   "p.intake.proposals_n_one": "{n} cynnig",
+  "p.intake.proposals_n_two": "{n} gynnig",
+  "p.intake.proposals_n_few": "{n} chynnig",
+  "p.intake.proposals_n_many": "{n} chynnig",
   "p.intake.proposals_n_other": "{n} cynnig",
   "p.intake.absent_history":
     "Dim rhagolwg: mae angen o leiaf {needed} cyfnod o hanes, ac mae {n}.",
@@ -8335,6 +8528,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.watching.says":
     "Cewch wybod pan fydd rhywbeth rydych yn ei ddilyn yn newid. Rydych yn dilyn tasg pan fyddwch yn ei chreu, yn rhoi sylw arni neu'n ei chael, oni bai eich bod wedi diffodd hynny yn eich dewisiadau hysbysu. Ni ddywedir wrth neb arall pwy sy'n dilyn. Enwir cynllun; dangosir unrhyw beth arall yn ôl ei fath a dechrau ei gyfeirnod.",
   "p.watching.count_one": "Rydych yn dilyn {n} peth.",
+  "p.watching.count_two": "Rydych yn dilyn {n} beth.",
+  "p.watching.count_few": "Rydych yn dilyn {n} pheth.",
+  "p.watching.count_many": "Rydych yn dilyn {n} pheth.",
   "p.watching.count_other": "Rydych yn dilyn {n} peth.",
   "p.watching.capped": "Dim ond y {max} mwyaf newydd a ddangosir.",
   "p.watching.none": "Nid ydych yn dilyn dim ar hyn o bryd.",
@@ -8485,6 +8681,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Y cyfan: {billable} y gellir ei filio, {not_billable} na ellir, {total} gyda'i gilydd.",
   "p.timereport.omitted_one":
     "Gadawyd allan {n} cofnod mewn cynllun na allwch ei ddarllen.",
+  "p.timereport.omitted_two":
+    "Gadawyd allan {n} gofnod mewn cynlluniau na allwch eu darllen.",
+  "p.timereport.omitted_few":
+    "Gadawyd allan {n} chofnod mewn cynlluniau na allwch eu darllen.",
+  "p.timereport.omitted_many":
+    "Gadawyd allan {n} chofnod mewn cynlluniau na allwch eu darllen.",
   "p.timereport.omitted_other":
     "Gadawyd allan {n} cofnod mewn cynlluniau na allwch eu darllen.",
   "p.timereport.truncated":
@@ -8523,6 +8725,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Gwneud {title} yn hamog? Caiff ei dechrau arfaethedig ei glirio, ac yna daw ei ddyddiadau o'r tasgau y mae'n eu cysylltu.",
   "p.hammock.confirm_unmake_one":
     "Gwneud {title} yn dasg eto? Bydd ei {n} cyswllt yn mynd.",
+  "p.hammock.confirm_unmake_two":
+    "Gwneud {title} yn dasg eto? Bydd ei {n} gyswllt yn mynd.",
+  "p.hammock.confirm_unmake_few":
+    "Gwneud {title} yn dasg eto? Bydd ei {n} chyswllt yn mynd.",
+  "p.hammock.confirm_unmake_many":
+    "Gwneud {title} yn dasg eto? Bydd ei {n} chyswllt yn mynd.",
   "p.hammock.confirm_unmake_other":
     "Gwneud {title} yn dasg eto? Bydd ei {n} cyswllt yn mynd.",
   "p.hammock.confirm_unlink":
@@ -8587,7 +8795,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.crossplan.remove": "Dileu",
   "p.crossplan.remove_named": "Dileu'r ddibyniaeth ar {other}",
   "p.crossplan.restricted_one":
-    "Mae {n} dibyniaeth arall yn cysylltu â thasg na allwch ei darllen.",
+    "Mae {n} ddibyniaeth arall yn cysylltu â thasg na allwch ei darllen.",
+  "p.crossplan.restricted_two":
+    "Mae {n} ddibyniaeth arall yn cysylltu â thasgau na allwch eu darllen.",
   "p.crossplan.restricted_other":
     "Mae {n} dibyniaeth arall yn cysylltu â thasgau na allwch eu darllen.",
   "p.crossplan.see_network": "Gweld yr amserlen ar draws cynlluniau",
@@ -8661,9 +8871,16 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Tasgau'r cynllun hwn a phob cynllun oddi tano, wedi'u cyfrif gyda'i gilydd, nid ar gyfartaledd; hyd at {max} lefel i lawr pan adewir yn wag.",
   "p.readings.f_depth": "Lefelau i lawr",
   "p.readings.rollup_plans_one": "{n} cynllun.",
+  "p.readings.rollup_plans_two": "{n} gynllun.",
+  "p.readings.rollup_plans_few": "{n} chynllun.",
+  "p.readings.rollup_plans_many": "{n} chynllun.",
   "p.readings.rollup_plans_other": "{n} cynllun.",
   "p.readings.rollup_tasks_one":
     "{n} dasg: {finished} wedi gorffen, {wip} ar y gweill, {not_started} heb ddechrau.",
+  "p.readings.rollup_tasks_two":
+    "{n} dasg: {finished} wedi gorffen, {wip} ar y gweill, {not_started} heb ddechrau.",
+  "p.readings.rollup_tasks_many":
+    "{n} thasg: {finished} wedi gorffen, {wip} ar y gweill, {not_started} heb ddechrau.",
   "p.readings.rollup_tasks_other":
     "{n} tasg: {finished} wedi gorffen, {wip} ar y gweill, {not_started} heb ddechrau.",
   "p.readings.rollup_times":
@@ -8672,6 +8889,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ni chafodd pob cynllun oddi tano ei gyfrif: cyrhaeddodd y daith ei therfyn.",
   "p.readings.rollup_revisits_one":
     "Cyrhaeddir {n} cynllun ddwywaith a'i gyfrif unwaith.",
+  "p.readings.rollup_revisits_two":
+    "Cyrhaeddir {n} gynllun ddwywaith a'u cyfrif unwaith.",
+  "p.readings.rollup_revisits_few":
+    "Cyrhaeddir {n} chynllun ddwywaith a'u cyfrif unwaith.",
+  "p.readings.rollup_revisits_many":
+    "Cyrhaeddir {n} chynllun ddwywaith a'u cyfrif unwaith.",
   "p.readings.rollup_revisits_other":
     "Cyrhaeddir {n} cynllun ddwywaith a'u cyfrif unwaith.",
   "p.readings.rollup_table": "Llif fesul cynllun",
@@ -8707,6 +8930,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.readings.read_forecast": "Darllen y rhagolwg",
   "p.readings.forecast_history_one":
     "Wedi'i dynnu o {n} cyfnod o {days} diwrnod.",
+  "p.readings.forecast_history_two":
+    "Wedi'i dynnu o {n} gyfnod o {days} diwrnod.",
+  "p.readings.forecast_history_few":
+    "Wedi'i dynnu o {n} chyfnod o {days} diwrnod.",
+  "p.readings.forecast_history_many":
+    "Wedi'i dynnu o {n} chyfnod o {days} diwrnod.",
   "p.readings.forecast_history_other":
     "Wedi'i dynnu o {n} cyfnod o {days} diwrnod.",
   "p.readings.forecast_batch_one":
@@ -8792,8 +9021,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.flowmix.f_depth": "Lefelau i lawr ({max} os yw'n wag)",
   "p.flowmix.read": "Darllen y cymysgedd",
   "p.flowmix.window_one": "Gwaith a orffennwyd yn y {n} diwrnod diwethaf.",
+  "p.flowmix.window_two": "Gwaith a orffennwyd yn y {n} ddiwrnod diwethaf.",
   "p.flowmix.window_other": "Gwaith a orffennwyd yn y {n} diwrnod diwethaf.",
   "p.flowmix.plans_one": "{n} cynllun wedi'i gyfrif.",
+  "p.flowmix.plans_two": "{n} gynllun wedi'u cyfrif.",
+  "p.flowmix.plans_few": "{n} chynllun wedi'u cyfrif.",
+  "p.flowmix.plans_many": "{n} chynllun wedi'u cyfrif.",
   "p.flowmix.plans_other": "{n} cynllun wedi'u cyfrif.",
   "p.flowmix.truncated":
     "Ni chafodd pob cynllun oddi tano ei gyfrif: cyrhaeddodd y daith ei therfyn.",
@@ -8817,6 +9050,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.ccpm.rule_unusable":
     "Methwyd darllen gosodiad rheol y gosodiad, felly dim ond yr amcangyfrifon a roddir a ddefnyddir.",
   "p.ccpm.attention_one": "Mae angen ei hamcangyfrifon ar {n} dasg.",
+  "p.ccpm.attention_two": "Mae angen eu hamcangyfrifon ar {n} dasg.",
+  "p.ccpm.attention_many": "Mae angen eu hamcangyfrifon ar {n} thasg.",
   "p.ccpm.attention_other": "Mae angen eu hamcangyfrifon ar {n} tasg.",
   "p.ccpm.more": "Dangosir y {shown} cyntaf o {total} tasg.",
   "p.ccpm.no_tasks": "Nid oes gan y cynllun hwn dasgau i'w hamcangyfrif.",
@@ -8876,6 +9111,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.frozen.unsized": "heb ei faintioli",
   "p.frozen.untitled": "Tasg heb deitl",
   "p.frozen.history_one": "{n} cynllun byffer wedi'i rewi: {dates}.",
+  "p.frozen.history_two":
+    "{n} gynllun byffer wedi'u rhewi, y diweddaraf yn gyntaf: {dates}.",
+  "p.frozen.history_few":
+    "{n} chynllun byffer wedi'u rhewi, y diweddaraf yn gyntaf: {dates}.",
+  "p.frozen.history_many":
+    "{n} chynllun byffer wedi'u rhewi, y diweddaraf yn gyntaf: {dates}.",
   "p.frozen.history_other":
     "{n} cynllun byffer wedi'u rhewi, y diweddaraf yn gyntaf: {dates}.",
   "p.frozen.could_not_load": "Methu darllen y cynllun byffer wedi'i rewi.",
@@ -8892,14 +9133,20 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.workingtime.save": "Gosod y diwrnod gwaith",
   "p.workingtime.confirm_plan_one":
     "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
+  "p.workingtime.confirm_plan_two":
+    "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} ddiwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.confirm_plan_other":
     "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.confirm_default_one":
     "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
+  "p.workingtime.confirm_default_two":
+    "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} ddiwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.confirm_default_other":
     "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.saved_one":
     "Gosodwyd diwrnod gwaith o {day}, {days} diwrnod yr wythnos.",
+  "p.workingtime.saved_two":
+    "Gosodwyd diwrnod gwaith o {day}, {days} ddiwrnod yr wythnos.",
   "p.workingtime.saved_other":
     "Gosodwyd diwrnod gwaith o {day}, {days} diwrnod yr wythnos.",
   "p.workingtime.away_heading": "Amser i ffwrdd o waith y prosiect",
@@ -8965,13 +9212,23 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.bulk.choose_none": "Dewis dim",
   "p.bulk.choose_plan": "Dewiswch gynllun",
   "p.bulk.chosen_one": "{n} dasg wedi'i dewis",
+  "p.bulk.chosen_two": "{n} dasg wedi'u dewis",
+  "p.bulk.chosen_many": "{n} thasg wedi'u dewis",
   "p.bulk.chosen_other": "{n} tasg wedi'u dewis",
   "p.bulk.confirm_delete_one":
     "Dileu {n} dasg? Bydd yn gadael y bwrdd a phob golwg ar y cynllun.",
+  "p.bulk.confirm_delete_two":
+    "Dileu {n} dasg? Byddant yn gadael y bwrdd a phob golwg ar y cynllun.",
+  "p.bulk.confirm_delete_many":
+    "Dileu {n} thasg? Byddant yn gadael y bwrdd a phob golwg ar y cynllun.",
   "p.bulk.confirm_delete_other":
     "Dileu {n} tasg? Byddant yn gadael y bwrdd a phob golwg ar y cynllun.",
   "p.bulk.confirm_move_one":
     "Symud {n} dasg i {plan}? Caiff ei sbrint, ei chydran a'i rhiant-dasg eu clirio, a bydd statws nad yw gan y cynllun hwnnw yn troi'n statws cyntaf.",
+  "p.bulk.confirm_move_two":
+    "Symud {n} dasg i {plan}? Caiff eu sbrint, eu cydran a'u rhiant-dasg eu clirio, a bydd statws nad yw gan y cynllun hwnnw yn troi'n statws cyntaf.",
+  "p.bulk.confirm_move_many":
+    "Symud {n} thasg i {plan}? Caiff eu sbrint, eu cydran a'u rhiant-dasg eu clirio, a bydd statws nad yw gan y cynllun hwnnw yn troi'n statws cyntaf.",
   "p.bulk.confirm_move_other":
     "Symud {n} tasg i {plan}? Caiff eu sbrint, eu cydran a'u rhiant-dasg eu clirio, a bydd statws nad yw gan y cynllun hwnnw yn troi'n statws cyntaf.",
   "p.bulk.copy": "Copïo i'r cynllun",
@@ -8980,10 +9237,16 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.bulk.delete": "Dileu'r tasgau a ddewiswyd",
   "p.bulk.delete_failed": "Heb eu dileu: {titles}.",
   "p.bulk.deleted_gone_one": "Roedd {n} dasg wedi mynd yn barod.",
+  "p.bulk.deleted_gone_two": "Roedd {n} dasg wedi mynd yn barod.",
+  "p.bulk.deleted_gone_many": "Roedd {n} thasg wedi mynd yn barod.",
   "p.bulk.deleted_gone_other": "Roedd {n} tasg wedi mynd yn barod.",
   "p.bulk.deleted_one": "Wedi dileu {n} dasg.",
+  "p.bulk.deleted_two": "Wedi dileu {n} dasg.",
+  "p.bulk.deleted_many": "Wedi dileu {n} thasg.",
   "p.bulk.deleted_other": "Wedi dileu {n} tasg.",
   "p.bulk.done_one": "Wedi'i wneud ar gyfer {done} o {requested} dasg.",
+  "p.bulk.done_two": "Wedi'i wneud ar gyfer {done} o {requested} dasg.",
+  "p.bulk.done_many": "Wedi'i wneud ar gyfer {done} o {requested} thasg.",
   "p.bulk.done_other": "Wedi'i wneud ar gyfer {done} o {requested} tasg.",
   "p.bulk.edit_form": "Gosod meysydd ar y tasgau a ddewiswyd",
   "p.bulk.f_assignee": "Aseinai",
@@ -8995,6 +9258,10 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.bulk.keep_assignee": "Cadw'r aseinai wrth gopïo",
   "p.bulk.mapped_one":
     "Roedd gan {n} dasg statws nad yw gan y cynllun hwnnw, felly mae'n dechrau yn statws cyntaf y cynllun.",
+  "p.bulk.mapped_two":
+    "Roedd gan {n} dasg statws nad yw gan y cynllun hwnnw, felly maent yn dechrau yn statws cyntaf y cynllun.",
+  "p.bulk.mapped_many":
+    "Roedd gan {n} thasg statws nad yw gan y cynllun hwnnw, felly maent yn dechrau yn statws cyntaf y cynllun.",
   "p.bulk.mapped_other":
     "Roedd gan {n} tasg statws nad yw gan y cynllun hwnnw, felly maent yn dechrau yn statws cyntaf y cynllun.",
   "p.bulk.mode_clear": "Ei glirio",
@@ -9037,6 +9304,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.ceremony.form": "Cofnodi seremoni",
   "p.ceremony.heading": "Seremonïau {name}",
   "p.ceremony.held_count_one": "{kind}: wedi'i chynnal {n} waith",
+  "p.ceremony.held_count_two": "{kind}: wedi'i chynnal {n} waith",
   "p.ceremony.held_count_other": "{kind}: wedi'i chynnal {n} gwaith",
   "p.ceremony.held_saved": "Wedi cofnodi: {kind}.",
   "p.ceremony.kind_daily": "Cyfarfod sefyll dyddiol",
@@ -9061,15 +9329,24 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.checkins.none": "Dim diweddariadau eto.",
   "p.checkins.row": "{date}: gwerth {value}",
   "p.commitment.added_one": "{n} dasg wedi'i hychwanegu ers hynny: {titles}.",
+  "p.commitment.added_two": "{n} dasg wedi'u hychwanegu ers hynny: {titles}.",
+  "p.commitment.added_many": "{n} thasg wedi'u hychwanegu ers hynny: {titles}.",
   "p.commitment.added_other": "{n} tasg wedi'u hychwanegu ers hynny: {titles}.",
   "p.commitment.commit": "Ymrwymo i dasgau'r sbrint",
   "p.commitment.confirm_one":
     "Ymrwymo i'r {n} dasg yn {name} nawr? Caiff ei gofnodi unwaith ac ni ellir ei newid; bydd tasgau a ychwanegir neu a dynnir wedyn yn dangos fel newid.",
+  "p.commitment.confirm_two":
+    "Ymrwymo i'r {n} dasg yn {name} nawr? Caiff ei gofnodi unwaith ac ni ellir ei newid; bydd tasgau a ychwanegir neu a dynnir wedyn yn dangos fel newid.",
+  "p.commitment.confirm_many":
+    "Ymrwymo i'r {n} thasg yn {name} nawr? Caiff ei gofnodi unwaith ac ni ellir ei newid; bydd tasgau a ychwanegir neu a dynnir wedyn yn dangos fel newid.",
   "p.commitment.confirm_other":
     "Ymrwymo i'r {n} tasg yn {name} nawr? Caiff ei gofnodi unwaith ac ni ellir ei newid; bydd tasgau a ychwanegir neu a dynnir wedyn yn dangos fel newid.",
   "p.commitment.could_not": "Methu ymrwymo i'r sbrint.",
   "p.commitment.heading": "Yr hyn yr ymrwymodd y sbrint iddo",
   "p.commitment.not_yet_one": "Heb ymrwymo eto; mae {n} dasg yn y sbrint nawr.",
+  "p.commitment.not_yet_two": "Heb ymrwymo eto; mae {n} dasg yn y sbrint nawr.",
+  "p.commitment.not_yet_many":
+    "Heb ymrwymo eto; mae {n} thasg yn y sbrint nawr.",
   "p.commitment.not_yet_other":
     "Heb ymrwymo eto; mae {n} tasg yn y sbrint nawr.",
   "p.commitment.problem_done":
@@ -9081,8 +9358,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.commitment.refused_commit":
     "Gwrthododd y gwasanaeth hyn: mae'r sbrint hwn wedi ymrwymo yn barod.",
   "p.commitment.removed_one": "{n} dasg wedi'i thynnu ers hynny: {titles}.",
+  "p.commitment.removed_two": "{n} dasg wedi'u tynnu ers hynny: {titles}.",
+  "p.commitment.removed_many": "{n} thasg wedi'u tynnu ers hynny: {titles}.",
   "p.commitment.removed_other": "{n} tasg wedi'u tynnu ers hynny: {titles}.",
   "p.commitment.saved_one": "Wedi ymrwymo i {n} dasg.",
+  "p.commitment.saved_two": "Wedi ymrwymo i {n} dasg.",
+  "p.commitment.saved_many": "Wedi ymrwymo i {n} thasg.",
   "p.commitment.saved_other": "Wedi ymrwymo i {n} tasg.",
   "p.commitment.says":
     "Tasgau'r sbrint fel y maent pan ymrwymir iddynt, wedi'u cofnodi unwaith, fel bod tasg a ychwanegir neu a dynnir wedyn yn darllen fel newid ac nid fel y cynllun o'r dechrau.",
@@ -9193,6 +9474,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.planokr.heading": "Sgôr nodau cynllun",
   "p.planokr.its_key_results": "Canlyniadau allweddol {title}",
   "p.planokr.key_results_one": "{n} canlyniad allweddol",
+  "p.planokr.key_results_two": "{n} ganlyniad allweddol",
+  "p.planokr.key_results_few": "{n} chanlyniad allweddol",
+  "p.planokr.key_results_many": "{n} chanlyniad allweddol",
   "p.planokr.key_results_other": "{n} canlyniad allweddol",
   "p.planokr.left_out_one":
     "Nid yw {n} amcan wedi'i fesur a chaiff ei adael allan o'r sgôr.",
@@ -9297,6 +9581,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.util.unavailable_other": "ni ellir ei adrodd",
   "p.util.unavailable_small_group": "rhy ychydig o bobl i'w dangos",
   "p.util.window_one": "Dros y {n} diwrnod diwethaf.",
+  "p.util.window_two": "Dros y {n} ddiwrnod diwethaf.",
   "p.util.window_other": "Dros y {n} diwrnod diwethaf.",
   "p.jobs.title": "Mewnforion ac allforion",
   "p.jobs.title_ppm": "Mewnforion ac allforion — PPM",
@@ -10569,6 +10854,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.value.roi_spent": "cost wirioneddol: {spent}",
   "p.value.points_not_money_one":
     "Nid yw {n} pwynt gwerth yn arian, felly nid yw yn yr elw.",
+  "p.value.points_not_money_two":
+    "Nid yw {n} bwynt gwerth yn arian, felly nid ydynt yn yr elw.",
+  "p.value.points_not_money_few":
+    "Nid yw {n} phwynt gwerth yn arian, felly nid ydynt yn yr elw.",
+  "p.value.points_not_money_many":
+    "Nid yw {n} phwynt gwerth yn arian, felly nid ydynt yn yr elw.",
   "p.value.points_not_money_other":
     "Nid yw {n} pwynt gwerth yn arian, felly nid ydynt yn yr elw.",
   "p.common.board_cut":
@@ -10593,6 +10884,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "byddai'r rhieni a osodwyd yn y cynllun yn rhoi'r dasg oddi tani hi ei hun, felly gadawyd ei rhiant fel yr oedd",
   "p.readings.rollup_board_cut_one":
     "Mae gan {n} cynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
+  "p.readings.rollup_board_cut_two":
+    "Mae gan {n} gynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
+  "p.readings.rollup_board_cut_few":
+    "Mae gan {n} chynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
+  "p.readings.rollup_board_cut_many":
+    "Mae gan {n} chynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
   "p.readings.rollup_board_cut_other":
     "Mae gan {n} cynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
   "p.plans.pid.what_if.labour_unknown":

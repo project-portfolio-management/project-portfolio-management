@@ -384,7 +384,8 @@ missing key. `tests/unit/locale-format.test.ts` scans `src/` (not the catalogues
 sign glued to a number, a timestamp sliced to a date and an ISO date field put straight into markup or a placeholder;
 `tests/unit/plurals.test.ts` holds the plural forms and scans `src/` for a plural form chosen by hand.
 Russian holds `_one`, `_few` and `_other` for every group (`many` reads `_other`), and `_one` shows the number, as it is also
-chosen for 21 (AU-49). Arabic and Welsh hold `_one` and `_other` only (AU-60). In every language whose singular covers more than 1 (0 too in
+chosen for 21 (AU-49). Arabic holds `_one`, `_two`, `_few` (3 to 10), `_many` (11 to 99) and `_other` for every group, and 0
+reads `_other`; Welsh holds `_two`, `_few` (3) and `_many` (6) wherever the number changes the first letter of the noun beside it, and reads `_other` elsewhere (AU-60). In every language whose singular covers more than 1 (0 too in
 French, Portuguese, Hindi and Bengali), `_one` shows the number as `_other` does (AU-142); only "every day" does not, as its count is never 0.
 
 **Tables and chart labels (WW-1.16, 2026-10-31).** `DataTable` shows any plain column whose value is an ISO civil date
@@ -400,7 +401,7 @@ interface (the person's zone the service asks for in `/api/me/tasks` is not used
 
 Not covered yet (for the owner, WW-1): catalogue strings that put "%" after a number placeholder (30 in English and in
 Welsh, counted so the number can only fall); placeholder numbers are not locale-formatted by the page catalogue's
-`interpolate`; Welsh holds only one and other for each plural group (Welsh also has zero, two, few and many); dates
+`interpolate`; dates
 built inside a catalogue string or a column with its own `format` were not each re-checked.
 
 ### Locale / i18n
@@ -434,8 +435,7 @@ unreviewed per locale in `governance/translation-reviews/` (Welsh in
 (`normalizeLocale`). Their text was written in 26 chunks of about 300 strings, checked by script for keys and
 placeholders, and read by nobody. **Stated limits:** Portuguese is one catalogue for Brazil and Portugal, so words and
 spellings that differ between them are not served; every plural group lives in the page catalogue, whose keys are
-English's, so Russian has only `_one` and `_other` (a count of 2 to 4 reads the `_other` wording; the interface strings
-in `i18n.svelte.ts` hold no plural group); Japanese and Korean have one plural form, so
+English's, with each language's own forms beside them (above); Japanese and Korean have one plural form, so
 `_one` and `_other` read the same; the widget words come from Lily's `ja-001`, `ko-001`, `pt-001` and `ru-001` packs, which
 ship unreviewed; `src/app.css` puts Japanese and Korean faces first for `lang="ja"` and `lang="ko"`, and no font is
 bundled. Not verified: the pages in each language in a browser, apart from the test run; the longer words (Russian

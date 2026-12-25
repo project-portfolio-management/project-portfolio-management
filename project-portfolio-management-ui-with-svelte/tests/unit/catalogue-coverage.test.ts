@@ -127,11 +127,25 @@ function walkTs(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** A plural form English has not, of a group English has: `plurals.test.ts` holds these (AU-49, AU-60). */
+const ownForm = (key: string, forms: string[]) =>
+  forms.some(
+    (f) =>
+      key.endsWith(`_${f}`) &&
+      `${key.slice(0, -f.length)}other` in PAGES_EN &&
+      `${key.slice(0, -f.length)}one` in PAGES_EN &&
+      !(key in PAGES_EN),
+  );
+
 describe("the Welsh page catalogue", () => {
   const keys = Object.keys(PAGES_EN) as (keyof typeof PAGES_EN)[];
 
-  it("has every key, and no others", () => {
-    expect(Object.keys(PAGES_CY).sort()).toEqual([...keys].sort());
+  it("has every key, and no others but its own plural forms (AU-60)", () => {
+    expect(
+      Object.keys(PAGES_CY)
+        .filter((k) => !ownForm(k, ["two", "few", "many"]))
+        .sort(),
+    ).toEqual([...keys].sort());
   });
 
   it("keeps the placeholders of the English text", () => {
@@ -200,15 +214,13 @@ for (const [lang, pages] of Object.entries(OTHERS) as [
 ][]) {
   describe(`the ${lang} page catalogue`, () => {
     const keys = Object.keys(PAGES_EN) as (keyof typeof PAGES_EN)[];
-    // Russian also holds a "few" form for each plural group, which English has no key for (AU-49).
-    const few = (k: string) =>
-      lang === "ru" &&
-      k.endsWith("_few") &&
-      `${k.slice(0, -4)}_other` in PAGES_EN;
+    // Russian and Arabic also hold forms English has no key for (AU-49, AU-60).
+    const forms =
+      lang === "ru" ? ["few"] : lang === "ar" ? ["two", "few", "many"] : [];
     it("has every key, and no others", () => {
       expect(
         Object.keys(pages)
-          .filter((k) => !few(k))
+          .filter((k) => !ownForm(k, forms))
           .sort(),
       ).toEqual([...keys].sort());
     });

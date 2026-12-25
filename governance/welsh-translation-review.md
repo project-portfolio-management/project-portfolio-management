@@ -9,7 +9,7 @@ otherwise, treat the Welsh as a draft and do not describe it as professionally r
 | | |
 |---|---|
 | **State** | **Draft: not yet reviewed by a professional translator** |
-| Texts in scope | 2,691 (every interface text, English and Welsh) |
+| Texts in scope | every interface text, English and Welsh: the rows of the working file |
 | Texts reviewed | 0 |
 | Reviewer | ‹buyer or supplier to appoint› |
 | Review completed on | — |
@@ -37,8 +37,10 @@ otherwise, treat the Welsh as a draft and do not describe it as professionally r
 
 - Compound sentences are built from several texts around a number or a name, so mutation
   (treiglad) and agreement after a count may need a rewording of the whole sentence. A
-  plural is two texts (`…_one`, `…_other`); Welsh has more plural forms than that. Where a
-  noun after a number needs its own form, say so in a comment and the key will be split.
+  counted text has `…_one` and `…_other`, and `…_two`, `…_few` (3) and `…_many` (6) where the
+  number changes the first letter of the noun beside it ("2 dasg", "6 thasg"; since 25 December
+  2026, AU-60). These were written by rule: check the gender each noun was given. 0 reads
+  `…_other`.
 - Business terms such as "float", "baseline", "earned value" and "critical path" have been
   given plain Welsh equivalents; replace them with the terms your organization already
   uses.

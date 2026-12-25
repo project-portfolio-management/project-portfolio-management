@@ -54,11 +54,12 @@ describe("plural selection", () => {
   });
 
   it("a Welsh category the catalogue lacks uses the Welsh other form, not English", () => {
-    // Welsh 2 is "two"; the catalogue holds only one and other for this group (machine-written, unreviewed).
-    expect(pluralKey(KEY, 2, "cy-001")).toBe(`${KEY}_other`);
-    expect(translatePlural(KEY, 2, "cy-001", { n: 2 })).toBe(
-      "2 diwrnod gwaith",
+    // Welsh 3 is "few"; "diwrnod" does not change after 3, so the catalogue holds no form of its own for it.
+    expect(pluralKey(KEY, 3, "cy-001")).toBe(`${KEY}_other`);
+    expect(translatePlural(KEY, 3, "cy-001", { n: 3 })).toBe(
+      "3 diwrnod gwaith",
     );
+    expect(pluralKey(KEY, 2, "cy-001")).toBe(`${KEY}_two`);
     expect(pluralKey(KEY, 1, "cy-001")).toBe(`${KEY}_one`);
   });
 
@@ -195,12 +196,179 @@ describe("every plural group has the forms it needs", () => {
     ).toBe("0 tâche se terminerait un autre jour.");
   });
 
-  it("Welsh holds every group (one and other at least; zero, two, few and many are not written yet)", () => {
-    const cy = STRINGS_BY_LOCALE["cy-001"];
-    const missing = PLURAL_KEYS.filter(
-      (b) => cy[`${b}_one`] === undefined || cy[`${b}_other`] === undefined,
-    );
-    expect(missing).toEqual([]);
+  // AU-60. "other" is for 100 and more, fractions, and 0, which holds no form of its own.
+  it("Arabic holds one, two, few, many and other for every group, each showing what other shows", () => {
+    const ar = STRINGS_BY_LOCALE["ar-001"] as Record<string, string>;
+    const held = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    // "ساعتان" is two hours: the dual says the number, and these stand beside each other in a table ("2 hr 5 min").
+    const dualAlone = ["p.timesheet.hours", "p.timesheet.minutes"];
+    // Worded so that the number does not touch the noun, or as "of the …": one wording serves every count from 3.
+    const free = [
+      "p.commitment.confirm",
+      "p.crossplan.restricted",
+      "p.deescalation.hidden_kpis",
+      "p.hammock.confirm_unmake",
+      "p.intake.at_least_label",
+      "p.lessons.count",
+      "p.lessons.refs_count",
+      "p.meetings.checked",
+      "p.meetings.confirm_tasks",
+      "p.meetings.tasks_made",
+      "p.readings.rollup_board_cut",
+      "p.skillgap.count_unknown",
+      "p.taskrollup.done_of",
+      "p.value.points_not_money",
+    ];
+    const problems: string[] = [];
+    const alike: Record<string, string[]> = { other: [], many: [], two: [] };
+    for (const base of PLURAL_KEYS) {
+      const other = ar[`${base}_other`] ?? "";
+      for (const form of ["two", "few", "many"]) {
+        const text = ar[`${base}_${form}`];
+        if (text === undefined) problems.push(`${base}_${form} is missing`);
+        else if (
+          held(text) !== held(other) &&
+          !(form === "two" && dualAlone.includes(base))
+        )
+          problems.push(`${base}_${form}: ${held(text)}, not ${held(other)}`);
+      }
+      for (const form of ["other", "many", "two"])
+        if (ar[`${base}_${form}`] === ar[`${base}_few`])
+          alike[form]!.push(base);
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+    expect(alike.other!.sort()).toEqual(free);
+    expect(alike.many!.sort()).toEqual(free);
+    expect(alike.two!.filter((base) => !free.includes(base))).toEqual([]);
+    expect(
+      [0, 1, 2, 3, 10, 11, 99, 100, 102, 103].map((n) =>
+        translatePlural(KEY, n, "ar-001", { n }),
+      ),
+    ).toEqual([
+      "0 يوم عمل",
+      "يوم عمل واحد (1)",
+      "يوما عمل (2)",
+      "3 أيام عمل",
+      "10 أيام عمل",
+      "11 يوم عمل",
+      "99 يوم عمل",
+      "100 يوم عمل",
+      "102 يوم عمل",
+      "103 أيام عمل",
+    ]);
+    expect(
+      [2, 5, 25, 100].map((n) =>
+        translatePlural("l.tolerance.day", n, "ar-001", { n }),
+      ),
+    ).toEqual(["يومان (2)", "5 أيام", "25 يومًا", "100 يوم"]);
+  });
+
+  // AU-60. A Welsh noun stays singular after a number, but its first letter changes after some: softly after 2, and after 1
+  // if it is feminine; c, p and t roughly after 6, and after 3 if it is masculine. By noun: after 1, 2, 3 and 6.
+  const WELSH: Record<string, [string, string, string, string]> = {
+    budd: ["budd", "fudd", "budd", "budd"],
+    cais: ["cais", "gais", "chais", "chais"],
+    canlyniad: ["canlyniad", "ganlyniad", "chanlyniad", "chanlyniad"],
+    carreg: ["garreg", "garreg", "carreg", "charreg"],
+    cofnod: ["cofnod", "gofnod", "chofnod", "chofnod"],
+    cyfnod: ["cyfnod", "gyfnod", "chyfnod", "chyfnod"],
+    cyfyngiad: ["cyfyngiad", "gyfyngiad", "chyfyngiad", "chyfyngiad"],
+    cynllun: ["cynllun", "gynllun", "chynllun", "chynllun"],
+    cynnig: ["cynnig", "gynnig", "chynnig", "chynnig"],
+    cyswllt: ["cyswllt", "gyswllt", "chyswllt", "chyswllt"],
+    cysylltiad: ["cysylltiad", "gysylltiad", "chysylltiad", "chysylltiad"],
+    dibyniaeth: ["ddibyniaeth", "ddibyniaeth", "dibyniaeth", "dibyniaeth"],
+    diwrnod: ["diwrnod", "ddiwrnod", "diwrnod", "diwrnod"],
+    dolen: ["ddolen", "ddolen", "dolen", "dolen"],
+    dyraniad: ["dyraniad", "ddyraniad", "dyraniad", "dyraniad"],
+    gwaith: ["waith", "waith", "gwaith", "gwaith"],
+    gwers: ["wers", "wers", "gwers", "gwers"],
+    mater: ["mater", "fater", "mater", "mater"],
+    munud: ["munud", "funud", "munud", "munud"],
+    peth: ["peth", "beth", "pheth", "pheth"],
+    person: ["person", "berson", "pherson", "pherson"],
+    pwynt: ["pwynt", "bwynt", "phwynt", "phwynt"],
+    rhaglen: ["rhaglen", "raglen", "rhaglen", "rhaglen"],
+    rhes: ["rhes", "res", "rhes", "rhes"],
+    rhestr: ["rhestr", "restr", "rhestr", "rhestr"],
+    tasg: ["dasg", "dasg", "tasg", "thasg"],
+    terfyn: ["terfyn", "derfyn", "therfyn", "therfyn"],
+  };
+
+  it("Welsh changes the counted noun after 1, 2, 3 and 6", () => {
+    const cy = STRINGS_BY_LOCALE["cy-001"] as Record<string, string>;
+    // Not the count: medians beside it, and the thresholds that were checked. Already plural: "gwyliau", holidays.
+    const skip = [
+      "p.value.ttv",
+      "p.readings.forecast_batch",
+      "p.thresholds.sweep_done",
+      "p.plans.pid.calendar.holiday",
+    ];
+    // Words that are no counted noun.
+    const small = ["gan", "mewn", "diwethaf"];
+    const problems: string[] = [];
+    let seen = 0;
+    const held = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    for (const base of PLURAL_KEYS) {
+      const other = cy[`${base}_other`]!;
+      const own = ["two", "few", "many"].filter((f) => cy[`${base}_${f}`]);
+      for (const form of own)
+        if (held(cy[`${base}_${form}`]!) !== held(other))
+          problems.push(`${base}_${form} has other placeholders than _other`);
+      const unexpected = () => {
+        if (own.length > 0)
+          problems.push(`${base}: holds ${own.join()}, but no noun changes`);
+      };
+      if (skip.includes(base)) {
+        unexpected();
+        continue;
+      }
+      const after = [...other.matchAll(/(\{\w+\}) ([\p{L}'-]+)/gu)].filter(
+        (m) => m[2]! in WELSH || /^(?:[cptgbdm]|ll|rh)/.test(m[2]!),
+      );
+      const hit = after.find((m) => !small.includes(m[2]!));
+      if (!hit) {
+        unexpected();
+        continue;
+      }
+      const nouns = WELSH[hit[2]!];
+      if (!nouns) {
+        problems.push(`${base}: "${hit[2]}" is not in the list: ${other}`);
+        continue;
+      }
+      seen += 1;
+      for (const [i, n] of [2, 3, 6].entries()) {
+        const text = cy[pluralKey(base, n, "cy-001")]!;
+        const want = `${hit[1]} ${nouns[i + 1]}`;
+        if (
+          !new RegExp(`${want.replace(/[{}]/g, "\\$&")}(?![\\p{L}])`, "u").test(
+            text,
+          )
+        )
+          problems.push(`${base} for ${n}: ${text}, not "${want}"`);
+      }
+      const one = cy[`${base}_one`]!;
+      if (
+        nouns[0] !== hit[2] &&
+        new RegExp(`(?:\\}|\\b1) ${hit[2]}(?![\\p{L}])`, "u").test(one)
+      )
+        problems.push(`${base} for 1: ${one}, not "${nouns[0]}"`);
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+    expect(seen).toBeGreaterThanOrEqual(90);
+    expect(
+      [0, 1, 2, 3, 4, 6, 26].map((n) =>
+        translatePlural("l.import_view.task", n, "cy-001", { n }),
+      ),
+    ).toEqual([
+      "0 tasg",
+      "1 dasg",
+      "2 dasg",
+      "3 tasg",
+      "4 tasg",
+      "6 thasg",
+      "26 tasg",
+    ]);
   });
 });
 

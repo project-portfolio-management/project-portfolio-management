@@ -2242,6 +2242,9 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Sebuah aturan memberi tahu Anda",
   "l.enum.notify_kind.comment": "Komentar",
   "l.enum.notify_kind.escalation": "Eskalasi",
+  "l.enum.notify_kind.director_pack_issued": "Paket direktur diterbitkan",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Pengecualian pelaksanaan tidak dilengkapi tepat waktu",
   "l.enum.notify_kind.exceptions_digest": "Ringkasan pengecualian mingguan",
   "l.enum.notify_kind.reschedule_proposed": "Tanggal baru diusulkan",
   "l.enum.notify_kind.review_invited": "Anda diundang untuk meninjau",
@@ -10641,4 +10644,37 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.enum.health_of.all": "tugas",
   "l.enum.health_of.due":
     "tugas yang menurut baseline harus selesai paling lambat pada tanggal status",
+  "l.enum.funnel_phase.idea": "Ide",
+  "l.enum.funnel_phase.proposal": "Usulan",
+  "l.enum.funnel_phase.in_delivery": "Dalam pelaksanaan",
+  "l.enum.funnel_phase.gated_complete": "Selesai di gerbang",
+  "l.enum.funnel_phase.benefits": "Manfaat",
+  "l.enum.funnel_phase.closed": "Ditutup",
+  "l.enum.forecast_lead.cpi":
+    "efisiensi biaya sejauh ini diasumsikan berlanjut",
+  "l.enum.forecast_lead.cpi_spi":
+    "jadwal tertinggal dari garis kuning, sehingga tekanan biaya dan jadwal diasumsikan berlanjut",
+  "l.enum.forecast_lead.budget_rate":
+    "belum ada angka kinerja biaya yang dapat dipakai, sehingga kelebihan biaya sejauh ini dianggap terjadi sekali saja",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): kelebihan biaya sejauh ini hanya terjadi sekali",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: efisiensi biaya saat ini berlanjut",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): tekanan biaya dan jadwal sama-sama berlanjut",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + perkiraan rencana itu sendiri untuk menyelesaikan",
+  "l.enum.no_drum.named_pool_retired":
+    "kolam yang ditetapkan sebagai drum sudah dinonaktifkan atau tidak ada lagi: tetapkan yang lain atau hapus penetapannya",
+  "l.enum.no_drum.no_skill_pools":
+    "belum ada drum yang ditetapkan dan tidak ada kolam keterampilan untuk dipilih",
+  "l.enum.no_drum.no_overloaded_pool":
+    "belum ada drum yang ditetapkan dan tidak ada kolam keterampilan yang kekurangan pasokan pada bulan-bulan yang ditampilkan",
+  "l.enum.no_buffer_point.no_buffer": "penyangga ini tidak memiliki ukuran",
+  "l.enum.no_buffer_point.no_baseline": "tidak ada baseline jadwal",
+  "l.enum.no_buffer_point.no_chain":
+    "rantai ini tidak memiliki pekerjaan terencana untuk mengukur penyelesaian",
+  "l.enum.no_buffer_point.no_forecast":
+    "akhir rantai tidak dapat diprakirakan saat ini",
+  "l.scheduling_view.person_number": "Orang {n}",
 };

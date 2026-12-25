@@ -2190,6 +2190,9 @@ export const PAGES_BN: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "একটি নিয়ম আপনাকে জানায়",
   "l.enum.notify_kind.comment": "মন্তব্য",
   "l.enum.notify_kind.escalation": "উর্ধ্বতনকে জানানো",
+  "l.enum.notify_kind.director_pack_issued": "একটি পরিচালক প্যাক জারি হয়েছে",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "একটি সরবরাহের ব্যতিক্রম সময়মতো পূরণ করা হয়নি",
   "l.enum.notify_kind.exceptions_digest": "সাপ্তাহিক ব্যতিক্রমের সারসংক্ষেপ",
   "l.enum.notify_kind.reschedule_proposed": "একটি নতুন তারিখ প্রস্তাব করা হয়েছে",
   "l.enum.notify_kind.review_invited": "আপনাকে পর্যালোচনায় আমন্ত্রণ জানানো হয়েছে",
@@ -10216,4 +10219,36 @@ export const PAGES_BN: Record<PageKey, string> = {
   "l.enum.health_of.all": "কাজ",
   "l.enum.health_of.due":
     "ভিত্তিরেখা অনুযায়ী অবস্থার তারিখের মধ্যে শেষ হওয়ার কথা এমন কাজ",
+  "l.enum.funnel_phase.idea": "ধারণা",
+  "l.enum.funnel_phase.proposal": "প্রস্তাব",
+  "l.enum.funnel_phase.in_delivery": "বাস্তবায়নাধীন",
+  "l.enum.funnel_phase.gated_complete": "গেটে সম্পন্ন",
+  "l.enum.funnel_phase.benefits": "সুফল",
+  "l.enum.funnel_phase.closed": "বন্ধ",
+  "l.enum.forecast_lead.cpi": "এ পর্যন্ত ব্যয়-দক্ষতা চলতে থাকবে বলে ধরা হয়েছে",
+  "l.enum.forecast_lead.cpi_spi":
+    "সময়সূচি হলুদ রেখার পেছনে আছে, তাই ব্যয় ও সময়সূচি উভয়ের চাপ চলতে থাকবে বলে ধরা হয়েছে",
+  "l.enum.forecast_lead.budget_rate":
+    "ব্যয়-দক্ষতার ব্যবহারযোগ্য কোনো সংখ্যা এখনও নেই, তাই এ পর্যন্ত বাজেট-অতিক্রমকে এককালীন ধরা হয়েছে",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): এ পর্যন্ত বাজেট-অতিক্রম এককালীন",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: আজকের ব্যয়-দক্ষতা চলতে থাকে",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): ব্যয় ও সময়সূচি উভয়ের চাপ চলতে থাকে",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + সম্পূর্ণ করার জন্য পরিকল্পনার নিজস্ব প্রাক্কলন",
+  "l.enum.no_drum.named_pool_retired":
+    "ড্রাম হিসেবে নামকরণ করা পুলটি অবসরপ্রাপ্ত বা আর নেই: অন্য একটির নাম দিন বা নামকরণ মুছুন",
+  "l.enum.no_drum.no_skill_pools":
+    "কোনো ড্রামের নাম দেওয়া হয়নি এবং বেছে নেওয়ার মতো কোনো দক্ষতা-পুল নেই",
+  "l.enum.no_drum.no_overloaded_pool":
+    "কোনো ড্রামের নাম দেওয়া হয়নি এবং দেখানো মাসগুলোতে কোনো দক্ষতা-পুলে জোগানের ঘাটতি নেই",
+  "l.enum.no_buffer_point.no_buffer": "এই বাফারের কোনো আকার নেই",
+  "l.enum.no_buffer_point.no_baseline": "কোনো সময়সূচি বেসলাইন নেই",
+  "l.enum.no_buffer_point.no_chain":
+    "শৃঙ্খলে সমাপ্তি মাপার মতো কোনো পরিকল্পিত কাজ নেই",
+  "l.enum.no_buffer_point.no_forecast":
+    "শৃঙ্খলের সমাপ্তির পূর্বাভাস এখন দেওয়া যাচ্ছে না",
+  "l.scheduling_view.person_number": "ব্যক্তি {n}",
 };

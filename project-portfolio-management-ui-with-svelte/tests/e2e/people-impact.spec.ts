@@ -147,6 +147,22 @@ test("a programme's people impact is asked on request and shown as WPM gave it",
   await audit(page);
 });
 
+test("why no end date was sent is marked as English (AU-195)", async ({
+  page,
+}) => {
+  const why = "The plan has no end date.";
+  await planPage(
+    page,
+    "Program",
+    { ...LIVE, plan_ends_on: null, plan_ends_on_reason: why },
+    [],
+    "cy-001",
+  );
+  const box = page.getByTestId("people-impact");
+  await box.getByRole("button").click();
+  await expect(box.getByText(why)).toHaveAttribute("lang", "en");
+});
+
 test("when WPM refuses, the reason is shown and no figure", async ({
   page,
 }) => {

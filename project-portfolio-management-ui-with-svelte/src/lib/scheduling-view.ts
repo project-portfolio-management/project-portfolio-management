@@ -196,9 +196,23 @@ export function levelingReason(reason: string | null | undefined): string {
 
 const days = businessDays;
 
+/**
+ * A person, as this reader may see them: the reference where the service gives one, else the service's
+ * stand-in ("person-2"), which is put into words with its number (AU-195).
+ */
+export function personText(p: {
+  person: string;
+  person_ref?: string | null;
+  masked?: boolean;
+}): string {
+  if (!p.masked && p.person_ref) return p.person_ref;
+  const n = /^person-(\d+)$/.exec(p.person)?.[1];
+  return n ? t("l.scheduling_view.person_number", { n }) : p.person;
+}
+
 /** One proposed move, as a sentence. */
 export function moveText(m: LevelingMove): string {
-  const who = m.masked ? m.person : (m.person_ref ?? m.person);
+  const who = personText(m);
   const crit = m.critical ? t("l.scheduling_view.it_is_on_the_critical") : "";
   return t("l.scheduling_view.starts_later_finishes_instead_of", {
     pid: m.title ?? m.pid,
@@ -218,7 +232,7 @@ export function runText(r: LevelingRun): string {
     r.from === r.to
       ? r.from
       : t("l.scheduling_view.to", { from: r.from, to: r.to });
-  const who = r.masked ? r.person : (r.person_ref ?? r.person);
+  const who = personText(r);
   if (r.demand === null || r.capacity === null)
     return t("l.scheduling_view.is_over_capacity_on", { who, span });
   return t("l.scheduling_view.is_asked_for_on_and", {

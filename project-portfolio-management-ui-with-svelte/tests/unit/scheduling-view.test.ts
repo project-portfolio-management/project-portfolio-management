@@ -256,7 +256,7 @@ describe("leveling words", () => {
       "Build (person:abc) starts 2026-10-05 → 2026-10-07, 2 business days later; finishes 2026-10-08 instead of 2026-10-06.",
     );
     expect(moveText({ ...move, masked: true, person_ref: null })).toContain(
-      "(person-1)",
+      "(Person 1)",
     );
     expect(moveText({ ...move, critical: true })).toContain(
       "project finish moves",
@@ -286,7 +286,7 @@ describe("leveling words", () => {
         demand: null,
         capacity: null,
       }),
-    ).toBe("person-1 is over capacity on 2026-10-05 to 2026-10-06.");
+    ).toBe("Person 1 is over capacity on 2026-10-05 to 2026-10-06.");
     expect(runText({ ...run, to: run.from })).toContain("on 2026-10-05 and");
   });
   it("explains why something is left unresolved, and the finish effect", () => {

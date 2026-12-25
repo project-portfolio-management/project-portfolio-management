@@ -2269,6 +2269,10 @@ export const PAGES_FR: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Une règle vous avertit",
   "l.enum.notify_kind.comment": "Commentaires",
   "l.enum.notify_kind.escalation": "Remontées",
+  "l.enum.notify_kind.director_pack_issued":
+    "Un dossier de direction a été émis",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Une exception de livraison n'a pas été complétée à temps",
   "l.enum.notify_kind.exceptions_digest":
     "Le résumé hebdomadaire des exceptions",
   "l.enum.notify_kind.reschedule_proposed": "Une nouvelle date est proposée",
@@ -10806,4 +10810,38 @@ export const PAGES_FR: Record<PageKey, string> = {
   "l.enum.health_of.all": "tâches",
   "l.enum.health_of.due":
     "tâches qui, selon la référence, devaient se terminer au plus tard à la date d'état",
+  "l.enum.funnel_phase.idea": "Idée",
+  "l.enum.funnel_phase.proposal": "Proposition",
+  "l.enum.funnel_phase.in_delivery": "En réalisation",
+  "l.enum.funnel_phase.gated_complete": "Terminé au jalon de décision",
+  "l.enum.funnel_phase.benefits": "Bénéfices",
+  "l.enum.funnel_phase.closed": "Clos",
+  "l.enum.forecast_lead.cpi":
+    "on suppose que l'efficacité des coûts observée jusqu'ici se maintiendra",
+  "l.enum.forecast_lead.cpi_spi":
+    "le calendrier est en dessous de la ligne ambre, et on suppose donc que la pression sur les coûts et celle sur les délais se maintiendront",
+  "l.enum.forecast_lead.budget_rate":
+    "il n'y a pas encore d'indicateur de performance des coûts utilisable, et le dépassement actuel est donc considéré comme ponctuel",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV) : le dépassement actuel est ponctuel",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI : l'efficacité actuelle des coûts se maintient",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI) : la pression sur les coûts et celle sur les délais se maintiennent",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + l'estimation propre au plan pour terminer",
+  "l.enum.no_drum.named_pool_retired":
+    "le vivier désigné comme tambour est retiré ou n'existe plus : désignez-en un autre ou annulez la désignation",
+  "l.enum.no_drum.no_skill_pools":
+    "aucun tambour n'est désigné et il n'y a aucun vivier de compétences à choisir",
+  "l.enum.no_drum.no_overloaded_pool":
+    "aucun tambour n'est désigné et aucun vivier de compétences ne manque d'offre pendant les mois affichés",
+  "l.enum.no_buffer_point.no_buffer": "ce tampon n'a pas de taille",
+  "l.enum.no_buffer_point.no_baseline":
+    "il n'y a pas de référence de calendrier",
+  "l.enum.no_buffer_point.no_chain":
+    "la chaîne ne contient aucun travail planifié permettant de mesurer l'avancement",
+  "l.enum.no_buffer_point.no_forecast":
+    "la fin de la chaîne ne peut pas être prévue actuellement",
+  "l.scheduling_view.person_number": "Personne {n}",
 };

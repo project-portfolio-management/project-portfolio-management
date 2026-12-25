@@ -4,7 +4,7 @@ import { test, expect } from "./test";
 const FUNNEL = {
   phases: [
     { phase: "idea", live: 6, stalled: 0 },
-    { phase: "in_review", live: 3, stalled: 2 },
+    { phase: "in_delivery", live: 3, stalled: 2 },
     { phase: "closed", live: 0, stalled: 0 },
   ],
   unknown_phase: 1,
@@ -29,15 +29,25 @@ test.describe("lifecycle", () => {
     ).toBeVisible();
     await expect(page.getByText("in an unrecognized phase")).toBeVisible();
     await expect(
-      page.getByRole("row", { name: /^idea\s+6\s+0/ }),
+      page.getByRole("row", { name: /^Idea\s+6\s+0/ }),
     ).toBeVisible();
     await expect(
-      page.getByRole("row", { name: /^in review\s+3\s+2/ }),
+      page.getByRole("row", { name: /^In delivery\s+3\s+2/ }),
     ).toBeVisible();
     await expect(
-      page.getByRole("row", { name: /^closed\s+0\s+0/ }),
+      page.getByRole("row", { name: /^Closed\s+0\s+0/ }),
     ).toBeVisible();
     await expect(page.getByText(/^as of 12 Oct 2026$/)).toBeVisible();
+  });
+
+  test("names the phases in the reader's language (AU-195)", async ({
+    page,
+  }) => {
+    await page.goto("/de-001/lifecycle");
+    await expect(
+      page.getByRole("row", { name: /^In Umsetzung\s+3\s+2/ }),
+    ).toBeVisible();
+    await expect(page.getByText("in delivery")).toHaveCount(0);
   });
 
   test("says so when the funnel cannot be loaded", async ({ page }) => {
@@ -50,7 +60,7 @@ test.describe("lifecycle", () => {
 
   test("passes axe with the funnel populated", async ({ page }) => {
     await page.goto("/en-001/lifecycle", { waitUntil: "networkidle" });
-    await expect(page.getByRole("row", { name: /^idea/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /^Idea/ })).toBeVisible();
     const { default: AxeBuilder } = await import("@axe-core/playwright");
     const r = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

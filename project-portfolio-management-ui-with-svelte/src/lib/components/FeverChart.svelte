@@ -8,7 +8,7 @@
 <script lang="ts">
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import type { BufferReading, FeverLines } from "#lib/api/ppm.js";
-  import { bands, FEVER_BOX, markerPath, toPixel, zoneLook } from "#lib/chain-view.js";
+  import { bands, FEVER_BOX, markerPath, noPointWhy, toPixel, zoneLook } from "#lib/chain-view.js";
 
   let { reading, lines, label, id }: { reading: BufferReading; lines: FeverLines; label: string; id: string } = $props();
 
@@ -26,7 +26,7 @@
           consumed: Math.round(p.buffer_consumed_pct),
           done: Math.round(p.chain_completed_pct),
         })
-      : t("p.critical_chain.no_point", { reason: reading.no_point_reason ?? "" }),
+      : t("p.critical_chain.no_point", { reason: noPointWhy(reading) }),
   );
 </script>
 

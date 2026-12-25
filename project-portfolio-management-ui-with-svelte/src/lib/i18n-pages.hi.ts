@@ -2167,6 +2167,9 @@ export const PAGES_HI: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "कोई नियम आपको बताता है",
   "l.enum.notify_kind.comment": "टिप्पणियाँ",
   "l.enum.notify_kind.escalation": "एस्केलेशन",
+  "l.enum.notify_kind.director_pack_issued": "एक निदेशक पैक जारी किया गया",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "एक डिलीवरी अपवाद समय पर पूरा नहीं भरा गया",
   "l.enum.notify_kind.exceptions_digest": "अपवादों का साप्ताहिक सारांश",
   "l.enum.notify_kind.reschedule_proposed": "नई तारीख़ प्रस्तावित है",
   "l.enum.notify_kind.review_invited": "आपको समीक्षा के लिए आमंत्रित किया गया है",
@@ -10095,4 +10098,35 @@ export const PAGES_HI: Record<PageKey, string> = {
   "l.enum.health_of.timed": "शून्य से अधिक अवधि वाले अधूरे कार्यों",
   "l.enum.health_of.all": "कार्यों",
   "l.enum.health_of.due": "बेसलाइन के अनुसार स्थिति तिथि तक समाप्त होने वाले कार्यों",
+  "l.enum.funnel_phase.idea": "विचार",
+  "l.enum.funnel_phase.proposal": "प्रस्ताव",
+  "l.enum.funnel_phase.in_delivery": "डिलीवरी में",
+  "l.enum.funnel_phase.gated_complete": "गेट पर पूर्ण",
+  "l.enum.funnel_phase.benefits": "लाभ",
+  "l.enum.funnel_phase.closed": "बंद",
+  "l.enum.forecast_lead.cpi": "अब तक की लागत दक्षता जारी रहने का अनुमान है",
+  "l.enum.forecast_lead.cpi_spi":
+    "शेड्यूल पीली रेखा से पीछे है, इसलिए लागत और शेड्यूल दोनों का दबाव जारी रहने का अनुमान है",
+  "l.enum.forecast_lead.budget_rate":
+    "अभी लागत प्रदर्शन का कोई उपयोगी आँकड़ा नहीं है, इसलिए अब तक की अधिकता एक बार की मानी गई है",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): अब तक की अधिकता एक बार की है",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: आज की लागत दक्षता जारी रहती है",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): लागत और शेड्यूल दोनों का दबाव जारी रहता है",
+  "l.enum.forecast_formula.bottom_up": "AC + पूरा करने के लिए योजना का अपना अनुमान",
+  "l.enum.no_drum.named_pool_retired":
+    "ड्रम के रूप में नामित पूल बंद हो चुका है या अब नहीं है: दूसरा नामित करें या नामांकन हटाएँ",
+  "l.enum.no_drum.no_skill_pools":
+    "कोई ड्रम नामित नहीं है और चुनने के लिए कोई कौशल पूल नहीं है",
+  "l.enum.no_drum.no_overloaded_pool":
+    "कोई ड्रम नामित नहीं है और दिखाए गए महीनों में किसी कौशल पूल में आपूर्ति की कमी नहीं है",
+  "l.enum.no_buffer_point.no_buffer": "इस बफ़र का कोई आकार नहीं है",
+  "l.enum.no_buffer_point.no_baseline": "कोई शेड्यूल बेसलाइन नहीं है",
+  "l.enum.no_buffer_point.no_chain":
+    "शृंखला में कोई नियोजित कार्य नहीं है जिससे पूर्णता मापी जा सके",
+  "l.enum.no_buffer_point.no_forecast":
+    "शृंखला की समाप्ति का अभी पूर्वानुमान नहीं लगाया जा सकता",
+  "l.scheduling_view.person_number": "व्यक्ति {n}",
 };

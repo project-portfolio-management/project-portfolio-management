@@ -205,6 +205,11 @@ test("the inbox shows each line, marks one read, and asks for unread only", asyn
   const inbox = page.getByTestId("inbox");
   await expect(inbox.getByText("1 unread notification.")).toBeVisible();
   await expect(inbox.getByText("You were assigned: Ship it")).toBeVisible();
+  // AU-195: the service's own sentence is marked as English.
+  await expect(inbox.getByText("You were assigned: Ship it")).toHaveAttribute(
+    "lang",
+    "en",
+  );
   await expect(inbox.getByText("A task was given to you")).toBeVisible();
   await expect(
     inbox.getByText(/daily digest of 3 notifications/),

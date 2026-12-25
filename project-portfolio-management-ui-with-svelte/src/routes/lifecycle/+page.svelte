@@ -10,6 +10,7 @@
 <script lang="ts">
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
+  import { enumLabel } from "#lib/enum-labels.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, tn } from "#lib/i18n.svelte.js";
@@ -38,7 +39,7 @@
 
   type Phase = LifecycleFunnel["phases"][number];
   const columns: DataGridColumn[] = $derived([
-    { id: "phase", header: t("p.lifecycle.phase"), rowHeader: true, format: (v) => String(v).replaceAll("_", " ") },
+    { id: "phase", header: t("p.lifecycle.phase"), rowHeader: true, format: (v) => enumLabel("funnel_phase", v) },
     { id: "live", header: t("p.lifecycle.live"), align: "end" },
     { id: "stalled", header: t("p.lifecycle.stalled"), align: "end", cellClass: (c) => (Number(c.value) > 0 ? "cell-red" : "") },
     { id: "share", header: t("p.lifecycle.share"), sortable: false, accessor: (r) => rowOf<Phase>(r).live, cell: shareCell },

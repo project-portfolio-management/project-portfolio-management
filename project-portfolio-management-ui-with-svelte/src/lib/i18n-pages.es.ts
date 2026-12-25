@@ -2264,6 +2264,10 @@ export const PAGES_ES: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Una regla le avisa",
   "l.enum.notify_kind.comment": "Comentarios",
   "l.enum.notify_kind.escalation": "Escalados",
+  "l.enum.notify_kind.director_pack_issued":
+    "Se emitió un dosier para la dirección",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Una excepción de entrega no se completó a tiempo",
   "l.enum.notify_kind.exceptions_digest": "El resumen semanal de excepciones",
   "l.enum.notify_kind.reschedule_proposed": "Se propone una nueva fecha",
   "l.enum.notify_kind.review_invited": "Se le invita a revisar",
@@ -10732,4 +10736,37 @@ export const PAGES_ES: Record<PageKey, string> = {
   "l.enum.health_of.all": "tareas",
   "l.enum.health_of.due":
     "tareas que según la línea base debían terminar a más tardar en la fecha de estado",
+  "l.enum.funnel_phase.idea": "Ideación",
+  "l.enum.funnel_phase.proposal": "Propuesta",
+  "l.enum.funnel_phase.in_delivery": "En ejecución",
+  "l.enum.funnel_phase.gated_complete": "Completado en la puerta de decisión",
+  "l.enum.funnel_phase.benefits": "Beneficios",
+  "l.enum.funnel_phase.closed": "Cerrado",
+  "l.enum.forecast_lead.cpi":
+    "se supone que la eficiencia de costos hasta ahora continuará",
+  "l.enum.forecast_lead.cpi_spi":
+    "el cronograma está por detrás de la línea ámbar, así que se supone que la presión de costos y la de plazos continuarán",
+  "l.enum.forecast_lead.budget_rate":
+    "aún no hay una cifra de rendimiento de costos utilizable, así que el sobrecosto hasta ahora se considera puntual",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): el sobrecosto hasta ahora es puntual",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: la eficiencia de costos actual continúa",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): la presión de costos y la de plazos continúan",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + la estimación propia del plan para terminar",
+  "l.enum.no_drum.named_pool_retired":
+    "el grupo designado como tambor está retirado o ya no existe: designe otro o quite la designación",
+  "l.enum.no_drum.no_skill_pools":
+    "no se ha designado un tambor y no hay grupos de competencias entre los que elegir",
+  "l.enum.no_drum.no_overloaded_pool":
+    "no se ha designado un tambor y a ningún grupo de competencias le falta oferta en los meses mostrados",
+  "l.enum.no_buffer_point.no_buffer": "este colchón no tiene tamaño",
+  "l.enum.no_buffer_point.no_baseline": "no hay línea base del cronograma",
+  "l.enum.no_buffer_point.no_chain":
+    "la cadena no tiene trabajo planificado con el que medir el avance",
+  "l.enum.no_buffer_point.no_forecast":
+    "ahora no se puede pronosticar el fin de la cadena",
+  "l.scheduling_view.person_number": "Persona {n}",
 };

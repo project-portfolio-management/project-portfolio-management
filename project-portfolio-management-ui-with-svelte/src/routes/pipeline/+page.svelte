@@ -9,8 +9,9 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
   import { PpmClient, type Pipeline, type SkillPool } from "#lib/api/ppm.js";
-  import { layoutBars, outcomeLook } from "#lib/chain-view.js";
+  import { layoutBars, noDrumWhy, outcomeLook } from "#lib/chain-view.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
 
   const ppm = PpmClient.withFetch();
@@ -73,7 +74,7 @@
     { id: "outcome", header: t("p.critical_chain.col_proposal"), format: (v) => tDynamic(outcomeLook(String(v)).word), cell: outcomeCell, cellClass: (c) => `cell-${outcomeLook(String(c.value)).tone}` },
     { id: "proposed_first_drum_use", header: t("p.critical_chain.col_proposed") },
     { id: "delay_days", header: t("p.critical_chain.col_delay"), align: "end" },
-    { id: "explanation", header: t("p.critical_chain.col_why") },
+    { id: "explanation", header: t("p.critical_chain.col_why"), cell: whyCell },
   ]);
   function span(a: string, b: string): number {
     return Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86_400_000);
@@ -84,6 +85,7 @@
 </script>
 
 {#snippet outcomeCell({ value, formatted }: DataGridCellContext)}<span aria-hidden="true">{outcomeLook(String(value)).symbol}</span> {formatted}{/snippet}
+{#snippet whyCell({ value }: DataGridCellContext)}<ServiceText text={String(value ?? "")} />{/snippet}
 
 <svelte:head><title>{t("p.critical_chain.pipeline_ppm")}</title></svelte:head>
 
@@ -97,7 +99,7 @@
   <section aria-labelledby="pl-drum">
     <h2 id="pl-drum">{t("p.critical_chain.drum_h2")}</h2>
     {#if pipe.state === "no_drum"}
-      <p>{t("p.critical_chain.no_drum", { why: pipe.why ?? pipe.reason ?? "" })}</p>
+      <p>{t("p.critical_chain.no_drum", { why: noDrumWhy(pipe) })}</p>
     {:else if pipe.drum}
       <p>{pipe.drum.source === "named" ? t("p.critical_chain.drum_named", { name: pipe.drum.name }) : t("p.critical_chain.drum_overloaded", { name: pipe.drum.name })}</p>
       {#if pipe.state === "no_capacity"}

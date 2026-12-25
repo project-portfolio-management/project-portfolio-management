@@ -2175,6 +2175,9 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "قاعدة تُبلغك",
   "l.enum.notify_kind.comment": "التعليقات",
   "l.enum.notify_kind.escalation": "التصعيدات",
+  "l.enum.notify_kind.director_pack_issued": "صدرت حزمة مديرين",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "لم يُستكمل استثناء تسليم في الوقت المحدد",
   "l.enum.notify_kind.exceptions_digest": "الملخص الأسبوعي للاستثناءات",
   "l.enum.notify_kind.reschedule_proposed": "يُقترح موعد جديد",
   "l.enum.notify_kind.review_invited": "أنت مدعو إلى المراجعة",
@@ -10042,4 +10045,34 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.enum.health_of.all": "مهام",
   "l.enum.health_of.due":
     "مهام كان مقررًا في خط الأساس انتهاؤها بحلول تاريخ الحالة",
+  "l.enum.funnel_phase.idea": "فكرة",
+  "l.enum.funnel_phase.proposal": "مقترح",
+  "l.enum.funnel_phase.in_delivery": "قيد التنفيذ",
+  "l.enum.funnel_phase.gated_complete": "مكتمل عند البوابة",
+  "l.enum.funnel_phase.benefits": "المنافع",
+  "l.enum.funnel_phase.closed": "مغلق",
+  "l.enum.forecast_lead.cpi": "كفاءة التكلفة المسجلة حتى الآن يُفترض أن تستمر",
+  "l.enum.forecast_lead.cpi_spi":
+    "الجدول الزمني متأخر عن الخط الكهرماني، لذا يُفترض أن يستمر ضغط التكلفة وضغط الجدول معًا",
+  "l.enum.forecast_lead.budget_rate":
+    "مؤشر أداء التكلفة غير صالح للاستخدام بعد، لذا يُعدّ التجاوز حتى الآن حالة لمرة واحدة",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): التجاوز حتى الآن حالة لمرة واحدة",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: كفاءة التكلفة الحالية مستمرة",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): ضغط التكلفة وضغط الجدول مستمران معًا",
+  "l.enum.forecast_formula.bottom_up": "AC + تقدير الخطة نفسها للإكمال",
+  "l.enum.no_drum.named_pool_retired":
+    "المجمّع المسمى طبلًا متقاعد أو لم يعد موجودًا: سمِّ غيره أو ألغِ التسمية",
+  "l.enum.no_drum.no_skill_pools":
+    "لم يُسمَّ طبل ولا توجد مجمّعات مهارات للاختيار منها",
+  "l.enum.no_drum.no_overloaded_pool":
+    "لم يُسمَّ طبل ولا يوجد مجمّع مهارات يعاني نقصًا في العرض خلال الأشهر المعروضة",
+  "l.enum.no_buffer_point.no_buffer": "ليس لهذا الاحتياطي حجم",
+  "l.enum.no_buffer_point.no_baseline": "لا يوجد خط أساس للجدول الزمني",
+  "l.enum.no_buffer_point.no_chain":
+    "لا تتضمن السلسلة عملًا مخططًا لقياس الإنجاز عليه",
+  "l.enum.no_buffer_point.no_forecast": "لا يمكن التنبؤ بانتهاء السلسلة الآن",
+  "l.scheduling_view.person_number": "الشخص {n}",
 };

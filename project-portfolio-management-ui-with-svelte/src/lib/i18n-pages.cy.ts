@@ -2258,6 +2258,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Mae rheol yn dweud wrthych",
   "l.enum.notify_kind.comment": "Sylwadau",
   "l.enum.notify_kind.escalation": "Uwchgyfeiriadau",
+  "l.enum.notify_kind.director_pack_issued": "Cyhoeddwyd pecyn cyfarwyddwyr",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Ni chwblhawyd eithriad cyflawni mewn pryd",
   "l.enum.notify_kind.exceptions_digest": "Y crynodeb wythnosol o eithriadau",
   "l.enum.notify_kind.reschedule_proposed": "Cynigir dyddiad newydd",
   "l.enum.notify_kind.review_invited": "Fe'ch gwahoddir i adolygu",
@@ -10618,4 +10621,37 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.enum.health_of.all": "tasg",
   "l.enum.health_of.due":
     "tasg i fod i orffen erbyn dyddiad y statws yn ôl y llinell sylfaen",
+  "l.enum.funnel_phase.idea": "Syniad",
+  "l.enum.funnel_phase.proposal": "Cynnig",
+  "l.enum.funnel_phase.in_delivery": "Yn cael ei gyflawni",
+  "l.enum.funnel_phase.gated_complete": "Wedi'i gwblhau wrth borth",
+  "l.enum.funnel_phase.benefits": "Buddion",
+  "l.enum.funnel_phase.closed": "Ar gau",
+  "l.enum.forecast_lead.cpi":
+    "tybir y bydd yr effeithlonrwydd cost hyd yma yn parhau",
+  "l.enum.forecast_lead.cpi_spi":
+    "mae'r amserlen y tu ôl i'r llinell ambr, felly tybir y bydd pwysau cost ac amserlen ill dau yn parhau",
+  "l.enum.forecast_lead.budget_rate":
+    "nid oes ffigur perfformiad cost y gellir ei ddefnyddio eto, felly ystyrir y gorwariant hyd yma yn un untro",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): un untro yw'r gorwariant hyd yma",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: mae effeithlonrwydd cost heddiw yn parhau",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): mae pwysau cost ac amserlen ill dau yn parhau",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + amcangyfrif y cynllun ei hun i gwblhau",
+  "l.enum.no_drum.named_pool_retired":
+    "mae'r gronfa a enwyd fel y drwm wedi'i hymddeol neu wedi mynd: enwch un arall neu cliriwch yr enwi",
+  "l.enum.no_drum.no_skill_pools":
+    "nid oes drwm wedi'i enwi ac nid oes cronfeydd sgiliau i ddewis ohonynt",
+  "l.enum.no_drum.no_overloaded_pool":
+    "nid oes drwm wedi'i enwi ac nid oes cronfa sgiliau yn brin o gyflenwad yn y misoedd a ddangosir",
+  "l.enum.no_buffer_point.no_buffer": "nid oes maint i'r byffer hwn",
+  "l.enum.no_buffer_point.no_baseline": "nid oes llinell sylfaen amserlen",
+  "l.enum.no_buffer_point.no_chain":
+    "nid oes gan y gadwyn waith wedi'i gynllunio i fesur cwblhau yn ei erbyn",
+  "l.enum.no_buffer_point.no_forecast":
+    "ni ellir rhagweld diwedd y gadwyn nawr",
+  "l.scheduling_view.person_number": "Unigolyn {n}",
 };

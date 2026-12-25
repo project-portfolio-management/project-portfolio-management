@@ -2217,6 +2217,9 @@ export const PAGES_JA: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "ルールからの通知",
   "l.enum.notify_kind.comment": "コメント",
   "l.enum.notify_kind.escalation": "エスカレーション",
+  "l.enum.notify_kind.director_pack_issued": "ディレクターパックが発行された",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "デリバリーの例外が期限内に記入されなかった",
   "l.enum.notify_kind.exceptions_digest": "週次の例外ダイジェスト",
   "l.enum.notify_kind.reschedule_proposed": "新しい日付が提案された",
   "l.enum.notify_kind.review_invited": "レビューに招待された",
@@ -10423,4 +10426,35 @@ export const PAGES_JA: Record<PageKey, string> = {
   "l.enum.health_of.all": "件のタスク",
   "l.enum.health_of.due":
     "件のステータス日までに完了予定のベースラインのタスク",
+  "l.enum.funnel_phase.idea": "アイデア",
+  "l.enum.funnel_phase.proposal": "提案",
+  "l.enum.funnel_phase.in_delivery": "デリバリー中",
+  "l.enum.funnel_phase.gated_complete": "ゲートで完了",
+  "l.enum.funnel_phase.benefits": "効果",
+  "l.enum.funnel_phase.closed": "終了",
+  "l.enum.forecast_lead.cpi": "これまでのコスト効率が続くと想定している",
+  "l.enum.forecast_lead.cpi_spi":
+    "スケジュールが黄色の線より遅れており、コストとスケジュールの両方の圧力が続くと想定している",
+  "l.enum.forecast_lead.budget_rate":
+    "使えるコスト実績の指標がまだなく、これまでの超過を一度限りのものとみなしている",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV)：これまでの超過は一度限り",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI：現在のコスト効率が続く",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI)：コストとスケジュールの両方の圧力が続く",
+  "l.enum.forecast_formula.bottom_up": "AC + 計画自身による完了までの見積り",
+  "l.enum.no_drum.named_pool_retired":
+    "ドラムに指名されたプールは廃止されたか、存在しません。別のプールを指名するか、指名を解除してください",
+  "l.enum.no_drum.no_skill_pools":
+    "ドラムが指名されておらず、選べるスキルプールもありません",
+  "l.enum.no_drum.no_overloaded_pool":
+    "ドラムが指名されておらず、表示中の月に供給が不足しているスキルプールもありません",
+  "l.enum.no_buffer_point.no_buffer": "このバッファにはサイズがありません",
+  "l.enum.no_buffer_point.no_baseline":
+    "スケジュールのベースラインがありません",
+  "l.enum.no_buffer_point.no_chain":
+    "チェーンに、完了度を測れる計画作業がありません",
+  "l.enum.no_buffer_point.no_forecast": "チェーンの完了を現在予測できません",
+  "l.scheduling_view.person_number": "担当者 {n}",
 };

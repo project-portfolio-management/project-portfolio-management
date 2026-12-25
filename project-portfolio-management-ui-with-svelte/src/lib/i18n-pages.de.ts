@@ -2264,6 +2264,10 @@ export const PAGES_DE: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Eine Regel informiert Sie",
   "l.enum.notify_kind.comment": "Kommentare",
   "l.enum.notify_kind.escalation": "Eskalationen",
+  "l.enum.notify_kind.director_pack_issued":
+    "Ein Vorstandsbericht wurde herausgegeben",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Eine Lieferausnahme wurde nicht rechtzeitig vervollständigt",
   "l.enum.notify_kind.exceptions_digest": "Die wöchentliche Ausnahmenübersicht",
   "l.enum.notify_kind.reschedule_proposed":
     "Ein neuer Termin wird vorgeschlagen",
@@ -10852,4 +10856,37 @@ export const PAGES_DE: Record<PageKey, string> = {
   "l.enum.health_of.all": "Aufgaben",
   "l.enum.health_of.due":
     "Aufgaben, die laut Basisplan bis zum Stichtag enden sollten",
+  "l.enum.funnel_phase.idea": "Idee",
+  "l.enum.funnel_phase.proposal": "Vorschlag",
+  "l.enum.funnel_phase.in_delivery": "In Umsetzung",
+  "l.enum.funnel_phase.gated_complete": "Am Gate abgeschlossen",
+  "l.enum.funnel_phase.benefits": "Nutzen",
+  "l.enum.funnel_phase.closed": "Geschlossen",
+  "l.enum.forecast_lead.cpi":
+    "angenommen wird, dass die bisherige Kosteneffizienz anhält",
+  "l.enum.forecast_lead.cpi_spi":
+    "der Terminplan hinter der gelben Linie liegt und daher angenommen wird, dass Kosten- und Termindruck beide anhalten",
+  "l.enum.forecast_lead.budget_rate":
+    "es noch keine brauchbare Kennzahl der Kostenleistung gibt und die bisherige Überschreitung daher als einmalig gilt",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): Die bisherige Überschreitung ist einmalig",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: Die heutige Kosteneffizienz hält an",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): Kosten- und Termindruck halten beide an",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + eigene Schätzung des Plans bis zum Abschluss",
+  "l.enum.no_drum.named_pool_retired":
+    "Der als Trommel benannte Pool ist stillgelegt oder nicht mehr vorhanden: Benennen Sie einen anderen oder heben Sie die Benennung auf",
+  "l.enum.no_drum.no_skill_pools":
+    "Es ist keine Trommel benannt und es gibt keine Kompetenzpools zur Auswahl",
+  "l.enum.no_drum.no_overloaded_pool":
+    "Es ist keine Trommel benannt und in den gezeigten Monaten fehlt es keinem Kompetenzpool an Angebot",
+  "l.enum.no_buffer_point.no_buffer": "dieser Puffer hat keine Größe",
+  "l.enum.no_buffer_point.no_baseline": "es gibt keinen Basisplan",
+  "l.enum.no_buffer_point.no_chain":
+    "die Kette enthält keine geplante Arbeit, an der sich der Fortschritt messen ließe",
+  "l.enum.no_buffer_point.no_forecast":
+    "das Ende der Kette lässt sich derzeit nicht vorhersagen",
+  "l.scheduling_view.person_number": "Person Nr. {n}",
 };

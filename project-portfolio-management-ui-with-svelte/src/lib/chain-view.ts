@@ -2,7 +2,8 @@
 // (a word and a shape as well as a colour), where a fever-chart point and its zone bands are drawn, and
 // where a bar sits on a timeline. No DOM, so each rule is unit-tested.
 
-import type { FeverLines } from "#lib/api/ppm.js";
+import { enumLabelOr } from "#lib/enum-labels.js";
+import type { BufferReading, FeverLines, Pipeline } from "#lib/api/ppm.js";
 
 export type Zone = "green" | "amber" | "red";
 export type Tone = "green" | "amber" | "red" | "grey";
@@ -186,6 +187,20 @@ export function layoutBars(spans: Span[], minWidth = 1.5): Bar[] {
       width: round(Math.min(width, 100 - Math.min(left, 100 - minWidth))),
     };
   });
+}
+
+/** Why there is no drum, in the reader's language: the service sends a code beside its English sentence (AU-195). */
+export function noDrumWhy(p: Pick<Pipeline, "reason" | "why">): string {
+  return p.reason ? enumLabelOr("no_drum", p.reason, p.why) : (p.why ?? "");
+}
+
+/** Why a buffer has no point on its chart, from the service's code. */
+export function noPointWhy(
+  r: Pick<BufferReading, "no_point" | "no_point_reason">,
+): string {
+  return r.no_point
+    ? enumLabelOr("no_buffer_point", r.no_point, r.no_point_reason)
+    : "";
 }
 
 /** A feeding or project buffer key, shown as a short label: `project`, else the key's tail. */

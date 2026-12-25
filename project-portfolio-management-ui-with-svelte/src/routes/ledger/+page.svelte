@@ -7,6 +7,7 @@
 <script lang="ts">
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
+  import { enumLabel } from "#lib/enum-labels.js";
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
@@ -60,7 +61,7 @@
     { id: "description", header: t("p.ledger.line_desc") },
     { id: "planned_minor", header: t("p.ledger.line_planned"), align: "end", compare: num, format: (v) => money(Number(v), cur()) },
     { id: "actual_minor", header: t("p.ledger.line_actual"), align: "end", compare: num, format: (v) => money(Number(v), cur()) },
-    { id: "gate", header: t("p.ledger.line_gate"), format: (v, r) => (v ? `${v}: ${r.released ? t("p.ledger.released") : t("p.ledger.held")}` : t("p.ledger.no_gate")) },
+    { id: "gate", header: t("p.ledger.line_gate"), format: (v, r) => (v ? `${enumLabel("pk_gate", v)}: ${r.released ? t("p.ledger.released") : t("p.ledger.held")}` : t("p.ledger.no_gate")) },
   ]);
 </script>
 

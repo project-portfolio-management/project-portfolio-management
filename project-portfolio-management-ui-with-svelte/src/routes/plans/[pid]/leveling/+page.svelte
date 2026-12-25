@@ -19,7 +19,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type LevelingApplyResult, type LevelingProposal } from "#lib/api/ppm.js";
-  import { finishEffectText, levelingReason, moveText, runText } from "#lib/scheduling-view.js";
+  import { finishEffectText, levelingReason, moveText, personText, runText } from "#lib/scheduling-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -77,7 +77,7 @@
   const columns: DataGridColumn[] = $derived([
     { id: "apply", header: t("p.plans.pid.leveling.apply"), sortable: false, accessor: (r) => picked[rowOf<Move>(r).pid] ?? false, cell: applyCell },
     { id: "title", header: t("p.plans.pid.leveling.task"), rowHeader: true, cell: moveTaskCell, accessor: (r) => rowOf<Move>(r).title ?? rowOf<Move>(r).pid },
-    { id: "person", header: t("p.plans.pid.leveling.person"), accessor: (r) => { const m = rowOf<Move>(r); return m.masked ? m.person : (m.person_ref ?? m.person); } },
+    { id: "person", header: t("p.plans.pid.leveling.person"), accessor: (r) => personText(rowOf<Move>(r)) },
     { id: "start", header: t("p.plans.pid.leveling.start"), accessor: (r) => rowOf<Move>(r).scheduled_start, format: (_v, r) => `${formatDate(rowOf<Move>(r).from_start)} ${arrow()} ${formatDate(rowOf<Move>(r).scheduled_start)}` },
     { id: "finish", header: t("p.plans.pid.leveling.finish"), accessor: (r) => rowOf<Move>(r).to_finish, format: (_v, r) => `${formatDate(rowOf<Move>(r).from_finish)} ${arrow()} ${formatDate(rowOf<Move>(r).to_finish)}` },
     { id: "delay_days", header: t("p.plans.pid.leveling.later_by"), align: "end", format: (v) => tn("p.plans.pid.leveling.business_day", Number(v), { delay_days: Number(v) }) },
@@ -87,7 +87,7 @@
 
 {#snippet applyCell({ row }: DataGridCellContext)}
   {@const m = rowOf<Move>(row)}
-  <input type="checkbox" bind:checked={picked[m.pid]} aria-label={`Apply: ${moveText(m)}`} />
+  <input type="checkbox" bind:checked={picked[m.pid]} aria-label={`${t("p.plans.pid.leveling.apply")}: ${moveText(m)}`} />
 {/snippet}
 
 {#snippet moveTaskCell({ row }: DataGridCellContext)}
@@ -142,7 +142,7 @@
     <p>{t("p.plans.pid.leveling.capacity_undeclared_p")}</p>
     <ul data-testid="capacity-undeclared">
       {#each proposal.capacity_undeclared as u (u.person)}
-        <li>{u.person_ref ?? u.person}</li>
+        <li>{personText(u)}</li>
       {/each}
     </ul>
   {/if}

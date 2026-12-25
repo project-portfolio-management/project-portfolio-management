@@ -2205,6 +2205,9 @@ export const PAGES_EN = {
   "l.enum.notify_kind.automation": "A rule tells you",
   "l.enum.notify_kind.comment": "Comments",
   "l.enum.notify_kind.escalation": "Escalations",
+  "l.enum.notify_kind.director_pack_issued": "A director pack was issued",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "A delivery exception was not completed in time",
   "l.enum.notify_kind.exceptions_digest": "The weekly exceptions digest",
   "l.enum.notify_kind.reschedule_proposed": "A new date is proposed",
   "l.enum.notify_kind.review_invited": "You are invited to review",
@@ -10370,6 +10373,38 @@ export const PAGES_EN = {
   "l.enum.health_of.timed": "incomplete tasks with a duration above zero",
   "l.enum.health_of.all": "tasks",
   "l.enum.health_of.due": "tasks baselined to finish by the status date",
+  "l.enum.funnel_phase.idea": "Idea",
+  "l.enum.funnel_phase.proposal": "Proposal",
+  "l.enum.funnel_phase.in_delivery": "In delivery",
+  "l.enum.funnel_phase.gated_complete": "Gated complete",
+  "l.enum.funnel_phase.benefits": "Benefits",
+  "l.enum.funnel_phase.closed": "Closed",
+  "l.enum.forecast_lead.cpi": "cost efficiency so far is assumed to continue",
+  "l.enum.forecast_lead.cpi_spi":
+    "the schedule is behind the amber line, so cost and schedule pressure are both assumed to continue",
+  "l.enum.forecast_lead.budget_rate":
+    "there is no usable cost performance figure yet, so the overrun so far is read as a one-off",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): the overrun so far is a one-off",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: today's cost efficiency continues",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): cost and schedule pressure both continue",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + the plan's own estimate to complete",
+  "l.enum.no_drum.named_pool_retired":
+    "the pool named as the drum is retired or gone: name another or clear the naming",
+  "l.enum.no_drum.no_skill_pools":
+    "no drum is named and there are no skill pools to choose from",
+  "l.enum.no_drum.no_overloaded_pool":
+    "no drum is named and no skill pool is short of supply in the months shown",
+  "l.enum.no_buffer_point.no_buffer": "this buffer has no size",
+  "l.enum.no_buffer_point.no_baseline": "there is no schedule baseline",
+  "l.enum.no_buffer_point.no_chain":
+    "the chain has no planned work to measure completion against",
+  "l.enum.no_buffer_point.no_forecast":
+    "the chain's finish cannot be forecast now",
+  "l.scheduling_view.person_number": "Person {n}",
 } as const;
 
 /** A key in the page and component catalogue. */

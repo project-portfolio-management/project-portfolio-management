@@ -17,6 +17,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { layoutBars } from "#lib/chain-view.js";
+  import { personText } from "#lib/scheduling-view.js";
   import CcpmEstimates from "#lib/components/CcpmEstimates.svelte";
   import FrozenBufferPlan from "#lib/components/FrozenBufferPlan.svelte";
 
@@ -81,7 +82,7 @@
     if (!link) return t("p.critical_chain.held_first");
     if (link.kind === "dependency") return t("p.critical_chain.held_dep");
     if (link.masked) return t("p.critical_chain.held_person_hidden");
-    return t("p.critical_chain.held_person", { person: link.person_ref ?? link.person ?? "" });
+    return t("p.critical_chain.held_person", { person: personText({ person: link.person ?? "", person_ref: link.person_ref }) });
   };
   const chainColumns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.critical_chain.col_task"), rowHeader: true, accessor: (r) => rowOf<Task>(r).title ?? rowOf<Task>(r).pid },
@@ -101,7 +102,7 @@
   ]);
   const resourceColumns: DataGridColumn[] = $derived([
     { id: "task", header: t("p.critical_chain.col_task"), rowHeader: true, accessor: (r) => rowOf<ResBuf>(r).task.title ?? rowOf<ResBuf>(r).task.pid },
-    { id: "person", header: t("p.critical_chain.col_person"), accessor: (r) => { const x = rowOf<ResBuf>(r); return x.masked ? `${x.person} ${t("p.critical_chain.hidden")}` : (x.person_ref ?? x.person); } },
+    { id: "person", header: t("p.critical_chain.col_person"), accessor: (r) => { const x = rowOf<ResBuf>(r); return x.masked ? `${personText(x)} ${t("p.critical_chain.hidden")}` : personText(x); } },
     { id: "alert_on", header: t("p.critical_chain.col_alert_on") },
     { id: "starts", header: t("p.critical_chain.col_task_starts") },
   ]);

@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — more codes and English of the service in front of the reader (AU-195, 2026-12-25)
+
+- In the reader's language now: the phases on `/lifecycle`, the gate of a line on `/ledger` (it read `g2_definition`), how each forecast is worked and why one stands first on the earned value page, why there is no drum on `/pipeline`, why a buffer has no
+  reading, why a task was left out of a schedule simulation, a person the reader may not see ("person-1"), and the label of the *Apply* boxes on the leveling page.
+- Two kinds of notification were shown as a code in the inbox, `director_pack_issued` and `delivery_exception_breach`. Both have words.
+- A feeding buffer that has no size said that "no project buffer is declared for this programme". It says that the buffer has no size.
+- Marked as English for a screen reader, as the service sends no code: the reasons on `/pipeline`, the messages of the inbox (but not a rule's or a reminder's, or a process step's title, which a person may have written), and why a plan's end was not sent to the workforce service.
+- 23 new texts in 14 languages, and two Russian sentences written again, as the hidden person's name did not fit their grammar. **They are machine-written and no speaker has reviewed them.**
+- Not done: those sentences are still English, and a title or a reason quoted in an inbox message is read as English with it. The reasons from the workforce service on a plan's people-impact box are English too and are not marked, as they
+  stand inside a sentence; nor are an inbox message inside the name of its *Mark read* button, or the service's own words for a rule or a reminder that has no message. No test reads the kinds of notification from the service, so a new
+  kind can again be shown as a code.
+
 ### Fixed — the critical path test of the schedule health was shown as a percentage (AU-194, 2026-12-25)
 
 - **On every plan with a critical path the check said "600% (600 of 600 one critical task)".** It says now how far the finish moved ("A delay of 600 business days moved the finish by 600 business days"), and what it is held to. The page waited for a

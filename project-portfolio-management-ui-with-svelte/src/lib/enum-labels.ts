@@ -65,7 +65,12 @@ export type EnumGroup =
   | "constraint"
   | "work_class"
   | "health_check"
-  | "health_of";
+  | "health_of"
+  | "funnel_phase"
+  | "forecast_formula"
+  | "forecast_lead"
+  | "no_drum"
+  | "no_buffer_point";
 
 /** Values whose word another part of the interface already has: a list of choices, say. The same word is used for both. */
 const SAME_AS: Partial<Record<EnumGroup, Record<string, StringKey>>> = {
@@ -205,4 +210,14 @@ export function enumLabel(group: EnumGroup, value: unknown): string {
   if (same) return t(same);
   const key = `l.enum.${group}.${text}`;
   return PAGE_KEYS.has(key) ? tDynamic(key) : text;
+}
+
+/** The label for a code, or the service's own English for a code this page does not know yet. */
+export function enumLabelOr(
+  group: EnumGroup,
+  value: string,
+  english: string | null | undefined,
+): string {
+  const label = enumLabel(group, value);
+  return label === value && english ? english : label;
 }

@@ -25,7 +25,7 @@ const TRACE = {
       category: "labour",
       planned_minor: 750000,
       actual_minor: 200000,
-      gate: "G2",
+      gate: "g2_definition",
       released: false,
     },
   ],
@@ -83,7 +83,7 @@ test.describe("funding ledger", () => {
     );
     await expect(page.getByText("service text")).toHaveCount(0);
     await expect(
-      page.getByRole("row", { name: /Apollo.*Build.*G2: held/ }),
+      page.getByRole("row", { name: /Apollo.*Build.*G2 definition: held/ }),
     ).toBeVisible();
     await expect(page.getByText("Milestones met: 1 of 2.")).toBeVisible();
   });

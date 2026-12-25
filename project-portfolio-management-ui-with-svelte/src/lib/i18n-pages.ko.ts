@@ -2189,6 +2189,9 @@ export const PAGES_KO: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "규칙에 따른 알림",
   "l.enum.notify_kind.comment": "댓글",
   "l.enum.notify_kind.escalation": "에스컬레이션",
+  "l.enum.notify_kind.director_pack_issued": "이사 보고서가 발행됨",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "달성 예외가 제때 작성되지 않음",
   "l.enum.notify_kind.exceptions_digest": "주간 예외 요약",
   "l.enum.notify_kind.reschedule_proposed": "새 날짜가 제안됨",
   "l.enum.notify_kind.review_invited": "검토에 초대됨",
@@ -10261,4 +10264,35 @@ export const PAGES_KO: Record<PageKey, string> = {
   "l.enum.health_of.timed": "기간이 0보다 긴 미완료 작업",
   "l.enum.health_of.all": "작업",
   "l.enum.health_of.due": "기준선에서 현황 기준일까지 종료하기로 한 작업",
+  "l.enum.funnel_phase.idea": "아이디어",
+  "l.enum.funnel_phase.proposal": "제안",
+  "l.enum.funnel_phase.in_delivery": "수행 중",
+  "l.enum.funnel_phase.gated_complete": "게이트에서 완료",
+  "l.enum.funnel_phase.benefits": "편익",
+  "l.enum.funnel_phase.closed": "종료됨",
+  "l.enum.forecast_lead.cpi": "지금까지의 비용 효율이 계속된다고 가정하기",
+  "l.enum.forecast_lead.cpi_spi":
+    "일정이 황색 선보다 늦어 비용과 일정 압박이 모두 계속된다고 가정하기",
+  "l.enum.forecast_lead.budget_rate":
+    "사용할 수 있는 비용 성과 수치가 아직 없어 지금까지의 초과를 일회성으로 보기",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): 지금까지의 초과는 일회성",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: 현재의 비용 효율이 계속됨",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): 비용과 일정 압박이 모두 계속됨",
+  "l.enum.forecast_formula.bottom_up": "AC + 계획 자체의 완료까지 추정치",
+  "l.enum.no_drum.named_pool_retired":
+    "드럼으로 지정된 풀이 폐지되었거나 없습니다: 다른 풀을 지정하거나 지정을 해제하세요",
+  "l.enum.no_drum.no_skill_pools":
+    "지정된 드럼이 없고 선택할 기술 풀도 없습니다",
+  "l.enum.no_drum.no_overloaded_pool":
+    "지정된 드럼이 없고 표시된 달에 공급이 부족한 기술 풀도 없습니다",
+  "l.enum.no_buffer_point.no_buffer": "이 버퍼에는 크기가 없습니다",
+  "l.enum.no_buffer_point.no_baseline": "일정 기준선이 없습니다",
+  "l.enum.no_buffer_point.no_chain":
+    "체인에 완료율을 측정할 계획된 작업이 없습니다",
+  "l.enum.no_buffer_point.no_forecast":
+    "지금은 체인의 종료를 예측할 수 없습니다",
+  "l.scheduling_view.person_number": "사람 {n}",
 };

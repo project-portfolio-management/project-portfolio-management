@@ -16,7 +16,8 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import FeverChart from "#lib/components/FeverChart.svelte";
-  import { zoneLook } from "#lib/chain-view.js";
+  import { noPointWhy, zoneLook } from "#lib/chain-view.js";
+  import { personText } from "#lib/scheduling-view.js";
   import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
@@ -92,7 +93,7 @@
   const actionColumns: DataGridColumn[] = $derived([
     { id: "buffer_key", header: t("p.critical_chain.col_buffer_name"), rowHeader: true, format: (v) => labelOf.get(String(v)) ?? String(v) },
     { id: "action", header: t("p.critical_chain.col_action") },
-    { id: "owner", header: t("p.critical_chain.col_owner"), accessor: (r) => { const a = rowOf<Action>(r); return a.owner_ref ?? (a.owner ? `${a.owner} ${t("p.critical_chain.hidden")}` : ""); } },
+    { id: "owner", header: t("p.critical_chain.col_owner"), accessor: (r) => { const a = rowOf<Action>(r); return a.owner_ref ?? (a.owner ? `${personText({ person: a.owner })} ${t("p.critical_chain.hidden")}` : ""); } },
     { id: "due_date", header: t("p.critical_chain.col_due"), format: (v) => (v ? formatDate(String(v)) : "") },
     { id: "status", header: t("p.critical_chain.col_status"), format: (v) => statusText(String(v) as Action["status"]), cell: statusCell },
   ]);
@@ -201,7 +202,7 @@
   {@const r = rowOf<BufferReading>(row)}
   {@const look = zoneLook(r.point?.zone)}
   <span aria-hidden="true">{look.symbol}</span> {tDynamic(look.word)}
-  {#if !r.point && r.no_point_reason}<span class="small"> — {r.no_point_reason}</span>{/if}
+  {#if !r.point && r.no_point}<span class="small"> — {noPointWhy(r)}</span>{/if}
 {/snippet}
 
 {#snippet snapZoneCell({ value }: DataGridCellContext)}

@@ -2255,6 +2255,10 @@ export const PAGES_PT: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Uma regra avisa você",
   "l.enum.notify_kind.comment": "Comentários",
   "l.enum.notify_kind.escalation": "Escalonamentos",
+  "l.enum.notify_kind.director_pack_issued":
+    "Um pacote da diretoria foi emitido",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Uma exceção de entrega não foi completada a tempo",
   "l.enum.notify_kind.exceptions_digest": "O resumo semanal de exceções",
   "l.enum.notify_kind.reschedule_proposed": "Uma nova data é proposta",
   "l.enum.notify_kind.review_invited": "Você é convidado a revisar",
@@ -10711,4 +10715,37 @@ export const PAGES_PT: Record<PageKey, string> = {
   "l.enum.health_of.all": "tarefas",
   "l.enum.health_of.due":
     "tarefas que, pela linha de base, deveriam terminar até a data de referência",
+  "l.enum.funnel_phase.idea": "Ideia",
+  "l.enum.funnel_phase.proposal": "Proposta",
+  "l.enum.funnel_phase.in_delivery": "Em entrega",
+  "l.enum.funnel_phase.gated_complete": "Concluído no portão",
+  "l.enum.funnel_phase.benefits": "Benefícios",
+  "l.enum.funnel_phase.closed": "Encerrado",
+  "l.enum.forecast_lead.cpi":
+    "supõe-se que a eficiência de custos até agora continuará",
+  "l.enum.forecast_lead.cpi_spi":
+    "o cronograma está atrás da linha âmbar, por isso supõe-se que as pressões de custo e de prazo continuarão",
+  "l.enum.forecast_lead.budget_rate":
+    "ainda não há um indicador de desempenho de custos utilizável, por isso o estouro até agora é tratado como pontual",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): o estouro até agora é pontual",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: a eficiência de custos atual continua",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): as pressões de custo e de prazo continuam",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + a estimativa do próprio plano para concluir",
+  "l.enum.no_drum.named_pool_retired":
+    "o grupo nomeado como tambor foi desativado ou não existe mais: nomeie outro ou remova a nomeação",
+  "l.enum.no_drum.no_skill_pools":
+    "nenhum tambor foi nomeado e não há grupos de habilidades para escolher",
+  "l.enum.no_drum.no_overloaded_pool":
+    "nenhum tambor foi nomeado e nenhum grupo de habilidades tem falta de oferta nos meses mostrados",
+  "l.enum.no_buffer_point.no_buffer": "esta reserva não tem tamanho",
+  "l.enum.no_buffer_point.no_baseline": "não há linha de base do cronograma",
+  "l.enum.no_buffer_point.no_chain":
+    "a corrente não tem trabalho planejado para medir a conclusão",
+  "l.enum.no_buffer_point.no_forecast":
+    "o término da corrente não pode ser previsto agora",
+  "l.scheduling_view.person_number": "Pessoa {n}",
 };

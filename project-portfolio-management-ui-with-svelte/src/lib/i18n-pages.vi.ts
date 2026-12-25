@@ -2250,6 +2250,10 @@ export const PAGES_VI: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "Một quy tắc báo cho bạn",
   "l.enum.notify_kind.comment": "Bình luận",
   "l.enum.notify_kind.escalation": "Leo thang",
+  "l.enum.notify_kind.director_pack_issued":
+    "Một gói báo cáo giám đốc đã được phát hành",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Một ngoại lệ triển khai không được bổ sung đầy đủ đúng hạn",
   "l.enum.notify_kind.exceptions_digest": "Bản tổng hợp ngoại lệ hằng tuần",
   "l.enum.notify_kind.reschedule_proposed": "Một ngày mới được đề xuất",
   "l.enum.notify_kind.review_invited": "Bạn được mời rà soát",
@@ -10513,4 +10517,37 @@ export const PAGES_VI: Record<PageKey, string> = {
   "l.enum.health_of.all": "nhiệm vụ",
   "l.enum.health_of.due":
     "nhiệm vụ theo đường cơ sở phải kết thúc chậm nhất vào ngày báo cáo trạng thái",
+  "l.enum.funnel_phase.idea": "Ý tưởng",
+  "l.enum.funnel_phase.proposal": "Đề xuất",
+  "l.enum.funnel_phase.in_delivery": "Đang triển khai",
+  "l.enum.funnel_phase.gated_complete": "Hoàn thành tại cổng",
+  "l.enum.funnel_phase.benefits": "Lợi ích",
+  "l.enum.funnel_phase.closed": "Đã đóng",
+  "l.enum.forecast_lead.cpi":
+    "hiệu quả chi phí cho đến nay được giả định là sẽ tiếp tục",
+  "l.enum.forecast_lead.cpi_spi":
+    "tiến độ chậm hơn ngưỡng màu hổ phách, nên áp lực chi phí và tiến độ đều được giả định là sẽ tiếp tục",
+  "l.enum.forecast_lead.budget_rate":
+    "chưa có chỉ số hiệu quả chi phí dùng được, nên mức vượt chi cho đến nay được xem là chỉ xảy ra một lần",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): mức vượt chi cho đến nay chỉ xảy ra một lần",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: hiệu quả chi phí hiện tại tiếp tục",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): áp lực chi phí và tiến độ đều tiếp tục",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + ước tính của chính kế hoạch để hoàn thành",
+  "l.enum.no_drum.named_pool_retired":
+    "nhóm được chỉ định làm trống đã ngừng hoạt động hoặc không còn: hãy chỉ định nhóm khác hoặc bỏ chỉ định",
+  "l.enum.no_drum.no_skill_pools":
+    "chưa chỉ định trống và không có nhóm kỹ năng nào để chọn",
+  "l.enum.no_drum.no_overloaded_pool":
+    "chưa chỉ định trống và không có nhóm kỹ năng nào thiếu nguồn cung trong các tháng được hiển thị",
+  "l.enum.no_buffer_point.no_buffer": "vùng đệm này chưa có kích thước",
+  "l.enum.no_buffer_point.no_baseline": "chưa có đường cơ sở tiến độ",
+  "l.enum.no_buffer_point.no_chain":
+    "chuỗi không có công việc theo kế hoạch để đo mức hoàn thành",
+  "l.enum.no_buffer_point.no_forecast":
+    "hiện không thể dự báo ngày kết thúc của chuỗi",
+  "l.scheduling_view.person_number": "Người {n}",
 };

@@ -39,7 +39,41 @@ const EV = {
   },
 };
 
-async function stub(page: Page, ev: unknown = EV) {
+const variant = (variant: string) => ({
+  variant,
+  formula: "NOT TRANSLATED",
+  eac: { minor: 11_000_000 },
+  etc: { minor: 7_500_000 },
+  vac: { minor: -1_000_000 },
+});
+const FORECAST = {
+  plan_pid: PID,
+  as_of: "2026-10-12",
+  forecasts: [
+    {
+      currency: "GBP",
+      baseline_version: 2,
+      spi: { bp: 7500, rag: "red" },
+      cpi: { bp: 8571, rag: "amber" },
+      variants: ["budget_rate", "cpi", "cpi_spi", "bottom_up"].map(variant),
+      recommended: {
+        variant: "cpi_spi",
+        why: "NOT TRANSLATED",
+        eac_minor: 11_000_000,
+      },
+      tcpi_to_budget: {
+        tcpi: { bp: 10_769, needs_improved_efficiency: true },
+        rag: "amber",
+      },
+      tcpi_to_recommended_eac: null,
+      bac_minor: 10_000_000,
+      ev_minor: 3_000_000,
+      ac_minor: 3_500_000,
+    },
+  ],
+};
+
+async function stub(page: Page, ev: unknown = EV, forecast: unknown = {}) {
   const sent: Record<string, unknown> = {};
   const calls: string[] = [];
   await page.route(`**/api/plans/${PID}/**`, async (r) => {
@@ -51,7 +85,8 @@ async function stub(page: Page, ev: unknown = EV) {
       return r.fulfill({ json: {} });
     }
     if (path.endsWith("/earned-value")) return r.fulfill({ json: ev });
-    if (path.endsWith("/earned-value/forecast")) return r.fulfill({ json: {} });
+    if (path.endsWith("/earned-value/forecast"))
+      return r.fulfill({ json: forecast });
     if (path.endsWith("/earned-value/series"))
       return r.fulfill({ json: { curves: [], note: "" } });
     if (path.endsWith("/earned-value/rollup"))
@@ -239,6 +274,24 @@ test.describe("earned value", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Recorded" }),
     ).toBeVisible();
+  });
+
+  test("says how each forecast is worked and why one leads, in the reader's language (AU-195)", async ({
+    page,
+  }) => {
+    await stub(page, EV, FORECAST);
+    await page.goto(`/de-001/plans/${PID}/earned-value`);
+    await expect(
+      page.getByText(/steht vorn, weil der Terminplan hinter der gelben Linie/),
+    ).toBeVisible();
+    for (const words of [
+      /Die bisherige Überschreitung ist einmalig/,
+      /Die heutige Kosteneffizienz hält an/,
+      /Kosten- und Termindruck halten beide an/,
+      /eigene Schätzung des Plans/,
+    ])
+      await expect(page.getByRole("row", { name: words })).toBeVisible();
+    await expect(page.getByText(/NOT TRANSLATED/)).toHaveCount(0);
   });
 
   test("a plan with no baseline says why there are no figures", async ({

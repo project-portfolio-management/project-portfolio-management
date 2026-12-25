@@ -225,6 +225,22 @@ export function sinkBody(f: SinkForm): NotificationSinkBody {
   return body;
 }
 
+/** The kinds whose message may be a person's own words: a rule's or a reminder's message, and a process step's title. */
+const IN_A_PERSONS_WORDS: ReadonlySet<string> = new Set([
+  "automation",
+  "scheduled",
+  "process_todo",
+  "process_notice",
+]);
+
+/**
+ * True when the sentence is the service's, in English, so the page marks it as English (AU-195). A few of them quote a
+ * title or a reason that a person wrote ("You were assigned: …"), which is then read as English too.
+ */
+export function writtenByTheService(kind: string): boolean {
+  return !IN_A_PERSONS_WORDS.has(kind);
+}
+
 /** The pids of an inbox line that still need marking read: all of them when any is unread (marking is idempotent). */
 export function pidsToMark(item: Pick<InboxItem, "pids" | "unread">): string[] {
   return item.unread ? [...item.pids] : [];

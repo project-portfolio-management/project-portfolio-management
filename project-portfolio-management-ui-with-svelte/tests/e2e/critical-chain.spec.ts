@@ -160,7 +160,7 @@ const MANAGEMENT = {
       slip_days: null,
       point: null,
       no_point: "no_buffer",
-      no_point_reason: "this chain could not be sized",
+      no_point_reason: "NOT TRANSLATED",
       chain: ["Procure"],
       joins: "Test",
     },
@@ -343,7 +343,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
     ).toContainText("●");
     await expect(
       page.getByRole("row", {
-        name: /Feeding buffer: Procure.*this chain could not be sized/,
+        name: /Feeding buffer: Procure.*this buffer has no size/,
       }),
     ).toContainText("–");
     await expect(
@@ -405,10 +405,65 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
       name: /Gemini.*start later.*8 Nov 2026.*38/,
     });
     await expect(gemini).toContainText("◆");
-    await expect(gemini).toContainText("no date has been changed");
+    // The service sends this sentence without a code, so it is marked as English (AU-195).
+    await expect(gemini.locator('span[lang="en"]')).toContainText(
+      "no date has been changed",
+    );
     await expect(
       page.getByRole("row", { name: /Apollo.*keeps its dates/ }),
     ).toContainText("●");
+  });
+
+  test("says why there is no drum in the reader's language (AU-195)", async ({
+    page,
+  }) => {
+    await page.route("**/api/portfolio-pipeline", (r) =>
+      r.fulfill({
+        json: {
+          ...PIPELINE,
+          state: "no_drum",
+          drum: undefined,
+          projects: undefined,
+          reason: "no_skill_pools",
+          why: "NOT TRANSLATED",
+        },
+      }),
+    );
+    await page.goto("/de-001/pipeline");
+    await expect(page.getByText(/keine Kompetenzpools/)).toBeVisible();
+    await expect(page.getByText(/NOT TRANSLATED/)).toHaveCount(0);
+  });
+
+  test("a person this reader may not see is numbered in their language (AU-195)", async ({
+    page,
+  }) => {
+    const hidden = { person_ref: null, masked: true };
+    await page.route(`**/api/plans/${PID}/critical-chain-buffers`, (r) =>
+      r.fulfill({
+        json: {
+          ...BUFFERS,
+          resource_buffers: BUFFERS.resource_buffers.map((b) => ({
+            ...b,
+            ...hidden,
+          })),
+        },
+      }),
+    );
+    await page.route(`**/api/plans/${PID}/buffer-management`, (r) =>
+      r.fulfill({
+        json: {
+          ...MANAGEMENT,
+          recovery_actions: MANAGEMENT.recovery_actions.map((a) => ({
+            ...a,
+            owner_ref: null,
+          })),
+        },
+      }),
+    );
+    await page.goto(`/fr-001/plans/${PID}/critical-chain`);
+    await expect(page.getByRole("cell", { name: /Personne 1/ })).toBeVisible();
+    await page.goto(`/fr-001/plans/${PID}/buffers`);
+    await expect(page.getByRole("cell", { name: /Personne 1/ })).toBeVisible();
   });
 
   test("reads in Welsh", async ({ page }) => {

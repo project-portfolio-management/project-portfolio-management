@@ -4085,15 +4085,21 @@ The service says when an answer is not the whole, and the page that shows it say
 
 The weekly digest (`plans_not_measured`) is read by no page; its notification says it itself.
 
-### The service's codes and names are put into words (AU-194)
+### The service's codes and names are put into words (AU-194, AU-195)
 
-A page is to show no code of the service, nor its English name for something of a closed set. Done so far for the three below; the places still open are in AU-195 (`tasks.md`).
+A page is to show no code of the service, nor its English name for something of a closed set. Where the service sends a code beside its English sentence, the page words the code. Where it sends only a sentence, the page
+marks that sentence as English (`ServiceText.svelte`). Done for the places below; the list came from reading and searching, not from a check that covers every page.
 
 - **Schedule health** (`src/lib/scheduling-view.ts`): each of the fourteen checks has its name and what it counts in the reader's language, found by the check's `key`; the service's own English stands only for a check
   that the page does not know. A finding is worded by the threshold's `unit`: `percent` is a share, `milli` a ratio, and `days` (the critical path test) the
   delay that was added and the business days that the finish moved, which are not a part of each other: the delay is worked on the assignee's days and the move is counted in the plan's. A unit test reads the
   service's fourteen checks, so a new one, or a new unit, fails it. The notes under a check stay the service's, marked as English.
 - **CEO dashboard:** a decision is in words, as on the executive page, and plans outside a portfolio are called "unassigned" in the reader's language.
+- **Phases, gates and reasons (AU-195):** the phases of `/lifecycle`, the gate of a line on `/ledger`, how each forecast is worked and why one stands first on the earned value page (from its `variant`), why there is no
+  drum on `/pipeline`, why a buffer has no reading, and why a task was left out of a simulation. `tests/unit/service-words.test.ts` reads the codes of the phases, forecasts, drum and buffers from the service's source, so a new code
+  without words fails it. For a forecast, drum or buffer code that the page does not know, the service's own English stands, unmarked (`enumLabelOr`); for a phase, a gate or a simulation reason, which come without a sentence, the code does. A buffer with no size says that, not that the programme has no project buffer, which is what the service's sentence says of every buffer.
+- **A person this reader may not see** is "Person 2" in the reader's language, from the service's stand-in `person-2` (`personText`).
+- **The message of a notification** is marked as English, except where the whole of it may be a person's: a rule's or a reminder's message and the title of a process step (`writtenByTheService`). A title or a reason quoted in the service's sentence is read as English with it. Its kind is in words.
 - **A task without a title** is called so in the reader's language on the bars, the network diagram and the critical path page. A test refuses the usual English stand-ins in the source ("(untitled)", "Unknown").
 
 ## What a task's state means (AU-168, in the interface)

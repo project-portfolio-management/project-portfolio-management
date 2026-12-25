@@ -11,6 +11,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { formatDateTime } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import { ApiError } from "#lib/api/client.js";
@@ -38,6 +39,7 @@
     storedChannels,
     subjectPath,
     toggleBody,
+    writtenByTheService,
     type NotificationStep,
     type SinkProblem,
   } from "#lib/notifications-view.js";
@@ -310,7 +312,7 @@
               {#if item.unread}<span aria-hidden="true">● </span>{t("p.notifications.status_unread")}{:else}<span aria-hidden="true">○ </span>{t("p.notifications.status_read")}{/if}
             </span>
             <span class="kind">{kindLabel(item.kind)}</span>
-            <span class="message">{item.message}</span>
+            <span class="message">{#if writtenByTheService(item.kind)}<ServiceText text={item.message} />{:else}{item.message}{/if}</span>
             <span class="small muted">
               {formatDateTime(item.latest_at)}
               {#if item.digest}· {tn("p.notifications.digest_count", item.count, { n: item.count })}{/if}

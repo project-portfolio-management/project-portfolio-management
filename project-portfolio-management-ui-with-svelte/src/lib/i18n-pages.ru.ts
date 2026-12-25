@@ -2260,6 +2260,9 @@ export const PAGES_RU: Record<PageKey, string> &
   "l.enum.notify_kind.automation": "Вас уведомляет правило",
   "l.enum.notify_kind.comment": "Комментарии",
   "l.enum.notify_kind.escalation": "Эскалации",
+  "l.enum.notify_kind.director_pack_issued": "Выпущен пакет для директоров",
+  "l.enum.notify_kind.delivery_exception_breach":
+    "Исключение по поставке не было вовремя заполнено",
   "l.enum.notify_kind.exceptions_digest": "Еженедельная сводка исключений",
   "l.enum.notify_kind.reschedule_proposed": "Предложена новая дата",
   "l.enum.notify_kind.review_invited": "Вас приглашают на рецензирование",
@@ -3227,9 +3230,9 @@ export const PAGES_RU: Record<PageKey, string> &
     "{pid} ({who}) начинается {from_start} → {scheduled_start}, на {days} позже; завершается {to_finish} вместо {from_finish}.{crit}",
   "l.scheduling_view.to": "с {from} по {to}",
   "l.scheduling_view.is_over_capacity_on":
-    "У {who} превышена ёмкость в период {span}.",
+    "{who}: ёмкость превышена в период {span}.",
   "l.scheduling_view.is_asked_for_on_and":
-    "От {who} требуется {demand}% в период {span}, а может быть выделено {capacity}%.",
+    "{who}: в период {span} требуется {demand}%, доступно {capacity}%.",
   "l.scheduling_view.no_project_finish_can_be":
     "Завершение проекта рассчитать невозможно.",
   "l.scheduling_view.the_project_finish_stays":
@@ -10820,4 +10823,37 @@ export const PAGES_RU: Record<PageKey, string> &
   "l.enum.health_of.all": "задач",
   "l.enum.health_of.due":
     "задач, которые по базовому плану должны были завершиться к дате статуса",
+  "l.enum.funnel_phase.idea": "Идея",
+  "l.enum.funnel_phase.proposal": "Предложение",
+  "l.enum.funnel_phase.in_delivery": "В реализации",
+  "l.enum.funnel_phase.gated_complete": "Завершено на контрольной точке",
+  "l.enum.funnel_phase.benefits": "Выгоды",
+  "l.enum.funnel_phase.closed": "Закрыто",
+  "l.enum.forecast_lead.cpi":
+    "предполагается, что нынешняя эффективность затрат сохранится",
+  "l.enum.forecast_lead.cpi_spi":
+    "график отстаёт от жёлтой линии, поэтому предполагается, что давление и по затратам, и по срокам сохранится",
+  "l.enum.forecast_lead.budget_rate":
+    "пригодного показателя эффективности затрат ещё нет, поэтому нынешний перерасход считается разовым",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV): нынешний перерасход разовый",
+  "l.enum.forecast_formula.cpi":
+    "AC + (BAC − EV) ÷ CPI: нынешняя эффективность затрат сохраняется",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI): давление и по затратам, и по срокам сохраняется",
+  "l.enum.forecast_formula.bottom_up":
+    "AC + собственная оценка плана до завершения",
+  "l.enum.no_drum.named_pool_retired":
+    "пул, названный барабаном, выведен из использования или удалён: назовите другой или снимите назначение",
+  "l.enum.no_drum.no_skill_pools":
+    "барабан не назван, и пулов навыков для выбора нет",
+  "l.enum.no_drum.no_overloaded_pool":
+    "барабан не назван, и в показанные месяцы нет пула навыков, которому не хватает предложения",
+  "l.enum.no_buffer_point.no_buffer": "у этого буфера нет размера",
+  "l.enum.no_buffer_point.no_baseline": "нет базового плана графика",
+  "l.enum.no_buffer_point.no_chain":
+    "в цепи нет плановой работы, по которой можно измерить выполнение",
+  "l.enum.no_buffer_point.no_forecast":
+    "завершение цепи сейчас нельзя спрогнозировать",
+  "l.scheduling_view.person_number": "Человек {n}",
 };

@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
+  import { unscheduledReason } from "#lib/cpm-view.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { deploymentToday } from "#lib/deployment-day.js";
   import { rowOf } from "#lib/row-of.js";
@@ -161,7 +162,7 @@
     <p class="small muted">{tn("p.plans.pid.schedule_risk.risks_without_schedule", run.events.risks_without_schedule_fields, { count: run.events.risks_without_schedule_fields })}</p>
   {/if}
   {#if run.unscheduled.length > 0}
-    <p class="small">{t("p.plans.pid.schedule_risk.not_simulated_because_the_schedule", { join: run.unscheduled.map((u) => `${u.title ?? u.pid} (${u.reason})`).join(", ") })}</p>
+    <p class="small">{t("p.plans.pid.schedule_risk.not_simulated_because_the_schedule", { join: run.unscheduled.map((u) => `${u.title ?? u.pid} (${unscheduledReason(u.reason)})`).join(", ") })}</p>
   {/if}
 
   <h2>{t("p.plans.pid.schedule_risk.assumptions")}</h2>

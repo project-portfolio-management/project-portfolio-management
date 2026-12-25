@@ -577,6 +577,36 @@ test("schedule risk: P50, P80 and P90 are labelled, the figures have a table twi
   await audit(page);
 });
 
+test("leveling and the simulation name no code and no English to a French reader (AU-195)", async ({
+  page,
+}) => {
+  const hidden = { person_ref: null, masked: true };
+  await stub(page, {
+    [`GET /api/plans/${PLAN}/leveling`]: {
+      ...PROPOSAL,
+      moves: PROPOSAL.moves.map((m) => ({ ...m, ...hidden })),
+      capacity_undeclared: [{ person: "person-2", ...hidden }],
+    },
+    [`GET /api/plans/${PLAN}/schedule-risk`]: {
+      ...RISK,
+      unscheduled: [{ pid: T2, title: "Steering", reason: "no_duration" }],
+    },
+  });
+  await page.goto(`/fr-001/plans/${PLAN}/leveling`);
+  await expect(
+    page.getByRole("checkbox", { name: /^Appliquer.*Test \(Personne 1\)/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("capacity-undeclared")).toContainText(
+    "Personne 2",
+  );
+  await expect(
+    page.getByRole("cell", { name: "Personne 1", exact: true }),
+  ).toHaveCount(2);
+  await page.goto(`/fr-001/plans/${PLAN}/schedule-risk`);
+  await expect(page.getByText(/Steering \(/)).toBeVisible();
+  await expect(page.getByText(/no_duration/)).toHaveCount(0);
+});
+
 test("milestones, KPIs and OKRs pass the axe audit", async ({ page }) => {
   await stub(page, {
     "GET /api/milestones": {

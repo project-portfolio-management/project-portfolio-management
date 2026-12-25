@@ -2106,6 +2106,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "l.enum.notify_kind.automation": "规则通知你",
   "l.enum.notify_kind.comment": "评论",
   "l.enum.notify_kind.escalation": "上报",
+  "l.enum.notify_kind.director_pack_issued": "已发布董事资料包",
+  "l.enum.notify_kind.delivery_exception_breach": "一项交付例外未按时填写完整",
   "l.enum.notify_kind.exceptions_digest": "每周例外摘要",
   "l.enum.notify_kind.reschedule_proposed": "有人提议了新日期",
   "l.enum.notify_kind.review_invited": "邀请你参与评审",
@@ -9638,4 +9640,31 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "l.enum.health_of.timed": "工期大于零的未完成任务",
   "l.enum.health_of.all": "任务",
   "l.enum.health_of.due": "基线要求不晚于状态日期完成的任务",
+  "l.enum.funnel_phase.idea": "想法",
+  "l.enum.funnel_phase.proposal": "提案",
+  "l.enum.funnel_phase.in_delivery": "交付中",
+  "l.enum.funnel_phase.gated_complete": "在关口完成",
+  "l.enum.funnel_phase.benefits": "收益",
+  "l.enum.funnel_phase.closed": "已关闭",
+  "l.enum.forecast_lead.cpi": "假定迄今的成本效率会持续",
+  "l.enum.forecast_lead.cpi_spi":
+    "进度落后于黄线，因此假定成本和进度压力都会持续",
+  "l.enum.forecast_lead.budget_rate":
+    "目前还没有可用的成本绩效数值，因此将迄今的超支视为一次性",
+  "l.enum.forecast_formula.budget_rate":
+    "AC + (BAC − EV)：迄今的超支是一次性的",
+  "l.enum.forecast_formula.cpi": "AC + (BAC − EV) ÷ CPI：当前的成本效率会持续",
+  "l.enum.forecast_formula.cpi_spi":
+    "AC + (BAC − EV) ÷ (CPI × SPI)：成本和进度压力都会持续",
+  "l.enum.forecast_formula.bottom_up": "AC + 计划自身的完工尚需估算",
+  "l.enum.no_drum.named_pool_retired":
+    "被指定为鼓的技能池已停用或不存在：请指定另一个或清除指定",
+  "l.enum.no_drum.no_skill_pools": "尚未指定鼓，也没有可供选择的技能池",
+  "l.enum.no_drum.no_overloaded_pool":
+    "尚未指定鼓，所示月份内也没有供给不足的技能池",
+  "l.enum.no_buffer_point.no_buffer": "此缓冲没有大小",
+  "l.enum.no_buffer_point.no_baseline": "没有进度基线",
+  "l.enum.no_buffer_point.no_chain": "该链没有计划工作可用于衡量完成度",
+  "l.enum.no_buffer_point.no_forecast": "目前无法预测该链的完成日期",
+  "l.scheduling_view.person_number": "人员 {n}",
 };

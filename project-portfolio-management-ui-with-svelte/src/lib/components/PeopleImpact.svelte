@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { PpmClient } from "#lib/api/ppm.js";
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -77,9 +78,7 @@
       </p>
     {/if}
     <p class="small">
-      {impact.plan_ends_on
-        ? t("p.people_impact.end_sent", { date: formatDate(impact.plan_ends_on) })
-        : (impact.plan_ends_on_reason ?? "")}
+      {#if impact.plan_ends_on}{t("p.people_impact.end_sent", { date: formatDate(impact.plan_ends_on) })}{:else}<ServiceText text={impact.plan_ends_on_reason} />{/if}
     </p>
     {#if impact.status === "live"}
       {#each parts as part (part.title)}

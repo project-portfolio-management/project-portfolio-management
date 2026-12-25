@@ -96,7 +96,7 @@ const REASONS: [string, string[], number, (code: string) => string][] = [
   [
     "an earned value amount",
     variants(EVM, "Absent"),
-    5,
+    6,
     (absent) => amountAbsentText({ minor: null, absent } as never),
   ],
   [

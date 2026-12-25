@@ -2130,6 +2130,13 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   limit written some other way: a slice, a loop that counts by itself or over a range, SQL outside the Rust source, another crate.
   Tests: `tests/requests/limits_after_filters.rs`, `tests/limits_signed_in.rs`,
   `the_commitments_list_filters_first_and_cuts_after`.
+- **Money is added up with a check.** Amounts are 64-bit minor units, so two that each fit need not fit together. A total over stored amounts that does not fit is a
+  `500` whose reason and figure are in the log, never a panic, a wrapped figure or the largest amount in its place. In the earned-value forecast and roll-up, an estimate at completion that does not fit is
+  absent with `too_large`, with its ETC and VAC, and the forecast does not add up the baseline's periods to come. Cost risk and joint risk refuse with `422` before the run when the
+  lines and risks of a currency, with their band, can come to more than half of the range, naming the currency; a P80 threshold is stopped only by amounts in its own. Recording labour lists an entry whose cost does not fit
+  (`too_large`) and records the others, as neither a rate nor an entry can be corrected afterwards. A
+  comparison (the budget's part of a colour) is made in 128 bits and needs no total (AU-205, AU-210). `tests/money_totals.rs` reads the Rust source and refuses `.sum()`, `.reduce(…)`, `+=` and `-=` in a
+  statement that names an amount (`…_minor`) and does not count in an `i128`, and a SQL `SUM(…)` of one; what it does not see is written at its head. Tests: `tests/large_totals.rs`.
 - **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
   takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
   one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:

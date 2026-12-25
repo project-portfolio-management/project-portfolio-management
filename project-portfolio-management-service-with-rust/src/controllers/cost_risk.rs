@@ -425,6 +425,14 @@ fn shape(
         .collect()
 }
 
+/// Why a simulation is refused when its totals in `currency` could pass the range (AU-210).
+fn amounts_too_large(currency: &str) -> String {
+    format!(
+        "the {currency} amounts are too large to simulate: the lines, each with its band, and the risks may together come \
+         to at most half of the largest amount there is"
+    )
+}
+
 /// Maps a simulation failure to a 422 with an actionable message.
 fn run_error(e: sim::RunError) -> Error {
     match e {
@@ -432,22 +440,24 @@ fn run_error(e: sim::RunError) -> Error {
             "there are no budget lines to simulate: add budget lines (with a planned amount) first",
         ),
         sim::RunError::TooMuchWork(m) => unprocessable(&m),
+        sim::RunError::AmountsTooLarge(c) => unprocessable(&amounts_too_large(&c)),
     }
 }
 
-/// The P80 cost per currency over the given plans, with the default seed, distribution and band; `None` when
-/// they have no budget line to simulate. Used by the threshold sweep (EX-7).
+/// The P80 cost in `currency` over the given plans, with the default seed, distribution and band; `None` when
+/// they have no budget line in it to simulate. Used by the threshold sweep (EX-7).
 ///
 /// The inner `Err` says why the plans cannot be simulated: they hold more than one run may read
-/// ([`sim::MAX_WORK`]). It is not an error of the call, so one such programme does not stop a sweep (AU-171).
+/// ([`sim::MAX_WORK`]), or amounts in `currency` too large to total; such amounts in another are left out (AU-210). It is not an error of the call, so one such programme does not stop a sweep (AU-171).
 ///
 /// # Errors
 ///
 /// When a database read fails.
-pub(crate) async fn p80_by_currency(
+pub(crate) async fn p80_in(
     ctx: &AppContext,
     plan_pids: &[Uuid],
-) -> Result<std::result::Result<Option<HashMap<String, i64>>, String>> {
+    currency: &str,
+) -> Result<std::result::Result<Option<i64>, String>> {
     let c = common(&RunParams {
         iterations: None,
         seed: None,
@@ -461,35 +471,33 @@ pub(crate) async fn p80_by_currency(
         fallback_band_percent: c.band,
     };
     let rows = load_lines(ctx, Some(plan_pids)).await?;
-    let lines: Vec<Line> = rows.iter().map(line_of).collect();
+    let mut lines: Vec<Line> = rows.iter().map(line_of).collect();
     if lines.is_empty() {
         return Ok(Ok(None));
     }
     let register = load_register(ctx, plan_pids).await?;
     let currencies: HashSet<String> = lines.iter().map(|l| l.currency.clone()).collect();
     let (events, _, _, _) = classify_cost_events(&register, &currencies);
-    let outcome = match sim::simulate(&lines, &events, params) {
-        Ok(o) => o,
-        Err(sim::RunError::NoLines) => return Ok(Ok(None)),
-        Err(sim::RunError::TooMuchWork(_)) => {
-            return Ok(Err(format!(
-                "the plans beneath it have more budget lines and cost risks than one simulation reads (at most {})",
-                sim::MAX_WORK / sim::DEFAULT_ITERATIONS
-            )));
+    let outcome = loop {
+        match sim::simulate(&lines, &events, params) {
+            Ok(o) => break o,
+            Err(sim::RunError::NoLines) => return Ok(Ok(None)),
+            Err(sim::RunError::TooMuchWork(_)) => {
+                return Ok(Err(format!(
+                    "the plans beneath it have more budget lines and cost risks than one simulation reads (at most {})",
+                    sim::MAX_WORK / sim::DEFAULT_ITERATIONS
+                )));
+            }
+            Err(sim::RunError::AmountsTooLarge(c)) if c == currency => {
+                return Ok(Err(amounts_too_large(&c)));
+            }
+            // Not the currency asked for: one less is left each time.
+            Err(sim::RunError::AmountsTooLarge(c)) => lines.retain(|l| l.currency != c),
         }
     };
-    Ok(Ok(Some(
-        outcome
-            .currencies
-            .iter()
-            .filter_map(|cu| {
-                cu.percentiles
-                    .iter()
-                    .find(|(p, _)| *p == 80)
-                    .map(|(_, v)| (cu.currency.clone(), *v))
-            })
-            .collect(),
-    )))
+    let asked = outcome.currencies.iter().find(|c| c.currency == currency);
+    let p80 = asked.and_then(|c| c.percentiles.iter().find(|(p, _)| *p == 80));
+    Ok(Ok(p80.map(|(_, v)| *v)))
 }
 
 /// Runs the cost simulation over the budget lines and cost-risk events of the given plans and shapes the response, naming risks left out and lines that fell back to the default band.
@@ -666,6 +674,7 @@ async fn joint_risk(
         JointError::DelayCostTooLarge => unprocessable(
             "the cost of the delay is too large to work out; lower delay_cost_per_day_minor",
         ),
+        JointError::AmountsTooLarge => unprocessable(&amounts_too_large(&currency)),
         JointError::NoLines => unprocessable("the plan has no budget lines in that currency"),
         JointError::Schedule(RunError::Cycle(on)) => unprocessable(&format!(
             "the dependencies contain a cycle, so nothing can be simulated (on or behind it: {})",

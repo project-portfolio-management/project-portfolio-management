@@ -261,6 +261,42 @@ fn to_i64(value: Option<sqlx::types::Decimal>) -> Option<i64> {
     value.and_then(|d| i64::from_str(&d.trunc().to_string()).ok())
 }
 
+/// The plan's own estimate at completion in `currency`: what its budget lines have spent and its latest
+/// cost-estimate-to-complete. `None` without one, or when that one is in another currency. In 128 bits: the sum need
+/// not fit an amount.
+///
+/// # Errors
+///
+/// When a database read fails.
+pub(crate) async fn own_estimate_at_completion(
+    ctx: &AppContext,
+    plan_pid: Uuid,
+    currency: &str,
+) -> Result<Option<i128>> {
+    let latest: Option<total_project_control::Model> = sqlx::query_as(
+        "SELECT * FROM total_project_control WHERE plan_pid = $1 AND deleted_at IS NULL
+         ORDER BY observed_at DESC LIMIT 1",
+    )
+    .bind(plan_pid)
+    .fetch_optional(crate::db::pool(ctx))
+    .await?;
+    let to_complete = latest
+        .filter(|t| t.currency == currency)
+        .and_then(|t| to_i64(Some(t.total_project_control_cost_estimate_to_complete)));
+    let Some(to_complete) = to_complete else {
+        return Ok(None);
+    };
+    let spent: Vec<i64> = sqlx::query_scalar(
+        "SELECT actual_minor FROM budget_lines WHERE plan_pid = $1 AND currency = $2 AND deleted_at IS NULL",
+    )
+    .bind(plan_pid)
+    .bind(currency)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let spent: i128 = spent.into_iter().map(i128::from).sum();
+    Ok(Some(spent + i128::from(to_complete)))
+}
+
 /// Build one plan's forecast from its live inputs.
 pub(crate) async fn forecast_of(ctx: &AppContext, plan_pid: Uuid) -> Result<rules::Forecast> {
     let mut all = forecasts_of(ctx, &[plan_pid]).await?;

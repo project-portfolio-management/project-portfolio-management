@@ -283,6 +283,8 @@ export function amountAbsentText(a: EvAmount): string {
       return t("l.ev_view.the_budget_is_already_spent");
     case "no_remaining_cost":
       return t("l.ev_view.no_cost_remains");
+    case "too_large":
+      return t("l.ev_view.too_large");
     default:
       return t("l.ev_view.not_available");
   }

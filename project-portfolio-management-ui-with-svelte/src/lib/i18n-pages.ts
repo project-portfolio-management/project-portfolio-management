@@ -2955,6 +2955,7 @@ export const PAGES_EN = {
   "l.ev_view.finish_date_unknown": "no record says when the work was finished",
   "l.ev_view.finished_before_baseline":
     "the work was finished before the baseline starts",
+  "l.ev_view.too_large": "the amount is too large to work out",
   "l.ev_view.not_available": "not available",
   "l.ev_view.schedule_no_ratio": "Schedule: no ratio, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Ahead of schedule",
@@ -3770,6 +3771,7 @@ export const PAGES_EN = {
   "p.plans.pid.board.unassigned": "unassigned",
   "p.plans.pid.costs.recorded_one":
     "Recorded {recorded} time entry; {already_recorded} were already recorded; {length} have no rate.",
+  "p.plans.pid.costs.too_large": "Not recorded, as the cost is too large: {n}.",
   "p.plans.pid.costs.recorded_other":
     "Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.",
   "c.CostRiskView.histogram_label":

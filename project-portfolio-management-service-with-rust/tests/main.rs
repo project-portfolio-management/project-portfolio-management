@@ -124,6 +124,7 @@ mod load_test;
 mod masking;
 mod matching;
 mod migrations;
+mod money_totals;
 mod my_work;
 mod no_fixed_pauses;
 mod no_passwords;

@@ -250,6 +250,25 @@ test("costs show each currency alone, name unrated work, and hide behind a plain
   await expect(page.getByText("unknown, not zero")).toBeVisible();
   await audit(page);
 
+  // AU-210: an entry whose cost does not fit is counted apart, and nothing is said when there is none.
+  const answers = [[{ minutes: 120, reason: "cost_too_large" }], []];
+  await page.route(`**/api/plans/${PID}/labour-costs/record`, (r) =>
+    r.fulfill({
+      json: {
+        recorded: 2,
+        already_recorded: 0,
+        no_rate: [],
+        too_large: answers.shift(),
+      },
+    }),
+  );
+  const said =
+    "Recorded 2 time entries; 0 were already recorded; 0 have no rate.";
+  for (const then of [" Not recorded, as the cost is too large: 1.", ""]) {
+    await page.getByRole("button", { name: "Record labour costs" }).click();
+    await expect(page.getByText(said)).toHaveText(said + then);
+  }
+
   await page.unroute(`**/api/plans/${PID}/cost-plan**`);
   await page.route(`**/api/plans/${PID}/cost-plan**`, (r) =>
     r.fulfill({ status: 404, json: { error: "not_found" } }),

@@ -264,7 +264,8 @@ DB tests are `#[ignore]`d so a plain `cargo test` is DB-free. Mint tokens
 in-process (ed25519 + `rusty_paseto`, as `private_aggregates.rs` does); no
 auth-service is needed. A new list belongs in `PAGED_LISTS`; a new
 aggregate GET needs a decision in `private_aggregates`; a new `LIMIT` (or `.take`, `.truncate`) of rows needs a line in
-`tests/fixed_limits.rs` that says what the answer says when it stops.
+`tests/fixed_limits.rs` that says what the answer says when it stops. Amounts (`…_minor`) are added with `controllers::total_of` or `add_to`,
+or `checked_add` in the domain crate; `tests/money_totals.rs` refuses a plain sum.
 
 A new suite is a module in `tests/main.rs`, not a new binary. A test that sets an environment variable or other
 process-wide state (the auth posture, the ABAC policy, the mark scheme, the MAC key, the event transport, a global

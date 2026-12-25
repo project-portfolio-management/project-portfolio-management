@@ -222,16 +222,17 @@ async fn request_move(
         .collect();
     currencies.sort();
     currencies.dedup();
-    let cost: Vec<Value> = currencies
+    let cost = currencies
         .iter()
         .map(|c| {
             let (x, y) = (
                 b_cost.by_currency.get(*c).copied().unwrap_or(0),
                 a_cost.by_currency.get(*c).copied().unwrap_or(0),
             );
-            json!({ "currency": c, "delta_minor": y - x })
+            let delta = super::or_overflow(y.checked_sub(x), "the labour cost of a move")?;
+            Ok(json!({ "currency": c, "delta_minor": delta }))
         })
-        .collect();
+        .collect::<Result<Vec<Value>>>()?;
     let mut tx = crate::db::begin(&ctx).await?;
     let row: moves::Model = sqlx::query_as(
         "INSERT INTO deployment_moves
@@ -424,8 +425,9 @@ async fn list(
         e.0 += 1;
         let cost = view(r, finance)["knock_on_cost"].take();
         for l in cost["labour"].as_array().into_iter().flatten() {
-            *e.1.entry(l["currency"].as_str().unwrap_or("").to_string())
-                .or_default() += l["delta_minor"].as_i64().unwrap_or(0);
+            let currency = l["currency"].as_str().unwrap_or("").to_string();
+            let delta = l["delta_minor"].as_i64().unwrap_or(0);
+            super::add_to(e.1.entry(currency).or_default(), delta, "labour of moves")?;
         }
     }
     format::json(json!({

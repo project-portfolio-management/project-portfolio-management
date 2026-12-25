@@ -2951,6 +2951,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "l.ev_view.the_baseline_plans_no_value": "ভিত্তিরেখায় কোনো মূল্য পরিকল্পিত নেই",
   "l.ev_view.finish_date_unknown": "কাজ কবে শেষ হয়েছে তার কোনো লিপি নেই",
   "l.ev_view.finished_before_baseline": "ভিত্তিরেখা শুরুর আগেই কাজ শেষ হয়েছে",
+  "l.ev_view.too_large": "অঙ্কটি হিসাব করার পক্ষে খুব বড়",
   "l.ev_view.not_available": "পাওয়া যায়নি",
   "l.ev_view.schedule_no_ratio": "সময়সূচি: কোনো অনুপাত নেই, {absentText}।",
   "l.ev_view.ahead_of_schedule": "সময়সূচির আগে",
@@ -3756,6 +3757,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "অনির্ধারিত",
   "p.plans.pid.costs.recorded_one":
     "{recorded}টি সময়ের এন্ট্রি লিপিবদ্ধ হয়েছে; {already_recorded}টি আগেই লিপিবদ্ধ ছিল; {length}টির কোনো হার নেই।",
+  "p.plans.pid.costs.too_large": "ব্যয় খুব বড় বলে নথিভুক্ত হয়নি: {n}।",
   "p.plans.pid.costs.recorded_other":
     "{recorded}টি সময়ের এন্ট্রি লিপিবদ্ধ হয়েছে; {already_recorded}টি আগেই লিপিবদ্ধ ছিল; {length}টির কোনো হার নেই।",
   "c.CostRiskView.histogram_label":

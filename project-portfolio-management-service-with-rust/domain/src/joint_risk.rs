@@ -83,6 +83,8 @@ pub enum JointError {
     NoLines,
     /// The delay cost of an iteration does not fit an `i64` (AU-178): a rate and a delay no budget has.
     DelayCostTooLarge,
+    /// The lines and the events can come to more than a total holds (AU-210).
+    AmountsTooLarge,
 }
 
 /// The delay cost of an iteration `days` business days late, and its total cost with it; `None` when one does not fit.
@@ -132,6 +134,13 @@ pub fn simulate<S: std::hash::BuildHasher>(
             "iterations x (lines + events) may be at most {}; lower the iterations",
             cost_risk::MAX_WORK
         ))));
+    }
+    if !cost_risk::amounts_fit(
+        lines.iter(),
+        cost_events.iter().filter(|e| e.probability_bp > 0),
+        params.fallback_band_percent,
+    ) {
+        return Err(JointError::AmountsTooLarge);
     }
     let spreads: Vec<(i64, i64, i64, Source, bool)> = lines
         .iter()
@@ -597,6 +606,39 @@ mod tests {
             ),
             Err(JointError::Schedule(RunError::Cycle(_)))
         ));
+    }
+
+    #[test]
+    fn amounts_that_could_pass_a_total_are_refused_before_the_joint_run() {
+        const HALF: i64 = i64::MAX / 2;
+        let (nodes, edges) = chain();
+        let run = |amount, impact, bp| {
+            let (e, cal) = (est(&[(1, 5, 5), (2, 3, 3)]), WorkCalendar::mon_fri());
+            let mut event = cost_event(90, 0, impact);
+            event.probability_bp = bp;
+            let lines = [line(10, amount, amount, amount)];
+            let params = Params {
+                iterations: 10,
+                ..Params::default()
+            };
+            simulate(
+                &nodes,
+                &edges,
+                &cal,
+                &[],
+                &e,
+                &[],
+                &lines,
+                &[event],
+                0,
+                params,
+            )
+            .err()
+        };
+        assert_eq!(run(1, 1, 10_000), None);
+        assert_eq!(run(HALF, 1, 10_000), Some(JointError::AmountsTooLarge));
+        assert_eq!(run(1, HALF, 10_000), Some(JointError::AmountsTooLarge));
+        assert_eq!(run(1, i64::MAX, 0), None, "an event that cannot strike");
     }
 
     #[test]

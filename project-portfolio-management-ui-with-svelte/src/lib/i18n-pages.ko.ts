@@ -2947,6 +2947,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "l.ev_view.the_baseline_plans_no_value": "기준선에 계획된 가치가 없음",
   "l.ev_view.finish_date_unknown": "작업이 언제 끝났는지에 대한 기록이 없음",
   "l.ev_view.finished_before_baseline": "기준선이 시작되기 전에 작업이 끝남",
+  "l.ev_view.too_large": "금액이 너무 커서 계산할 수 없습니다",
   "l.ev_view.not_available": "사용할 수 없음",
   "l.ev_view.schedule_no_ratio": "일정: 비율 없음, {absentText}.",
   "l.ev_view.ahead_of_schedule": "일정 앞섬",
@@ -3760,6 +3761,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "미배정",
   "p.plans.pid.costs.recorded_one":
     "시간 기록 {recorded}건을 기록했습니다. {already_recorded}건은 이미 기록되어 있었고, {length}건은 단가가 없습니다.",
+  "p.plans.pid.costs.too_large": "비용이 너무 커서 기록하지 않은 항목: {n}.",
   "p.plans.pid.costs.recorded_other":
     "시간 기록 {recorded}건을 기록했습니다. {already_recorded}건은 이미 기록되어 있었고, {length}건은 단가가 없습니다.",
   "c.CostRiskView.histogram_label":

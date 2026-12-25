@@ -808,10 +808,17 @@ fn money_buckets(
 type DayMoney = BTreeMap<Date, i64>;
 
 /// Add `days` into the running per-day total, accumulating on equal dates.
-fn add_days(into: &mut BTreeMap<Date, i64>, days: &[(Date, i64)]) {
+fn add_days(into: &mut BTreeMap<Date, i64>, days: &[(Date, i64)]) -> Result<()> {
     for (d, m) in days {
-        *into.entry(*d).or_default() += m;
+        super::add_to(into.entry(*d).or_default(), *m, "the cost of a day")?;
     }
+    Ok(())
+}
+
+/// The cost of a piece of work, day by day, or the `500` of [`super::or_overflow`].
+fn price(per_day: &[(Date, i64)], rates: &[Rate]) -> Result<rules::Priced> {
+    let priced = rules::price_days(per_day, |d| rules::rate_on(rates, d));
+    super::or_overflow(priced, "the labour cost of a task")
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -871,7 +878,7 @@ async fn cost_plan(
                 "work_minutes": w.work_minutes, "reason": "no_rate" })),
             Some(i) => {
                 let a = &tables[i];
-                let priced = rules::price_days(&w.per_day, |d| rules::rate_on(&a.rates, d));
+                let priced = price(&w.per_day, &a.rates)?;
                 if priced.unrated_minutes > 0 {
                     unrated.push(serde_json::json!({ "pid": w.pid, "title": w.title,
                         "work_minutes": priced.unrated_minutes, "reason": "no_rate_on_some_days" }));
@@ -956,7 +963,7 @@ async fn cost_plan(
         add_days(
             &mut by_currency.entry(currency.clone()).or_default().0,
             &priced.days,
-        );
+        )?;
         let entry = task_rows
             .entry(*pid)
             .or_insert_with(|| serde_json::json!({ "pid": pid, "title": title, "fixed": [] }));
@@ -968,7 +975,7 @@ async fn cost_plan(
         add_days(
             &mut by_currency.entry(c.currency.clone()).or_default().1,
             parts,
-        );
+        )?;
         let entry = task_rows.entry(c.task_pid).or_insert_with(|| {
             serde_json::json!({
             "pid": c.task_pid, "title": titles.get(&c.task_pid), "fixed": [] })
@@ -981,24 +988,23 @@ async fn cost_plan(
             );
         }
     }
-    let currencies: Vec<serde_json::Value> = by_currency
+    let currencies = by_currency
         .iter()
         .map(|(cur, (lab, fix))| {
             let lab_days: Vec<(Date, i64)> = lab.iter().map(|(d, m)| (*d, *m)).collect();
             let fix_days: Vec<(Date, i64)> = fix.iter().map(|(d, m)| (*d, *m)).collect();
             let mut both = lab.clone();
-            for (d, m) in fix {
-                *both.entry(*d).or_default() += m;
-            }
+            add_days(&mut both, &fix_days)?;
+            let total = |days: &DayMoney| super::total_of(days.values().copied(), "the cost of a plan");
             let both_days: Vec<(Date, i64)> = both.iter().map(|(d, m)| (*d, *m)).collect();
-            serde_json::json!({
+            Ok(serde_json::json!({
                 "currency": cur,
-                "labour": { "total_minor": lab.values().sum::<i64>(), "buckets": money_buckets(&lab_days, &periods) },
-                "fixed": { "total_minor": fix.values().sum::<i64>(), "buckets": money_buckets(&fix_days, &periods) },
-                "total": { "total_minor": both.values().sum::<i64>(), "buckets": money_buckets(&both_days, &periods) },
-            })
+                "labour": { "total_minor": total(lab)?, "buckets": money_buckets(&lab_days, &periods) },
+                "fixed": { "total_minor": total(fix)?, "buckets": money_buckets(&fix_days, &periods) },
+                "total": { "total_minor": total(&both)?, "buckets": money_buckets(&both_days, &periods) },
+            }))
         })
-        .collect();
+        .collect::<Result<Vec<_>>>()?;
     format::json(serde_json::json!({
         "plan_pid": plan.pid,
         "from": from, "to": to,
@@ -1054,9 +1060,10 @@ pub(crate) async fn labour_totals(
         match cache.get(person).and_then(Option::as_ref) {
             None => out.unrated_minutes += w.work_minutes,
             Some(a) => {
-                let priced = rules::price_days(&w.per_day, |d| rules::rate_on(&a.rates, d));
+                let priced = price(&w.per_day, &a.rates)?;
                 out.unrated_minutes += priced.unrated_minutes;
-                *out.by_currency.entry(a.currency.clone()).or_default() += priced.total_minor;
+                let total = out.by_currency.entry(a.currency.clone()).or_default();
+                super::add_to(total, priced.total_minor, "the labour cost of a plan")?;
             }
         }
     }
@@ -1076,8 +1083,9 @@ pub(crate) struct RecordParams {
 /// `POST /api/plans/{pid}/labour-costs/record` — price every recorded time entry
 /// that has no recorded cost yet, at the rate in force the day it was worked, and
 /// store the rate **with** the cost. Entries already recorded are never touched:
-/// a later rate change never rewrites an actual. Entries with no rate are listed
-/// and left unrecorded (cost unknown, not zero).
+/// a later rate change never rewrites an actual. Entries with no rate (`no_rate`), and
+/// those whose cost does not fit an amount (`too_large`), are listed and left
+/// unrecorded (cost unknown, not zero).
 #[debug_handler]
 async fn record_labour(
     State(ctx): State<AppContext>,
@@ -1105,7 +1113,7 @@ async fn record_labour(
     .collect();
     let mut cache: HashMap<String, Option<Applicable>> = HashMap::new();
     let (mut recorded, mut already) = (0_usize, 0_usize);
-    let mut no_rate = Vec::new();
+    let (mut no_rate, mut too_large) = (Vec::new(), Vec::new());
     // Price everything first (this reads); then record every cost and the audit row as one change. The
     // pool may hold a single connection, so nothing is read while the transaction is open.
     let mut costs: Vec<LabourCost> = Vec::new();
@@ -1131,11 +1139,20 @@ async fn record_labour(
             );
             continue;
         };
+        // Neither a rate nor an entry can be changed, so one like this must not hold up the others (AU-210).
+        let Some(cost_minor) = rules::labour_cost_minor(e.minutes, rate) else {
+            too_large.push(
+                serde_json::json!({ "time_entry_pid": e.pid, "minutes": e.minutes,
+                "spent_on": e.spent_on, "reason": "cost_too_large" }),
+            );
+            continue;
+        };
         costs.push(LabourCost {
             entry: e,
             table_pid,
             per_hour_minor: rate,
             currency,
+            cost_minor,
         });
         recorded += 1;
     }
@@ -1157,7 +1174,7 @@ async fn record_labour(
         .bind(c.entry.minutes)
         .bind(c.per_hour_minor)
         .bind(&c.currency)
-        .bind(rules::labour_cost_minor(c.entry.minutes, c.per_hour_minor))
+        .bind(c.cost_minor)
         .execute(tx.conn())
         .await?;
     }
@@ -1168,14 +1185,14 @@ async fn record_labour(
         caller.actor(),
         Some(
             serde_json::json!({ "recorded": recorded, "already_recorded": already,
-            "no_rate": no_rate.len(), "table": table }),
+            "no_rate": no_rate.len(), "too_large": too_large.len(), "table": table }),
         ),
     )
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({
-        "recorded": recorded, "already_recorded": already, "no_rate": no_rate,
+        "recorded": recorded, "already_recorded": already, "no_rate": no_rate, "too_large": too_large,
         "note": "A recorded cost keeps the rate it was priced at. Recording again never changes one; it prices only entries that have none yet.",
     }))
 }
@@ -1190,6 +1207,8 @@ struct LabourCost<'a> {
     per_hour_minor: i64,
     /// The table's currency.
     currency: String,
+    /// The minutes at the rate.
+    cost_minor: i64,
 }
 
 /// `GET /api/plans/{pid}/labour-costs` — the recorded labour cost, per currency
@@ -1220,7 +1239,7 @@ async fn labour_costs(
     let mut by_cur: BTreeMap<&str, (i64, i64, usize)> = BTreeMap::new();
     for s in &snaps {
         let e = by_cur.entry(&s.currency).or_default();
-        e.0 += s.cost_minor;
+        super::add_to(&mut e.0, s.cost_minor, "recorded labour cost")?;
         e.1 += s.minutes;
         e.2 += 1;
     }
@@ -1234,7 +1253,7 @@ async fn labour_costs(
             "cost_minor": s.cost_minor })).collect::<Vec<_>>(),
         "unpriced": { "entries": unpriced.len(), "minutes": unpriced.iter().map(|e| e.minutes).sum::<i64>(),
                       "reason": if unpriced.is_empty() { None } else { Some("not_recorded_or_no_rate") } },
-        "note": "Each entry's cost carries the rate it was priced at. Entries not yet recorded, or with no rate when recorded, are counted under unpriced: their cost is unknown, not zero. Currencies are never added together.",
+        "note": "Each entry's cost carries the rate it was priced at. Entries not yet recorded, with no rate when recorded, or whose cost is too large to record are counted under unpriced: their cost is unknown, not zero. Currencies are never added together.",
     }))
 }
 

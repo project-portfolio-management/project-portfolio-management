@@ -3027,6 +3027,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "không có bản ghi nào cho biết công việc hoàn thành khi nào",
   "l.ev_view.finished_before_baseline":
     "công việc đã hoàn thành trước khi đường cơ sở bắt đầu",
+  "l.ev_view.too_large": "số tiền quá lớn để tính",
   "l.ev_view.not_available": "không có",
   "l.ev_view.schedule_no_ratio": "Lịch trình: không có tỷ lệ, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Vượt tiến độ",
@@ -3853,6 +3854,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "chưa giao",
   "p.plans.pid.costs.recorded_one":
     "Đã ghi nhận {recorded} mục thời gian; {already_recorded} đã được ghi nhận trước đó; {length} chưa có đơn giá.",
+  "p.plans.pid.costs.too_large": "Không ghi nhận vì chi phí quá lớn: {n}.",
   "p.plans.pid.costs.recorded_other":
     "Đã ghi nhận {recorded} mục thời gian; {already_recorded} đã được ghi nhận trước đó; {length} chưa có đơn giá.",
   "c.CostRiskView.histogram_label":

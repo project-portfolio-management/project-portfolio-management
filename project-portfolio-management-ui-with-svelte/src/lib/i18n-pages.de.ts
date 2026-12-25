@@ -3065,6 +3065,7 @@ export const PAGES_DE: Record<PageKey, string> = {
     "kein Eintrag sagt, wann die Arbeit beendet wurde",
   "l.ev_view.finished_before_baseline":
     "die Arbeit war vor dem Beginn der Baseline beendet",
+  "l.ev_view.too_large": "der Betrag ist zu groß, um ihn zu berechnen",
   "l.ev_view.not_available": "nicht verfügbar",
   "l.ev_view.schedule_no_ratio": "Termin: kein Verhältnis, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Vor dem Zeitplan",
@@ -3931,6 +3932,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "nicht zugewiesen",
   "p.plans.pid.costs.recorded_one":
     "{recorded} Zeiteintrag erfasst; {already_recorded} waren bereits erfasst; {length} haben keinen Satz.",
+  "p.plans.pid.costs.too_large":
+    "Nicht erfasst, weil die Kosten zu groß sind: {n}.",
   "p.plans.pid.costs.recorded_other":
     "{recorded} Zeiteinträge erfasst; {already_recorded} waren bereits erfasst; {length} haben keinen Satz.",
   "c.CostRiskView.histogram_label":

@@ -134,9 +134,10 @@ pub struct Quality {
     pub no_source_lines: usize,
 }
 
-/// Group lines for one financial year. Rows are ordered by programme, source, class, currency.
+/// Group lines for one financial year. Rows are ordered by programme, source, class, currency. `None` when a total of a
+/// row, or the difference of its two, does not fit an `i64` (AU-210).
 #[must_use]
-pub fn group(lines: &[Line], year: &Year, combine_classes: bool) -> (Vec<Row>, Quality) {
+pub fn group(lines: &[Line], year: &Year, combine_classes: bool) -> Option<(Vec<Row>, Quality)> {
     let mut q = Quality::default();
     let mut rows: BTreeMap<(Uuid, Option<Uuid>, String, String), Row> = BTreeMap::new();
     for l in lines {
@@ -173,11 +174,14 @@ pub fn group(lines: &[Line], year: &Year, combine_classes: bool) -> (Vec<Row>, Q
                 spend_minor: 0,
                 lines: 0,
             });
-        r.budget_minor += l.planned_minor;
-        r.spend_minor += l.actual_minor;
+        r.budget_minor = r.budget_minor.checked_add(l.planned_minor)?;
+        r.spend_minor = r.spend_minor.checked_add(l.actual_minor)?;
         r.lines += 1;
     }
-    (rows.into_values().collect(), q)
+    let fits = |r: &Row| r.budget_minor.checked_sub(r.spend_minor).is_some();
+    rows.values()
+        .all(fits)
+        .then(|| (rows.into_values().collect(), q))
 }
 
 #[cfg(test)]
@@ -198,6 +202,25 @@ mod tests {
 
     fn d(s: &str) -> Date {
         Date::parse_from_str(s, "%Y-%m-%d").unwrap()
+    }
+
+    #[test]
+    fn a_row_that_does_not_total_is_none_and_not_a_panic() {
+        // AU-210.
+        let (y, p) = (year(d("2026-05-01"), 1), Uuid::from_u128(1));
+        let grouped = |amounts: &[(i64, i64)]| {
+            let day = Some("2026-05-01");
+            let lines: Vec<Line> = amounts
+                .iter()
+                .map(|(plan, act)| line(p, None, "capex", "GBP", *plan, *act, day, day))
+                .collect();
+            group(&lines, &y, false).map(|(rows, _)| (rows[0].budget_minor, rows[0].spend_minor))
+        };
+        let max = i64::MAX;
+        assert_eq!(grouped(&[(max - 1, 0), (1, max)]), Some((max, max)));
+        assert_eq!(grouped(&[(max, 0), (1, 0)]), None, "the budget");
+        assert_eq!(grouped(&[(0, max), (0, 1)]), None, "the spending");
+        assert_eq!(grouped(&[(max, -1)]), None, "their difference");
     }
 
     #[test]
@@ -318,7 +341,7 @@ mod tests {
             line(p, s, "capex", "EUR", 7, 1, Some("2026-05-01"), None),
             line(p, None, "opex", "GBP", 5, 5, Some("2026-05-01"), None),
         ];
-        let (rows, q) = group(&lines, &y, false);
+        let (rows, q) = group(&lines, &y, false).unwrap();
         assert_eq!(rows.len(), 4);
         assert_eq!(q.no_source_lines, 1);
         let capex_gbp = rows
@@ -333,7 +356,7 @@ mod tests {
             ),
             (100, 40, 60)
         );
-        let (combined, _) = group(&lines, &y, true);
+        let (combined, _) = group(&lines, &y, true).unwrap();
         let all_gbp = combined
             .iter()
             .find(|r| r.source == s && r.currency == "GBP")
@@ -368,7 +391,7 @@ mod tests {
                 Some("2027-08-01"),
             ),
         ];
-        let (rows, q) = group(&lines, &y, false);
+        let (rows, q) = group(&lines, &y, false).unwrap();
         assert_eq!(
             (q.other_year_lines, q.undated_lines, q.spanning_lines),
             (1, 1, 1)

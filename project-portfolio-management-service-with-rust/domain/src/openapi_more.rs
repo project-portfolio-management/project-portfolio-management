@@ -1666,7 +1666,7 @@ fn evm_paths() -> Value {
     json!({
         "/api/plans/{pid}/earned-value/forecast": {
             "get": op("earned-value", "Where the plan is heading: EAC variants, ETC, VAC, TCPI and traffic lights",
-                "Per currency: every EAC variant named by its formula (budget_rate: AC + (BAC - EV); cpi: AC + (BAC - EV) / CPI; cpi_spi: AC + (BAC - EV) / (CPI x SPI); bottom_up: AC + the plan's own estimate to complete from the budget forecast), each with ETC (EAC - AC) and VAC (BAC - EAC, negative is an overrun). None is presented as the answer: `recommended` is a stated rule (cost efficiency continues when the schedule is on track; both pressures when it is behind the amber line; the one-off reading when there is no CPI) and the others are returned beside it. TCPI to the budget and to the recommended forecast: above 1.00 the remaining work must be done more efficiently than the work so far; a target already spent is budget_exhausted, never infinity. A missing denominator is null with undefined_denominator, never zero. Traffic lights use thresholds from PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS (spi_cpi_amber, spi_cpi_red, tcpi_amber, tcpi_red, in basis points), shown in the response with their source. Currencies are never added together.",
+                "Per currency: every EAC variant named by its formula (budget_rate: AC + (BAC - EV); cpi: AC + (BAC - EV) / CPI; cpi_spi: AC + (BAC - EV) / (CPI x SPI); bottom_up: AC + the plan's own estimate to complete from the budget forecast), each with ETC (EAC - AC) and VAC (BAC - EAC, negative is an overrun). None is presented as the answer: `recommended` is a stated rule (cost efficiency continues when the schedule is on track; both pressures when it is behind the amber line; the one-off reading when there is no CPI) and the others are returned beside it. TCPI to the budget and to the recommended forecast: above 1.00 the remaining work must be done more efficiently than the work so far; a target already spent is budget_exhausted, never infinity. A missing denominator is null with undefined_denominator, never zero; an amount that does not fit 64 bits is null with too_large. Traffic lights use thresholds from PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS (spi_cpi_amber, spi_cpi_red, tcpi_amber, tcpi_red, in basis points), shown in the response with their source. Currencies are never added together.",
                 vec![uuid_param("pid")], &[("200", "forecasts, thresholds and a note (or an absent reason)"), ("404", "Unknown plan")])
         },
         "/api/plans/{pid}/earned-value/series": {
@@ -2461,8 +2461,8 @@ fn cost_rate_paths() -> Value {
         },
         "/api/plans/{pid}/labour-costs/record": {
             "post": op("costs", "Price recorded time entries and store the rate with each cost",
-                &format!("Prices only entries with no recorded cost yet, at the rate in force the day they were worked. A recorded cost is never rewritten, so a later rate change leaves actuals as they were. Entries with no rate are listed and left unrecorded. Audited. {gate}"),
-                vec![uuid_param("pid"), query("table", false, "default standard")], &[("200", "recorded, already_recorded, no_rate"), ("404", "Unknown or not permitted")])
+                &format!("Prices only entries with no recorded cost yet, at the rate in force the day they were worked. A recorded cost is never rewritten, so a later rate change leaves actuals as they were. Entries with no rate, and those whose cost does not fit 64 bits (too_large), are listed and left unrecorded. Audited. {gate}"),
+                vec![uuid_param("pid"), query("table", false, "default standard")], &[("200", "recorded, already_recorded, no_rate, too_large"), ("404", "Unknown or not permitted")])
         },
         "/api/plans/{pid}/labour-costs": {
             "get": op("costs", "Recorded labour cost, per currency",

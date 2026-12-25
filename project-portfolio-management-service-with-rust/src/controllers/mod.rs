@@ -194,6 +194,16 @@ pub(crate) fn total_of(
     )
 }
 
+/// Adds a stored amount to a running total, or answers with the `500` of [`or_overflow`] when it does not fit.
+///
+/// # Errors
+///
+/// `500` when the new total does not fit an `i64`.
+pub(crate) fn add_to(total: &mut i64, amount: i64, figure: &str) -> Result<(), axa::Error> {
+    *total = or_overflow(total.checked_add(amount), figure)?;
+    Ok(())
+}
+
 /// [`total_of`] over the rows of one plan. A `500` for a whole ranking says in the log which plan it comes from.
 ///
 /// # Errors

@@ -3108,6 +3108,7 @@ export const PAGES_AR: Record<PageKey, string> &
   "l.ev_view.the_baseline_plans_no_value": "لا يخطط خط الأساس لأي قيمة",
   "l.ev_view.finish_date_unknown": "لا سجل يبيّن متى انتهى العمل",
   "l.ev_view.finished_before_baseline": "انتهى العمل قبل بداية خط الأساس",
+  "l.ev_view.too_large": "المبلغ أكبر من أن يُحسب",
   "l.ev_view.not_available": "غير متاح",
   "l.ev_view.schedule_no_ratio": "الجدول الزمني: لا نسبة، {absentText}.",
   "l.ev_view.ahead_of_schedule": "متقدم على الجدول",
@@ -3965,6 +3966,7 @@ export const PAGES_AR: Record<PageKey, string> &
     "سُجِّلت {recorded} قيود وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
   "p.plans.pid.costs.recorded_many":
     "سُجِّل {recorded} قيد وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
+  "p.plans.pid.costs.too_large": "لم يُسجَّل لأن التكلفة كبيرة جدًا: {n}.",
   "p.plans.pid.costs.recorded_other":
     "سُجِّل {recorded} قيد وقت؛ {already_recorded} كانت مسجلة مسبقًا؛ {length} بلا سعر.",
   "c.CostRiskView.histogram_label":

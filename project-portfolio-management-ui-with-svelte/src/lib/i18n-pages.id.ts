@@ -3022,6 +3022,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.ev_view.finish_date_unknown": "tidak ada catatan kapan pekerjaan selesai",
   "l.ev_view.finished_before_baseline":
     "pekerjaan selesai sebelum garis dasar dimulai",
+  "l.ev_view.too_large": "jumlahnya terlalu besar untuk dihitung",
   "l.ev_view.not_available": "tidak tersedia",
   "l.ev_view.schedule_no_ratio": "Jadwal: tanpa rasio, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Lebih cepat dari jadwal",
@@ -3861,6 +3862,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "belum ditugaskan",
   "p.plans.pid.costs.recorded_one":
     "Mencatat {recorded} entri waktu; {already_recorded} sudah tercatat sebelumnya; {length} tidak memiliki tarif.",
+  "p.plans.pid.costs.too_large":
+    "Tidak dicatat karena biayanya terlalu besar: {n}.",
   "p.plans.pid.costs.recorded_other":
     "Mencatat {recorded} entri waktu; {already_recorded} sudah tercatat sebelumnya; {length} tidak memiliki tarif.",
   "c.CostRiskView.histogram_label":

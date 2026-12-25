@@ -356,8 +356,9 @@ async fn body(
                 "available": true,
                 "labour": currencies.iter().map(|c| {
                     let (b, a) = (before.by_currency.get(*c).copied().unwrap_or(0), after.by_currency.get(*c).copied().unwrap_or(0));
-                    serde_json::json!({ "currency": c, "before_minor": b, "after_minor": a, "delta_minor": a - b })
-                }).collect::<Vec<_>>(),
+                    let delta = super::or_overflow(a.checked_sub(b), "the change of labour cost")?;
+                    Ok(serde_json::json!({ "currency": c, "before_minor": b, "after_minor": a, "delta_minor": delta }))
+                }).collect::<Result<Vec<_>>>()?,
                 "unrated_minutes_before": before.unrated_minutes,
                 "unrated_minutes_after": after.unrated_minutes,
                 "unplaced_minutes_before": before.unplaced_minutes,

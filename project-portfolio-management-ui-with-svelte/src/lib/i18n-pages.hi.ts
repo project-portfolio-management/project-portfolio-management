@@ -2916,6 +2916,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "l.ev_view.the_baseline_plans_no_value": "बेसलाइन में कोई मूल्य नियोजित नहीं",
   "l.ev_view.finish_date_unknown": "कोई अभिलेख नहीं बताता कि काम कब पूरा हुआ",
   "l.ev_view.finished_before_baseline": "काम आधार-रेखा शुरू होने से पहले पूरा हो गया",
+  "l.ev_view.too_large": "राशि गणना के लिए बहुत बड़ी है",
   "l.ev_view.not_available": "उपलब्ध नहीं",
   "l.ev_view.schedule_no_ratio": "समय-सारणी: कोई अनुपात नहीं, {absentText}।",
   "l.ev_view.ahead_of_schedule": "समय-सारणी से आगे",
@@ -3714,6 +3715,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "असाइन नहीं",
   "p.plans.pid.costs.recorded_one":
     "{recorded} समय प्रविष्टि दर्ज की गई; {already_recorded} पहले से दर्ज थीं; {length} की कोई दर नहीं है।",
+  "p.plans.pid.costs.too_large": "लागत बहुत बड़ी होने से दर्ज नहीं हुईं: {n}।",
   "p.plans.pid.costs.recorded_other":
     "{recorded} समय प्रविष्टियाँ दर्ज की गईं; {already_recorded} पहले से दर्ज थीं; {length} की कोई दर नहीं है।",
   "c.CostRiskView.histogram_label":

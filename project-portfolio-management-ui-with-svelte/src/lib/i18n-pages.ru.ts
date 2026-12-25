@@ -3092,6 +3092,7 @@ export const PAGES_RU: Record<PageKey, string> &
     "нет записи о том, когда работа была завершена",
   "l.ev_view.finished_before_baseline":
     "работа завершена до начала базового плана",
+  "l.ev_view.too_large": "сумма слишком велика для расчёта",
   "l.ev_view.not_available": "недоступно",
   "l.ev_view.schedule_no_ratio": "Расписание: коэффициента нет, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Опережение расписания",
@@ -3961,6 +3962,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "Записана {recorded} запись учёта времени; ранее уже записано: {already_recorded}; без ставки: {length}.",
   "p.plans.pid.costs.recorded_few":
     "Записано записей учёта времени: {recorded}; ранее уже записано: {already_recorded}; без ставки: {length}.",
+  "p.plans.pid.costs.too_large":
+    "Не записано, так как затраты слишком велики: {n}.",
   "p.plans.pid.costs.recorded_other":
     "Записано записей учёта времени: {recorded}; ранее уже записано: {already_recorded}; без ставки: {length}.",
   "c.CostRiskView.histogram_label":

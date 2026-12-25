@@ -110,17 +110,13 @@ pub(super) async fn at_a_glance(
                 currencies.sort_unstable();
                 currencies.dedup();
                 currencies.into_iter().any(|c| {
-                    let planned: i64 = member_budgets
+                    // Only compared, so added up where no amounts can pass the range (AU-210).
+                    let over: i128 = member_budgets
                         .iter()
                         .filter(|b| b.currency == c)
-                        .map(|b| b.planned_minor)
+                        .map(|b| i128::from(b.actual_minor) - i128::from(b.planned_minor))
                         .sum();
-                    let actual: i64 = member_budgets
-                        .iter()
-                        .filter(|b| b.currency == c)
-                        .map(|b| b.actual_minor)
-                        .sum();
-                    actual > planned
+                    over > 0
                 })
             };
             let target = member

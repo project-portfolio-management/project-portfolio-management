@@ -2989,6 +2989,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "l.ev_view.finish_date_unknown": "作業がいつ完了したかの記録がありません",
   "l.ev_view.finished_before_baseline":
     "作業はベースラインの開始前に完了しています",
+  "l.ev_view.too_large": "金額が大きすぎて計算できません",
   "l.ev_view.not_available": "利用できません",
   "l.ev_view.schedule_no_ratio": "スケジュール：比率なし、{absentText}。",
   "l.ev_view.ahead_of_schedule": "スケジュールより前倒し",
@@ -3820,6 +3821,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "未割り当て",
   "p.plans.pid.costs.recorded_one":
     "{recorded} 件の工数入力を記録しました。{already_recorded} 件は記録済みで、{length} 件は単価がありません。",
+  "p.plans.pid.costs.too_large":
+    "費用が大きすぎるため記録しなかった件数：{n}。",
   "p.plans.pid.costs.recorded_other":
     "{recorded} 件の工数入力を記録しました。{already_recorded} 件は記録済みで、{length} 件は単価がありません。",
   "c.CostRiskView.histogram_label":

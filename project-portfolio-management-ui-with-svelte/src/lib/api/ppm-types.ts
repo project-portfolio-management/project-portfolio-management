@@ -3298,7 +3298,8 @@ export interface EvAmount {
     | "undefined_denominator"
     | "no_bottom_up_estimate"
     | "budget_exhausted"
-    | "no_remaining_cost";
+    | "no_remaining_cost"
+    | "too_large";
 }
 
 export interface EvTcpi {

@@ -215,13 +215,39 @@ pub enum RunError {
     NoLines,
     /// `iterations` is 0 or over the cap, or the work is over the cap.
     TooMuchWork(String),
+    /// The lines and the events of this currency can come to more than a total holds (AU-210).
+    AmountsTooLarge(String),
+}
+
+/// Whether twice the most that these lines and events of one currency can come to fits an `i64`: then no total of a
+/// run, no distance between two totals and no step of a histogram passes one (AU-210).
+pub(crate) fn amounts_fit<'a>(
+    lines: impl Iterator<Item = &'a Line>,
+    events: impl Iterator<Item = &'a CostEvent>,
+    band_percent: i64,
+) -> bool {
+    let most_of_lines: i128 = lines
+        .map(|l| {
+            let widest = [l.likely, l.actual, l.low.unwrap_or(0), l.high.unwrap_or(0)]
+                .map(i64::unsigned_abs)
+                .into_iter()
+                .fold(0, u64::max);
+            i128::from(widest) * (100 + i128::from(band_percent)) / 100
+        })
+        .sum();
+    let most_of_events: i128 = events
+        .map(|e| i128::from(e.impact_minor.unsigned_abs()))
+        .sum();
+    (most_of_lines + most_of_events) * 2 <= i128::from(i64::MAX)
 }
 
 /// The three-point estimate for a line, and where it came from.
 pub(crate) fn spread(l: &Line, band_percent: i64) -> (i64, i64, i64, Source, bool) {
     let m = l.likely.max(0);
     if l.low.is_none() && l.high.is_none() {
-        let band = (m * band_percent + 50) / 100;
+        let band = (i128::from(m) * i128::from(band_percent) + 50) / 100;
+        // At most `m`, as the band is at most 100 percent.
+        let band = i64::try_from(band).unwrap_or(m);
         return (
             (m - band).max(l.actual.min(m)),
             m,
@@ -240,7 +266,8 @@ pub(crate) fn spread(l: &Line, band_percent: i64) -> (i64, i64, i64, Source, boo
 ///
 /// # Errors
 ///
-/// [`RunError`] when there are no lines or the requested work is over the caps.
+/// [`RunError`] when there are no lines, the requested work is over the caps, or the amounts of a currency could pass the
+/// range of a total.
 #[expect(clippy::too_many_lines)]
 pub fn simulate(lines: &[Line], events: &[CostEvent], params: Params) -> Result<Outcome, RunError> {
     if lines.is_empty() {
@@ -261,10 +288,6 @@ pub fn simulate(lines: &[Line], events: &[CostEvent], params: Params) -> Result<
             "iterations x (lines + events) may be at most {MAX_WORK}; lower the iterations"
         )));
     }
-    let spreads: Vec<(i64, i64, i64, Source, bool)> = lines
-        .iter()
-        .map(|l| spread(l, params.fallback_band_percent))
-        .collect();
     let currencies: Vec<String> = {
         let mut c: Vec<String> = lines.iter().map(|l| l.currency.clone()).collect();
         c.sort();
@@ -276,6 +299,19 @@ pub fn simulate(lines: &[Line], events: &[CostEvent], params: Params) -> Result<
     let events: Vec<&CostEvent> = events
         .iter()
         .filter(|e| e.probability_bp > 0 && cur_ix(&e.currency).is_some())
+        .collect();
+    if let Some(c) = currencies.iter().find(|c| {
+        !amounts_fit(
+            lines.iter().filter(|l| l.currency == **c),
+            events.iter().copied().filter(|e| e.currency == **c),
+            params.fallback_band_percent,
+        )
+    }) {
+        return Err(RunError::AmountsTooLarge(c.clone()));
+    }
+    let spreads: Vec<(i64, i64, i64, Source, bool)> = lines
+        .iter()
+        .map(|l| spread(l, params.fallback_band_percent))
         .collect();
 
     let n = params.iterations;
@@ -474,6 +510,61 @@ mod tests {
     }
     fn cur<'a>(o: &'a Outcome, c: &str) -> &'a CurrencyOutcome {
         o.currencies.iter().find(|x| x.currency == c).unwrap()
+    }
+
+    #[test]
+    fn amounts_that_could_pass_a_total_are_refused_before_the_run() {
+        // AU-210: half of the range is the most, so that no distance between two totals passes it either.
+        const HALF: i64 = i64::MAX / 2;
+        let run = |lines: &[Line], events: &[CostEvent], band| {
+            let params = Params {
+                iterations: 10,
+                fallback_band_percent: band,
+                ..Params::default()
+            };
+            simulate(lines, events, params).map(|o| o.currencies[0].max_minor)
+        };
+        let event = |bp, cur: &str, impact_minor| CostEvent {
+            risk: id(90),
+            plan: id(1),
+            currency: cur.to_string(),
+            probability_bp: bp,
+            impact_minor,
+        };
+        let refused = Err(RunError::AmountsTooLarge("GBP".to_string()));
+        let most = line(1, 1, "GBP", HALF);
+        let one = line(2, 1, "GBP", 1);
+        assert_eq!(run(std::slice::from_ref(&most), &[], 0), Ok(HALF));
+        assert_eq!(run(&[most.clone(), one.clone()], &[], 0), refused);
+        // Another currency is another total.
+        assert!(run(&[most.clone(), line(3, 1, "EUR", HALF)], &[], 0).is_ok());
+        // The band about a line with no estimate counts, and so does each end of one that has them, and what is spent.
+        assert_eq!(run(std::slice::from_ref(&most), &[], 1), refused);
+        assert!(run(&[line(1, 1, "GBP", HALF / 2)], &[], 100).is_ok());
+        assert_eq!(run(&[est(one.clone(), 0, HALF + 1)], &[], 0), refused);
+        assert_eq!(run(&[est(one.clone(), i64::MIN, 1)], &[], 0), refused);
+        let mut spent = one.clone();
+        spent.actual = HALF + 1;
+        assert_eq!(run(&[spent], &[], 0), refused);
+        // An event counts in its own currency, when it can strike.
+        let certain = |cur, impact| [event(10_000, cur, impact)];
+        assert_eq!(
+            run(std::slice::from_ref(&one), &certain("GBP", HALF - 1), 0),
+            Ok(HALF)
+        );
+        assert_eq!(
+            run(std::slice::from_ref(&one), &certain("GBP", HALF), 0),
+            refused
+        );
+        assert_eq!(
+            run(std::slice::from_ref(&one), &certain("GBP", -HALF), 0),
+            refused
+        );
+        let euro = [one.clone(), line(3, 1, "EUR", 1)];
+        assert!(run(&euro, &certain("EUR", HALF - 1), 0).is_ok());
+        let euros = Err(RunError::AmountsTooLarge("EUR".to_string()));
+        assert_eq!(run(&euro, &certain("EUR", HALF), 0), euros);
+        assert!(run(std::slice::from_ref(&one), &[event(0, "GBP", i64::MAX)], 0).is_ok());
     }
 
     #[test]

@@ -3064,6 +3064,7 @@ export const PAGES_FR: Record<PageKey, string> = {
     "aucun enregistrement ne dit quand le travail a été terminé",
   "l.ev_view.finished_before_baseline":
     "le travail a été terminé avant le début de la référence",
+  "l.ev_view.too_large": "le montant est trop grand pour être calculé",
   "l.ev_view.not_available": "non disponible",
   "l.ev_view.schedule_no_ratio": "Délais : aucun ratio, {absentText}.",
   "l.ev_view.ahead_of_schedule": "En avance",
@@ -3926,6 +3927,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "non affecté",
   "p.plans.pid.costs.recorded_one":
     "{recorded} saisie de temps enregistrée ; {already_recorded} étaient déjà enregistrées ; {length} n'ont pas de taux.",
+  "p.plans.pid.costs.too_large":
+    "Non enregistrées, car le coût est trop grand : {n}.",
   "p.plans.pid.costs.recorded_other":
     "{recorded} saisies de temps enregistrées ; {already_recorded} étaient déjà enregistrées ; {length} n'ont pas de taux.",
   "c.CostRiskView.histogram_label":

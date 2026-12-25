@@ -580,7 +580,7 @@ async fn financial_exposure(
         })
         .collect();
     let per_currency = super::or_overflow(insights::variance_by_currency(&lines), "budget lines")?;
-    let currencies: Vec<serde_json::Value> = per_currency
+    let currencies = per_currency
         .into_iter()
         .map(|row| {
             let mut item_pids: Vec<Uuid> = budget_rows
@@ -590,14 +590,14 @@ async fn financial_exposure(
                 .collect();
             item_pids.sort_unstable();
             item_pids.dedup();
-            let held_minor: i64 = budget_rows
+            let held = budget_rows
                 .iter()
                 .filter(|b| {
                     b.currency == row.currency && b.gate.is_some() && b.released_at.is_none()
                 })
-                .map(|b| b.planned_minor)
-                .sum();
-            serde_json::json!({
+                .map(|b| b.planned_minor);
+            let held_minor = super::total_of(held, "money held at gates")?;
+            Ok(serde_json::json!({
                 "currency": row.currency,
                 "planned_minor": row.planned_minor,
                 "actual_minor": row.actual_minor,
@@ -606,9 +606,9 @@ async fn financial_exposure(
                 "overrun": row.overrun,
                 "line_count": row.line_count,
                 "plans": item_pids.len(),
-            })
+            }))
         })
-        .collect();
+        .collect::<Result<Vec<_>>>()?;
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),
         "note": "currencies are reported separately and never converted or merged; \

@@ -201,14 +201,24 @@ async fn list(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Re
         sqlx::query_as("SELECT * FROM funding_allocations ORDER BY allocated_on DESC, id DESC")
             .fetch_all(crate::db::pool(&ctx))
             .await?;
-    format::json(json!({ "allocations": rows.iter().map(|a| {
-        let planned: i64 = by.get(&a.pid).map_or(0, |ls| ls.iter().map(|l| l.planned_minor).sum());
-        let mut v = view(a, names.get(&a.funding_source_pid).map_or("", String::as_str));
+    let listed = rows.iter().map(|a| {
+        let lines = by.get(&a.pid).map_or(&[][..], Vec::as_slice);
+        let planned = super::total_of(
+            lines.iter().map(|l| l.planned_minor),
+            "planned on an allocation",
+        )?;
+        let untraced =
+            super::or_overflow(rules::untraced(a.amount_minor, planned), "untraced money")?;
+        let mut v = view(
+            a,
+            names.get(&a.funding_source_pid).map_or("", String::as_str),
+        );
         v["planned_on_lines_minor"] = json!(planned);
-        v["untraced_minor"] = json!(rules::untraced(a.amount_minor, planned));
-        v["lines"] = json!(by.get(&a.pid).map_or(0, Vec::len));
-        v
-    }).collect::<Vec<_>>() }))
+        v["untraced_minor"] = json!(untraced);
+        v["lines"] = json!(lines.len());
+        Ok(v)
+    });
+    format::json(json!({ "allocations": listed.collect::<Result<Vec<_>>>()? }))
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -359,18 +369,29 @@ async fn trace(
         }
     }
     for v in latest.values() {
-        *validated.entry(v.currency.clone()).or_default() += v.amount_minor;
+        let total = validated.entry(v.currency.clone()).or_default();
+        super::add_to(total, v.amount_minor, "validated benefits")?;
     }
     for b in &bens {
         if let (Some(c), Some(t)) = (&b.currency, b.target_minor) {
-            *planned_b.entry(c.clone()).or_default() += t;
+            super::add_to(
+                planned_b.entry(c.clone()).or_default(),
+                t,
+                "planned benefits",
+            )?;
         }
     }
-    let planned: i64 = lines.iter().map(|l| l.planned_minor).sum();
-    let actual: i64 = lines.iter().map(|l| l.actual_minor).sum();
+    let planned = super::total_of(
+        lines.iter().map(|l| l.planned_minor),
+        "planned on an allocation",
+    )?;
+    let actual = super::total_of(
+        lines.iter().map(|l| l.actual_minor),
+        "spent on an allocation",
+    )?;
     let gated = lines.iter().filter(|l| l.gate.is_some()).count();
     let released = lines.iter().filter(|l| l.released_at.is_some()).count();
-    let untraced = rules::untraced(a.amount_minor, planned);
+    let untraced = super::or_overflow(rules::untraced(a.amount_minor, planned), "untraced money")?;
     let why = rules::untraced_reason(!lines.is_empty(), untraced);
     format::json(json!({
         "allocation": view(&a, &source),

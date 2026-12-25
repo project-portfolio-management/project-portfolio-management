@@ -406,7 +406,8 @@ pub(crate) async fn money_section(
             period_end: b.period_end,
         });
     }
-    let (grouped, quality) = rules::group(&lines, &year, combine_classes);
+    let grouped = rules::group(&lines, &year, combine_classes);
+    let (grouped, quality) = super::or_overflow(grouped, "money by funding source")?;
     let mut by_programme: BTreeMap<Uuid, Vec<&Row>> = BTreeMap::new();
     for r in &grouped {
         by_programme.entry(r.programme).or_default().push(r);

@@ -251,10 +251,10 @@ pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Result<Report, St
 }
 
 /// Untraced money: what was allocated less what budget lines drawing on it plan, per currency. Positive is
-/// money not yet attached to any line; negative is lines planned beyond the allocation.
+/// money not yet attached to any line; negative is lines planned beyond the allocation. `None` when it does not fit.
 #[must_use]
-pub fn untraced(allocated_minor: i64, planned_on_lines_minor: i64) -> i64 {
-    allocated_minor - planned_on_lines_minor
+pub fn untraced(allocated_minor: i64, planned_on_lines_minor: i64) -> Option<i64> {
+    allocated_minor.checked_sub(planned_on_lines_minor)
 }
 
 /// Why money on an allocation is untraced, as a code and its English sentence: `no_readable_line` when no budget line
@@ -434,11 +434,12 @@ mod tests {
 
     #[test]
     fn untraced_money_is_the_allocation_less_what_lines_plan() {
-        assert_eq!(untraced(1_000_000, 750_000), 250_000);
-        assert_eq!(untraced(1_000_000, 1_000_000), 0);
+        assert_eq!(untraced(1_000_000, 750_000), Some(250_000));
+        assert_eq!(untraced(1_000_000, 1_000_000), Some(0));
+        assert_eq!(untraced(i64::MIN, 1), None, "past the end of the range");
         assert_eq!(
             untraced(1_000_000, 1_200_000),
-            -200_000,
+            Some(-200_000),
             "lines planned beyond the allocation"
         );
     }

@@ -19793,7 +19793,7 @@
     },
     "/api/plans/{pid}/earned-value/forecast": {
       "get": {
-        "description": "Per currency: every EAC variant named by its formula (budget_rate: AC + (BAC - EV); cpi: AC + (BAC - EV) / CPI; cpi_spi: AC + (BAC - EV) / (CPI x SPI); bottom_up: AC + the plan's own estimate to complete from the budget forecast), each with ETC (EAC - AC) and VAC (BAC - EAC, negative is an overrun). None is presented as the answer: `recommended` is a stated rule (cost efficiency continues when the schedule is on track; both pressures when it is behind the amber line; the one-off reading when there is no CPI) and the others are returned beside it. TCPI to the budget and to the recommended forecast: above 1.00 the remaining work must be done more efficiently than the work so far; a target already spent is budget_exhausted, never infinity. A missing denominator is null with undefined_denominator, never zero. Traffic lights use thresholds from PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS (spi_cpi_amber, spi_cpi_red, tcpi_amber, tcpi_red, in basis points), shown in the response with their source. Currencies are never added together.",
+        "description": "Per currency: every EAC variant named by its formula (budget_rate: AC + (BAC - EV); cpi: AC + (BAC - EV) / CPI; cpi_spi: AC + (BAC - EV) / (CPI x SPI); bottom_up: AC + the plan's own estimate to complete from the budget forecast), each with ETC (EAC - AC) and VAC (BAC - EAC, negative is an overrun). None is presented as the answer: `recommended` is a stated rule (cost efficiency continues when the schedule is on track; both pressures when it is behind the amber line; the one-off reading when there is no CPI) and the others are returned beside it. TCPI to the budget and to the recommended forecast: above 1.00 the remaining work must be done more efficiently than the work so far; a target already spent is budget_exhausted, never infinity. A missing denominator is null with undefined_denominator, never zero; an amount that does not fit 64 bits is null with too_large. Traffic lights use thresholds from PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS (spi_cpi_amber, spi_cpi_red, tcpi_amber, tcpi_red, in basis points), shown in the response with their source. Currencies are never added together.",
         "parameters": [
           {
             "in": "path",
@@ -22618,7 +22618,7 @@
     },
     "/api/plans/{pid}/labour-costs/record": {
       "post": {
-        "description": "Prices only entries with no recorded cost yet, at the rate in force the day they were worked. A recorded cost is never rewritten, so a later rate change leaves actuals as they were. Entries with no rate are listed and left unrecorded. Audited. Finance data: only a caller with access=admin or finance=cost_rates (or with authentication off) may use it; anyone else gets 404. Decided by the policy: the service puts its own finance rules in front of the deployment's (see auth::service_rules), so a policy file cannot open it. A finance holder also needs write access for the write routes.",
+        "description": "Prices only entries with no recorded cost yet, at the rate in force the day they were worked. A recorded cost is never rewritten, so a later rate change leaves actuals as they were. Entries with no rate, and those whose cost does not fit 64 bits (too_large), are listed and left unrecorded. Audited. Finance data: only a caller with access=admin or finance=cost_rates (or with authentication off) may use it; anyone else gets 404. Decided by the policy: the service puts its own finance rules in front of the deployment's (see auth::service_rules), so a policy file cannot open it. A finance holder also needs write access for the write routes.",
         "parameters": [
           {
             "in": "path",
@@ -22641,7 +22641,7 @@
         ],
         "responses": {
           "200": {
-            "description": "recorded, already_recorded, no_rate"
+            "description": "recorded, already_recorded, no_rate, too_large"
           },
           "404": {
             "description": "Unknown or not permitted"

@@ -255,6 +255,7 @@
     try {
       const r = await ppm.recordLabourCosts(pid);
       status = tn("p.plans.pid.costs.recorded", r.recorded, { recorded: r.recorded, already_recorded: r.already_recorded, length: r.no_rate.length });
+      if (r.too_large?.length) status += ` ${t("p.plans.pid.costs.too_large", { n: r.too_large.length })}`;
       await load();
     } catch (err) {
       status = errorText(err, "p.plans.pid.costs.could_not_record");

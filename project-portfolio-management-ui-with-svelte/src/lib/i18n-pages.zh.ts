@@ -2815,6 +2815,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "l.ev_view.the_baseline_plans_no_value": "基线未计划任何价值",
   "l.ev_view.finish_date_unknown": "没有记录说明工作何时完成",
   "l.ev_view.finished_before_baseline": "工作在基线开始之前已完成",
+  "l.ev_view.too_large": "金额过大，无法计算",
   "l.ev_view.not_available": "不可用",
   "l.ev_view.schedule_no_ratio": "进度：无比率，{absentText}。",
   "l.ev_view.ahead_of_schedule": "进度超前",
@@ -3558,6 +3559,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "未分配",
   "p.plans.pid.costs.recorded_one":
     "已记录 {recorded} 条工时记录；{already_recorded} 条此前已记录；{length} 条没有费率。",
+  "p.plans.pid.costs.too_large": "因成本过大而未记录：{n}。",
   "p.plans.pid.costs.recorded_other":
     "已记录 {recorded} 条工时记录；{already_recorded} 条此前已记录；{length} 条没有费率。",
   "c.CostRiskView.histogram_label":

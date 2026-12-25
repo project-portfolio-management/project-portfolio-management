@@ -894,7 +894,7 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
 ];
 
 /// The functions of `source` that cut rows, with how often, and the text of every function (tests left out).
-fn cuts_of(source: &str) -> (BTreeMap<String, usize>, BTreeMap<String, String>) {
+pub(super) fn cuts_of(source: &str) -> (BTreeMap<String, usize>, BTreeMap<String, String>) {
     let mut texts: BTreeMap<String, String> = BTreeMap::new();
     let mut joined: BTreeMap<String, String> = BTreeMap::new();
     let mut name = String::from("-");
@@ -1120,7 +1120,7 @@ fn while_shorter(code: &str) -> usize {
 }
 
 /// Every Rust file under `dir`.
-fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
+pub(super) fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("a readable directory") {
         let path = entry.expect("an entry").path();
         if path.is_dir() {

@@ -3115,6 +3115,7 @@ export const PAGES_CY: Record<PageKey, string> &
     "nid oes cofnod yn dweud pryd y gorffennwyd y gwaith",
   "l.ev_view.finished_before_baseline":
     "gorffennwyd y gwaith cyn i'r llinell sylfaen ddechrau",
+  "l.ev_view.too_large": "mae'r swm yn rhy fawr i'w gyfrifo",
   "l.ev_view.not_available": "ddim ar gael",
   "l.ev_view.schedule_no_ratio": "Amserlen: dim cymhareb, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Ar y blaen i'r amserlen",
@@ -3981,6 +3982,8 @@ export const PAGES_CY: Record<PageKey, string> &
     "Cofnodwyd {recorded} chofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
   "p.plans.pid.costs.recorded_many":
     "Cofnodwyd {recorded} chofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
+  "p.plans.pid.costs.too_large":
+    "Heb eu cofnodi, gan fod y gost yn rhy fawr: {n}.",
   "p.plans.pid.costs.recorded_other":
     "Cofnodwyd {recorded} cofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.",
   "c.CostRiskView.histogram_label":

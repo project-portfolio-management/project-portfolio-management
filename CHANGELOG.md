@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **Money totals are checked throughout the service (AU-210).** Amounts too large to add up are an error that the log names, or a refusal in words from the cost simulations, where they used to fail without a reason or, for the cost of work and the estimate at completion, show the largest amount there is. An hour of work whose cost is too large is listed, and the rest are recorded. The new texts are machine-written and unreviewed. Not done: totals of minutes and days are not checked, and the test that guards this does not see every way to add.
 - **The web client's types say what the service takes and returns (AU-207)** for seven cases where they did not, and a test compares which fields may be `null`. No page was affected. Not done: the types of the answers are not compared.
 - **A count of zero no longer reads as one in Vietnamese on a newer browser (AU-208).** Four texts held a literal 1; they now hold the count in every language, and the test does not depend on the runtime.
 - **The scenarios page no longer keeps an evaluation from before a commit or a rollback, done or refused (AU-204)**, and says when each was worked out. Changes made elsewhere since then are not noticed.

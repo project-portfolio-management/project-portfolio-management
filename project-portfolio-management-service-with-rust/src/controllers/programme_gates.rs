@@ -145,8 +145,8 @@ async fn kept(ctx: &AppContext, tree: &HashSet<Uuid>) -> Result<serde_json::Valu
     .filter(|b| tree.contains(&b.plan_pid))
     {
         let e = money.entry(b.currency).or_default();
-        e.0 += b.planned_minor;
-        e.1 += b.actual_minor;
+        super::add_to(&mut e.0, b.planned_minor, "planned beneath a programme")?;
+        super::add_to(&mut e.1, b.actual_minor, "spent beneath a programme")?;
     }
     let benefit_rows: Vec<Uuid> =
         sqlx::query_scalar::<_, Uuid>("SELECT plan_pid FROM benefits WHERE deleted_at IS NULL")

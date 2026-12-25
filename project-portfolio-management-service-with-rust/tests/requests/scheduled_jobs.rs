@@ -260,6 +260,17 @@ async fn a_threshold_too_large_to_simulate_does_not_stop_the_sweep() {
         };
         let vast = programme("Vast").await;
         let small = programme("Small").await;
+        // Euros that no total holds do not stop a cap in pounds, and pounds do (AU-210).
+        let (euros, pounds) = (programme("Euros").await, programme("Pounds").await);
+        for (plan, currency) in [(&euros, "EUR"), (&pounds, "GBP")] {
+            request
+                .post(&format!("/api/plans/{plan}/budget-lines"))
+                .json(&json!({
+                    "category": "capex", "description": "Vault", "currency": currency, "planned_minor": i64::MAX
+                }))
+                .await
+                .assert_status_success();
+        }
         // A thousand lines more: one past what 5,000 iterations may read.
         sqlx::query(
             "INSERT INTO budget_lines (pid, plan_pid, category, description, currency, planned_minor, actual_minor)
@@ -274,7 +285,7 @@ async fn a_threshold_too_large_to_simulate_does_not_stop_the_sweep() {
         let Ran::Ok(said) = run_job(&ctx, Job::ThresholdSweep, project_portfolio_management::datetime::Timestamp::now()).await.unwrap() else {
             panic!("the scheduled sweep failed");
         };
-        assert_eq!(said, "1 exception(s) opened, 1 threshold(s) not computed");
+        assert_eq!(said, "2 exception(s) opened, 2 threshold(s) not computed");
 
         let swept = request.post("/api/threshold-sweep").await;
         assert_eq!(swept.status_code(), 200, "{}", swept.text());
@@ -288,6 +299,10 @@ async fn a_threshold_too_large_to_simulate_does_not_stop_the_sweep() {
         assert!(row["crossed"].is_null(), "neither crossed nor not: {row}");
         assert!(row["reason"].as_str().unwrap().contains("at most 1000"), "{row}");
         assert_eq!(of(&small)["outcome"], "already_open", "{swept}");
+        assert_eq!(of(&euros)["outcome"], "already_open", "{swept}");
+        let row = of(&pounds);
+        assert_eq!(row["outcome"], "not_computed", "{row}");
+        assert!(row["reason"].as_str().unwrap().contains("the GBP amounts are too large"), "{row}");
     })
     .await;
 }

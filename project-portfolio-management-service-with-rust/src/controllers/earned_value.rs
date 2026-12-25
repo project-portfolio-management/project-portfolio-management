@@ -649,7 +649,7 @@ fn forecast_view(
     currency: &str,
     version: i32,
     b: &ev::Block,
-    bottom_up_eac: Option<i64>,
+    bottom_up_eac: Option<i128>,
     t: &Thresholds,
 ) -> serde_json::Value {
     let variants = evm::eac_variants(
@@ -700,31 +700,24 @@ async fn forecast(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Res
             unreadable_currencies,
             ..
         } => {
-            // The plan's own forecast is in its newest baseline's currency, and sums that baseline. With no figures for
-            // that currency there is no block to give it to, and its sums may not fit, so it is not asked for.
+            // The plan's own estimate counts in its newest baseline's currency.
             let newest: Option<String> = sqlx::query_scalar(
                 "SELECT currency FROM budget_baselines WHERE plan_pid = $1 ORDER BY version DESC LIMIT 1",
             )
             .bind(plan.pid)
             .fetch_optional(crate::db::pool(&ctx))
             .await?;
-            let own = if newest.is_some_and(|c| unreadable_currencies.contains(&c)) {
-                None
-            } else {
-                Some(super::financials::forecast_of(&ctx, plan.pid).await?)
+            // Only a real estimate counts as bottom-up (a TPC cost-estimate-to-complete). The baseline's
+            // not-yet-elapsed periods are a schedule-driven fallback, not someone re-estimating, so they are not
+            // offered as one, nor added up here: that total need not fit (AU-210).
+            let own = match &newest {
+                Some(c) => super::financials::own_estimate_at_completion(&ctx, plan.pid, c).await?,
+                None => None,
             };
             let forecasts: Vec<serde_json::Value> = blocks
                 .iter()
                 .map(|(cur, ver, b)| {
-                    // Only a real estimate counts as bottom-up (a TPC cost-estimate-to-complete).
-                    // The baseline's not-yet-elapsed periods is a schedule-driven fallback, not
-                    // someone re-estimating, so it is not offered as one.
-                    let bottom_up = own.as_ref().and_then(|own| {
-                        (own.currency.as_deref() == Some(cur.as_str())
-                            && own.etc_source == Some(crate::financials::EtcSource::Tpc))
-                        .then_some(own.estimate_at_completion_minor)
-                        .flatten()
-                    });
+                    let bottom_up = own.filter(|_| newest.as_ref() == Some(cur));
                     forecast_view(cur, *ver, b, bottom_up, &t)
                 })
                 .collect();

@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — every other money total is checked (AU-210, 2026-12-25)
+
+- The funding allocations and what one bought, the money by funding source, what a paused programme still holds, money held at gates, a plan's cost, its recorded labour and the change of labour cost in a deployment move or a sandbox add with a check. A total that does not fit is the same `500` as before for the caller; the log now names the figure, and nothing panics.
+- The cost of work that does not fit was reported as the largest amount there is. It is an error now. `POST /api/plans/{pid}/labour-costs/record` lists such an entry under the new `too_large`, with the reason `cost_too_large`, and records the others.
+- An estimate at completion that does not fit was also the largest amount, so a plan over a budget of that size read as exactly on budget. It is `null` with the new reason `too_large`, and so are its ETC and VAC. `GET /api/plans/{pid}/earned-value/forecast` no longer fails on a total of the periods to come that it did not show. Clients that know every reason must accept this one.
+- `GET /api/cost-risk` and `GET /api/plans/{pid}/{cost-risk,joint-risk}` answer `422` when a currency's lines and risks can come to more than half of the 64-bit range, and name the currency; a threshold in that currency says so, and one in another is checked as usual. Such amounts no longer stop `GET /api/at-a-glance`.
+- A test reads the source and refuses a new unchecked sum of amounts.
+- Not done: the test does not see a total under another name, or one amount added to or taken from another. The change of labour cost in a move and in the sandbox, and the money held at gates have no test of their own at these amounts. Totals of minutes, days and story points are not checked.
+
 ### Fixed — large amounts in the frontier's caps and in the score (AU-205, 2026-12-25)
 
 - The evenly spread caps of `GET /api/scenarios/frontier` multiply in 128 bits, so the last cap is exactly the total and none falls. A total of 1,100,000,000,000,000,000 minor units with the default ten steps used to panic, though every cap fits.

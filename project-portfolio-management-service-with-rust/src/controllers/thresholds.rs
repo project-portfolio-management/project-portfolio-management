@@ -377,8 +377,8 @@ pub(crate) async fn run_sweep(
             _ => {
                 let cur = t.currency.clone().unwrap_or_default();
                 let tree = super::earned_value::subtree_ids(ctx, plan.pid).await?;
-                let p80 = match super::cost_risk::p80_by_currency(ctx, &tree).await? {
-                    Ok(by_currency) => by_currency.and_then(|m| m.get(&cur).copied()),
+                let p80 = match super::cost_risk::p80_in(ctx, &tree, &cur).await? {
+                    Ok(p80) => p80,
                     // Neither crossed nor not: said, and the other thresholds are still checked (AU-171).
                     Err(reason) => {
                         results.push(json!({

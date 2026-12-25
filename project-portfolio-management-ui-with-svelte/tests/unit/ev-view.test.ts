@@ -295,6 +295,9 @@ describe("traffic lights and TCPI wording", () => {
     expect(
       amountAbsentText({ minor: null, absent: "no_remaining_cost" }),
     ).toMatch(/no cost remains/);
+    expect(amountAbsentText({ minor: null, absent: "too_large" })).toBe(
+      "the amount is too large to work out",
+    );
     expect(amountAbsentText({ minor: null })).toBe("not available");
   });
 });

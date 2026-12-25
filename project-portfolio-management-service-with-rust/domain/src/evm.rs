@@ -35,6 +35,8 @@ pub enum Absent {
     BudgetExhausted,
     /// Nothing remains to spend.
     NoRemainingCost,
+    /// The amount, or a difference with it, does not fit an `i64` (AU-210).
+    TooLarge,
 }
 
 /// An amount, or why there is none.
@@ -102,6 +104,12 @@ fn eac_row(
     ac: Option<i64>,
     eac: Result<i64, Absent>,
 ) -> Eac {
+    // All three or none: an amount that does not fit is no amount.
+    let differences = |ac: i64, e: i64| Some((e.checked_sub(ac)?, bac.checked_sub(e)?));
+    let eac = match (ac, eac) {
+        (Some(ac), Ok(e)) if differences(ac, e).is_none() => Err(Absent::TooLarge),
+        _ => eac,
+    };
     match (ac, eac) {
         (Some(ac), Ok(e)) => Eac {
             variant,
@@ -138,26 +146,26 @@ pub fn eac_variants(
     ac: Option<i64>,
     cpi_bp: Option<i64>,
     spi_bp: Option<i64>,
-    bottom_up_eac: Option<i64>,
+    bottom_up_eac: Option<i128>,
 ) -> Vec<Eac> {
     let remaining = i128::from((bac - ev).max(0));
     let acv = ac.map(i128::from);
-    let to_i64 = |v: i128| i64::try_from(v).unwrap_or(i64::MAX);
+    let to_i64 = |v: i128| i64::try_from(v).map_err(|_| Absent::TooLarge);
     let budget_rate = acv
-        .map(|a| to_i64(a + remaining))
-        .ok_or(Absent::NoActualCost);
+        .ok_or(Absent::NoActualCost)
+        .and_then(|a| to_i64(a + remaining));
     let cpi = match (acv, cpi_bp) {
         (None, _) => Err(Absent::NoActualCost),
-        (Some(_), Some(c)) if c > 0 => Ok(to_i64(
-            acv.unwrap_or(0) + round_div(remaining * 10_000, i128::from(c)),
-        )),
+        (Some(_), Some(c)) if c > 0 => {
+            to_i64(acv.unwrap_or(0) + round_div(remaining * 10_000, i128::from(c)))
+        }
         _ => Err(Absent::UndefinedDenominator),
     };
     let cpi_spi = match (acv, cpi_bp, spi_bp) {
         (None, _, _) => Err(Absent::NoActualCost),
-        (Some(a), Some(c), Some(s)) if c > 0 && s > 0 => Ok(to_i64(
-            a + round_div(remaining * 10_000 * 10_000, i128::from(c) * i128::from(s)),
-        )),
+        (Some(a), Some(c), Some(s)) if c > 0 && s > 0 => {
+            to_i64(a + round_div(remaining * 10_000 * 10_000, i128::from(c) * i128::from(s)))
+        }
         _ => Err(Absent::UndefinedDenominator),
     };
     vec![
@@ -187,7 +195,9 @@ pub fn eac_variants(
             "AC + the plan's own estimate to complete (T-28b)",
             bac,
             ac,
-            bottom_up_eac.ok_or(Absent::NoBottomUpEstimate),
+            bottom_up_eac
+                .ok_or(Absent::NoBottomUpEstimate)
+                .and_then(to_i64),
         ),
     ]
 }
@@ -538,6 +548,38 @@ mod tests {
         assert_eq!(cpi.etc.minor, Some(7_500), "EAC − AC");
         assert_eq!(cpi.vac.minor, Some(-2_500), "BAC − EAC: a 2 500 overrun");
         assert_eq!(by(&v, "budget_rate").vac.minor, Some(-1_000));
+    }
+
+    #[test]
+    fn an_estimate_that_does_not_fit_is_absent_and_never_the_largest_amount() {
+        // AU-210: over budget by 1, it was shown as exactly on budget.
+        const MAX: i64 = i64::MAX;
+        let over = eac_variants(MAX, 0, Some(1), Some(10_000), Some(10_000), None);
+        for variant in ["budget_rate", "cpi", "cpi_spi"] {
+            let e = by(&over, variant);
+            for amount in [e.eac, e.etc, e.vac] {
+                assert_eq!(
+                    (amount.minor, amount.absent),
+                    (None, Some(Absent::TooLarge)),
+                    "{variant}"
+                );
+            }
+        }
+        let most = eac_variants(MAX, 0, Some(0), Some(10_000), Some(10_000), None);
+        for variant in ["budget_rate", "cpi", "cpi_spi"] {
+            let e = by(&most, variant);
+            assert_eq!((amount(e), e.vac.minor), (Some(MAX), Some(0)), "{variant}");
+        }
+        // The estimate fits, and what is left to spend after a credit does not; nor does the variance.
+        let credit = eac_variants(1, 0, Some(-1), None, None, Some(MAX.into()));
+        assert_eq!(by(&credit, "bottom_up").etc.absent, Some(Absent::TooLarge));
+        let variance = eac_variants(-2, 0, Some(0), None, None, Some(MAX.into()));
+        assert_eq!(
+            by(&variance, "bottom_up").vac.absent,
+            Some(Absent::TooLarge)
+        );
+        let own = eac_variants(1, 0, Some(1), None, None, Some(i128::from(MAX) + 1));
+        assert_eq!(by(&own, "bottom_up").eac.absent, Some(Absent::TooLarge));
     }
 
     #[test]

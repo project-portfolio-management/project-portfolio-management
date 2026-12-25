@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — words for amounts that are too large (AU-210, 2026-12-25)
+
+- The earned-value page says that an estimate is too large to work out, and recording labour says how many entries were not recorded because their cost is too large. The new texts are machine-written and unreviewed.
+
 ### Changed — the client's types say what the service takes and returns (AU-207, 2026-12-25)
 
 - Reviewing a director pack answers with `pid` and `reviewed`, and the client said that it was the pack. Six fields that have a default (`external_ask`, `tags`, and `person_ref`, `placeholder`, `requested` and `skills_required` of a booking) may be left out and are not `null`, which the service refuses. No page sent one or read a missing field.

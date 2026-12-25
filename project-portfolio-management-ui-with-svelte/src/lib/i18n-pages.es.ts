@@ -3058,6 +3058,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "ningún registro dice cuándo terminó el trabajo",
   "l.ev_view.finished_before_baseline":
     "el trabajo terminó antes de que empiece la línea base",
+  "l.ev_view.too_large": "el importe es demasiado grande para calcularlo",
   "l.ev_view.not_available": "no disponible",
   "l.ev_view.schedule_no_ratio": "Cronograma: sin índice, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Adelantado respecto al cronograma",
@@ -3915,6 +3916,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "sin asignar",
   "p.plans.pid.costs.recorded_one":
     "Se registró {recorded} entrada de tiempo; {already_recorded} ya estaban registradas; {length} no tienen tarifa.",
+  "p.plans.pid.costs.too_large":
+    "No registradas, porque el coste es demasiado grande: {n}.",
   "p.plans.pid.costs.recorded_other":
     "Se registraron {recorded} entradas de tiempo; {already_recorded} ya estaban registradas; {length} no tienen tarifa.",
   "c.CostRiskView.histogram_label":

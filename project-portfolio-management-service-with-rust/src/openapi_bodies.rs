@@ -519,7 +519,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("put", "/api/plans/{pid}/issues/{issue_pid}", "issues", "`PUT /api/plans/{pid}/issues/{issue_pid}` — replace the fields of an issue."),
     ("get", "/api/plans/{pid}/joint-risk", "cost_risk", "`GET /api/plans/{pid}/joint-risk` — schedule and cost simulated together."),
     ("get", "/api/plans/{pid}/labour-costs", "cost_rates", "`GET /api/plans/{pid}/labour-costs` — the recorded labour cost, per currency and never across, with the entries still unpriced counted apart."),
-    ("post", "/api/plans/{pid}/labour-costs/record", "cost_rates", "`POST /api/plans/{pid}/labour-costs/record` — price every recorded time entry that has no recorded cost yet, at the rate in force the day it was worked, and store the rate **with** the cost. Entries already recorded are never touched: a later rate change never rewrites an actual. Entries with no rate are listed and left unrecorded (cost unknown, not zero)."),
+    ("post", "/api/plans/{pid}/labour-costs/record", "cost_rates", "`POST /api/plans/{pid}/labour-costs/record` — price every recorded time entry that has no recorded cost yet, at the rate in force the day it was worked, and store the rate **with** the cost. Entries already recorded are never touched: a later rate change never rewrites an actual. Entries with no rate (`no_rate`), and those whose cost does not fit an amount (`too_large`), are listed and left unrecorded (cost unknown, not zero)."),
     ("get", "/api/plans/{pid}/lessons", "lessons", "`GET /api/plans/{pid}/lessons`."),
     ("post", "/api/plans/{pid}/lessons", "lessons", "`POST /api/plans/{pid}/lessons`."),
     ("post", "/api/plans/{pid}/lessons/{lpid}/withdraw", "lessons", "`POST /api/plans/{pid}/lessons/{lpid}/withdraw`."),

@@ -3012,6 +3012,8 @@ export class PpmClient {
     recorded: number;
     already_recorded: number;
     no_rate: unknown[];
+    /** Entries whose cost does not fit an amount (AU-210). */
+    too_large?: unknown[];
   }> {
     return this.http.post(`/api/plans/${pid}/labour-costs/record`, {
       body: {},

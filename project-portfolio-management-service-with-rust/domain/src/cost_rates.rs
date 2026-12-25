@@ -36,11 +36,11 @@ pub fn rate_on(rates: &[Rate], day: Date) -> Option<i64> {
         .map(|r| r.per_hour_minor)
 }
 
-/// Cost of `minutes` at `per_hour_minor`, rounded half up to a minor unit.
+/// Cost of `minutes` at `per_hour_minor`, rounded half up to a minor unit; `None` when it does not fit.
 #[must_use]
-pub fn labour_cost_minor(minutes: i64, per_hour_minor: i64) -> i64 {
+pub fn labour_cost_minor(minutes: i64, per_hour_minor: i64) -> Option<i64> {
     let n = i128::from(minutes) * i128::from(per_hour_minor);
-    i64::try_from((n + 30) / 60).unwrap_or(i64::MAX)
+    i64::try_from((n + 30) / 60).ok()
 }
 
 /// The cost of work over days, priced day by day.
@@ -54,8 +54,8 @@ pub struct Priced {
     pub unrated_minutes: i64,
 }
 
-/// Price `(day, minutes)` pairs with a per-day rate lookup.
-pub fn price_days<F: Fn(Date) -> Option<i64>>(days: &[(Date, i64)], rate_for: F) -> Priced {
+/// Price `(day, minutes)` pairs with a per-day rate lookup; `None` when the cost does not fit an `i64` (AU-210).
+pub fn price_days<F: Fn(Date) -> Option<i64>>(days: &[(Date, i64)], rate_for: F) -> Option<Priced> {
     let mut numerator: i128 = 0;
     let mut paid: i64 = 0;
     let mut out = Vec::new();
@@ -65,17 +65,17 @@ pub fn price_days<F: Fn(Date) -> Option<i64>>(days: &[(Date, i64)], rate_for: F)
             None => unrated += minutes,
             Some(rate) => {
                 numerator += i128::from(*minutes) * i128::from(rate);
-                let upto = i64::try_from((numerator + 30) / 60).unwrap_or(i64::MAX);
+                let upto = i64::try_from((numerator + 30) / 60).ok()?;
                 out.push((*day, upto - paid));
                 paid = upto;
             }
         }
     }
-    Priced {
+    Some(Priced {
         days: out,
         total_minor: paid,
         unrated_minutes: unrated,
-    }
+    })
 }
 
 /// When a cost falls across a task.
@@ -173,31 +173,43 @@ mod tests {
 
     #[test]
     fn labour_cost_rounds_half_up_to_a_minor_unit() {
-        assert_eq!(labour_cost_minor(60, 5_000), 5_000);
-        assert_eq!(labour_cost_minor(480, 5_000), 40_000);
-        assert_eq!(labour_cost_minor(1, 5_000), 83, "83.33");
-        assert_eq!(labour_cost_minor(1, 4_500), 75);
-        assert_eq!(labour_cost_minor(1, 4_530), 76, "75.5 rounds up");
-        assert_eq!(labour_cost_minor(0, 5_000), 0);
+        let cost = |minutes, rate| labour_cost_minor(minutes, rate).unwrap();
+        assert_eq!(cost(60, 5_000), 5_000);
+        assert_eq!(cost(480, 5_000), 40_000);
+        assert_eq!(cost(1, 5_000), 83, "83.33");
+        assert_eq!(cost(1, 4_500), 75);
+        assert_eq!(cost(1, 4_530), 76, "75.5 rounds up");
+        assert_eq!(cost(0, 5_000), 0);
+    }
+
+    #[test]
+    fn a_cost_that_does_not_fit_is_none_and_never_the_largest_amount() {
+        // AU-210: an hour at the largest rate is that amount, and a minute more is past it.
+        assert_eq!(labour_cost_minor(60, i64::MAX), Some(i64::MAX));
+        assert_eq!(labour_cost_minor(61, i64::MAX), None);
+        let day = |minutes| [(d(2026, 1, 2), minutes)];
+        let most = price_days(&day(60), |_| Some(i64::MAX)).unwrap();
+        assert_eq!(most.total_minor, i64::MAX);
+        assert_eq!(price_days(&day(61), |_| Some(i64::MAX)), None);
     }
 
     #[test]
     fn daily_costs_sum_exactly_to_the_rounded_total() {
         // Seven days of 70 minutes at 3 333 an hour: each day is 3 888.5 — no drift allowed.
         let days: Vec<(Date, i64)> = (1..=7).map(|n| (d(2026, 10, n), 70)).collect();
-        let p = price_days(&days, |_| Some(3_333));
+        let p = price_days(&days, |_| Some(3_333)).unwrap();
         assert_eq!(p.days.len(), 7);
         assert_eq!(p.days.iter().map(|x| x.1).sum::<i64>(), p.total_minor);
-        assert_eq!(p.total_minor, labour_cost_minor(7 * 70, 3_333));
+        assert_eq!(Some(p.total_minor), labour_cost_minor(7 * 70, 3_333));
         assert_eq!(p.unrated_minutes, 0);
         // And across lots of awkward numbers.
         for rate in [1, 7, 99, 3_333, 12_345, 99_999] {
             for minutes in [1, 13, 70, 479] {
                 let days: Vec<(Date, i64)> = (1..=11).map(|n| (d(2026, 10, n), minutes)).collect();
-                let p = price_days(&days, |_| Some(rate));
+                let p = price_days(&days, |_| Some(rate)).unwrap();
                 assert_eq!(p.days.iter().map(|x| x.1).sum::<i64>(), p.total_minor);
                 assert_eq!(
-                    p.total_minor,
+                    Some(p.total_minor),
                     labour_cost_minor(11 * minutes, rate),
                     "{rate} x {minutes}"
                 );
@@ -209,7 +221,7 @@ mod tests {
     fn a_rate_change_part_way_prices_each_day_at_its_own_rate() {
         let r = rates();
         let days = vec![(d(2026, 6, 30), 480), (d(2026, 7, 1), 480)];
-        let p = price_days(&days, |day| rate_on(&r, day));
+        let p = price_days(&days, |day| rate_on(&r, day)).unwrap();
         assert_eq!(p.days[0].1, 40_000, "8 h at 50.00");
         assert_eq!(p.days[1].1, 48_000, "8 h at 60.00");
         assert_eq!(p.total_minor, 88_000);
@@ -219,14 +231,14 @@ mod tests {
     fn minutes_with_no_rate_are_counted_and_never_priced_at_zero() {
         let r = rates();
         let days = vec![(d(2025, 12, 30), 480), (d(2026, 1, 2), 480)];
-        let p = price_days(&days, |day| rate_on(&r, day));
+        let p = price_days(&days, |day| rate_on(&r, day)).unwrap();
         assert_eq!(p.unrated_minutes, 480);
         assert_eq!(
             p.days,
             vec![(d(2026, 1, 2), 40_000)],
             "only the rated day has a cost"
         );
-        let none = price_days(&days, |_| None);
+        let none = price_days(&days, |_| None).unwrap();
         assert_eq!(
             (none.total_minor, none.unrated_minutes, none.days.len()),
             (0, 960, 0)

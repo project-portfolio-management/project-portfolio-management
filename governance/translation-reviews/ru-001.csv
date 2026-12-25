@@ -6855,6 +6855,8 @@ p.frontier.axis_value,Value (summed Smart Score),Ценность (сумма Sm
 p.frontier.chart_points_one,{n} budget cap.,{n} лимит бюджета.,,,
 p.frontier.chart_points_few,{n} budget caps.,Лимитов бюджета: {n}.,,,
 p.frontier.chart_points_other,{n} budget caps.,Лимитов бюджета: {n}.,,,
+p.frontier.at_least,at least {cost},не меньше {cost},,,
+p.frontier.cost_incomplete,"Not in the cost: budget lines in currencies other than {currency}, of {plans}.","В стоимость не входят строки бюджета в других валютах, чем {currency}, у: {plans}.",,,
 p.frontier.chart_best,"The most value, {value}, costs {cost}.","Наибольшая ценность, {value}, стоит {cost}.",,,
 p.frontier.chart_dominated_one,{n} cap buys no more value than a cheaper one.,"{n} лимит не даёт больше ценности, чем более дешёвый.",,,
 p.frontier.chart_dominated_few,{n} caps buy no more value than a cheaper one.,"Лимитов, не дающих больше ценности, чем более дешёвый: {n}.",,,

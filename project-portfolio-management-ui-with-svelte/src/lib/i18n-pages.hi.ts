@@ -7729,6 +7729,9 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.frontier.axis_value": "मूल्य (स्मार्ट स्कोर का योग)",
   "p.frontier.chart_points_one": "{n} बजट सीमा।",
   "p.frontier.chart_points_other": "{n} बजट सीमाएँ।",
+  "p.frontier.at_least": "कम से कम {cost}",
+  "p.frontier.cost_incomplete":
+    "लागत में {currency} के अलावा अन्य मुद्राओं की बजट पंक्तियाँ शामिल नहीं हैं, जो इनकी हैं: {plans}।",
   "p.frontier.chart_best": "सबसे अधिक मूल्य, {value}, की लागत {cost} है।",
   "p.frontier.chart_dominated_one":
     "{n} सीमा किसी सस्ती सीमा से ज़्यादा मूल्य नहीं देती।",

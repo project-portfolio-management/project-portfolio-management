@@ -7974,6 +7974,9 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.frontier.axis_value": "価値(スマートスコアの合計)",
   "p.frontier.chart_points_one": "予算上限 {n} 個。",
   "p.frontier.chart_points_other": "予算上限 {n} 個。",
+  "p.frontier.at_least": "{cost} 以上",
+  "p.frontier.cost_incomplete":
+    "コストには {currency} 以外の通貨の予算行が含まれていません。対象：{plans}。",
   "p.frontier.chart_best": "最大の価値 {value} のコストは {cost} です。",
   "p.frontier.chart_dominated_one":
     "{n} 個の上限は、より安価な上限より価値が増えません。",

@@ -6754,6 +6754,8 @@ p.frontier.axis_cost,Cost of the plans chosen,चुनी गई योजन�
 p.frontier.axis_value,Value (summed Smart Score),मूल्य (स्मार्ट स्कोर का योग),,,
 p.frontier.chart_points_one,{n} budget cap.,{n} बजट सीमा।,,,
 p.frontier.chart_points_other,{n} budget caps.,{n} बजट सीमाएँ।,,,
+p.frontier.at_least,at least {cost},कम से कम {cost},,,
+p.frontier.cost_incomplete,"Not in the cost: budget lines in currencies other than {currency}, of {plans}.","लागत में {currency} के अलावा अन्य मुद्राओं की बजट पंक्तियाँ शामिल नहीं हैं, जो इनकी हैं: {plans}।",,,
 p.frontier.chart_best,"The most value, {value}, costs {cost}.","सबसे अधिक मूल्य, {value}, की लागत {cost} है।",,,
 p.frontier.chart_dominated_one,{n} cap buys no more value than a cheaper one.,{n} सीमा किसी सस्ती सीमा से ज़्यादा मूल्य नहीं देती।,,,
 p.frontier.chart_dominated_other,{n} caps buy no more value than a cheaper one.,{n} सीमाएँ किसी सस्ती सीमा से ज़्यादा मूल्य नहीं देतीं।,,,

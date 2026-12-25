@@ -7813,6 +7813,9 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.frontier.axis_value": "মূল্য (স্মার্ট স্কোরের যোগফল)",
   "p.frontier.chart_points_one": "{n}টি বাজেট-সীমা।",
   "p.frontier.chart_points_other": "{n}টি বাজেট-সীমা।",
+  "p.frontier.at_least": "অন্তত {cost}",
+  "p.frontier.cost_incomplete":
+    "ব্যয়ে ধরা হয়নি: {currency} ছাড়া অন্য মুদ্রার বাজেট লাইন, যা আছে: {plans}।",
   "p.frontier.chart_best": "সর্বোচ্চ মূল্য, {value}, ব্যয় {cost}।",
   "p.frontier.chart_dominated_one":
     "{n}টি সীমা সস্তা সীমার চেয়ে বেশি মূল্য কেনে না।",

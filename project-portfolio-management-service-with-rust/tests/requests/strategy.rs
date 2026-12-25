@@ -981,3 +981,72 @@ async fn a_member_named_twice_is_refused_and_an_older_draft_counts_it_once() {
     })
     .await;
 }
+
+/// AU-203: a plan that must be included and is budgeted in another currency is chosen, and named as not in the cost.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main requests:: -- --ignored`"]
+async fn the_frontier_names_the_plans_whose_cost_is_not_whole() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let mut pids = std::collections::HashMap::new();
+        for (name, lines) in [
+            ("Foreign", vec![("EUR", 7_000)]),
+            ("Both", vec![("GBP", 1_000), ("EUR", 2_000)]),
+            ("Whole", vec![("GBP", 1_000)]),
+            ("Zero", vec![("GBP", 0), ("EUR", 0)]),
+            ("Unbudgeted", vec![]),
+        ] {
+            let plan: Value = request
+                .post("/api/plans")
+                .json(&json!({ "kind": "Project", "name": name }))
+                .await
+                .json();
+            let pid = plan["pid"].as_str().expect("pid").to_string();
+            for (currency, amount) in lines {
+                let line = json!({ "category": "capex", "description": "build", "currency": currency,
+                                   "planned_minor": amount });
+                request
+                    .post(&format!("/api/plans/{pid}/budget-lines"))
+                    .json(&line)
+                    .await
+                    .assert_status_ok();
+            }
+            pids.insert(name, pid);
+        }
+        let all: Vec<&str> = pids.values().map(String::as_str).collect();
+        let answer: Value = request
+            .get(&format!(
+                "/api/scenarios/frontier?currency=GBP&caps=0&must_include={}",
+                all.join(",")
+            ))
+            .await
+            .json();
+        let point = &answer["points"][0];
+        assert_eq!(point["included"], 5, "{answer}");
+        assert_eq!(point["cost_minor"], 2_000, "{answer}");
+        let mut named: Vec<&str> = point["cost_incomplete"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        named.sort_unstable();
+        let mut expected = [pids["Foreign"].as_str(), pids["Both"].as_str()];
+        expected.sort_unstable();
+        assert_eq!(named, expected, "{answer}");
+
+        let body = json!({ "currency": "GBP", "budget_cap_minor": 0, "must_include": [pids["Foreign"]] });
+        let made: Value = request.post("/api/scenarios/generate").json(&body).await.json();
+        let row = |name: &str| {
+            made["rationale"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|r| r["pid"] == json!(pids[name])))
+                .expect("a row for each plan")
+        };
+        assert_eq!(row("Foreign")["included"], true, "{made}");
+        assert_eq!(row("Foreign")["cost_incomplete"], true, "{made}");
+        assert_eq!(row("Unbudgeted")["cost_incomplete"], false, "{made}");
+    })
+    .await;
+}

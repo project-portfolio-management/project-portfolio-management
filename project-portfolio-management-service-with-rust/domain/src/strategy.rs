@@ -172,6 +172,22 @@ pub struct GenerateCandidateFact {
     /// it carries no budget lines at all (a free candidate, ranked on
     /// score alone).
     pub cost_minor: Option<i64>,
+    /// Whether it has budget lines in another currency than the cap's, which `cost_minor` does not hold.
+    pub cost_incomplete: bool,
+}
+
+impl GenerateCandidateFact {
+    /// Its row in the rationale: chosen, or left out for a reason.
+    const fn row(&self, reason: Option<ExcludeReason>) -> GenerateRationale {
+        GenerateRationale {
+            pid: self.pid,
+            included: reason.is_none(),
+            score: self.score,
+            cost_minor: self.cost_minor,
+            cost_incomplete: self.cost_incomplete,
+            reason,
+        }
+    }
 }
 
 /// Why a candidate did not make the generated scenario.
@@ -204,6 +220,9 @@ pub struct GenerateRationale {
     /// The cost that was weighed, when one could be computed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost_minor: Option<i64>,
+    /// Whether the plan has budget lines in another currency, which are in no cost here: what is known of its cost is a
+    /// part, never the whole (AU-203).
+    pub cost_incomplete: bool,
     /// Why excluded — absent when `included`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<ExcludeReason>,
@@ -245,6 +264,7 @@ pub fn generate_scenario(
                 included: false,
                 score: None,
                 cost_minor: None,
+                cost_incomplete: false,
                 reason: Some(ExcludeReason::MustIncludeConflict),
             });
         }
@@ -256,13 +276,7 @@ pub fn generate_scenario(
         .iter()
         .filter(|c| must_include_set.contains(&c.pid))
     {
-        rationale.push(GenerateRationale {
-            pid: c.pid,
-            included: true,
-            score: c.score,
-            cost_minor: c.cost_minor,
-            reason: None,
-        });
+        rationale.push(c.row(None));
         remaining_cap = match remaining_cap {
             Some(cap) => Some(cap.checked_sub(c.cost_minor.unwrap_or(0))?),
             None => None,
@@ -277,21 +291,9 @@ pub fn generate_scenario(
         .filter(|c| !must_include_set.contains(&c.pid))
     {
         match c.score {
-            None => rationale.push(GenerateRationale {
-                pid: c.pid,
-                included: false,
-                score: None,
-                cost_minor: c.cost_minor,
-                reason: Some(ExcludeReason::NoScore),
-            }),
-            Some(score) if budget_cap_minor.is_some() && c.cost_minor.is_none() => {
-                rationale.push(GenerateRationale {
-                    pid: c.pid,
-                    included: false,
-                    score: Some(score),
-                    cost_minor: None,
-                    reason: Some(ExcludeReason::ForeignCurrency),
-                });
+            None => rationale.push(c.row(Some(ExcludeReason::NoScore))),
+            Some(_) if budget_cap_minor.is_some() && c.cost_minor.is_none() => {
+                rationale.push(c.row(Some(ExcludeReason::ForeignCurrency)));
             }
             Some(_) => ranked.push(c),
         }
@@ -326,25 +328,13 @@ pub fn generate_scenario(
         let cost = c.cost_minor.unwrap_or(0);
         let fits = remaining_cap.is_none_or(|cap| cost <= cap);
         if fits {
-            rationale.push(GenerateRationale {
-                pid: c.pid,
-                included: true,
-                score: c.score,
-                cost_minor: c.cost_minor,
-                reason: None,
-            });
+            rationale.push(c.row(None));
             remaining_cap = match remaining_cap {
                 Some(cap) => Some(cap.checked_sub(cost)?),
                 None => None,
             };
         } else {
-            rationale.push(GenerateRationale {
-                pid: c.pid,
-                included: false,
-                score: c.score,
-                cost_minor: c.cost_minor,
-                reason: Some(ExcludeReason::OverCap),
-            });
+            rationale.push(c.row(Some(ExcludeReason::OverCap)));
         }
     }
 
@@ -358,8 +348,11 @@ pub struct FrontierPoint {
     pub budget_cap_minor: i64,
     /// Sum of the Smart Scores of the included candidates.
     pub value: f64,
-    /// Sum of the costs of the included candidates, minor units.
+    /// Sum of the known costs of the included candidates, minor units.
     pub cost_minor: i64,
+    /// The included candidates with budget lines in another currency: `cost_minor` does not hold those, so it is the least
+    /// that this choice costs (AU-203).
+    pub cost_incomplete: Vec<Uuid>,
     /// How many candidates are included.
     pub included: usize,
     /// True when a point at a lower cap reaches at least this value, so spending more here
@@ -394,12 +387,18 @@ pub fn frontier(
                         n + 1,
                     ))
                 })?;
+            let cost_incomplete = rationale
+                .iter()
+                .filter(|r| r.included && r.cost_incomplete)
+                .map(|r| r.pid)
+                .collect();
             let dominated = value <= best;
             best = best.max(value);
             Some(FrontierPoint {
                 budget_cap_minor: cap,
                 value,
                 cost_minor,
+                cost_incomplete,
                 included,
                 dominated,
                 rationale,
@@ -585,6 +584,7 @@ mod tests {
             pid: pid(n),
             score,
             cost_minor: cost,
+            cost_incomplete: cost.is_none(),
         }
     }
 
@@ -741,6 +741,35 @@ mod tests {
             assert_eq!(p.rationale, single);
             assert!(!p.dominated);
         }
+    }
+
+    /// AU-203: a plan that must be included and has no price in the currency is not shown as free, nor is one with a part
+    /// of its budget in another currency; one with no budget line is.
+    #[test]
+    fn a_choice_says_which_costs_are_not_whole() {
+        let mut part = candidate(3, Some(50.0), Some(1_000));
+        part.cost_incomplete = true;
+        let facts = [
+            candidate(1, Some(80.0), None),
+            candidate(2, Some(10.0), Some(1_000)),
+            part,
+            candidate(4, Some(5.0), Some(0)),
+        ];
+        let points = frontier(&facts, &[0, 1_000, 2_000], &[pid(1), pid(4)]).expect("they fit");
+        let said: Vec<(i64, usize, Vec<Uuid>)> = points
+            .iter()
+            .map(|p| (p.cost_minor, p.included, p.cost_incomplete.clone()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (0, 2, vec![pid(1)]),
+                (1_000, 3, vec![pid(1), pid(3)]),
+                (2_000, 4, vec![pid(1), pid(3)]),
+            ]
+        );
+        let known = frontier(&facts, &[1_000], &[]).expect("they fit");
+        assert_eq!(known[0].cost_incomplete, [pid(3)], "left out, so not named");
     }
 
     #[test]

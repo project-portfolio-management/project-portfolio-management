@@ -7369,6 +7369,9 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.frontier.axis_value": "价值（智能评分之和）",
   "p.frontier.chart_points_one": "{n} 个预算上限。",
   "p.frontier.chart_points_other": "{n} 个预算上限。",
+  "p.frontier.at_least": "至少 {cost}",
+  "p.frontier.cost_incomplete":
+    "成本未包含以 {currency} 以外币种计的预算行，涉及：{plans}。",
   "p.frontier.chart_best": "最高价值 {value}，成本为 {cost}。",
   "p.frontier.chart_dominated_one": "{n} 个上限不比更便宜的上限多得价值。",
   "p.frontier.chart_dominated_other": "{n} 个上限不比更便宜的上限多得价值。",

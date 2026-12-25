@@ -7929,6 +7929,9 @@ export const PAGES_EN = {
   "p.frontier.axis_value": "Value (summed Smart Score)",
   "p.frontier.chart_points_one": "{n} budget cap.",
   "p.frontier.chart_points_other": "{n} budget caps.",
+  "p.frontier.at_least": "at least {cost}",
+  "p.frontier.cost_incomplete":
+    "Not in the cost: budget lines in currencies other than {currency}, of {plans}.",
   "p.frontier.chart_best": "The most value, {value}, costs {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} cap buys no more value than a cheaper one.",

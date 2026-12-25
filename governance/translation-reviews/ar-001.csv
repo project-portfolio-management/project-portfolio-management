@@ -7057,6 +7057,8 @@ p.frontier.chart_points_two,{n} budget caps.,سقفان للميزانية ({n})
 p.frontier.chart_points_few,{n} budget caps.,{n} سقوف للميزانية.,,,
 p.frontier.chart_points_many,{n} budget caps.,{n} سقفًا للميزانية.,,,
 p.frontier.chart_points_other,{n} budget caps.,{n} سقف للميزانية.,,,
+p.frontier.at_least,at least {cost},ما لا يقل عن {cost},,,
+p.frontier.cost_incomplete,"Not in the cost: budget lines in currencies other than {currency}, of {plans}.",لا تشمل التكلفة بنود الميزانية بعملات غير {currency}، وهي لدى: {plans}.,,,
 p.frontier.chart_best,"The most value, {value}, costs {cost}.",أعلى قيمة، {value}، تكلّف {cost}.,,,
 p.frontier.chart_dominated_one,{n} cap buys no more value than a cheaper one.,{n} سقف لا يشتري قيمة أكثر من سقف أرخص.,,,
 p.frontier.chart_dominated_two,{n} caps buy no more value than a cheaper one.,سقفان ({n}) لا يشتريان قيمة أكثر من سقف أرخص.,,,

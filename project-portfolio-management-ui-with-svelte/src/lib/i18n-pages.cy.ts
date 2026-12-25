@@ -8290,6 +8290,9 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.frontier.chart_points_few": "{n} therfyn cyllideb.",
   "p.frontier.chart_points_many": "{n} therfyn cyllideb.",
   "p.frontier.chart_points_other": "{n} terfyn cyllideb.",
+  "p.frontier.at_least": "o leiaf {cost}",
+  "p.frontier.cost_incomplete":
+    "Nid yw'r gost yn cynnwys llinellau cyllideb mewn arian heblaw {currency}, sef rhai: {plans}.",
   "p.frontier.chart_best": "Mae'r gwerth mwyaf, {value}, yn costio {cost}.",
   "p.frontier.chart_dominated_one":
     "Nid yw {n} terfyn yn prynu mwy o werth nag un rhatach.",

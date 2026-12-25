@@ -191,6 +191,25 @@ export function choiceRows(
     );
 }
 
+/** How many plans the sentence under the frontier names before it counts the rest. */
+export const LEFT_OUT_NAMED = 10;
+
+/** The plans whose budget lines in another currency are in no cost of these choices: the first by name, one without a
+ * name by the start of its id, and how many more there are. Each once, in the order they come (AU-203). */
+export function costIncomplete(
+  pids: readonly string[],
+  names: ReadonlyMap<string, string>,
+): { named: string; more: number } {
+  const all = [...new Set(pids)];
+  return {
+    named: all
+      .slice(0, LEFT_OUT_NAMED)
+      .map((pid) => names.get(pid) ?? `#${pid.slice(0, 8)}`)
+      .join(", "),
+    more: Math.max(0, all.length - LEFT_OUT_NAMED),
+  };
+}
+
 /** The chart's box, in SVG units. */
 export const FRONTIER_BOX = {
   width: 360,

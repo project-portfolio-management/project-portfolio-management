@@ -64,6 +64,7 @@ async function stub(
                 budget_cap_minor: 0,
                 value: 0,
                 cost_minor: 0,
+                cost_incomplete: [],
                 included: 0,
                 dominated: false,
                 rationale: [],
@@ -72,6 +73,7 @@ async function stub(
                 budget_cap_minor: 100000,
                 value: 62.5,
                 cost_minor: 80000,
+                cost_incomplete: [],
                 included: 1,
                 dominated: false,
                 rationale: RATIONALE_AT_1000,
@@ -80,6 +82,7 @@ async function stub(
                 budget_cap_minor: 200000,
                 value: 62.5,
                 cost_minor: 80000,
+                cost_incomplete: [],
                 included: 1,
                 dominated: true,
                 rationale: RATIONALE_AT_1000,
@@ -505,4 +508,88 @@ test("a member pasted twice is named beside the field and nothing is sent (AU-20
         body: { name: "Lean year", plan_pids: [PID, UNKNOWN] },
       },
     ]);
+});
+
+test("a plan with no price in the currency is not shown as free (AU-203)", async ({
+  page,
+}) => {
+  await stub(page);
+  const rationale = [
+    { pid: PID, included: true, score: 80, cost_incomplete: true },
+    {
+      pid: UNKNOWN,
+      included: true,
+      score: 10,
+      cost_minor: 1000,
+      cost_incomplete: false,
+    },
+  ];
+  await page.route("**/api/scenarios/frontier?*", (r) =>
+    r.fulfill({
+      json: {
+        currency: "GBP",
+        value: "service text",
+        points: [
+          {
+            budget_cap_minor: 1000,
+            value: 90,
+            cost_minor: 1000,
+            cost_incomplete: [PID],
+            included: 2,
+            dominated: false,
+            rationale,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/en-001/scenarios");
+  const f = page.getByRole("region", { name: "Efficient frontier" });
+  await f.getByLabel(/^Currency of the costs/).fill("GBP");
+  await f.getByRole("button", { name: "Draw the frontier" }).click();
+  const leftOut = /budget lines in currencies other than GBP, of (?!#)[^#]+\.$/;
+  const caption = page.getByTestId("frontier-chart").locator("figcaption");
+  await expect(caption).toContainText("costs at least £10.00.");
+  await expect(caption).not.toContainText("other than");
+  await expect(page.getByTestId("frontier-left-out")).toHaveText(leftOut);
+  await expect(page.getByTestId("frontier-table")).toContainText(
+    "at least £10.00",
+  );
+  await f.getByRole("button", { name: /^Show the choice/ }).click();
+  await expect(page.getByText(leftOut).last()).toBeVisible();
+  const chosen = page.getByTestId("choice-table");
+  await expect(chosen.getByRole("row", { name: /80\.0/ })).toContainText("—");
+});
+
+test("an answer of a service that does not say which costs are whole is shown (AU-203)", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route("**/api/scenarios/frontier?*", (r) =>
+    r.fulfill({
+      json: {
+        currency: "GBP",
+        points: [
+          {
+            budget_cap_minor: 1000,
+            value: 90,
+            cost_minor: 1000,
+            included: 1,
+            dominated: false,
+            rationale: [
+              { pid: PID, included: true, score: 90, cost_minor: 1000 },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/en-001/scenarios");
+  const f = page.getByRole("region", { name: "Efficient frontier" });
+  await f.getByLabel(/^Currency of the costs/).fill("GBP");
+  await f.getByRole("button", { name: "Draw the frontier" }).click();
+  await expect(page.getByTestId("frontier-table")).toContainText("£10.00");
+  await f.getByRole("button", { name: /^Show the choice/ }).click();
+  await expect(page.getByTestId("choice-table")).toContainText("£10.00");
+  await expect(page.getByTestId("frontier-left-out")).toHaveCount(0);
 });

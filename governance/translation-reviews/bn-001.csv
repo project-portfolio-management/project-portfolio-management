@@ -6754,6 +6754,8 @@ p.frontier.axis_cost,Cost of the plans chosen,বাছাই করা পর�
 p.frontier.axis_value,Value (summed Smart Score),মূল্য (স্মার্ট স্কোরের যোগফল),,,
 p.frontier.chart_points_one,{n} budget cap.,{n}টি বাজেট-সীমা।,,,
 p.frontier.chart_points_other,{n} budget caps.,{n}টি বাজেট-সীমা।,,,
+p.frontier.at_least,at least {cost},অন্তত {cost},,,
+p.frontier.cost_incomplete,"Not in the cost: budget lines in currencies other than {currency}, of {plans}.","ব্যয়ে ধরা হয়নি: {currency} ছাড়া অন্য মুদ্রার বাজেট লাইন, যা আছে: {plans}।",,,
 p.frontier.chart_best,"The most value, {value}, costs {cost}.","সর্বোচ্চ মূল্য, {value}, ব্যয় {cost}।",,,
 p.frontier.chart_dominated_one,{n} cap buys no more value than a cheaper one.,{n}টি সীমা সস্তা সীমার চেয়ে বেশি মূল্য কেনে না।,,,
 p.frontier.chart_dominated_other,{n} caps buy no more value than a cheaper one.,{n}টি সীমা সস্তা সীমার চেয়ে বেশি মূল্য কেনে না।,,,

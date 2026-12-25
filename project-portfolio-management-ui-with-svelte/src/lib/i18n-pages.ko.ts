@@ -7857,6 +7857,9 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.frontier.axis_value": "가치(스마트 점수 합계)",
   "p.frontier.chart_points_one": "예산 상한 {n}개.",
   "p.frontier.chart_points_other": "예산 상한 {n}개.",
+  "p.frontier.at_least": "{cost} 이상",
+  "p.frontier.cost_incomplete":
+    "비용에는 {currency} 이외 통화의 예산 항목이 포함되지 않습니다. 해당: {plans}.",
   "p.frontier.chart_best": "최대 가치 {value}의 비용은 {cost}입니다.",
   "p.frontier.chart_dominated_one":
     "상한 {n}개는 더 저렴한 상한보다 가치를 더 얻지 못합니다.",

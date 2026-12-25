@@ -8114,6 +8114,9 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.frontier.axis_value": "Nilai (jumlah Smart Score)",
   "p.frontier.chart_points_one": "{n} batas anggaran.",
   "p.frontier.chart_points_other": "{n} batas anggaran.",
+  "p.frontier.at_least": "sedikitnya {cost}",
+  "p.frontier.cost_incomplete":
+    "Biaya tidak mencakup baris anggaran dalam mata uang selain {currency}, milik: {plans}.",
   "p.frontier.chart_best": "Nilai terbanyak, {value}, berbiaya {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} batas tidak membeli nilai lebih banyak daripada yang lebih murah.",

@@ -970,16 +970,22 @@ pub(crate) struct GeneratePayload {
 /// carries budget lines but none in `currency` (incomparable —
 /// `foreign_currency`); `Some(0)` when it carries none at all (a free
 /// candidate, ranked on score alone).
-fn cost_of(estate: &prioritization::Estate, plan_pid: Uuid, currency: &str) -> Option<i64> {
+///
+/// With it, whether the plan has lines in another currency, which that cost does not hold.
+fn cost_of(estate: &prioritization::Estate, plan_pid: Uuid, currency: &str) -> (Option<i64>, bool) {
     let lines: Vec<&budget_lines::Model> = estate
         .budget_lines
         .iter()
         .filter(|b| b.plan_pid == plan_pid)
         .collect();
     if lines.is_empty() {
-        return Some(0);
+        return (Some(0), false);
     }
-    if lines.iter().any(|b| b.currency == currency) {
+    // A line of nothing leaves nothing out, whatever its currency.
+    let elsewhere = lines
+        .iter()
+        .any(|b| b.currency != currency && b.planned_minor != 0);
+    let cost = if lines.iter().any(|b| b.currency == currency) {
         Some(
             lines
                 .iter()
@@ -989,7 +995,8 @@ fn cost_of(estate: &prioritization::Estate, plan_pid: Uuid, currency: &str) -> O
         )
     } else {
         None
-    }
+    };
+    (cost, elsewhere)
 }
 
 /// `POST /api/scenarios/generate` — a deterministic, explainable
@@ -1030,11 +1037,14 @@ async fn generate_scenario(
         .iter()
         .map(|plan| {
             let score = crate::prioritization::smart_score(&estate.facts(plan), &weights).score;
-            let cost_minor = currency.and_then(|cur| cost_of(&estate, plan.pid, cur));
+            // Without a currency nothing is priced, so no price is short of anything.
+            let (cost_minor, cost_incomplete) =
+                currency.map_or((None, false), |cur| cost_of(&estate, plan.pid, cur));
             rules::GenerateCandidateFact {
                 pid: plan.pid,
                 score,
                 cost_minor,
+                cost_incomplete,
             }
         })
         .collect();
@@ -1148,10 +1158,14 @@ async fn scenario_frontier(
     let candidates: Vec<rules::GenerateCandidateFact> = estate
         .plans
         .iter()
-        .map(|plan| rules::GenerateCandidateFact {
-            pid: plan.pid,
-            score: crate::prioritization::smart_score(&estate.facts(plan), &weights).score,
-            cost_minor: cost_of(&estate, plan.pid, &q.currency),
+        .map(|plan| {
+            let (cost_minor, cost_incomplete) = cost_of(&estate, plan.pid, &q.currency);
+            rules::GenerateCandidateFact {
+                pid: plan.pid,
+                score: crate::prioritization::smart_score(&estate.facts(plan), &weights).score,
+                cost_minor,
+                cost_incomplete,
+            }
         })
         .collect();
 

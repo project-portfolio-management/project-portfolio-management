@@ -19,11 +19,16 @@
   const maxCost = $derived(Math.max(0, ...points.map((p) => p.cost_minor)));
   const maxValue = $derived(Math.max(0, ...points.map((p) => p.value)));
   const dominated = $derived(points.filter((p) => p.dominated).length);
+  /** The cost of the best point, with "at least" before one that does not hold every budget line (AU-203). */
+  const bestCost = $derived.by(() => {
+    const cost = money(best?.cost_minor ?? 0, currency);
+    return best?.cost_incomplete?.length ? t("p.frontier.at_least", { cost }) : cost;
+  });
   const caption = $derived(
     best
       ? [
           tn("p.frontier.chart_points", points.length, { n: points.length }),
-          t("p.frontier.chart_best", { value: formatDecimal(best.value, 1), cost: money(best.cost_minor, currency) }),
+          t("p.frontier.chart_best", { value: formatDecimal(best.value, 1), cost: bestCost }),
           tn("p.frontier.chart_dominated", dominated, { n: dominated }),
         ].join(" ")
       : t("p.frontier.no_points"),

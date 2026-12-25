@@ -8276,6 +8276,9 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.frontier.axis_value": "Wert (summierter Smart-Score)",
   "p.frontier.chart_points_one": "{n} Budgetobergrenze.",
   "p.frontier.chart_points_other": "{n} Budgetobergrenzen.",
+  "p.frontier.at_least": "mindestens {cost}",
+  "p.frontier.cost_incomplete":
+    "Nicht in den Kosten enthalten: Budgetposten in anderen Währungen als {currency}, bei: {plans}.",
   "p.frontier.chart_best": "Der höchste Wert, {value}, kostet {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} Obergrenze kauft nicht mehr Wert als eine günstigere.",

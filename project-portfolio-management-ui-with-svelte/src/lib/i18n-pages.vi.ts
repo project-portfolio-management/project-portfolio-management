@@ -8047,6 +8047,9 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.frontier.axis_value": "Giá trị (tổng Smart Score)",
   "p.frontier.chart_points_one": "{n} mức trần ngân sách.",
   "p.frontier.chart_points_other": "{n} mức trần ngân sách.",
+  "p.frontier.at_least": "ít nhất {cost}",
+  "p.frontier.cost_incomplete":
+    "Chi phí không gồm các dòng ngân sách bằng tiền tệ khác {currency}, của: {plans}.",
   "p.frontier.chart_best": "Giá trị cao nhất, {value}, có chi phí {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} mức trần mua được không thêm giá trị so với mức trần rẻ hơn.",

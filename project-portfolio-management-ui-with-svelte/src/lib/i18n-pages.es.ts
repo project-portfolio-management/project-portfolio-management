@@ -8217,6 +8217,9 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.frontier.axis_value": "Valor (Puntuación Smart sumada)",
   "p.frontier.chart_points_one": "{n} tope de presupuesto.",
   "p.frontier.chart_points_other": "{n} topes de presupuesto.",
+  "p.frontier.at_least": "al menos {cost}",
+  "p.frontier.cost_incomplete":
+    "El coste no incluye las partidas en monedas distintas de {currency}, de: {plans}.",
   "p.frontier.chart_best": "El mayor valor, {value}, cuesta {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} tope no compra más valor que uno más barato.",

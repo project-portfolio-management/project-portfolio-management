@@ -3112,7 +3112,10 @@ status (a proposal edit's two 422s by their machine `code`); the service's text 
   amount not below zero; every problem said at once and nothing asked. The frontier is drawn as a chart
   (`FrontierChart.svelte`: cost across, value up; a point that buys more value a filled circle on the line, one that
   does not a hollow square; a caption saying the number of caps, the most value and its cost, and how many caps buy no
-  more, with a legend in words) and its table twin (cap, cost, value, plans chosen, whether it buys more value). Value
+  more, with a legend in words) and its table twin (cap, cost, value, plans chosen, whether it buys more value). A cost
+  that does not hold every budget line, as a chosen plan has some in another currency, is written "at least" in the
+  caption, the table and the choice, and one sentence under each names those plans, ten at most and then how many more
+  (AU-203); the point stands at the known part of its cost. Value
   is said as the sum of the Smart Scores of the plans chosen (the answer's `value` is not shown). Each point shows its
   choice on asking, plan by plan (chosen or left out, its Smart Score or none, its cost, and why it was left out in
   words: no Smart Score, which is not a score of zero; budget lines all in another currency; the cap ran out; must be

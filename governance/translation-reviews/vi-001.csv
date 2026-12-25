@@ -6754,6 +6754,8 @@ p.frontier.axis_cost,Cost of the plans chosen,Chi phí của các kế hoạch �
 p.frontier.axis_value,Value (summed Smart Score),Giá trị (tổng Smart Score),,,
 p.frontier.chart_points_one,{n} budget cap.,{n} mức trần ngân sách.,,,
 p.frontier.chart_points_other,{n} budget caps.,{n} mức trần ngân sách.,,,
+p.frontier.at_least,at least {cost},ít nhất {cost},,,
+p.frontier.cost_incomplete,"Not in the cost: budget lines in currencies other than {currency}, of {plans}.","Chi phí không gồm các dòng ngân sách bằng tiền tệ khác {currency}, của: {plans}.",,,
 p.frontier.chart_best,"The most value, {value}, costs {cost}.","Giá trị cao nhất, {value}, có chi phí {cost}.",,,
 p.frontier.chart_dominated_one,{n} cap buys no more value than a cheaper one.,{n} mức trần mua được không thêm giá trị so với mức trần rẻ hơn.,,,
 p.frontier.chart_dominated_other,{n} caps buy no more value than a cheaper one.,{n} mức trần mua được không thêm giá trị so với mức trần rẻ hơn.,,,

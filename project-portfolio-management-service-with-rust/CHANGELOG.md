@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the frontier added an unknown cost as zero (AU-203, 2026-12-25)
+
+- Each point of `GET /api/scenarios/frontier` has `cost_incomplete`: the included plans with budget lines in another currency, which `cost_minor` does not hold. Each row of its `rationale`, and of `POST /api/scenarios/generate`'s, has `cost_incomplete` (`true` or `false`). Clients that read the answers strictly must accept the two new fields.
+- What is chosen does not change: a plan that must be included still is, with or without a price. A plan with lines in both currencies was also short of a part of its cost, and is named too.
+
 ### Fixed — a scenario counted a member twice when it was named twice (AU-202, 2026-12-25)
 
 - `POST /api/scenarios` answers `422` when `plan_pids`, `proposal_pids` or `must_include` names the same record more than once, and names it. Its cost, exposure and alignment were added once for each mention, so a scenario within its cap could be reported as over it, and could not be committed.

@@ -4948,6 +4948,8 @@ export interface ScenarioChoice {
   included: boolean;
   score?: number | null;
   cost_minor?: number | null;
+  /** It has budget lines in another currency, which the cost does not hold (AU-203). Absent from an older service. */
+  cost_incomplete?: boolean;
   reason?: ScenarioExcludeReason | null;
 }
 
@@ -4956,6 +4958,9 @@ export interface FrontierPoint {
   budget_cap_minor: number;
   value: number;
   cost_minor: number;
+  /** The chosen plans with budget lines in another currency: the cost is then the least that the choice costs (AU-203).
+   * Absent from an older service, which does not say. */
+  cost_incomplete?: string[];
   included: number;
   dominated: boolean;
   rationale: ScenarioChoice[];

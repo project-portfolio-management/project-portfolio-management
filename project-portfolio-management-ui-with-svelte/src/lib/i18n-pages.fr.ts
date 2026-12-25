@@ -8259,6 +8259,9 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.frontier.axis_value": "Valeur (somme des scores Smart)",
   "p.frontier.chart_points_one": "{n} plafond budgétaire.",
   "p.frontier.chart_points_other": "{n} plafonds budgétaires.",
+  "p.frontier.at_least": "au moins {cost}",
+  "p.frontier.cost_incomplete":
+    "Le coût ne comprend pas les lignes budgétaires dans d'autres devises que {currency}, de : {plans}.",
   "p.frontier.chart_best": "La plus grande valeur, {value}, coûte {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} plafond n'achète pas plus de valeur qu'un moins cher.",

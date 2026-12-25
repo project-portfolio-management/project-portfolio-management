@@ -278,7 +278,11 @@ matcher payload (§5.6); every mutation audits (§6.6).
   (the sum of the Smart Scores of the included plans), the cost, the number included, and the same per-plan rationale
   rows a single `POST /api/scenarios/generate` at that cap returns. Nothing is saved. The selection is greedy, so it
   is not guaranteed optimal and the value need not rise with every cap: a point whose value is no more than that of a
-  cheaper cap is marked `dominated`. Plans the caller may not read are not candidates.
+  cheaper cap is marked `dominated`. Plans the caller may not read are not candidates. **No unknown cost is shown as zero
+  (AU-203):** an included plan with budget lines in another currency (one that must be included and has no line in this
+  one, or one with lines in both) is named in the point's `cost_incomplete`, as `cost_minor` is then the least that the
+  choice costs; each rationale row says the same of its plan. The page writes "at least" before such a cost and names
+  the plans under the chart and the choice. Nothing is converted. A plan with no budget line costs nothing.
 - **FR-16e4 Lessons-learned register (NC-8).** A plan records a lesson at a phase gate or at closure
   (`POST /api/plans/{pid}/lessons`: `occasion` is a gate or `closure`; `category` is `went_well`, `went_badly` or
   `recommendation`; a one-sentence `summary`, optional `detail`). Lessons are append-only: one can be withdrawn

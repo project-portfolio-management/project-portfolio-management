@@ -44,6 +44,7 @@
     STEPS_MAX,
     STEPS_MIN,
     choiceRows,
+    costIncomplete,
     frontierQuery,
     frontierRefusalKey,
     generateBody,
@@ -303,9 +304,20 @@
     { id: "delta", header: t("p.scenarios.delta_b_a"), align: "end" },
   ];
 
+  /** A cost, with "at least" before one that does not hold every budget line (AU-203). */
+  const costText = (minor: number, code: string, incomplete: boolean) =>
+    incomplete ? t("p.frontier.at_least", { cost: money(minor, code) }) : money(minor, code);
+  /** The sentence that names the plans whose cost is not whole, or nothing. */
+  const leftOutText = (pids: string[], code: string | null) => {
+    const { named, more } = costIncomplete(pids, names);
+    if (!named || !code) return "";
+    const plans = more > 0 ? `${named} ${t("p.ceo.and_more", { more })}` : named;
+    return t("p.frontier.cost_incomplete", { currency: code, plans });
+  };
+
   const pointColumns: DataGridColumn[] = $derived([
     { id: "budget_cap_minor", header: t("p.frontier.col_cap"), rowHeader: true, align: "end", format: (v) => money(Number(v), frontier?.currency ?? "") },
-    { id: "cost_minor", header: t("p.frontier.col_cost"), align: "end", format: (v) => money(Number(v), frontier?.currency ?? "") },
+    { id: "cost_minor", header: t("p.frontier.col_cost"), align: "end", format: (v, r) => costText(Number(v), frontier?.currency ?? "", !!rowOf<FrontierPoint>(r).cost_incomplete?.length) },
     { id: "value", header: t("p.frontier.col_value"), align: "end", format: (v) => formatDecimal(Number(v), 1) },
     { id: "included", header: t("p.frontier.col_included"), align: "end" },
     { id: "dominated", header: t("p.frontier.col_more"), format: (v) => (v ? t("p.frontier.more_no") : t("p.frontier.more_yes")) },
@@ -316,7 +328,7 @@
     { id: "name", header: t("p.frontier.col_plan"), rowHeader: true, format: (v) => (v ? String(v) : t("p.frontier.plan_unknown")) },
     { id: "included", header: t("p.frontier.col_chosen"), format: (v) => (v ? `✓ ${t("p.frontier.chosen")}` : `○ ${t("p.frontier.left_out")}`) },
     { id: "score", header: t("p.frontier.col_score"), align: "end", format: (v) => (v === null || v === undefined ? t("p.frontier.no_score") : formatDecimal(Number(v), 1)) },
-    { id: "cost_minor", header: t("p.frontier.col_plan_cost"), align: "end", format: (v) => (v === null || v === undefined || !choice?.currency ? "—" : money(Number(v), choice.currency)) },
+    { id: "cost_minor", header: t("p.frontier.col_plan_cost"), align: "end", format: (v, r) => (v === null || v === undefined || !choice?.currency ? "—" : costText(Number(v), choice.currency, !!rowOf<ChoiceRow>(r).cost_incomplete)) },
     { id: "reason", header: t("p.frontier.col_why"), sortable: false, accessor: (r) => (rowOf<ChoiceRow>(r).included ? "" : t(reasonKey(rowOf<ChoiceRow>(r).reason))) },
   ]);
 </script>
@@ -466,6 +478,8 @@
       <FrontierChart points={frontier.points} currency={frontier.currency} id="frontier" />
       <p class="small muted">{t("p.frontier.value_is")}</p>
       <DataTable label={t("p.frontier.table")} columns={pointColumns} rows={frontier.points} rowId={(r) => String(r.budget_cap_minor)} sortable={false} testid="frontier-table" />
+      {@const leftOut = leftOutText(frontier.points.flatMap((p) => p.cost_incomplete ?? []), frontier.currency)}
+      {#if leftOut}<p class="small" data-testid="frontier-left-out">{leftOut}</p>{/if}
     {/if}
   </section>
 
@@ -486,9 +500,11 @@
 
   {#if choice}
     {@const rows = choiceRows(choice.rows, names)}
+    {@const leftOut = leftOutText(rows.filter((r) => r.included && r.cost_incomplete).map((r) => r.pid), choice.currency)}
     <section aria-labelledby="choice-h">
       <h3 id="choice-h">{choice.title}</h3>
       <p class="small">{tn("p.frontier.chosen_count", rows.filter((r) => r.included).length, { n: rows.filter((r) => r.included).length, of: rows.length })}</p>
+      {#if leftOut}<p class="small">{leftOut}</p>{/if}
       <DataTable label={t("p.frontier.col_plan")} columns={choiceColumns} rows={rows} rowId={(r) => String(r.pid)} sortable={false} testid="choice-table" />
     </section>
   {/if}

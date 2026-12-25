@@ -8276,6 +8276,9 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.frontier.chart_points_one": "{n} лимит бюджета.",
   "p.frontier.chart_points_few": "Лимитов бюджета: {n}.",
   "p.frontier.chart_points_other": "Лимитов бюджета: {n}.",
+  "p.frontier.at_least": "не меньше {cost}",
+  "p.frontier.cost_incomplete":
+    "В стоимость не входят строки бюджета в других валютах, чем {currency}, у: {plans}.",
   "p.frontier.chart_best": "Наибольшая ценность, {value}, стоит {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} лимит не даёт больше ценности, чем более дешёвый.",

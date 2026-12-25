@@ -11,6 +11,8 @@ import {
   REASON_KEY,
   bestPoint,
   choiceRows,
+  LEFT_OUT_NAMED,
+  costIncomplete,
   frontierLine,
   frontierPlot,
   frontierQuery,
@@ -41,6 +43,7 @@ const point = (over: Partial<FrontierPoint> = {}): FrontierPoint => ({
   budget_cap_minor: 0,
   value: 0,
   cost_minor: 0,
+  cost_incomplete: [],
   included: 0,
   dominated: false,
   rationale: [],
@@ -241,4 +244,17 @@ describe("a refusal", () => {
     );
     expect(rollbackRefusalKey(new Error("offline"))).toBeNull();
   });
+});
+
+it("names each plan whose cost is not whole once, by its id where it has no name (AU-203)", () => {
+  const names = new Map([["a", "Hall"]]);
+  expect(costIncomplete(["a", "0123456789", "a"], names)).toEqual({
+    named: "Hall, #01234567",
+    more: 0,
+  });
+  expect(costIncomplete([], names)).toEqual({ named: "", more: 0 });
+  const many = Array.from({ length: LEFT_OUT_NAMED + 3 }, (_, i) => `p${i}`);
+  const said = costIncomplete(many, names);
+  expect(said.named.split(", ")).toHaveLength(LEFT_OUT_NAMED);
+  expect(said.more).toBe(3);
 });

@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the frontier showed an unknown cost as zero (AU-203, 2026-12-25)
+
+- A cost that does not hold every budget line is written "at least £10.00" on the chart, in its table and in the choice. A sentence under the table and under the choice names the plans with budget lines in another currency, ten at most and then how many more. Before, a plan that had to be included and was budgeted only in another currency looked free.
+- 2 new texts in 14 languages, machine-written; no speaker has reviewed them. Not done: nothing is converted, the place of such a point on the chart is that of the known part, and with an older service, which does not say so, a cost stands as before.
+
 ### Fixed — a member pasted twice into a scenario was counted twice (AU-202, 2026-12-25)
 
 - The scenarios page names the members that were given more than once, beside the field, and sends nothing. An id in capitals is the same id. One new text in 14 languages, machine-written; no speaker has reviewed it.

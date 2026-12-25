@@ -8139,6 +8139,9 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.frontier.chart_points_few": "{n} سقوف للميزانية.",
   "p.frontier.chart_points_many": "{n} سقفًا للميزانية.",
   "p.frontier.chart_points_other": "{n} سقف للميزانية.",
+  "p.frontier.at_least": "ما لا يقل عن {cost}",
+  "p.frontier.cost_incomplete":
+    "لا تشمل التكلفة بنود الميزانية بعملات غير {currency}، وهي لدى: {plans}.",
   "p.frontier.chart_best": "أعلى قيمة، {value}، تكلّف {cost}.",
   "p.frontier.chart_dominated_one": "{n} سقف لا يشتري قيمة أكثر من سقف أرخص.",
   "p.frontier.chart_dominated_two":

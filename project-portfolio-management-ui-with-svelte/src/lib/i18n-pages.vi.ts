@@ -2623,6 +2623,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.scenarios.scenario": "Kịch bản",
   "p.scenarios.scenarios_ppm": "Các kịch bản — PPM",
   "p.scenarios.status": "Trạng thái",
+  "p.scenarios.member_twice":
+    "Hãy nhập mỗi hạng mục công việc một lần. Bị nhập nhiều lần: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "pid của hạng mục công việc (cách nhau bằng dấu cách/dấu phẩy)",
   "p.scenarios.yes": "có",

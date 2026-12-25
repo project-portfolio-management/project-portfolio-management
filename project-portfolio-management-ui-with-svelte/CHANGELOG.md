@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a member pasted twice into a scenario was counted twice (AU-202, 2026-12-25)
+
+- The scenarios page names the members that were given more than once, beside the field, and sends nothing. An id in capitals is the same id. One new text in 14 languages, machine-written; no speaker has reviewed it.
+
 ### Fixed — a misplaced separator multiplied an amount by 100 (AU-201, 2026-12-25)
 
 - **"12,34" typed on an English page was read as 1234**, and "12.34" on a German one, so a budget of 12.34 was sent as 1,234.00. A group mark, a space or an apostrophe is now read only where a group of three digits ends (or groups as written in India). Anything else is refused and nothing is sent. The same holds for every other number typed in the app.

@@ -916,3 +916,68 @@ async fn a_deleted_member_adds_nothing_and_stops_the_commit() {
     })
     .await;
 }
+
+/// AU-202: a member named twice is refused; a draft saved before that rule counts it once, in every reading of it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main requests:: -- --ignored`"]
+async fn a_member_named_twice_is_refused_and_an_older_draft_counts_it_once() {
+    request::<App, _, _>(|request, ctx| async move {
+        let made = async |url: &str, body: Value| {
+            let answer = request.post(url).json(&body).await;
+            answer.assert_status_success();
+            answer.json::<Value>()["pid"].as_str().expect("pid").to_string()
+        };
+        let plan = made("/api/plans", json!({ "kind": "Project", "name": "Hall" })).await;
+        let line = json!({ "category": "capex", "description": "Hall", "currency": "GBP", "planned_minor": 6000 });
+        made(&format!("/api/plans/{plan}/budget-lines"), line).await;
+        made(&format!("/api/plans/{plan}/risks"), json!({ "title": "Late", "probability": 2, "impact": 3 })).await;
+        let idea = json!({ "title": "Asked", "kind_target": "projects", "currency": "GBP", "requested_minor": 3000 });
+        let proposal = made("/api/proposals", idea).await;
+
+        for (list, twice) in [("plan_pids", &plan), ("proposal_pids", &proposal), ("must_include", &plan)] {
+            let mut body = json!({ "name": "Twice", "plan_pids": [plan] });
+            body[list] = json!([twice, twice.to_uppercase()]);
+            let refused = request.post("/api/scenarios").json(&body).await;
+            refused.assert_status(axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+            let said = refused.text();
+            assert!(said.contains(&format!("{list} names {twice} more than once")), "{said}");
+        }
+
+        let scenario = json!({ "name": "Once", "plan_pids": [plan], "proposal_pids": [proposal], "must_include": [plan],
+                               "budget_cap_minor": 10_000, "currency": "GBP" });
+        let once = made("/api/scenarios", scenario.clone()).await;
+        let old = made("/api/scenarios", scenario).await;
+        // As one could be saved before the rule.
+        sqlx::query("UPDATE scenarios SET members = $2, must_include = $3 WHERE pid = $1::uuid")
+            .bind(&old)
+            .bind(json!({ "plan_pids": [plan, plan], "proposal_pids": [proposal, proposal] }))
+            .bind(json!([plan, plan]))
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("an older draft");
+        let read: Value = request.get(&format!("/api/scenarios/{old}/evaluate")).await.json();
+        assert_eq!(read["evaluation"]["planned_by_currency"], json!([["GBP", 9000]]), "{read}");
+        assert_eq!(read["evaluation"]["total_exposure"], 6, "{read}");
+        assert_eq!(read["feasible"], json!(true), "{read}");
+        let compared: Value = request.get(&format!("/api/scenarios/compare?a={once}&b={old}")).await.json();
+        assert_eq!(compared["deltas"]["planned_by_currency"][0]["delta_minor"], 0, "{compared}");
+        assert_eq!(compared["deltas"]["exposure"], 0, "{compared}");
+        request.post(&format!("/api/scenarios/{old}/commit")).await.assert_status_ok();
+
+        // One that must be included and is not is told once; a generated draft keeps each once.
+        sqlx::query("UPDATE scenarios SET members = $2 WHERE pid = $1::uuid")
+            .bind(&old)
+            .bind(json!({ "plan_pids": [], "proposal_pids": [proposal] }))
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("an older draft");
+        let read: Value = request.get(&format!("/api/scenarios/{old}/evaluate")).await.json();
+        assert_eq!(read["evaluation"]["violations"].as_array().map(Vec::len), Some(1), "{read}");
+        let drafted = made("/api/scenarios/generate", json!({ "must_include": [plan, plan] })).await;
+        let listed: Value = request.get("/api/scenarios").await.json();
+        let row = listed.as_array().and_then(|all| all.iter().find(|s| s["pid"] == json!(drafted)));
+        assert_eq!(row.expect("listed")["must_include"], json!([plan]), "{listed}");
+    })
+    .await;
+}

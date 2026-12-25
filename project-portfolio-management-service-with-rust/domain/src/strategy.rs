@@ -87,6 +87,21 @@ pub struct Evaluation {
     pub violations: Vec<String>,
 }
 
+/// `pids` in their order, each once: a scenario saved before AU-202 may name a member twice, and it counts once; so does a plan that a generated one
+/// must include.
+#[must_use]
+pub fn each_once(pids: Vec<Uuid>) -> Vec<Uuid> {
+    let mut seen = std::collections::HashSet::new();
+    pids.into_iter().filter(|p| seen.insert(*p)).collect()
+}
+
+/// The pids that `pids` names more than once, each once, in the order of their second mention.
+#[must_use]
+pub fn named_twice(pids: &[Uuid]) -> Vec<Uuid> {
+    let mut seen = std::collections::HashSet::new();
+    each_once(pids.iter().copied().filter(|p| !seen.insert(*p)).collect())
+}
+
 /// Evaluate a candidate portfolio: sum per-currency spend, exposure,
 /// and alignment; check the budget cap (same-currency only) and the
 /// must-include list. Pure arithmetic over prepared facts. `None` when a total does not fit its type: the stored amounts
@@ -459,6 +474,15 @@ mod tests {
             open_exposure: exposure,
             alignment_weight: alignment,
         }
+    }
+
+    /// AU-202: a member named twice counts once, and is told once.
+    #[test]
+    fn a_member_named_twice_is_found_and_counts_once() {
+        let named = [pid(1), pid(2), pid(1), pid(3), pid(1), pid(2)];
+        assert_eq!(named_twice(&named), [pid(1), pid(2)]);
+        assert_eq!(each_once(named.to_vec()), [pid(1), pid(2), pid(3)]);
+        assert!(named_twice(&named[..2]).is_empty());
     }
 
     /// Totals sum per currency; cap and must-include violations name

@@ -2584,6 +2584,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.scenarios.scenario": "シナリオ",
   "p.scenarios.scenarios_ppm": "シナリオ — PPM",
   "p.scenarios.status": "ステータス",
+  "p.scenarios.member_twice":
+    "作業項目はそれぞれ一度だけ入力してください。重複しているもの：{items}。",
   "p.scenarios.work_item_pids_space_comma":
     "作業項目の pid（空白またはカンマ区切り）",
   "p.scenarios.yes": "はい",

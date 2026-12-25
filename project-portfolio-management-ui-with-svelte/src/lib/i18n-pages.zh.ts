@@ -2453,6 +2453,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.scenarios.scenario": "情景",
   "p.scenarios.scenarios_ppm": "情景 — PPM",
   "p.scenarios.status": "状态",
+  "p.scenarios.member_twice": "每个工作项只填写一次。重复填写的有：{items}。",
   "p.scenarios.work_item_pids_space_comma": "工作项 pid（用空格或逗号分隔）",
   "p.scenarios.yes": "是",
   "p.security.exposure": "敞口",

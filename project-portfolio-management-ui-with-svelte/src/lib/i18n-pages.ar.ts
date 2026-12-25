@@ -2588,6 +2588,8 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.scenarios.scenario": "السيناريو",
   "p.scenarios.scenarios_ppm": "السيناريوهات — PPM",
   "p.scenarios.status": "الحالة",
+  "p.scenarios.member_twice":
+    "اذكر كل عنصر عمل مرة واحدة فقط. المذكور أكثر من مرة: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "معرّفات عناصر العمل (مفصولة بمسافات/فواصل)",
   "p.scenarios.yes": "نعم",

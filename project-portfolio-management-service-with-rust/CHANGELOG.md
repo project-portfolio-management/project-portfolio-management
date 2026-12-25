@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a scenario counted a member twice when it was named twice (AU-202, 2026-12-25)
+
+- `POST /api/scenarios` answers `422` when `plan_pids`, `proposal_pids` or `must_include` names the same record more than once, and names it. Its cost, exposure and alignment were added once for each mention, so a scenario within its cap could be reported as over it, and could not be committed.
+- A scenario saved before this counts each member once wherever it is evaluated, compared or committed; its stored list is left as it is.
+- Not done: a proposal and the plan that it became are still two members, and both count.
+
 ### Security — axa 0.28.0 (AU-192, 2026-12-25)
 
 - axa 0.28.0 with `axa-test` 0.19.0, `axa-transactional-outbox` 0.5.3 and `axa-request-rate-limit` 0.3.8. No route or setting changes.

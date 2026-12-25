@@ -2550,6 +2550,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.scenarios.scenario": "시나리오",
   "p.scenarios.scenarios_ppm": "시나리오 — PPM",
   "p.scenarios.status": "상태",
+  "p.scenarios.member_twice":
+    "업무 항목은 각각 한 번만 입력하십시오. 두 번 이상 입력된 항목: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "업무 항목 pid (공백 또는 쉼표로 구분)",
   "p.scenarios.yes": "예",

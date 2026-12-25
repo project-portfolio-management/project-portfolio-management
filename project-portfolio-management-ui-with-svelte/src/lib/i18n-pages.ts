@@ -2562,6 +2562,8 @@ export const PAGES_EN = {
   "p.scenarios.scenario": "Scenario",
   "p.scenarios.scenarios_ppm": "Scenarios — PPM",
   "p.scenarios.status": "Status",
+  "p.scenarios.member_twice":
+    "Give each work item once. Named more than once: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "work-item pids (space/comma separated)",
   "p.scenarios.yes": "yes",

@@ -38,3 +38,15 @@ export function violationWords(
     return said(t("p.frontier.must_include_missing", { name: name(out[1]!) }));
   return { text: sentence, fromService: true };
 }
+
+/** The ids typed for a scenario's members, apart by spaces or commas, and those among them named more than once (an id is
+ * the same in capitals): such a member would count twice, so the page asks for it once (AU-202). */
+export function memberList(text: string): { pids: string[]; twice: string[] } {
+  const pids = text.split(/[\s,]+/).filter(Boolean);
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  for (const pid of pids.map((p) => p.toLowerCase()))
+    if (seen.has(pid)) twice.add(pid);
+    else seen.add(pid);
+  return { pids, twice: [...twice] };
+}

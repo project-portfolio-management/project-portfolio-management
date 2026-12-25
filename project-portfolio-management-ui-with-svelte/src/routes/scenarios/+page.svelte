@@ -13,7 +13,7 @@
 -->
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
-  import { violationWords } from "#lib/scenario-view.js";
+  import { memberList, violationWords } from "#lib/scenario-view.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -99,6 +99,8 @@
 
   let name = $state("");
   let members = $state("");
+  /** The members named more than once when the form was last sent. */
+  let membersTwice = $state<string[]>([]);
   let cap = $state("");
   let currency = $state("");
 
@@ -138,10 +140,10 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
-    const pids = members
-      .split(/[\s,]+/)
-      .map((value) => value.trim())
-      .filter(Boolean);
+    error = null;
+    const { pids, twice } = memberList(members);
+    membersTwice = twice;
+    if (twice.length > 0) return;
     const code = currencyCode(currency);
     let capMinor: number | undefined;
     if (cap.trim()) {
@@ -370,11 +372,14 @@
 
 <form class="row" onsubmit={create}>
   <input placeholder={t("ppm.scenarios.name")} aria-label={t("ppm.scenarios.name")} bind:value={name} required />
-  <input placeholder={t("p.scenarios.work_item_pids_space_comma")} aria-label={t("p.scenarios.work_item_pids_space_comma")} bind:value={members} size="50" />
+  <input placeholder={t("p.scenarios.work_item_pids_space_comma")} aria-label={t("p.scenarios.work_item_pids_space_comma")} bind:value={members} size="50" aria-invalid={membersTwice.length > 0} aria-describedby={membersTwice.length > 0 ? "members-twice" : undefined} />
   <input placeholder={t("ppm.scenarios.cap")} aria-label={t("ppm.scenarios.cap")} bind:value={cap} size="12" />
   <input bind:value={currency} size="4" maxlength="3" aria-label={t("p.scenarios.currency")} placeholder={t("p.money.currency_hint")} />
   <button class="button primary" type="submit">{t("ppm.scenarios.create")}</button>
 </form>
+{#if membersTwice.length > 0}
+  <p class="banner" role="alert" id="members-twice">{t("p.scenarios.member_twice", { items: membersTwice.map((p) => names.get(p) ?? p).join(", ") })}</p>
+{/if}
 
 <p class="small muted">{t("p.frontier.rollback_says")}</p>
 <DataTable label={t("p.scenarios.scenario")} columns={scenarioColumns} rows={scenarios} rowId={(r) => String(r.pid)} />

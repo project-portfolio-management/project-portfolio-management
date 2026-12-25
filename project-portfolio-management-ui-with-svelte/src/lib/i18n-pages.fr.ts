@@ -2644,6 +2644,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.scenarios.scenario": "Scénario",
   "p.scenarios.scenarios_ppm": "Scénarios — PPM",
   "p.scenarios.status": "Statut",
+  "p.scenarios.member_twice":
+    "Indiquez chaque élément de travail une seule fois. Indiqués plusieurs fois : {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "pid des éléments de travail (séparés par espaces ou virgules)",
   "p.scenarios.yes": "oui",

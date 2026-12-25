@@ -748,7 +748,7 @@ Code: `src/wpm_bridge.rs` (rules and the three calls), `src/controllers/capacity
 |---|---|---|
 | POST / GET | `/api/ideas` | Capture ideas |
 | POST | `/api/ideas/{pid}/vote` · `/dismiss` · `/convert` | Vote; dismiss; convert to a draft proposal (`provenance=idea`) |
-| POST / GET | `/api/scenarios` | What-if scenarios over live budgets/risks/alignment |
+| POST / GET | `/api/scenarios` | What-if scenarios over live budgets/risks/alignment. A member named twice in a list is a `422`; an older draft that has one counts it once (AU-202) |
 | GET | `/api/scenarios/{pid}/evaluate` | Evaluate (infeasible commits refused). A member that was deleted adds nothing, is named in `missing_members` and is a violation (AU-139) |
 | POST | `/api/scenarios/{pid}/commit` | Commit; the evaluation snapshot is audited |
 | GET | `/api/scenarios/compare?a=&b=` | Two live evaluations side by side (per-currency deltas) |

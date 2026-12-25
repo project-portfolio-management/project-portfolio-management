@@ -2554,6 +2554,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.scenarios.scenario": "পরিস্থিতি",
   "p.scenarios.scenarios_ppm": "পরিস্থিতি — PPM",
   "p.scenarios.status": "অবস্থা",
+  "p.scenarios.member_twice":
+    "প্রতিটি কাজের আইটেম একবার দিন। একাধিকবার দেওয়া হয়েছে: {items}।",
   "p.scenarios.work_item_pids_space_comma":
     "কাজের আইটেমের pid (ফাঁকা বা কমা দিয়ে আলাদা করুন)",
   "p.scenarios.yes": "হ্যাঁ",

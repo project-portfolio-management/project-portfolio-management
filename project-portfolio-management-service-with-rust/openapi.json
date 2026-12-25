@@ -34923,7 +34923,7 @@
                   },
                   "must_include": {
                     "default": [],
-                    "description": "Members that a generated or edited scenario must keep; informational input to feasibility checks.",
+                    "description": "Members that a generated or edited scenario must keep, each named once; informational input to feasibility checks.",
                     "items": {
                       "format": "uuid",
                       "type": "string"
@@ -34936,7 +34936,7 @@
                   },
                   "plan_pids": {
                     "default": [],
-                    "description": "Plans (existing, live, visible to the caller) included as members.",
+                    "description": "Plans (existing, live, visible to the caller) included as members, each named once.",
                     "items": {
                       "format": "uuid",
                       "type": "string"
@@ -34945,7 +34945,7 @@
                   },
                   "proposal_pids": {
                     "default": [],
-                    "description": "Proposals (existing, live, visible to the caller) included as members.",
+                    "description": "Proposals (existing, live, visible to the caller) included as members, each named once.",
                     "items": {
                       "format": "uuid",
                       "type": "string"

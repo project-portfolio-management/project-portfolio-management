@@ -469,3 +469,40 @@ test("a refused scenario keeps what was typed; a saved one clears the form", asy
   await expect(members).toHaveValue("");
   await expect(cap).toHaveValue("");
 });
+
+test("a member pasted twice is named beside the field and nothing is sent (AU-202)", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto("/en-001/scenarios");
+  const members = page.getByLabel("work-item pids (space/comma separated)");
+  await page.getByPlaceholder("Scenario name").fill("Lean year");
+  await members.fill(`${PID} ${UNKNOWN}, ${UNKNOWN.toUpperCase()}`);
+  const create = page.getByRole("button", { name: "Create", exact: true });
+  // An older message goes: one alert, and it is this one.
+  const typed = await members.inputValue();
+  await members.fill(PID);
+  await page.getByPlaceholder("Budget cap (major)").fill("12,34");
+  await create.click();
+  await expect(page.getByRole("alert")).toContainText("1,234.50");
+  await page.getByPlaceholder("Budget cap (major)").fill("");
+  await members.fill(typed);
+  await create.click();
+  await expect(page.getByRole("alert")).toHaveText(
+    `Give each work item once. Named more than once: ${UNKNOWN}.`,
+  );
+  await expect(members).toHaveAttribute("aria-invalid", "true");
+  expect(sent).toEqual([]);
+  await members.fill(`${PID} ${UNKNOWN}`);
+  await create.click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      {
+        method: "POST",
+        path: "/api/scenarios",
+        body: { name: "Lean year", plan_pids: [PID, UNKNOWN] },
+      },
+    ]);
+});

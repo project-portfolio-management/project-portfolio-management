@@ -2527,6 +2527,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.scenarios.scenario": "परिदृश्य",
   "p.scenarios.scenarios_ppm": "परिदृश्य — PPM",
   "p.scenarios.status": "स्थिति",
+  "p.scenarios.member_twice":
+    "हर कार्य-मद एक ही बार दें। एक से अधिक बार दिए गए: {items}।",
   "p.scenarios.work_item_pids_space_comma":
     "कार्य-मद pid (रिक्त स्थान/अल्पविराम से अलग)",
   "p.scenarios.yes": "हाँ",

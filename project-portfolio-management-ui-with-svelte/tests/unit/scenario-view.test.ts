@@ -1,7 +1,7 @@
 // AU-139: why a scenario cannot be chosen, in words. The service's sentences are read from its source, so a changed one fails here.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { violationWords } from "#lib/scenario-view.js";
+import { memberList, violationWords } from "#lib/scenario-view.js";
 
 const A = "aaaaaaaa-1111-4111-8111-111111111111";
 const names = new Map([[A, "Bed boards"]]);
@@ -50,5 +50,18 @@ describe("a broken constraint", () => {
       text: "a later rule",
       fromService: true,
     });
+  });
+});
+
+describe("the members typed for a scenario (AU-202)", () => {
+  it("are apart by spaces, commas or lines", () => {
+    expect(memberList(" a, b\nc  d,,")).toEqual({
+      pids: ["a", "b", "c", "d"],
+      twice: [],
+    });
+    expect(memberList(" ")).toEqual({ pids: [], twice: [] });
+  });
+  it("are told when one is named twice, also in capitals, each once", () => {
+    expect(memberList("ab,cd,AB ab,cd,ef").twice).toEqual(["ab", "cd"]);
   });
 });

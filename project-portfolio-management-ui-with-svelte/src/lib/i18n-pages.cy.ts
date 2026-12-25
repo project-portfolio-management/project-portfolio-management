@@ -2652,6 +2652,8 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.scenarios.scenario": "Senario",
   "p.scenarios.scenarios_ppm": "Senarios — PPM",
   "p.scenarios.status": "Statws",
+  "p.scenarios.member_twice":
+    "Rhowch bob eitem waith unwaith. Wedi'u henwi fwy nag unwaith: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "pids eitemau gwaith (wedi'u gwahanu gan fwlch/atalnod)",
   "p.scenarios.yes": "ie",

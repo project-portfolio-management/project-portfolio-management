@@ -2637,6 +2637,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.scenarios.scenario": "Сценарий",
   "p.scenarios.scenarios_ppm": "Сценарии — PPM",
   "p.scenarios.status": "Статус",
+  "p.scenarios.member_twice":
+    "Укажите каждый рабочий элемент один раз. Указано несколько раз: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "идентификаторы рабочих элементов (через пробел или запятую)",
   "p.scenarios.yes": "да",

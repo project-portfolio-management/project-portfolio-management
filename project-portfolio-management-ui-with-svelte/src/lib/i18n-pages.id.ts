@@ -2610,6 +2610,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.scenarios.scenario": "Skenario",
   "p.scenarios.scenarios_ppm": "Skenario — PPM",
   "p.scenarios.status": "Status",
+  "p.scenarios.member_twice":
+    "Cantumkan setiap item pekerjaan satu kali saja. Disebut lebih dari sekali: {items}.",
   "p.scenarios.work_item_pids_space_comma":
     "pid item pekerjaan (dipisahkan spasi/koma)",
   "p.scenarios.yes": "ya",

@@ -288,10 +288,10 @@ pub(crate) struct ScenarioPayload {
     /// Optional description of what the scenario explores.
     #[serde(default)]
     description: Option<String>,
-    /// Plans (existing, live, visible to the caller) included as members.
+    /// Plans (existing, live, visible to the caller) included as members, each named once.
     #[serde(default)]
     plan_pids: Vec<Uuid>,
-    /// Proposals (existing, live, visible to the caller) included as members.
+    /// Proposals (existing, live, visible to the caller) included as members, each named once.
     #[serde(default)]
     proposal_pids: Vec<Uuid>,
     /// Optional budget ceiling in minor currency units; `None` means no cap. Requires `currency`.
@@ -300,7 +300,7 @@ pub(crate) struct ScenarioPayload {
     /// ISO 4217 code the cap is expressed in; required whenever `budget_cap_minor` is set.
     #[serde(default)]
     currency: Option<String>,
-    /// Members that a generated or edited scenario must keep; informational input to feasibility checks.
+    /// Members that a generated or edited scenario must keep, each named once; informational input to feasibility checks.
     #[serde(default)]
     must_include: Vec<Uuid>,
 }
@@ -318,6 +318,16 @@ async fn create_scenario(
     }
     if payload.plan_pids.len() + payload.proposal_pids.len() > 256 {
         problems.push("at most 256 members".to_string());
+    }
+    // A member counts once: named twice, its cost and exposure would be doubled (AU-202).
+    for (list, pids) in [
+        ("plan_pids", &payload.plan_pids),
+        ("proposal_pids", &payload.proposal_pids),
+        ("must_include", &payload.must_include),
+    ] {
+        for pid in rules::named_twice(pids) {
+            problems.push(format!("{list} names {pid} more than once"));
+        }
     }
     if payload.budget_cap_minor.is_some() {
         match payload.currency.as_deref() {
@@ -338,7 +348,7 @@ async fn create_scenario(
     .await?
     .into_iter()
     .collect();
-    for pid in &payload.plan_pids {
+    for pid in &rules::each_once(payload.plan_pids.clone()) {
         if fence.plan(pid) || !live_plans.contains(pid) {
             problems.push(format!("unknown plan {pid}"));
         }
@@ -357,7 +367,7 @@ async fn create_scenario(
     .filter(|(_, promoted)| !promoted.is_some_and(|plan| fence.plan(&plan)))
     .map(|(pid, _)| pid)
     .collect();
-    for pid in &payload.proposal_pids {
+    for pid in &rules::each_once(payload.proposal_pids.clone()) {
         if !visible_proposals.contains(pid) {
             problems.push(format!("unknown proposal {pid}"));
         }
@@ -639,11 +649,11 @@ pub(crate) async fn evaluate(
         .unwrap_or_default();
     // Members the caller may not see are not evaluated: as if they were not in the scenario.
     let hidden = hidden_members(ctx, fence, std::slice::from_ref(scenario)).await?;
-    let plan_pids: Vec<Uuid> = plan_pids
+    let plan_pids: Vec<Uuid> = rules::each_once(plan_pids)
         .into_iter()
         .filter(|p| !hidden.contains(p))
         .collect();
-    let proposal_pids: Vec<Uuid> = proposal_pids
+    let proposal_pids: Vec<Uuid> = rules::each_once(proposal_pids)
         .into_iter()
         .filter(|p| !hidden.contains(p))
         .collect();
@@ -676,8 +686,7 @@ pub(crate) async fn evaluate(
         inputs_read.push(read);
     }
     let must_include: Vec<Uuid> =
-        serde_json::from_value::<Vec<Uuid>>(scenario.must_include.clone())
-            .unwrap_or_default()
+        rules::each_once(serde_json::from_value(scenario.must_include.clone()).unwrap_or_default())
             .into_iter()
             .filter(|p| !hidden.contains(p))
             .collect();
@@ -1059,7 +1068,7 @@ async fn generate_scenario(
         }),
         payload.budget_cap_minor,
         payload.currency.as_deref(),
-        &serde_json::json!(payload.must_include),
+        &serde_json::json!(rules::each_once(payload.must_include)),
     )
     .await?;
     AuditModel::record_on(

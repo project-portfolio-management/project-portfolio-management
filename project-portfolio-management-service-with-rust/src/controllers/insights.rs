@@ -949,7 +949,7 @@ async fn technology_debt(
 /// Query for the flow metrics: the trailing window in months.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct FlowQuery {
-    /// Trailing months to report (default 6, cap 24).
+    /// Trailing months to report, 1 to 24 (default 6); outside that, `422`.
     months: Option<u32>,
 }
 

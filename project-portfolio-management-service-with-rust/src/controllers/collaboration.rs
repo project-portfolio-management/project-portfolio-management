@@ -716,7 +716,7 @@ async fn assignee_workload(
 pub(crate) struct NotificationParams {
     /// Whose inbox to read: the caller's own, or that of an organization they belong to.
     recipient: String,
-    /// `true` ⇒ only unread.
+    /// `true` for only the unread.
     #[serde(default)]
     unread: Option<bool>,
 }

@@ -230,7 +230,8 @@ is expressed by `parent_ref`, never by a collection boundary.
 13. `GET /api/plans/whoami` — echo verified bearer-token claims (`401`
    without a valid token); proves offline PASETO verification.
 14. `GET /api-docs/openapi.json` + `GET /swagger-ui` — OpenAPI 3
-   document and a Swagger UI page rendering it.
+   document and a Swagger UI page rendering it. Request bodies and query
+   parameters come from the types the handlers read (entity spec §9.7).
 15. `GET /metrics.prom` — Prometheus metrics in text-exposition format
    (`Content-Type: text/plain; version=0.0.4`), mounted at the root (not
    under `/api`) and public under blanket auth enforcement so a scraper

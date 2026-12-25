@@ -4162,7 +4162,7 @@
             "name": "older_than_days",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -4258,6 +4258,7 @@
             }
           },
           {
+            "description": "`task` (default) or `issue`.",
             "in": "query",
             "name": "to",
             "required": false,
@@ -4336,7 +4337,7 @@
             "name": "apply",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -4381,7 +4382,7 @@
             "name": "apply",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -4424,7 +4425,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -4894,6 +4895,18 @@
     },
     "/api/assignees/workload": {
       "get": {
+        "parameters": [
+          {
+            "description": "Restrict to one plan's board; absent = every plan.",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5174,6 +5187,35 @@
     },
     "/api/auditor/evidence-pack": {
       "get": {
+        "parameters": [
+          {
+            "description": "`json` (default) or `csv` (flat audit rows).",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Start of the evidence window (date or RFC 3339); absent means 90 days before the end.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the evidence window; absent means now.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5191,6 +5233,30 @@
     "/api/auditor/feed": {
       "get": {
         "description": "Read from audit_logs in the order of id. A page ends before an id that an open transaction may still fill (waiting: true), so that a row committed late is not passed over; a rolled-back id is skipped once no writer open at the time is left. Without finance access a row about a rate or a cost has its snapshot and digests withheld. The read is itself audited, unless its page holds only such records.",
+        "parameters": [
+          {
+            "description": "The highest id the reader holds: `next_after` of its last page. 0, or absent, starts at the oldest row.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Maximum rows, 1 to 1,000 (default 500), oldest first.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "A page: schema, rows, next_after, more, waiting (operations/audit-feed.md)"
@@ -5213,6 +5279,7 @@
     },
     "/api/auditor/findings": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5229,6 +5296,64 @@
     },
     "/api/auditor/trail": {
       "get": {
+        "parameters": [
+          {
+            "description": "Only audit rows with this action name.",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only audit rows by this actor.",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Entity pid filter.",
+            "in": "query",
+            "name": "entity",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Earliest timestamp to include (date or RFC 3339).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum rows (default 100, cap 500), newest first.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Latest timestamp to include (date or RFC 3339).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5263,6 +5388,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "`true` for only the enabled rules.",
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only rules scoped to this plan; absent applies no plan filter.",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with this trigger kind; absent applies no trigger filter.",
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5285,6 +5438,7 @@
       },
       "post": {
         "description": "Triggers: task_moved (with optional from_status/to_status), review_submitted, plan_stage_changed, plan_phase_changed (with optional from_status/to_status naming project phases, not task statuses). Actions (1-20, applied in array order, each outcome logged separately): assign, add_label, notify, schedule_action, set_task_status. Every action's shape is validated here, at write time.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5311,6 +5465,7 @@
     },
     "/api/automations/milestones/sweep": {
       "post": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Counts: fired, already_claimed, capped"
@@ -5342,6 +5497,35 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Only runs of this rule (its pid).",
+            "in": "query",
+            "name": "automation",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only runs with this outcome, such as `applied`, `skipped` or `failed`.",
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only runs against this subject (its pid).",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5365,6 +5549,16 @@
     },
     "/api/automations/{pid}": {
       "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Deleted"
@@ -5378,6 +5572,16 @@
     },
     "/api/automations/{pid}/disable": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The rule"
@@ -5391,6 +5595,16 @@
     },
     "/api/automations/{pid}/enable": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The rule"
@@ -5584,6 +5798,7 @@
     },
     "/api/board/investments": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5600,6 +5815,26 @@
     },
     "/api/board/pack": {
       "get": {
+        "parameters": [
+          {
+            "description": "Start of the window; a date (midnight UTC) or RFC 3339 instant. Absent or unparsable means 90 days before the end.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the window; a bare date means the last second of that day. Absent or unparsable means now.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5665,6 +5900,7 @@
     },
     "/api/board/snapshots": {
       "post": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "The stored snapshot row"
@@ -5678,6 +5914,19 @@
     },
     "/api/board/trends": {
       "get": {
+        "parameters": [
+          {
+            "description": "How many of the latest snapshots are returned (default 100, cap 500), oldest first.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -5872,6 +6121,7 @@
       "get": {
         "parameters": [
           {
+            "description": "Optional plan public id filter; absent lists canvases of every scope.",
             "in": "query",
             "name": "plan",
             "schema": {
@@ -5880,6 +6130,7 @@
             }
           },
           {
+            "description": "Optional template key filter.",
             "in": "query",
             "name": "template",
             "schema": {
@@ -5928,6 +6179,7 @@
       },
       "post": {
         "description": "Optionally scoped to a plan (plan_pid); without one it is a free-standing, pre-proposal canvas.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6295,7 +6547,28 @@
     "/api/capacity": {
       "get": {
         "description": "`GET /api/capacity` — per-person capacity over the window, counting only plans the caller may see; proposed bookings are a separate series and never added to committed load.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Window start; absent means today in the deployment's time zone.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Window end; absent means 30 days after `from`. Not before `from`; at most ten years.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK; the response shape is not documented yet."
@@ -6384,7 +6657,7 @@
             "name": "months",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -6414,6 +6687,7 @@
         "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
         "parameters": [
           {
+            "description": "Grouping: `plan`, `team` or `person`; absent means `team`.",
             "in": "query",
             "name": "by",
             "schema": {
@@ -6427,6 +6701,7 @@
             }
           },
           {
+            "description": "Window length in days, counted back from today; values outside 1 to 366 fall back to the 28-day default.",
             "in": "query",
             "name": "window_days",
             "schema": {
@@ -6437,6 +6712,7 @@
             }
           },
           {
+            "description": "Restrict the entries to one plan; absent includes all visible plans.",
             "in": "query",
             "name": "plan_pid",
             "schema": {
@@ -6481,7 +6757,7 @@
             "name": "open",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -6510,6 +6786,7 @@
       "get": {
         "parameters": [
           {
+            "description": "Kind of subject whose thread is requested.",
             "in": "query",
             "name": "subject_kind",
             "required": true,
@@ -6522,12 +6799,14 @@
                 "idea",
                 "canvas_item",
                 "budget_line",
-                "scenario"
+                "scenario",
+                "document_version"
               ],
               "type": "string"
             }
           },
           {
+            "description": "Public id of that subject.",
             "in": "query",
             "name": "subject_pid",
             "required": true,
@@ -6581,6 +6860,7 @@
       },
       "post": {
         "description": "Notifies the subject's owner and every earlier commenter, never the author, each exactly once. A subject owned by a plan applies that plan's record-level read check, so a thread never reveals a plan its reader could not GET.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6625,7 +6905,7 @@
             "description": "Unknown subject_kind, or a blank or over-long body"
           }
         },
-        "summary": "Comment on a plan, task, risk, proposal, idea, canvas item, budget line or scenario",
+        "summary": "Comment on a plan, task, risk, proposal, idea, canvas item, budget line, scenario or document version",
         "tags": [
           "discussion"
         ]
@@ -6803,7 +7083,19 @@
     "/api/compliance/audit/verify": {
       "get": {
         "description": "Verify audit-row integrity.  `GET /api/compliance/audit/verify?limit=1000`  # Errors  When the query fails.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "How many rows to verify: 1 to 10,000, 1,000 when absent; outside that, `422`.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK; the response shape is not documented yet."
@@ -6817,6 +7109,19 @@
     },
     "/api/compliance/findings": {
       "get": {
+        "parameters": [
+          {
+            "description": "Calendar days an unfinished, target-dated item may go without a gate\nreview before it is a finding, 1 to 365 (default 90); outside that, `422`.",
+            "in": "query",
+            "name": "review_days",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -6834,7 +7139,19 @@
     "/api/compliance/records/verify": {
       "get": {
         "description": "Verify row-level record integrity.  `GET /api/compliance/records/verify?limit=1000`  # Errors  When the query fails.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "How many rows to verify: 1 to 10,000, 1,000 when absent; outside that, `422`.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK; the response shape is not documented yet."
@@ -6848,6 +7165,7 @@
     },
     "/api/compliance/register": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -6864,6 +7182,7 @@
     },
     "/api/controls/coverage": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Coverage"
@@ -7070,7 +7389,7 @@
         "description": "Filter by person_ref or role. Finance data: only a caller with access=admin or finance=cost_rates (or with authentication off) may use it; anyone else gets 404. Decided by the policy: the service puts its own finance rules in front of the deployment's (see auth::service_rules), so a policy file cannot open it. A finance holder also needs write access for the write routes.",
         "parameters": [
           {
-            "description": "",
+            "description": "Restrict to tables owned by this person.",
             "in": "query",
             "name": "person_ref",
             "required": false,
@@ -7079,7 +7398,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Restrict to tables owned by this role.",
             "in": "query",
             "name": "role",
             "required": false,
@@ -7227,7 +7546,7 @@
         "description": "The person's own table, else their role's. No rate is null with reason no_rate, never zero. Finance data: only a caller with access=admin or finance=cost_rates (or with authentication off) may use it; anyone else gets 404. Decided by the policy: the service puts its own finance rules in front of the deployment's (see auth::service_rules), so a policy file cannot open it. A finance holder also needs write access for the write routes.",
         "parameters": [
           {
-            "description": "",
+            "description": "The person whose rate is wanted.",
             "in": "query",
             "name": "person_ref",
             "required": true,
@@ -7278,7 +7597,7 @@
             "name": "iterations",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -7287,7 +7606,7 @@
             "name": "seed",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -7305,7 +7624,7 @@
             "name": "fallback_band_percent",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -7951,6 +8270,7 @@
     },
     "/api/devops/events": {
       "post": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8032,6 +8352,19 @@
     },
     "/api/devops/metrics": {
       "get": {
+        "parameters": [
+          {
+            "description": "Trailing months, 1 to 24 (default 3); outside that, `422`.",
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -8048,6 +8381,7 @@
     },
     "/api/devops/releases": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -8267,7 +8601,7 @@
             "name": "window_days",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -8788,11 +9122,11 @@
           },
           {
             "description": "the version number",
-            "in": "query",
+            "in": "path",
             "name": "version",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -8823,11 +9157,11 @@
           },
           {
             "description": "the version number",
-            "in": "query",
+            "in": "path",
             "name": "version",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -8891,11 +9225,11 @@
           },
           {
             "description": "the version number",
-            "in": "query",
+            "in": "path",
             "name": "version",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -8934,11 +9268,11 @@
           },
           {
             "description": "the version number",
-            "in": "query",
+            "in": "path",
             "name": "version",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -9007,7 +9341,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -9030,6 +9364,7 @@
     },
     "/api/engineering/blocked": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9046,6 +9381,7 @@
     },
     "/api/engineering/delivery-links": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9062,6 +9398,17 @@
     },
     "/api/engineering/milestone-calendar": {
       "get": {
+        "parameters": [
+          {
+            "description": "Milestone kind to keep; absent returns every kind.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9078,6 +9425,7 @@
     },
     "/api/engineering/moscow": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9120,7 +9468,7 @@
             "name": "overdue",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -9157,7 +9505,7 @@
             "name": "breached",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -9364,6 +9712,7 @@
     },
     "/api/executive/alignment": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9380,6 +9729,7 @@
     },
     "/api/executive/benefits": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9396,6 +9746,19 @@
     },
     "/api/executive/decisions": {
       "get": {
+        "parameters": [
+          {
+            "description": "Maximum entries (default 50, cap 200).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9412,6 +9775,7 @@
     },
     "/api/executive/health": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9519,6 +9883,7 @@
     },
     "/api/financials/exposure": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9538,6 +9903,7 @@
         "description": "Reuses the same bounded, cycle-safe containment walk GET /plans/{pid}/rollup already uses, so a depth/node cap or a revisit is disclosed the same way. Currencies are never merged — a subtree spanning two currencies reports two rows, never one sum. A walked plan with neither a baseline nor a TPC observation is counted under no_currency_signal rather than silently missing from the total, and one whose baseline cannot be totalled under unreadable_baseline.",
         "parameters": [
           {
+            "description": "Public id of the plan to roll up from.",
             "in": "query",
             "name": "plan",
             "required": true,
@@ -9547,6 +9913,7 @@
             }
           },
           {
+            "description": "How many levels of children to walk, 1 to 32 (the default); outside that, `422`.",
             "in": "query",
             "name": "depth",
             "schema": {
@@ -9576,6 +9943,7 @@
     },
     "/api/financials/variance": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -9593,6 +9961,7 @@
     "/api/flow-classes": {
       "get": {
         "description": "`todo` is inventory waste rather than merely not-started: work bought and not yet used, aging while it waits. An unclassified status falls back to unnecessary_non_value_adding, so adding a board column cannot silently improve the flow efficiency. Override with PROJECT_PORTFOLIO_MANAGEMENT_FLOW_CLASSES; an unparsable or unknown-category override falls back whole rather than half-applying.",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "The classification in force"
@@ -10093,6 +10462,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Status filter (`open`, `converted`, `dismissed`); absent means `open`.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10262,7 +10640,17 @@
     "/api/import/mspdi-batch": {
       "post": {
         "description": "`POST /api/import/mspdi-batch`: read every file first, list the resources of all of them once, then import each into its plan (existing, or created) and store the mapped custom-field values. The default is a dry run.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "`true` (default) reports without writing.",
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -10389,6 +10777,16 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Also list what has been retired; the default lists only what can be chosen.",
+            "in": "query",
+            "name": "include_retired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -10575,7 +10973,7 @@
             "name": "open",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           },
           {
@@ -10584,7 +10982,7 @@
             "name": "min_age_days",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -10593,7 +10991,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -11406,6 +11804,7 @@
     },
     "/api/lifecycle": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -11508,7 +11907,17 @@
       },
       "post": {
         "description": "Requires a bearer token. The token is shown once in this response; only its SHA-256 is stored. It lets a calendar app or feed reader fetch the caller's own feeds without a bearer header, and nothing else.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Optional human label stored with the token so its owner can recognise it.",
+            "in": "query",
+            "name": "label",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "token, calendar_url, atom_url"
@@ -11555,6 +11964,7 @@
             }
           },
           {
+            "description": "When true, only unread notifications; absent means all.",
             "in": "query",
             "name": "unread",
             "schema": {
@@ -11588,6 +11998,7 @@
       "delete": {
         "parameters": [
           {
+            "description": "Notification kind whose choice is reset.",
             "in": "query",
             "name": "kind",
             "required": true,
@@ -11596,6 +12007,7 @@
             }
           },
           {
+            "description": "Channel to reset; absent means `in_app`, not every channel.",
             "in": "query",
             "name": "channel",
             "schema": {
@@ -11627,6 +12039,7 @@
       },
       "get": {
         "description": "Never returns another user's preferences.",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "prefs, known_kinds, channels, digests, default"
@@ -11647,6 +12060,7 @@
       },
       "put": {
         "description": "Switch a kind off, or set it to a daily digest. No choice means the default: everything on, instant, in-app. Refused for a sign-in identity that is not a UUID, because its preference could never take effect.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12310,7 +12724,7 @@
             "name": "due_soon_days",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -12319,7 +12733,7 @@
             "name": "at_risk_days",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -12377,6 +12791,7 @@
     "/api/non-working": {
       "post": {
         "description": "This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness. The working days of the period that fall in the window asked for are deducted from the person's denominator, and a person entirely absent still appears in the utilization view — precisely so the answer is 'on leave' rather than a silent absence.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -12472,6 +12887,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Whose inbox to read: the caller's own, or that of an organization they belong to.",
+            "in": "query",
+            "name": "recipient",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`true` for only the unread.",
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -12495,6 +12928,16 @@
     },
     "/api/notifications/{pid}/read": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The notification"
@@ -13259,6 +13702,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Also list what has been retired; the default lists only what can be chosen.",
+            "in": "query",
+            "name": "include_retired",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -13875,6 +14328,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "When set, list only the direct children of this parent plan.",
+            "in": "query",
+            "name": "parent",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -13906,6 +14368,17 @@
         ]
       },
       "post": {
+        "parameters": [
+          {
+            "description": "Start the plan with a module preset (`personal`: tasks and time\nonly) instead of the deployment default.",
+            "in": "query",
+            "name": "modules_preset",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14125,6 +14598,7 @@
     "/api/plans/check-duplicates": {
       "post": {
         "description": "The search index names the plans that are nearest to the query, and the nearest 200 that the caller may read are scored.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14468,6 +14942,7 @@
     },
     "/api/plans/match": {
       "post": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14494,6 +14969,7 @@
     },
     "/api/plans/merge": {
       "post": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14694,6 +15170,7 @@
       "get": {
         "parameters": [
           {
+            "description": "The full-text query.",
             "in": "query",
             "name": "q",
             "required": true,
@@ -14717,6 +15194,35 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Typo-tolerant retrieval (Levenshtein ≤ 2) instead of exact terms.",
+            "in": "query",
+            "name": "fuzzy",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Optional exact `kind` filter (e.g. `project`) — a caller-requested\nnarrowing, never a gate the service imposes.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Phonetic (Soundex) retrieval; takes precedence over `fuzzy`.",
+            "in": "query",
+            "name": "phonetic",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -14754,6 +15260,7 @@
     },
     "/api/plans/whoami": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Verified token claims"
@@ -14775,6 +15282,7 @@
     },
     "/api/plans/{pid}": {
       "delete": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Deleted"
@@ -14840,6 +15348,7 @@
       ],
       "put": {
         "description": "Replaces the whole plan. Send If-Match with the ETag of GET /api/plans/{pid} and a plan changed or moved since is refused with 412 and not written; without it the write goes ahead, over whatever was saved meanwhile.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -15172,6 +15681,7 @@
             }
           },
           {
+            "description": "The service-level-expectation percentile (default 0.85).",
             "in": "query",
             "name": "sle_percentile",
             "schema": {
@@ -15180,6 +15690,7 @@
             }
           },
           {
+            "description": "Restrict to one sprint.",
             "in": "query",
             "name": "sprint",
             "schema": {
@@ -15404,7 +15915,7 @@
             "name": "confirm",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -16645,6 +17156,26 @@
     },
     "/api/plans/{pid}/burndown": {
       "get": {
+        "parameters": [
+          {
+            "description": "Sprint to derive the burndown for; it must belong to the plan in the URL.",
+            "in": "query",
+            "name": "sprint",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -16903,7 +17434,7 @@
             "name": "open",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -17774,6 +18305,7 @@
             }
           },
           {
+            "description": "Restrict to one sprint.",
             "in": "query",
             "name": "sprint",
             "schema": {
@@ -18068,7 +18600,7 @@
             }
           },
           {
-            "description": "",
+            "description": "First day of the reporting window; absent means the plan's own start.",
             "in": "query",
             "name": "from",
             "required": false,
@@ -18077,7 +18609,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Last day of the reporting window; absent means the plan's own finish.",
             "in": "query",
             "name": "to",
             "required": false,
@@ -18140,7 +18672,7 @@
             "name": "iterations",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -18149,7 +18681,7 @@
             "name": "seed",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -18167,7 +18699,7 @@
             "name": "fallback_band_percent",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -18207,7 +18739,7 @@
             "name": "near",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -18216,7 +18748,7 @@
             "name": "full",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           },
           {
@@ -18594,11 +19126,11 @@
           },
           {
             "description": "the criterion's number, from 1",
-            "in": "query",
+            "in": "path",
             "name": "n",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -20148,6 +20680,7 @@
             }
           },
           {
+            "description": "Look-back window in days for the flow figures; between 1 and 3650, absent means the default window.",
             "in": "query",
             "name": "window_days",
             "schema": {
@@ -20189,6 +20722,7 @@
             }
           },
           {
+            "description": "Look-back window in days for completed work, 1 to 3650; anything else (or absent) means 90.",
             "in": "query",
             "name": "window_days",
             "schema": {
@@ -20199,6 +20733,7 @@
             }
           },
           {
+            "description": "`true` includes the plan's descendants; absent means just this plan.",
             "in": "query",
             "name": "rollup",
             "schema": {
@@ -20207,6 +20742,7 @@
             }
           },
           {
+            "description": "Deepest level of descendants to include when rolling up; absent uses the rollup maximum.",
             "in": "query",
             "name": "depth",
             "schema": {
@@ -20259,6 +20795,7 @@
             }
           },
           {
+            "description": "Periods of history to sample (default 12).",
             "in": "query",
             "name": "history_periods",
             "schema": {
@@ -20269,6 +20806,7 @@
             }
           },
           {
+            "description": "Calendar days per period (default 7).",
             "in": "query",
             "name": "period_days",
             "schema": {
@@ -20279,19 +20817,23 @@
             }
           },
           {
+            "description": "Simulation trials, 1 to 100,000 (default 10,000); outside that, `422`.",
             "in": "query",
             "name": "trials",
             "schema": {
               "default": 10000,
               "maximum": 100000,
+              "minimum": 1,
               "type": "integer"
             }
           },
           {
+            "description": "Seed, so a caller can vary the draw deliberately.",
             "in": "query",
             "name": "seed",
             "schema": {
-              "format": "int64",
+              "format": "uint64",
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -21236,7 +21778,7 @@
             "name": "dry_run",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -21288,7 +21830,7 @@
             "name": "dry_run",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -21340,7 +21882,7 @@
             "name": "dry_run",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -21488,7 +22030,7 @@
             "name": "open",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -21989,7 +22531,7 @@
             "name": "delay_cost_per_day_minor",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -21998,7 +22540,7 @@
             "name": "iterations",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -22007,7 +22549,7 @@
             "name": "seed",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -22025,7 +22567,7 @@
             "name": "fallback_band_percent",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -22291,7 +22833,7 @@
             "name": "allow_critical",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           },
           {
@@ -22300,7 +22842,7 @@
             "name": "load_percent",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -22420,6 +22962,16 @@
     },
     "/api/plans/{pid}/lifecycle": {
       "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -22676,7 +23228,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -22685,7 +23237,7 @@
             "name": "idle_ms",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -24084,7 +24636,7 @@
             "name": "months",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -24560,6 +25112,25 @@
             "name": "pid",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`task`, `risk`, `issue`, `milestone`, `change_request` or `cutover_decision`.",
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The record's `pid`.",
+            "in": "query",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -26538,6 +27109,7 @@
             }
           },
           {
+            "description": "Cap the containment depth walked (default and maximum 32).",
             "in": "query",
             "name": "depth",
             "schema": {
@@ -27325,7 +27897,7 @@
             "name": "iterations",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -27334,7 +27906,7 @@
             "name": "seed",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -27352,7 +27924,7 @@
             "name": "fallback_band_percent",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -27392,7 +27964,7 @@
             "name": "baseline",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -27417,6 +27989,15 @@
           {
             "in": "path",
             "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`wsjf` or `rice`.",
+            "in": "query",
+            "name": "model",
             "required": true,
             "schema": {
               "type": "string"
@@ -27585,6 +28166,16 @@
     },
     "/api/plans/{pid}/smart-score": {
       "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -27651,6 +28242,7 @@
         }
       ],
       "post": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -27717,6 +28309,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "s_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -27738,6 +28346,24 @@
         ]
       },
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "s_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -27779,6 +28405,32 @@
     },
     "/api/plans/{pid}/sprints/{s_pid}/notes/{n_pid}/convert": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "s_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The note + created task"
@@ -27795,6 +28447,16 @@
     },
     "/api/plans/{pid}/standup": {
       "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -28272,6 +28934,7 @@
         }
       ],
       "post": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -28387,6 +29050,7 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}": {
       "delete": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Deleted"
@@ -28447,6 +29111,7 @@
         }
       ],
       "patch": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -28488,6 +29153,7 @@
       },
       "put": {
         "description": "Replaces the fields it takes; one left out is cleared (flow_type is kept). The task list, a single task and the answers of create, update and move carry edit_tag, a digest of those fields (a plan read with ?include=tasks does not). Sent back as If-Match, a task whose fields changed since is refused with 412 and nothing is written; without If-Match the write goes ahead.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -28606,6 +29272,24 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}/assign": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "t_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -30090,6 +30774,7 @@
             }
           },
           {
+            "description": "The service-level-expectation percentile (default 0.85).",
             "in": "query",
             "name": "sle_percentile",
             "schema": {
@@ -30108,6 +30793,7 @@
             }
           },
           {
+            "description": "Restrict to one sprint.",
             "in": "query",
             "name": "sprint",
             "schema": {
@@ -30853,6 +31539,16 @@
     },
     "/api/plans/{pid}/velocity": {
       "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -31006,6 +31702,7 @@
             }
           },
           {
+            "description": "Which workflow type to report, `task` (default) or `issue`.",
             "in": "query",
             "name": "applies_to",
             "schema": {
@@ -31079,7 +31776,7 @@
             "name": "months",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -31216,7 +31913,7 @@
             "name": "fy",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -31225,7 +31922,7 @@
             "name": "combine_classes",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "boolean"
             }
           }
         ],
@@ -31269,7 +31966,7 @@
             "name": "months",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -31289,6 +31986,37 @@
     },
     "/api/prioritization": {
       "get": {
+        "parameters": [
+          {
+            "description": "Only rows in this band (`high` / `medium` / `low` / `unscored`); the Smart Score only.",
+            "in": "query",
+            "name": "band",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many rows to return (default 50, at most 500).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How to rank: `smart` (the default), `wsjf` or `rice`. The last two need the plan's\n`scoring-inputs`; a plan without them is unscored and sorts last, with the inputs it lacks named.",
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -31317,7 +32045,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Subject kind filter; must be given together with `subject_pid`.",
             "in": "query",
             "name": "subject_kind",
             "required": false,
@@ -31326,7 +32054,7 @@
             }
           },
           {
-            "description": "",
+            "description": "Subject id filter; must be given together with `subject_kind`.",
             "in": "query",
             "name": "subject_pid",
             "required": false,
@@ -31496,11 +32224,11 @@
           },
           {
             "description": "the step index",
-            "in": "query",
+            "in": "path",
             "name": "index",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -31915,6 +32643,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Optional status filter; absent means every proposal that has not yet been promoted.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -32019,7 +32756,62 @@
     "/api/proposals/forecast": {
       "get": {
         "description": "`GET /api/proposals/forecast` — \"how many approved proposals in the next N periods?\" (T-28i), reusing the exact throughput Monte-Carlo behind `GET /plans/{pid}/forecast` ([`crate::tba::forecast_items`]) over the **intake pipeline** instead of a plan's task board: the history it samples is `proposal_approved` events per period, read from the audit trail (`proposals` itself carries no `approved_at` column — the audit row's own timestamp is the only record of when a proposal actually became approved). `arrivals_per_period` (from `proposals.created_at` directly) rides alongside for context; it does not feed the forecast, which answers the *approved* question, not the *submitted* one.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Periods of history to sample (default 12).",
+            "in": "query",
+            "name": "history_periods",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Calendar days per period (default 7).",
+            "in": "query",
+            "name": "period_days",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many periods ahead to forecast an approved count for.",
+            "in": "query",
+            "name": "periods",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Seed, so a caller can vary the draw deliberately.",
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Simulation trials, 1 to 100,000 (default 10,000); outside that, `422`.",
+            "in": "query",
+            "name": "trials",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK; the response shape is not documented yet."
@@ -32534,6 +33326,7 @@
       "delete": {
         "parameters": [
           {
+            "description": "Kind of subject the reaction is on.",
             "in": "query",
             "name": "subject_kind",
             "required": true,
@@ -32542,6 +33335,7 @@
             }
           },
           {
+            "description": "Public id of that subject.",
             "in": "query",
             "name": "subject_pid",
             "required": true,
@@ -32551,6 +33345,7 @@
             }
           },
           {
+            "description": "Reaction kind to remove.",
             "in": "query",
             "name": "kind",
             "required": true,
@@ -32576,6 +33371,7 @@
         "description": "Every kind is reported, zero included, so a client can render a stable bar.",
         "parameters": [
           {
+            "description": "Kind of subject whose thread is requested.",
             "in": "query",
             "name": "subject_kind",
             "required": true,
@@ -32588,12 +33384,14 @@
                 "idea",
                 "canvas_item",
                 "budget_line",
-                "scenario"
+                "scenario",
+                "document_version"
               ],
               "type": "string"
             }
           },
           {
+            "description": "Public id of that subject.",
             "in": "query",
             "name": "subject_pid",
             "required": true,
@@ -32618,6 +33416,7 @@
       },
       "post": {
         "description": "One reaction per (subject, user, kind). A repeat is 200 with created false and writes nothing. The kinds are a small closed set: thumbs_up, heart, celebrate, eyes, question.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -32801,6 +33600,7 @@
     },
     "/api/regulator/extract": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -33130,6 +33930,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Output format, `json` or `csv`; absent means json.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -33451,6 +34260,43 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Filter by reviewer reference; absent means all reviewers.",
+            "in": "query",
+            "name": "reviewer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by review status; absent means all statuses.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by subject kind; absent means all kinds.",
+            "in": "query",
+            "name": "subject_kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by subject pid; absent means all subjects.",
+            "in": "query",
+            "name": "subject_pid",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -33473,6 +34319,7 @@
       },
       "post": {
         "description": "reviewer_ref is an EntityRef URN (person:/worker:/organization:), never a raw email; reviewer_scope records the internal/external disclosure decision explicitly. A second live invitation for the same reviewer + subject is refused.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -33500,6 +34347,27 @@
     "/api/reviews/consensus": {
       "get": {
         "description": "mean_score is null when nobody has scored yet, never a fabricated zero. majority is null on a tie or with no verdicts — a plurality is never promoted to a majority. outstanding and declined come from the live invitation counts, so an unanswered invitation is never silently dropped from the picture, and complete is true only once every invitation has been answered.",
+        "parameters": [
+          {
+            "description": "Kind of the subject whose verdicts are aggregated.",
+            "in": "query",
+            "name": "subject_kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Public id of the subject.",
+            "in": "query",
+            "name": "subject_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Consensus"
@@ -33513,6 +34381,16 @@
     },
     "/api/reviews/{pid}": {
       "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Withdrawn"
@@ -33529,6 +34407,16 @@
     },
     "/api/reviews/{pid}/respond": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -33565,6 +34453,16 @@
     },
     "/api/reviews/{pid}/submit": {
       "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -33614,6 +34512,7 @@
     },
     "/api/risk/heatmap": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -33817,6 +34716,15 @@
             "description": "Opaque: copy it from the previous page's Link header; a made-up, edited or moved one is a 422",
             "in": "query",
             "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Narrow to one route; absent means every one of the caller's own\nviews, across routes (a \"manage my views\" listing).",
+            "in": "query",
+            "name": "route",
             "required": false,
             "schema": {
               "type": "string"
@@ -34067,6 +34975,26 @@
     },
     "/api/scenarios/compare": {
       "get": {
+        "parameters": [
+          {
+            "description": "Pid of the first scenario (the baseline side of every delta).",
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Pid of the second scenario; deltas are reported as `b - a`.",
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -34084,7 +35012,46 @@
     "/api/scenarios/frontier": {
       "get": {
         "description": "`GET /api/scenarios/frontier` — the generator re-run over a sweep of budget caps: value (summed Smart Score) against cost, each point carrying the same explainable rows as a single `POST /api/scenarios/generate` at that cap. Nothing is saved.",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Comma-separated budget caps, minor units (up to 50). Without it, `steps` caps are spread\nevenly from 0 to the cost of every priceable plan.",
+            "in": "query",
+            "name": "caps",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO 4217 code the costs are summed in.",
+            "in": "query",
+            "name": "currency",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Plans every point must include, comma-separated pids.",
+            "in": "query",
+            "name": "must_include",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many caps to spread when `caps` is absent: 2 to 50, default 10.",
+            "in": "query",
+            "name": "steps",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK; the response shape is not documented yet."
@@ -34244,6 +35211,34 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "`true` for only the rows already past their deadline.",
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only rows in this status (for example `pending`); absent applies no status filter.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rows for this subject (its pid).",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -34265,6 +35260,7 @@
         ]
       },
       "post": {
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -34330,6 +35326,7 @@
     },
     "/api/scheduled-actions/sweep": {
       "post": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Counts: fired, skipped_already_claimed, capped (more are due than one sweep takes)"
@@ -34343,6 +35340,16 @@
     },
     "/api/scheduled-actions/{pid}": {
       "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Cancelled"
@@ -34450,7 +35457,7 @@
             "name": "quarters",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -34601,6 +35608,7 @@
     },
     "/api/security/register": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -34618,6 +35626,7 @@
     "/api/settings/today-time-zone": {
       "delete": {
         "description": "Removes the stored zone. Audited.",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "The new view, as GET"
@@ -34633,6 +35642,7 @@
       },
       "get": {
         "description": "Returns time_zone (an IANA name), source (default until an administrator sets one, then admin), who set it and when, the current UTC instant and the date it gives in that zone. The default is UTC, so a deployment nobody configured behaves as it always did. A personal view still takes its own ?tz=. Each service instance re-reads the stored value every minute.",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "time_zone, source, updated_by, updated_at, now_utc, today"
@@ -34645,6 +35655,7 @@
       },
       "put": {
         "description": "Body { time_zone }, an IANA name such as Asia/Kolkata, America/Sao_Paulo or Pacific/Auckland. Fixed offsets and abbreviations are refused because they cannot follow daylight saving. It changes which calendar day a portfolio-wide default or overdue test means; it never moves a stored date or instant. Audited with the before and after.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -35231,6 +36242,7 @@
     },
     "/api/technology/debt": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -35247,6 +36259,7 @@
     },
     "/api/technology/dependency-risk": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -35263,6 +36276,19 @@
     },
     "/api/technology/flow": {
       "get": {
+        "parameters": [
+          {
+            "description": "Trailing months to report, 1 to 24 (default 6); outside that, `422`.",
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -35279,6 +36305,7 @@
     },
     "/api/technology/radar": {
       "get": {
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Derived view (ETag-conditional; carries as_of)"
@@ -36045,7 +37072,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           }
         ],
@@ -36187,6 +37214,7 @@
       },
       "post": {
         "description": "Every state must declare a category (todo, active, waiting, done): the board, the burndown and every flow figure are computed from what a state means, not its name, so a state without one is refused by name here and by the schema too. A plan-scoped workflow is never the deployment default — default means the fallback when a plan has none. A transition may name roles; a move restricted to roles is refused 403 (naming them, and writing no transition row) for a caller whose token role attribute holds none of them, while a transition with no roles stays open to anyone.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -36605,6 +37633,7 @@
     "/api/working-time": {
       "post": {
         "description": "The denominator every utilization figure divides by. Declared, not inferred — a capacity basis reverse-engineered from effort entries would make 100% true by construction. One declaration is in force per scope: scope_ref absent is the organization's default, and `plan:<pid>` is one plan's own, read for that plan before the default. Declaring again for a scope replaces what it had.",
+        "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
@@ -36658,6 +37687,7 @@
     "/metrics.prom": {
       "get": {
         "description": "Process-wide metric registry rendered as text/plain; version=0.0.4. Mounted at the root (not under /api). Not public: under blanket auth enforcement it needs a bearer token like any other route, since it shows route and traffic shape. Configure your scraper with metrics_path: /metrics.prom and a bearer token.",
+        "parameters": [],
         "responses": {
           "200": {
             "content": {

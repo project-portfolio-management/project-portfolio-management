@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Write project-portfolio-management-service-with-rust/src/openapi_bodies.rs (CQ-8).
+"""Write project-portfolio-management-service-with-rust/src/openapi_bodies.rs (CQ-8, AU-209).
 
 For every route in a controller's `routes()` whose handler takes `Json(x): Json<Type>`, emit one line that
 attaches Type's request-body schema (derived by schemars from the type the handler really deserialises) to
 that route's `post`/`put`/`patch` operation. A route and its body can then not disagree: the type is the
-handler's own. Routes whose handler is a closure, or whose body is a bare `serde_json::Value`, are left to the
+handler's own. The same for a handler that takes `Query(x): Query<Type>`, of any method: the type's fields are the
+query parameters the route reads. Routes whose handler is a closure, or whose body is a bare `serde_json::Value`, are left to the
 hand-written schemas in `openapi_schemas.rs`.
 
   python3 scripts/generate-openapi-bodies.py           rewrite the file
@@ -16,6 +17,11 @@ SERVICE = pathlib.Path(__file__).resolve().parent.parent / "project-portfolio-ma
 CTRL = SERVICE / "src" / "controllers"
 OUT = SERVICE / "src" / "openapi_bodies.rs"
 METHODS = ("post", "put", "patch")
+# Routes with a query whose handler is called by a closure, which `routes` does not read: the module and the handler.
+BY_CLOSURE = {
+    ("get", "/api/governance-frameworks"): ("frameworks", "list"),
+    ("get", "/api/ways-of-working"): ("frameworks", "list"),
+}
 
 
 def balanced(s, i, open_c="(", close_c=")"):
@@ -43,6 +49,19 @@ def handlers(src):
         if b:
             out[m.group(1)] = b.group(1)
     return out
+
+
+def query_type(signature):
+    """The `T` of a handler's `Query<T>` extractor (as written), or None."""
+    m = re.search(r"\bQuery<\s*([A-Za-z_][\w:]*)\s*>", signature)
+    return m.group(1) if m else None
+
+
+def controller_type(mod, ty):
+    """The full path of a type written in the controller `mod`."""
+    if ty.startswith("super::"):
+        return ty.replace("super::", "crate::controllers::", 1)
+    return ty if "::" in ty else f"crate::controllers::{mod}::{ty}"
 
 
 def doc_of(src, name):
@@ -138,8 +157,14 @@ def other_type(name):
 
 def main():
     lines = []
+    queries = []
     no_body = []
     raw_body = []
+    cursors = []
+    # Handlers that take a query, as (module, name), and those of them that a route was found for.
+    takes_query = set()
+    types = {}
+    read = set()
     docs = []
     # A module is one file, or a directory (`visibility/mod.rs` and its parts) read as one source.
     modules = [(f.stem, f.read_text()) for f in CTRL.glob("*.rs")]
@@ -147,6 +172,11 @@ def main():
         if d.is_dir() and (d / "mod.rs").exists():
             modules.append((d.name, "\n".join(f.read_text() for f in sorted(d.glob("*.rs")))))
     for mod, src in sorted(modules):
+        # A looser look than `query_type`'s, so that an extractor written in a way it does not read is noticed.
+        takes_query |= {(mod, h) for h, sig in signatures(src).items() if re.search(r"\b(?:Raw)?Query\b", sig)}
+        types |= {(mod, h): ty for h, sig in signatures(src).items() if (ty := query_type(sig))}
+        if mod not in {m for m, _ in BY_CLOSURE.values()} and re.search(r"\|[^|\n]*\bQuery\s*[(<]", src):
+            sys.exit(f"{mod}: a closure takes a Query<…>, which this script does not read: write a function")
         if "Routes::new()" not in src:
             continue
         hs = handlers(src)
@@ -156,6 +186,11 @@ def main():
                 path = path.rstrip("/")
             if mod != "docs":
                 docs.append((path, method, mod, doc_of(src, h) if h in sigs else ""))
+            if re.search(r":\s*(?:\w+::)*Cursor\b", sigs.get(h, "")):
+                cursors.append(f"{method} {path}")
+            if qt := query_type(sigs.get(h, "")):
+                queries.append((path, method, controller_type(mod, qt)))
+                read.add((mod, h))
             if method in METHODS and h not in hs and h in sigs:
                 sg = sigs[h]
                 if "Bytes" in sg:
@@ -175,19 +210,26 @@ def main():
                     continue
                 lines.append((path, method, where))
                 continue
-            tpath = ty if "::" in ty else f"crate::controllers::{mod}::{ty}"
-            if ty.startswith("crate::") or ty.startswith("super::"):
-                tpath = ty.replace("super::", "crate::controllers::", 1)
-            lines.append((path, method, tpath))
+            lines.append((path, method, controller_type(mod, ty)))
+    for (method, path), (mod, handler) in BY_CLOSURE.items():
+        if not (ty := types.get((mod, handler))):
+            sys.exit(f"{mod}::{handler} (BY_CLOSURE) has no Query<…> that this script can read")
+        read.add((mod, handler))
+        queries.append((path, method, controller_type(mod, ty)))
+    if unread := sorted(takes_query - read):
+        sys.exit(f"these handlers take a Query<…> and no route found here names them (see BY_CLOSURE): {unread}")
     lines.sort()
+    queries.sort()
     no_body = sorted(set(no_body))
     raw_body = sorted(set(raw_body))
     check = "--check" in sys.argv
     docs = sorted(set(docs))
     docs_rs = "\n".join(f'    ({json.dumps(m, ensure_ascii=False)}, {json.dumps(p, ensure_ascii=False)}, {json.dumps(mod, ensure_ascii=False)}, {json.dumps(d, ensure_ascii=False)}),' for p, m, mod, d in docs)
     no_body_rs = "\n".join(f'    "{r}",' for r in no_body)
+    cursors_rs = "\n".join(f'    "{r}",' for r in sorted(set(cursors)))
     raw_body_rs = "\n".join(f'    "{r}",' for r in raw_body)
     body = "\n".join(f'    body!("{m}", "{p}", {t});' for p, m, t in lines)
+    queries_rs = "\n".join(f'        query!("{m}", "{p}", {t}),' for p, m, t in queries)
     text = f'''//! GENERATED by `scripts/generate-openapi-bodies.py`; do not edit (CQ-8).
 //!
 //! The request body of every write route whose handler takes `Json<Type>`, derived by `schemars` from that very
@@ -209,6 +251,11 @@ pub const TAKES_NO_BODY: &[&str] = &[
 /// type and format the operation's description states.
 pub const RAW_BODY: &[&str] = &[
 {raw_body_rs}
+];
+
+/// Routes whose handler pages by itself: it takes a `Cursor`, which reads `limit` and `cursor` from the query.
+pub const TAKES_CURSOR: &[&str] = &[
+{cursors_rs}
 ];
 
 /// Every route a controller mounts with a named handler: `(method, path, controller, the handler's doc comment)`.
@@ -248,6 +295,69 @@ pub fn document_missing(paths: &mut Value) {{
     }}
 }}
 
+/// The query of every route whose handler takes `Query<Type>`: `(method, path, the schema of that type)`, whose
+/// properties are the parameters the route reads.
+#[expect(clippy::too_many_lines, reason = "one line per route, generated")]
+#[must_use]
+pub fn queries() -> Vec<(&'static str, &'static str, Value)> {{
+    let settings = SchemaSettings::openapi3().with(|s| s.inline_subschemas = true);
+    let generator = settings.into_generator();
+    macro_rules! query {{
+        ($method:expr, $path:expr, $ty:ty) => {{
+            (
+                $method,
+                $path,
+                serde_json::to_value(generator.clone().into_root_schema_for::<$ty>()).unwrap_or_default(),
+            )
+        }};
+    }}
+    vec![
+{queries_rs}
+    ]
+}}
+
+/// Give every route in [`queries`] the query parameters that nobody wrote down for it, each with the type and the doc
+/// comment of its field. A parameter written by hand gets the field's type, and its
+/// comment if it has no description; the rest of it is left as it is.
+pub fn attach_queries(paths: &mut Value) {{
+    for (method, path, schema) in queries() {{
+        let Some(op) = paths.get_mut(path).and_then(|p| p.get_mut(method)).and_then(Value::as_object_mut) else {{ continue }};
+        let Some(fields) = schema["properties"].as_object() else {{ continue }};
+        let parameters = op.entry("parameters").or_insert_with(|| json!([]));
+        let Some(list) = parameters.as_array_mut() else {{ continue }};
+        for (name, field) in fields {{
+            if let Some(written) = list.iter_mut().find(|p| p["in"] == "query" && p["name"] == name.as_str()) {{
+                // A hand-written type is a claim about the code, and the field's own type is the code.
+                if let Some(kind) = field.get("type") {{
+                    written["schema"]["type"] = kind.clone();
+                }}
+                if written.get("description").and_then(Value::as_str).is_none_or(str::is_empty) && field.get("description").is_some() {{
+                    written["description"] = field["description"].clone();
+                }}
+                continue;
+            }}
+            let mut field = field.clone();
+            let mut parameter = json!({{
+                "name": name,
+                "in": "query",
+                "required": schema["required"].as_array().is_some_and(|r| r.iter().any(|n| n == name.as_str())),
+            }});
+            if let Some(kind) = field.as_object_mut() {{
+                // A parameter is left out, never `null`.
+                kind.remove("nullable");
+                if kind.get("default").is_some_and(Value::is_null) {{
+                    kind.remove("default");
+                }}
+                if let Some(text) = kind.remove("description") {{
+                    parameter["description"] = text;
+                }}
+            }}
+            parameter["schema"] = field;
+            list.push(parameter);
+        }}
+    }}
+}}
+
 /// Attach the derived request bodies to `paths`.
 #[expect(clippy::too_many_lines, reason = "one line per route, generated")]
 pub fn attach(paths: &mut Value) {{
@@ -283,10 +393,10 @@ pub fn attach(paths: &mut Value) {{
         if not OUT.exists() or OUT.read_text() != text:
             print(f"{OUT.name} is stale: run python3 scripts/generate-openapi-bodies.py", file=sys.stderr)
             sys.exit(1)
-        print(f"{len(lines)} bodies, current")
+        print(f"{len(lines)} bodies and {len(queries)} queries, current")
         return
     OUT.write_text(text)
-    print(f"{len(lines)} bodies")
+    print(f"{len(lines)} bodies and {len(queries)} queries")
 
 
 if __name__ == "__main__":

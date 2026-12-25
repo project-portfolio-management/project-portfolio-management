@@ -106,7 +106,7 @@ async fn create_idea(
 /// `GET /api/ideas?status=` — most-voted first (default: open).
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct IdeaParams {
-    /// Status filter (`open`, `converted`, `dismissed`); `None` means `open`.
+    /// Status filter (`open`, `converted`, `dismissed`); absent means `open`.
     #[serde(default)]
     status: Option<String>,
 }

@@ -266,13 +266,13 @@ async fn plan_smart_score(
 /// `GET /api/prioritization` filter.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct RankParams {
-    /// How many rows to return (default 50, capped at [`RANK_CAP`]).
+    /// How many rows to return (default 50, at most 500).
     #[serde(default)]
     limit: Option<usize>,
     /// Only rows in this band (`high` / `medium` / `low` / `unscored`); the Smart Score only.
     #[serde(default)]
     band: Option<String>,
-    /// How to rank: `smart` (the default), `wsjf` or `rice` (NC-6). The last two need the plan's
+    /// How to rank: `smart` (the default), `wsjf` or `rice`. The last two need the plan's
     /// `scoring-inputs`; a plan without them is unscored and sorts last, with the inputs it lacks named.
     #[serde(default)]
     model: Option<String>,

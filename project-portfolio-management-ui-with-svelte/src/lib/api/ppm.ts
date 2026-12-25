@@ -261,6 +261,7 @@ import type {
   ScheduleRisk,
   ScheduleVariance,
   ScheduleView,
+  JointSimOptions,
   SimOptions,
   SkillPool,
   Sprint,
@@ -437,7 +438,7 @@ export class PpmClient {
 
   // ---- proposals (PPM-1) ----
   listProposals(status?: string): Promise<Proposal[]> {
-    return this.http.get(`/api/proposals${status ? `?status=${status}` : ""}`);
+    return this.http.get(`/api/proposals${querySearch({ status })}`);
   }
   createProposal(body: CreateProposalBody): Promise<{ pid: string }> {
     return this.http.post("/api/proposals", { body });
@@ -491,7 +492,7 @@ export class PpmClient {
 
   // ---- ideas (PPM-2) ----
   listIdeas(status?: string): Promise<Idea[]> {
-    return this.http.get(`/api/ideas${status ? `?status=${status}` : ""}`);
+    return this.http.get(`/api/ideas${querySearch({ status })}`);
   }
   createIdea(body: CreateIdeaBody): Promise<{ pid: string }> {
     return this.http.post("/api/ideas", { body });
@@ -978,7 +979,7 @@ export class PpmClient {
     criteria: string[],
   ): Promise<CutoverDecision> {
     return this.http.put(
-      `/api/plans/${planPid}/cutover-decisions/${did}/criteria`,
+      `/api/plans/${planPid}/cutover-decisions/${encodeURIComponent(did)}/criteria`,
       { body: { criteria } },
     );
   }
@@ -989,7 +990,7 @@ export class PpmClient {
     step: "publish" | "open" | "new-version",
   ): Promise<unknown> {
     return this.http.post(
-      `/api/plans/${planPid}/cutover-decisions/${did}/${step}`,
+      `/api/plans/${planPid}/cutover-decisions/${encodeURIComponent(did)}/${step}`,
       { body: {} },
     );
   }
@@ -1001,13 +1002,13 @@ export class PpmClient {
     evidence: string,
   ): Promise<unknown> {
     return this.http.put(
-      `/api/plans/${planPid}/cutover-decisions/${did}/criteria/${n}/mark`,
+      `/api/plans/${planPid}/cutover-decisions/${encodeURIComponent(did)}/criteria/${n}/mark`,
       { body: { met, evidence } },
     );
   }
   cosignCutover(planPid: string, did: string, role: string): Promise<unknown> {
     return this.http.post(
-      `/api/plans/${planPid}/cutover-decisions/${did}/cosign`,
+      `/api/plans/${planPid}/cutover-decisions/${encodeURIComponent(did)}/cosign`,
       { body: { role } },
     );
   }
@@ -1018,7 +1019,7 @@ export class PpmClient {
     reason: string,
   ): Promise<unknown> {
     return this.http.post(
-      `/api/plans/${planPid}/cutover-decisions/${did}/decide`,
+      `/api/plans/${planPid}/cutover-decisions/${encodeURIComponent(did)}/decide`,
       { body: { outcome, reason } },
     );
   }
@@ -1118,7 +1119,9 @@ export class PpmClient {
   }
   /** Revoke a guest grant, effective on the guest's next request. */
   revokeGuest(pid: string, grant: string): Promise<unknown> {
-    return this.http.post(`/api/plans/${pid}/guests/${grant}/revoke`);
+    return this.http.post(
+      `/api/plans/${pid}/guests/${encodeURIComponent(grant)}/revoke`,
+    );
   }
   /** The partner organizations. */
   organizations(): Promise<{ organizations: Organization[] }> {
@@ -1358,7 +1361,9 @@ export class PpmClient {
   }
   /** Rename, reorder, retire or restore an issue type (an administrator). */
   changeIssueType(key: string, body: IssueTypeChange): Promise<IssueType> {
-    return this.http.put(`/api/issue-types/${key}`, { body });
+    return this.http.put(`/api/issue-types/${encodeURIComponent(key)}`, {
+      body,
+    });
   }
   /** The roles the organization recognizes, retired ones too if asked (OC-1). */
   organizationRoles(includeRetired = false): Promise<OrganizationRole[]> {
@@ -1375,7 +1380,9 @@ export class PpmClient {
     key: string,
     body: OrganizationRoleChange,
   ): Promise<OrganizationRole> {
-    return this.http.put(`/api/organization-roles/${key}`, { body });
+    return this.http.put(`/api/organization-roles/${encodeURIComponent(key)}`, {
+      body,
+    });
   }
   /** Every registered workflow. */
   workflows(): Promise<WorkflowSummary[]> {
@@ -1409,7 +1416,9 @@ export class PpmClient {
   }
   /** Take a role away (an administrator). */
   removePlanRoleMember(pid: string, member: string): Promise<void> {
-    return this.http.delete(`/api/plans/${pid}/role-members/${member}`);
+    return this.http.delete(
+      `/api/plans/${pid}/role-members/${encodeURIComponent(member)}`,
+    );
   }
   /** The issue types a plan limits itself to (OC-5). */
   planIssueTypes(pid: string): Promise<PlanIssueTypes> {
@@ -1616,7 +1625,7 @@ export class PpmClient {
   // ---- scheduling canon (SC-6 .. SC-9) ----
   scheduleHealth(pid: string, asOf?: string): Promise<ScheduleHealth> {
     return this.http.get(
-      `/api/plans/${pid}/schedule-health${asOf ? `?as_of=${asOf}` : ""}`,
+      `/api/plans/${pid}/schedule-health${querySearch({ as_of: asOf })}`,
     );
   }
   levelingProposal(
@@ -1646,7 +1655,7 @@ export class PpmClient {
     status?: string,
   ): Promise<{ plan_pid: string; escalations: Escalation[] }> {
     return this.http.get(
-      `/api/plans/${pid}/escalations${status ? `?status=${status}` : ""}`,
+      `/api/plans/${pid}/escalations${querySearch({ status })}`,
     );
   }
   escalation(pid: string, epid: string): Promise<Escalation> {
@@ -1721,7 +1730,9 @@ export class PpmClient {
   }
   /** One meeting with its agenda, minutes and outcomes, each link named as the record is now. */
   meeting(pid: string, mid: string): Promise<Meeting> {
-    return this.http.get(`/api/plans/${pid}/meetings/${mid}`);
+    return this.http.get(
+      `/api/plans/${pid}/meetings/${encodeURIComponent(mid)}`,
+    );
   }
   /** Record a planned meeting as held, with its minutes and outcomes, once; 409 once held or cancelled. */
   holdMeeting(
@@ -1729,16 +1740,22 @@ export class PpmClient {
     mid: string,
     body: HeldMeetingBody,
   ): Promise<{ pid: string; status: string }> {
-    return this.http.post(`/api/plans/${pid}/meetings/${mid}/held`, { body });
+    return this.http.post(
+      `/api/plans/${pid}/meetings/${encodeURIComponent(mid)}/held`,
+      { body },
+    );
   }
   /** Cancel a planned meeting; 409 once held or cancelled. */
   cancelMeeting(
     pid: string,
     mid: string,
   ): Promise<{ pid: string; status: string }> {
-    return this.http.post(`/api/plans/${pid}/meetings/${mid}/cancel`, {
-      body: {},
-    });
+    return this.http.post(
+      `/api/plans/${pid}/meetings/${encodeURIComponent(mid)}/cancel`,
+      {
+        body: {},
+      },
+    );
   }
   /** Judge proposed tasks against a held meeting's minutes and the plan's people; nothing is written (BR-3). */
   previewMeetingTasks(
@@ -1747,7 +1764,7 @@ export class PpmClient {
     body: TaskProposalsBody,
   ): Promise<TaskProposalPreview> {
     return this.http.post(
-      `/api/plans/${pid}/meetings/${mid}/task-proposals/preview`,
+      `/api/plans/${pid}/meetings/${encodeURIComponent(mid)}/task-proposals/preview`,
       { body },
     );
   }
@@ -1759,7 +1776,7 @@ export class PpmClient {
     key: string,
   ): Promise<TaskProposalCommit> {
     return this.http.post(
-      `/api/plans/${pid}/meetings/${mid}/task-proposals/commit`,
+      `/api/plans/${pid}/meetings/${encodeURIComponent(mid)}/task-proposals/commit`,
       { body, idempotencyKey: key },
     );
   }
@@ -1973,7 +1990,10 @@ export class PpmClient {
     dimension: string,
     body: { limit: number; amber_from_percent?: number; note?: string | null },
   ): Promise<TolerancePicture> {
-    return this.http.put(`/api/plans/${pid}/tolerances/${dimension}`, { body });
+    return this.http.put(
+      `/api/plans/${pid}/tolerances/${encodeURIComponent(dimension)}`,
+      { body },
+    );
   }
   /** Raise one escalation for every red dimension that has no live one; asking again raises nothing new. */
   escalateTolerances(pid: string): Promise<{
@@ -1985,9 +2005,12 @@ export class PpmClient {
     });
   }
   removeTolerance(pid: string, dimension: string): Promise<TolerancePicture> {
-    return this.http.post(`/api/plans/${pid}/tolerances/${dimension}/delete`, {
-      body: {},
-    });
+    return this.http.post(
+      `/api/plans/${pid}/tolerances/${encodeURIComponent(dimension)}/delete`,
+      {
+        body: {},
+      },
+    );
   }
   toleranceBoard(
     params: { status?: string; dimension?: string } = {},
@@ -2180,13 +2203,7 @@ export class PpmClient {
   portfolioCostRisk(opts: SimOptions = {}): Promise<CostRisk> {
     return this.http.get(`/api/cost-risk${simQuery(opts)}`);
   }
-  jointRisk(
-    pid: string,
-    opts: SimOptions & {
-      currency?: string;
-      delayCostPerDayMinor?: number;
-    } = {},
-  ): Promise<JointRisk> {
+  jointRisk(pid: string, opts: JointSimOptions = {}): Promise<JointRisk> {
     return this.http.get(`/api/plans/${pid}/joint-risk${simQuery(opts)}`);
   }
 
@@ -3027,7 +3044,7 @@ export class PpmClient {
     masked: boolean;
   }> {
     return this.http.get(
-      `/api/plans/${pid}/onboarding/cases${status ? `?status=${status}` : ""}`,
+      `/api/plans/${pid}/onboarding/cases${querySearch({ status })}`,
     );
   }
   startOnboarding(
@@ -3663,9 +3680,12 @@ export class PpmClient {
     gate: string,
     plannedOn: string,
   ): Promise<{ gate: string; planned_on: string }> {
-    return this.http.put(`/api/plans/${planPid}/planned-gates/${gate}`, {
-      body: { planned_on: plannedOn },
-    });
+    return this.http.put(
+      `/api/plans/${planPid}/planned-gates/${encodeURIComponent(gate)}`,
+      {
+        body: { planned_on: plannedOn },
+      },
+    );
   }
   /** A programme's status, its decisions and what it still holds. */
   programmeStatus(planPid: string): Promise<ProgrammeStatusView> {
@@ -3861,11 +3881,16 @@ export class PpmClient {
     item: string,
     body: CanvasItemUpdateBody,
   ): Promise<CanvasItem> {
-    return this.http.put(`/api/canvases/${pid}/items/${item}`, { body });
+    return this.http.put(
+      `/api/canvases/${pid}/items/${encodeURIComponent(item)}`,
+      { body },
+    );
   }
   /** Remove one item. */
   deleteCanvasItem(pid: string, item: string): Promise<unknown> {
-    return this.http.delete(`/api/canvases/${pid}/items/${item}`);
+    return this.http.delete(
+      `/api/canvases/${pid}/items/${encodeURIComponent(item)}`,
+    );
   }
   /** Turn an item into an idea, a risk (plan canvases only) or an objective; once only (409 after). */
   promoteCanvasItem(
@@ -3873,9 +3898,12 @@ export class PpmClient {
     item: string,
     body: CanvasPromoteBody,
   ): Promise<{ kind: "idea" | "risk" | "objective"; pid: string }> {
-    return this.http.post(`/api/canvases/${pid}/items/${item}/promote`, {
-      body,
-    });
+    return this.http.post(
+      `/api/canvases/${pid}/items/${encodeURIComponent(item)}/promote`,
+      {
+        body,
+      },
+    );
   }
   /**
    * The access grants that stand today, longest unreviewed first (RG-9, NC-1 slice 7): administrators only (403 otherwise), plans
@@ -4116,7 +4144,9 @@ export class PpmClient {
     return this.http.post(`/api/plans/${pid}/sprints`, { body });
   }
   burndown(pid: string, sprintPid: string): Promise<Burndown> {
-    return this.http.get(`/api/plans/${pid}/burndown?sprint=${sprintPid}`);
+    return this.http.get(
+      `/api/plans/${pid}/burndown?sprint=${encodeURIComponent(sprintPid)}`,
+    );
   }
   standup(pid: string): Promise<Standup> {
     return this.http.get(`/api/plans/${pid}/standup`);
@@ -4132,7 +4162,7 @@ export class PpmClient {
   }
   milestoneCalendar(kind?: string): Promise<MilestoneCalendar> {
     return this.http.get(
-      `/api/engineering/milestone-calendar${kind ? `?kind=${kind}` : ""}`,
+      `/api/engineering/milestone-calendar${querySearch({ kind })}`,
     );
   }
   velocity(pid: string): Promise<Velocity> {

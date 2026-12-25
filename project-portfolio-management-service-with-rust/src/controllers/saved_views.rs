@@ -74,7 +74,7 @@ async fn create_saved_view(
 /// `GET /api/saved-views?route=` query.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct ListParams {
-    /// Narrow to one route; omitted ⇒ every one of the caller's own
+    /// Narrow to one route; absent means every one of the caller's own
     /// views, across routes (a "manage my views" listing).
     #[serde(default)]
     route: Option<String>,

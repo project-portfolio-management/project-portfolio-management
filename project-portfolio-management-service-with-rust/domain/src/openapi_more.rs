@@ -22,6 +22,13 @@ pub fn str_param(name: &str) -> Value {
     json!({ "name": name, "in": "path", "required": true, "schema": { "type": "string" } })
 }
 
+/// A required path parameter named `name`, a whole number.
+#[must_use]
+pub fn number_param(name: &str, description: &str) -> Value {
+    json!({ "name": name, "in": "path", "required": true, "description": description,
+        "schema": { "type": "integer" } })
+}
+
 /// A query parameter.
 #[must_use]
 pub fn query(name: &str, required: bool, description: &str) -> Value {
@@ -1801,7 +1808,7 @@ fn cutover_paths() -> Value {
         "/api/plans/{pid}/cutover-decisions/{did}/criteria/{n}/mark": {
             "put": op("governance", "Mark a criterion met or not, with evidence",
                 "Body: met and evidence (5 or more characters). Only while the decision is open. Audited.",
-                vec![uuid_param("pid"), uuid_param("did"), query("n", true, "the criterion's number, from 1")], &[("200", "The decision"), ("404", "Unknown"), ("409", "Not open"), ("422", "Short evidence")])
+                vec![uuid_param("pid"), uuid_param("did"), number_param("n", "the criterion's number, from 1")], &[("200", "The decision"), ("404", "Unknown"), ("409", "Not open"), ("422", "Short evidence")])
         },
         "/api/plans/{pid}/cutover-decisions/{did}/cosign": {
             "post": op("governance", "Co-sign for a role",
@@ -2657,7 +2664,7 @@ fn process_paths() -> Value {
         },
         "/api/process-executions/{pid}/steps/{index}/complete": {
             "post": op("processes", "The named person completes their todo step", "Only for the person the step names (403); only for the step the execution is on (409: a step runs only after the one before it completes); only a todo is completed by hand (422); a finished execution is 409. The next step then starts.",
-                vec![uuid_param("pid"), query("index", true, "the step index")], &[("200", "the execution"), ("403", "Not their step"), ("404", "Unknown"), ("409", "Not the current step, or over"), ("422", "Not a todo step")])
+                vec![uuid_param("pid"), number_param("index", "the step index")], &[("200", "the execution"), ("403", "Not their step"), ("404", "Unknown"), ("409", "Not the current step, or over"), ("422", "Not a todo step")])
         },
         "/api/process-executions/{pid}/cancel": {
             "post": op("processes", "Cancel a running execution", "Who started it, or an admin. A pending approval is withdrawn and every step not yet done is skipped and logged. 409 if it is already over.",
@@ -2692,17 +2699,17 @@ fn document_paths() -> Value {
                 vec![uuid_param("pid")], &[("200", "the new draft with its text"), ("403", "Not the creator"), ("409", "A version is in flight"), ("422", "Invalid")])
         },
         "/api/documents/{pid}/versions/{version}": {
-            "get": op("documents", "One version with its text", "The version as stored, including its text and, past draft, the approval that approved it and the dates it was in force. Read by anyone who can read the document.", vec![uuid_param("pid"), query("version", true, "the version number")], &[("200", "the version"), ("404", "Unknown or hidden")]),
+            "get": op("documents", "One version with its text", "The version as stored, including its text and, past draft, the approval that approved it and the dates it was in force. Read by anyone who can read the document.", vec![uuid_param("pid"), number_param("version", "the version number")], &[("200", "the version"), ("404", "Unknown or hidden")]),
             "put": op("documents", "Edit a draft", "Only a draft may change; a version past draft is final (409) and its change goes in the next draft, which the database also enforces. Audited.",
-                vec![uuid_param("pid"), query("version", true, "the version number")], &[("200", "the version"), ("403", "Not the creator"), ("409", "Past draft"), ("422", "Invalid")])
+                vec![uuid_param("pid"), number_param("version", "the version number")], &[("200", "the version"), ("403", "Not the creator"), ("409", "Past draft"), ("422", "Invalid")])
         },
         "/api/documents/{pid}/versions/{version}/submit": {
             "post": op("documents", "Send a draft for review", "approver_ref (a person URN) and optional message. Creates a PL-1 approval request on the version (subject_kind document_version) and moves it to in_review. Approved moves it to approved; rejected or withdrawn returns it to draft. A version with no text cannot be submitted. Audited.",
-                vec![uuid_param("pid"), query("version", true, "the version number")], &[("200", "the version"), ("403", "Not the creator"), ("409", "Not a draft"), ("422", "No text, or a bad approver")])
+                vec![uuid_param("pid"), number_param("version", "the version number")], &[("200", "the version"), ("403", "Not the creator"), ("409", "Not a draft"), ("422", "No text, or a bad approver")])
         },
         "/api/documents/{pid}/versions/{version}/make-effective": {
             "post": op("documents", "Bring an approved version into force today", "Only the creator or an admin. The version's approval request must really be approved (a status flag is not an approval: 422 otherwise). The version in force is superseded the same day, naming this one; no back-dating or future-dating. Audited, once for each of the two changes.",
-                vec![uuid_param("pid"), query("version", true, "the version number")], &[("200", "the version"), ("403", "Not the creator"), ("409", "Not approved"), ("422", "No approved approval")])
+                vec![uuid_param("pid"), number_param("version", "the version number")], &[("200", "the version"), ("403", "Not the creator"), ("409", "Not approved"), ("422", "No approved approval")])
         }
     })
 }

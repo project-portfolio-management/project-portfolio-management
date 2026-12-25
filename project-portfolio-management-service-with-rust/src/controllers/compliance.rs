@@ -41,7 +41,7 @@ pub const VERIFY_MAX_LIMIT: u64 = 10_000;
 /// Query string for both verification endpoints.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct VerifyParams {
-    /// How many rows to verify: 1 to [`VERIFY_MAX_LIMIT`], [`VERIFY_DEFAULT_LIMIT`] when absent; outside that, `422`.
+    /// How many rows to verify: 1 to 10,000, 1,000 when absent; outside that, `422`.
     limit: Option<u64>,
 }
 

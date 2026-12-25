@@ -213,10 +213,28 @@ pub(crate) struct RunParams {
     /// Band for a line (or task) with no estimate, in percent.
     #[serde(default)]
     fallback_band_percent: Option<i64>,
-    /// Joint run only: the currency (needed when the plan budgets in several).
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+/// Query parameters of the joint run of schedule and cost: those of a cost run and two more. (Written out: a flattened
+/// struct cannot read a number from a query.)
+pub(crate) struct JointParams {
+    #[serde(default)]
+    /// Monte Carlo iterations; absent uses the engine default and a cap applies.
+    iterations: Option<usize>,
+    #[serde(default)]
+    /// Random seed; absent picks a default so a run can be repeated by passing the seed back.
+    seed: Option<u64>,
+    /// `triangular` (default) or `pert`.
+    #[serde(default)]
+    distribution: Option<String>,
+    /// Band for a line (or task) with no estimate, in percent.
+    #[serde(default)]
+    fallback_band_percent: Option<i64>,
+    /// The currency (needed when the plan budgets in several).
     #[serde(default)]
     currency: Option<String>,
-    /// Joint run only: cost of each business day the finish is late, minor units.
+    /// Cost of each business day the finish is late, minor units.
     #[serde(default)]
     delay_cost_per_day_minor: Option<i64>,
 }
@@ -435,8 +453,6 @@ pub(crate) async fn p80_by_currency(
         seed: None,
         distribution: None,
         fallback_band_percent: None,
-        currency: None,
-        delay_cost_per_day_minor: None,
     })?;
     let params = sim::Params {
         iterations: sim::DEFAULT_ITERATIONS,
@@ -570,10 +586,15 @@ async fn portfolio_cost_risk(
 async fn joint_risk(
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
-    Query(q): Query<RunParams>,
+    Query(q): Query<JointParams>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    let c = common(&q)?;
+    let c = common(&RunParams {
+        iterations: q.iterations,
+        seed: q.seed,
+        distribution: q.distribution,
+        fallback_band_percent: q.fallback_band_percent,
+    })?;
     let rate = q.delay_cost_per_day_minor.unwrap_or(0);
     if !(0..=1_000_000_000_000).contains(&rate) {
         return Err(unprocessable(

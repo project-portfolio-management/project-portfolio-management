@@ -13,6 +13,7 @@
 import { API_BASE_URL } from "#lib/config.js";
 import type { BoardRead } from "#lib/list-stops.js";
 import { ApiClient } from "./client";
+import { querySearch } from "./ppm-types";
 import { t } from "../i18n.svelte.js";
 import { formatDecimal, formatPercent } from "../locale-format.js";
 
@@ -371,7 +372,7 @@ export class TbaClient {
 
   constraints(pid: string, sprint?: string): Promise<Constraints> {
     return this.http.get(
-      `/api/plans/${pid}/constraints${sprint ? `?sprint=${sprint}` : ""}`,
+      `/api/plans/${pid}/constraints${querySearch({ sprint })}`,
     );
   }
 

@@ -369,8 +369,7 @@ pub(crate) struct SearchParams {
     #[serde(default)]
     phonetic: bool,
     /// Optional exact `kind` filter (e.g. `project`) — a caller-requested
-    /// narrowing, never a gate the service imposes (matching is
-    /// kind-agnostic; see `src/search/mod.rs`).
+    /// narrowing, never a gate the service imposes.
     #[serde(default)]
     kind: Option<String>,
 }
@@ -421,7 +420,7 @@ pub(crate) struct GetParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct CreateParams {
     /// Start the plan with a module preset (`personal`: tasks and time
-    /// only) instead of the deployment default (RM-7).
+    /// only) instead of the deployment default.
     #[serde(default)]
     modules_preset: Option<String>,
 }

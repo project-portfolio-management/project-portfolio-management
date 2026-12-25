@@ -608,7 +608,7 @@ pub(crate) struct IntakeForecastQuery {
     /// Calendar days per period (default 7).
     #[serde(default)]
     period_days: Option<i64>,
-    /// Simulation trials (default 10 000, capped).
+    /// Simulation trials, 1 to 100,000 (default 10,000); outside that, `422`.
     #[serde(default)]
     trials: Option<usize>,
     /// Seed, so a caller can vary the draw deliberately.

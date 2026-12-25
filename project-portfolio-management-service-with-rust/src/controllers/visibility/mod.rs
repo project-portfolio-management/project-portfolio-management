@@ -19,16 +19,20 @@ mod dashboard;
 mod dependencies;
 mod milestones;
 mod reports;
-pub(crate) use allocations::{AllocationPayload, find_allocation, load_with, lock_allocation};
+pub(crate) use allocations::{
+    AllocationPayload, CapacityParams, CommitBody, find_allocation, load_with, lock_allocation,
+};
 use allocations::{
     capacity, commit_allocation, create_allocation, delete_allocation, list_allocations, skill_gap,
 };
 use dashboard::at_a_glance;
-pub(crate) use dependencies::DependencyPayload;
+pub(crate) use dependencies::{DependencyParams, DependencyPayload};
 use dependencies::{create_dependency, delete_dependency, list_dependencies, portfolio_schedule};
 pub(crate) use milestones::{MilestonePayload, MilestoneReschedulePayload};
 use milestones::{complete_milestone, create_milestone, list_milestones, reschedule_milestone};
-pub(crate) use reports::{ReportPayload, TRUNCATED_HEADER, execute_report, say_truncated};
+pub(crate) use reports::{
+    ReportPayload, RunParams, TRUNCATED_HEADER, execute_report, say_truncated,
+};
 use reports::{create_report, delete_report, list_reports, run_report};
 
 /// Find an active plan by pid across **any** collection (edges

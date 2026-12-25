@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — seven filters were put into an address as they were (AU-209, 2026-12-25)
+
+- The API client encodes the status, date, kind, sprint and id that eight of its methods put into a query and twenty into a path. The pages pass only words from a list, dates and ids from the service there, so nobody can have met a wrong answer. Not done: some ids that other methods put into a path are still not encoded.
+- The two cost-only runs no longer take a currency and a cost of delay, which only the joint run reads. No page gave them.
+- A new test, `client-queries.test.ts`, calls all 618 methods of the API clients with arguments made from their types, and compares method, path, query names, types and listed words with the service's `openapi.json`. It then changes one argument at a time, and fails if the request does not change, or changes under another name. Not covered: a method that calls another documented route than its name says, an argument left out because it is 0, what a method makes of the answer, a word that the document does not list, and an address that a page puts together itself. The head of the test lists the rest.
+
 ### Fixed — Arabic and Welsh counts had two forms each (AU-60, 2026-12-25)
 
 - Arabic showed its form for 3 to 10 for every count but 1. Each of the 150 counted texts now has a form for 2, for 3 to 10, for 11 to 99, and for 100 and more.

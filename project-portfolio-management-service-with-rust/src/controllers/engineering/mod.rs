@@ -35,15 +35,16 @@ mod board;
 pub(crate) use board::enforce_move_roles;
 mod devops;
 mod estate;
-pub(crate) use agile::{NotePayload, SprintPayload};
+pub(crate) use agile::{BurndownQuery, NotePayload, SprintPayload};
 use agile::{
     burndown, convert_note, create_note, create_sprint, list_notes, list_sprints, standup, velocity,
 };
-pub(crate) use board::{MovePayload, TaskPayload, task_view};
+pub(crate) use board::{MovePayload, TaskListParams, TaskPayload, task_view};
 pub use board::{UNPAGED_TASK_CAP, task_window};
 use board::{create_task, delete_task, list_tasks, move_task, update_task};
-pub(crate) use devops::DevopsEventPayload;
+pub(crate) use devops::{DevopsEventPayload, DevopsMetricsQuery};
 use devops::{devops_metrics, devops_releases, ingest_devops_event};
+pub(crate) use estate::CalendarQuery;
 use estate::{blocked, delivery_links, milestone_calendar, moscow};
 
 /// `422` with a reason.

@@ -3718,11 +3718,15 @@ export interface SimOptions {
   seed?: number;
   distribution?: "triangular" | "pert";
   fallbackBandPercent?: number;
+}
+
+/** Those of the joint run of schedule and cost, which alone reads the last two. */
+export interface JointSimOptions extends SimOptions {
   currency?: string;
   delayCostPerDayMinor?: number;
 }
 
-export function simQuery(o: SimOptions): string {
+export function simQuery(o: JointSimOptions): string {
   const q = new URLSearchParams();
   if (o.iterations) q.set("iterations", String(o.iterations));
   if (o.seed !== undefined) q.set("seed", String(o.seed));

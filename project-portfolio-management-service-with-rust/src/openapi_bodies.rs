@@ -95,6 +95,25 @@ pub const RAW_BODY: &[&str] = &[
     "post /api/plans/{pid}/milestones/{m_pid}/complete",
 ];
 
+/// Routes whose handler pages by itself: it takes a `Cursor`, which reads `limit` and `cursor` from the query.
+pub const TAKES_CURSOR: &[&str] = &[
+    "get /api/automations",
+    "get /api/automations/runs",
+    "get /api/documents",
+    "get /api/notifications",
+    "get /api/plans",
+    "get /api/plans/search",
+    "get /api/plans/{pid}/ccpm-estimates",
+    "get /api/plans/{pid}/risks/{risk_pid}/scores",
+    "get /api/plans/{pid}/tasks",
+    "get /api/process-executions",
+    "get /api/processes",
+    "get /api/public-roadmaps",
+    "get /api/reviews",
+    "get /api/roadmap-families",
+    "get /api/scheduled-actions",
+];
+
 /// Every route a controller mounts with a named handler: `(method, path, controller, the handler's doc comment)`.
 /// Used to give an operation to any mounted route nobody wrote one for, so no route is undocumented; the
 /// description is the handler's own doc comment, or says there is none.
@@ -819,6 +838,211 @@ pub fn document_missing(paths: &mut Value) {
             "parameters": params,
             "responses": { "200": { "description": "OK; the response shape is not documented yet." } },
         }));
+    }
+}
+
+/// The query of every route whose handler takes `Query<Type>`: `(method, path, the schema of that type)`, whose
+/// properties are the parameters the route reads.
+#[expect(clippy::too_many_lines, reason = "one line per route, generated")]
+#[must_use]
+pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
+    let settings = SchemaSettings::openapi3().with(|s| s.inline_subschemas = true);
+    let generator = settings.into_generator();
+    macro_rules! query {
+        ($method:expr, $path:expr, $ty:ty) => {
+            (
+                $method,
+                $path,
+                serde_json::to_value(generator.clone().into_root_schema_for::<$ty>()).unwrap_or_default(),
+            )
+        };
+    }
+    vec![
+        query!("get", "/api/access-review", crate::controllers::access_review::Params),
+        query!("post", "/api/actions/{pid}/convert", crate::controllers::controls::ConvertParams),
+        query!("post", "/api/admin/subjects/{subject}/erase", crate::controllers::subjects::ApplyParams),
+        query!("post", "/api/admin/subjects/{subject}/pseudonymise", crate::controllers::subjects::ApplyParams),
+        query!("get", "/api/announcements", crate::controllers::announcements::ListParams),
+        query!("get", "/api/approvals", crate::controllers::approvals::ListParams),
+        query!("get", "/api/assignees/workload", crate::controllers::collaboration::WorkloadParams),
+        query!("get", "/api/attachments", crate::controllers::attachments::SubjectParams),
+        query!("post", "/api/attachments", crate::controllers::attachments::UploadParams),
+        query!("get", "/api/attachments/search", crate::controllers::attachments::SearchParams),
+        query!("get", "/api/auditor/evidence-pack", crate::controllers::oversight::EvidenceQuery),
+        query!("get", "/api/auditor/feed", crate::controllers::audit_feed::FeedQuery),
+        query!("get", "/api/auditor/trail", crate::controllers::oversight::TrailQuery),
+        query!("get", "/api/automations", crate::controllers::automation::AutomationParams),
+        query!("get", "/api/automations/runs", crate::controllers::automation::RunParams),
+        query!("get", "/api/availability", crate::controllers::availability::ListParams),
+        query!("get", "/api/board/pack", crate::controllers::oversight::WindowQuery),
+        query!("get", "/api/board/pack.pdf", crate::controllers::pdf::PackParams),
+        query!("get", "/api/board/trends", crate::controllers::oversight::TrendsQuery),
+        query!("get", "/api/canvases", crate::controllers::canvas::ListParams),
+        query!("get", "/api/capacity", crate::controllers::visibility::CapacityParams),
+        query!("get", "/api/capacity-heatmap", crate::controllers::capacity_heatmap::HeatQuery),
+        query!("get", "/api/capacity/utilization", crate::controllers::effort::UtilizationParams),
+        query!("get", "/api/change-requests", crate::controllers::change_requests::PortfolioParams),
+        query!("get", "/api/comments", crate::controllers::discussion::SubjectParams),
+        query!("get", "/api/compliance/audit/verify", crate::controllers::compliance::VerifyParams),
+        query!("get", "/api/compliance/findings", crate::controllers::oversight::ConformanceQuery),
+        query!("get", "/api/compliance/records/verify", crate::controllers::compliance::VerifyParams),
+        query!("get", "/api/cost-rate-tables", crate::controllers::cost_rates::ListTables),
+        query!("get", "/api/cost-rates/lookup", crate::controllers::cost_rates::LookupParams),
+        query!("get", "/api/cost-risk", crate::controllers::cost_risk::RunParams),
+        query!("get", "/api/custom-fields", crate::controllers::custom_fields::ListDefsParams),
+        query!("get", "/api/custom-fields/search", crate::controllers::custom_fields::SearchParams),
+        query!("get", "/api/custom-fields/values", crate::controllers::custom_fields::ValuesParams),
+        query!("get", "/api/dependencies", crate::controllers::visibility::DependencyParams),
+        query!("get", "/api/devops/metrics", crate::controllers::engineering::DevopsMetricsQuery),
+        query!("get", "/api/director-pack/issues-and-changes", crate::controllers::director_summary::Params),
+        query!("get", "/api/documents/{pid}/in-force", crate::controllers::controlled_documents::InForceParams),
+        query!("get", "/api/email-deliveries", crate::controllers::email_deliveries::ListQuery),
+        query!("get", "/api/engineering/milestone-calendar", crate::controllers::engineering::CalendarQuery),
+        query!("get", "/api/escalations", crate::controllers::escalations::RegisterQuery),
+        query!("get", "/api/exceptions", crate::controllers::confidence::ExceptionQuery),
+        query!("get", "/api/executive/decisions", crate::controllers::insights::DecisionsQuery),
+        query!("get", "/api/executive/unserved-objectives", crate::controllers::unserved_objectives::ObjectiveParams),
+        query!("get", "/api/feeds/calendar.ics", crate::controllers::feeds::TokenParams),
+        query!("get", "/api/feeds/me.atom", crate::controllers::feeds::TokenParams),
+        query!("get", "/api/financials/forecast", crate::controllers::financials::RollupQuery),
+        query!("get", "/api/governance-frameworks", crate::controllers::frameworks::ListParams),
+        query!("get", "/api/ideas", crate::controllers::strategy::IdeaParams),
+        query!("post", "/api/import/mspdi-batch", crate::controllers::mspdi_batch::BatchParams),
+        query!("get", "/api/issue-types", crate::controllers::issue_configuration::ListParams),
+        query!("get", "/api/issues", crate::controllers::issues::RegisterParams),
+        query!("get", "/api/kpis", crate::controllers::kpis::ListParams),
+        query!("post", "/api/me/feed-token", crate::controllers::feeds::IssueParams),
+        query!("get", "/api/me/inbox", crate::controllers::notification_prefs::InboxParams),
+        query!("delete", "/api/me/notification-prefs", crate::controllers::notification_prefs::ResetParams),
+        query!("get", "/api/me/plan", crate::controllers::planner::PlanParams),
+        query!("get", "/api/me/tasks", crate::controllers::my_work::MyTasksParams),
+        query!("get", "/api/milestone-slips", crate::controllers::milestone_slips::SlipParams),
+        query!("get", "/api/milestones", crate::controllers::milestones::ListParams),
+        query!("get", "/api/notifications", crate::controllers::collaboration::NotificationParams),
+        query!("get", "/api/okrs", crate::controllers::okr::OkrParams),
+        query!("get", "/api/organization-roles", crate::controllers::issue_configuration::ListParams),
+        query!("get", "/api/plans", crate::controllers::plans::ListParams),
+        query!("post", "/api/plans", crate::controllers::plans::CreateParams),
+        query!("get", "/api/plans/bulk-jobs", crate::controllers::bulk::JobListParams),
+        query!("get", "/api/plans/bulk-jobs/{id}/errors", crate::controllers::bulk::ErrorsParams),
+        query!("post", "/api/plans/import", crate::controllers::bulk::ImportParams),
+        query!("get", "/api/plans/review-queue", crate::controllers::bulk::QueueParams),
+        query!("get", "/api/plans/search", crate::controllers::plans::SearchParams),
+        query!("get", "/api/plans/{pid}", crate::controllers::plans::GetParams),
+        query!("get", "/api/plans/{pid}/aging-wip", crate::controllers::tba::AgingQuery),
+        query!("post", "/api/plans/{pid}/allocations/{a_pid}/commit", crate::controllers::visibility::CommitBody),
+        query!("get", "/api/plans/{pid}/burndown", crate::controllers::engineering::BurndownQuery),
+        query!("get", "/api/plans/{pid}/change-requests", crate::controllers::change_requests::ListParams),
+        query!("get", "/api/plans/{pid}/constraints", crate::controllers::tba::ConstraintsQuery),
+        query!("get", "/api/plans/{pid}/cost-plan", crate::controllers::cost_rates::CostPlanParams),
+        query!("get", "/api/plans/{pid}/cost-risk", crate::controllers::cost_risk::RunParams),
+        query!("get", "/api/plans/{pid}/cpm", crate::controllers::cpm::CpmParams),
+        query!("get", "/api/plans/{pid}/cumulative-flow", crate::controllers::tba::CumulativeFlowQuery),
+        query!("get", "/api/plans/{pid}/earned-value", crate::controllers::earned_value::EarnedValueParams),
+        query!("get", "/api/plans/{pid}/earned-value/series", crate::controllers::earned_value::SeriesParams),
+        query!("get", "/api/plans/{pid}/escalations", crate::controllers::escalations::StatusQuery),
+        query!("get", "/api/plans/{pid}/flow", crate::controllers::tba::FlowQuery),
+        query!("get", "/api/plans/{pid}/flow-distribution", crate::controllers::distribution::Params),
+        query!("get", "/api/plans/{pid}/forecast", crate::controllers::tba::ForecastQuery),
+        query!("post", "/api/plans/{pid}/import/asana", crate::controllers::tracker_import::ImportParams),
+        query!("post", "/api/plans/{pid}/import/jira", crate::controllers::tracker_import::ImportParams),
+        query!("post", "/api/plans/{pid}/import/mspdi", crate::controllers::mspdi_import::ImportParams),
+        query!("get", "/api/plans/{pid}/issues", crate::controllers::issues::ListParams),
+        query!("get", "/api/plans/{pid}/joint-risk", crate::controllers::cost_risk::JointParams),
+        query!("post", "/api/plans/{pid}/labour-costs/record", crate::controllers::cost_rates::RecordParams),
+        query!("get", "/api/plans/{pid}/leveling", crate::controllers::leveling::LevelingParams),
+        query!("get", "/api/plans/{pid}/links", crate::controllers::plan_links::ListQuery),
+        query!("get", "/api/plans/{pid}/live", crate::controllers::live::LiveParams),
+        query!("get", "/api/plans/{pid}/onboarding/cases", crate::controllers::onboarding::ListParams),
+        query!("get", "/api/plans/{pid}/people-impact", crate::controllers::people_impact::Query),
+        query!("get", "/api/plans/{pid}/raci", crate::controllers::raci::MatrixParams),
+        query!("get", "/api/plans/{pid}/references", crate::controllers::meetings::ReferencesQuery),
+        query!("get", "/api/plans/{pid}/rollup", crate::controllers::tba::RollupQuery),
+        query!("get", "/api/plans/{pid}/schedule-health", crate::controllers::schedule_health::Params),
+        query!("get", "/api/plans/{pid}/schedule-risk", crate::controllers::schedule_risk::RunParams),
+        query!("get", "/api/plans/{pid}/schedule-variance", crate::controllers::schedule_baselines::VarianceParams),
+        query!("get", "/api/plans/{pid}/score", crate::controllers::scoring::ScoreParams),
+        query!("get", "/api/plans/{pid}/summary.pdf", crate::controllers::pdf::SummaryParams),
+        query!("get", "/api/plans/{pid}/tasks", crate::controllers::engineering::TaskListParams),
+        query!("get", "/api/plans/{pid}/tasks/{t_pid}", crate::controllers::task_get::Params),
+        query!("get", "/api/plans/{pid}/tasks/{tpid}/links", crate::controllers::plan_links::ListQuery),
+        query!("get", "/api/plans/{pid}/time-analysis", crate::controllers::tba::PlanQuery),
+        query!("get", "/api/plans/{pid}/work-profile", crate::controllers::assignments::ProfileParams),
+        query!("get", "/api/plans/{pid}/workflow", crate::controllers::workflow::InForceParams),
+        query!("get", "/api/portfolio-drum", crate::controllers::drum::Window),
+        query!("get", "/api/portfolio-earned-value", crate::controllers::earned_value::EarnedValueParams),
+        query!("get", "/api/portfolio-map", crate::controllers::confidence::MapQuery),
+        query!("get", "/api/portfolio-money", crate::controllers::funding::MoneyQuery),
+        query!("get", "/api/portfolio-pipeline", crate::controllers::drum::Window),
+        query!("get", "/api/prioritization", crate::controllers::prioritization::RankParams),
+        query!("get", "/api/process-executions", crate::controllers::processes::ListParams),
+        query!("get", "/api/proposals", crate::controllers::governance::ListParams),
+        query!("get", "/api/proposals/forecast", crate::controllers::governance::IntakeForecastQuery),
+        query!("delete", "/api/reactions", crate::controllers::discussion::RemoveParams),
+        query!("get", "/api/reactions", crate::controllers::discussion::SubjectParams),
+        query!("get", "/api/reports/{pid}/run", crate::controllers::visibility::RunParams),
+        query!("get", "/api/resource-plan", crate::controllers::portfolio_resources::PlanParams),
+        query!("get", "/api/resource-plan/hours", crate::controllers::portfolio_resources::HoursParams),
+        query!("get", "/api/resource-plan/role-tasks", crate::controllers::role_tasks::Params),
+        query!("get", "/api/reviews", crate::controllers::collaboration::ReviewParams),
+        query!("get", "/api/reviews/consensus", crate::controllers::collaboration::ConsensusParams),
+        query!("get", "/api/saved-views", crate::controllers::saved_views::ListParams),
+        query!("get", "/api/scenarios/compare", crate::controllers::strategy::CompareQuery),
+        query!("get", "/api/scenarios/frontier", crate::controllers::strategy::FrontierQuery),
+        query!("get", "/api/scheduled-actions", crate::controllers::automation::ScheduledParams),
+        query!("get", "/api/scorecards/{pid}", crate::controllers::deescalation::Quarters),
+        query!("get", "/api/technology/flow", crate::controllers::insights::FlowQuery),
+        query!("get", "/api/time-reports", crate::controllers::timesheets::ReportParams),
+        query!("get", "/api/timesheets", crate::controllers::timesheets::GridParams),
+        query!("get", "/api/tolerances", crate::controllers::tolerances::BoardQuery),
+        query!("get", "/api/tpc", crate::controllers::tpc::TriageParams),
+        query!("delete", "/api/watchers", crate::controllers::watchers::SubjectParams),
+        query!("get", "/api/watchers", crate::controllers::watchers::SubjectParams),
+        query!("get", "/api/ways-of-working", crate::controllers::frameworks::ListParams),
+        query!("get", "/api/webhook-deliveries", crate::controllers::webhook_deliveries::ListQuery),
+        query!("get", "/api/work-profile", crate::controllers::assignments::ProfileParams),
+    ]
+}
+
+/// Give every route in [`queries`] the query parameters that nobody wrote down for it, each with the type and the doc
+/// comment of its field. A parameter written by hand gets the field's type, and its
+/// comment if it has no description; the rest of it is left as it is.
+pub fn attach_queries(paths: &mut Value) {
+    for (method, path, schema) in queries() {
+        let Some(op) = paths.get_mut(path).and_then(|p| p.get_mut(method)).and_then(Value::as_object_mut) else { continue };
+        let Some(fields) = schema["properties"].as_object() else { continue };
+        let parameters = op.entry("parameters").or_insert_with(|| json!([]));
+        let Some(list) = parameters.as_array_mut() else { continue };
+        for (name, field) in fields {
+            if let Some(written) = list.iter_mut().find(|p| p["in"] == "query" && p["name"] == name.as_str()) {
+                // A hand-written type is a claim about the code, and the field's own type is the code.
+                if let Some(kind) = field.get("type") {
+                    written["schema"]["type"] = kind.clone();
+                }
+                if written.get("description").and_then(Value::as_str).is_none_or(str::is_empty) && field.get("description").is_some() {
+                    written["description"] = field["description"].clone();
+                }
+                continue;
+            }
+            let mut field = field.clone();
+            let mut parameter = json!({
+                "name": name,
+                "in": "query",
+                "required": schema["required"].as_array().is_some_and(|r| r.iter().any(|n| n == name.as_str())),
+            });
+            if let Some(kind) = field.as_object_mut() {
+                // A parameter is left out, never `null`.
+                kind.remove("nullable");
+                if kind.get("default").is_some_and(Value::is_null) {
+                    kind.remove("default");
+                }
+                if let Some(text) = kind.remove("description") {
+                    parameter["description"] = text;
+                }
+            }
+            parameter["schema"] = field;
+            list.push(parameter);
+        }
     }
 }
 

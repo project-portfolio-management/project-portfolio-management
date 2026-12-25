@@ -17,8 +17,8 @@ pub fn routes() -> Routes {
 }
 
 /// Query parameters for the people-impact view.
-#[derive(Debug, Deserialize)]
-struct Query {
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct Query {
     /// How many months, from this one, WPM looks for over-committed pool-months in (1 to 36; WPM's default when
     /// absent).
     months: Option<u32>,

@@ -53,14 +53,14 @@ running service); doctests; branch coverage (not enabled).
 
 | Part | Lines run by the unit tests |
 |---|---|
-| All | 29.07% (8,449 of 29,063) |
-| TypeScript modules | 91.12% (7,656 of 8,402) |
+| All | 30.36% (8,824 of 29,064) |
+| TypeScript modules | 95.57% (8,031 of 8,403) |
 | Components | 12.05% (712 of 5,907) |
 | Pages and layouts | 0.55% (81 of 14,754) |
 
 Pages and components are tested in a browser by Playwright, whose runs are **not** in these figures, so the figure for all does not say how much of the UI is
-tested. CI does not run this command, and no threshold is set. The module with the most lines not run is `src/lib/api/ppm.ts` (383 of 725 are): most of its methods are
-one line that names a path, and `client-routes.test.ts` checks those paths against the service's list without calling them.
+tested. CI does not run this command, and no threshold is set. `client-queries.test.ts` calls every method of the API client
+and compares the request with the service's document, so 723 of the 725 lines of `src/lib/api/ppm.ts` are run; what the methods make of an answer is mostly not checked there.
 
 ## Baseline (measured 2026-11-18)
 

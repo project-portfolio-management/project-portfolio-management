@@ -225,6 +225,28 @@ async fn time_based_analysis_round_trip() {
             422
         );
 
+        // What a route does not use is not read: an unreadable value of it is passed over, as any unknown name is.
+        // (The cost run has no budget to work on here, and answers so in both calls.)
+        for (route, unused) in [
+            ("aging-wip", "target_days=soon"),
+            ("constraints", "target_days=soon&sle_percentile=high"),
+            ("cost-risk", "delay_cost_per_day_minor=dear&currency=1"),
+        ] {
+            let plain = request.get(&format!("/api/plans/{plan}/{route}")).await;
+            let with = request
+                .get(&format!("/api/plans/{plan}/{route}?{unused}"))
+                .await;
+            assert_eq!(with.status_code(), plain.status_code(), "{route}");
+        }
+        assert_eq!(
+            request
+                .get(&format!("/api/plans/{plan}/aging-wip?sle_percentile=2"))
+                .await
+                .status_code(),
+            422,
+            "and one it uses is still checked"
+        );
+
         // ── Constraints.
         let constraints: Value = request
             .get(&format!("/api/plans/{plan}/constraints"))

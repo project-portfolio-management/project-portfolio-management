@@ -395,8 +395,7 @@ pub(crate) struct RollupQuery {
     /// Public id of the plan to roll up from.
     plan: String,
     #[serde(default)]
-    /// Maximum containment depth to walk; absent uses the crate-wide maximum,
-    /// and values outside `1..=MAX` are rejected.
+    /// How many levels of children to walk, 1 to 32 (the default); outside that, `422`.
     depth: Option<usize>,
 }
 

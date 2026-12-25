@@ -523,6 +523,11 @@ route in it is also in `openapi.json` except `GET /api-docs/openapi.json` and `G
 list that stood here was written by hand and had fallen 52 controllers behind (among them the issues register, the
 capacity heatmap and the workforce-service bridge, entity spec §8.5a); it was removed on 2026-10-30.
 
+What an operation takes is documented from the code too: a request body and a query parameter come from the type the handler reads
+(`scripts/generate-openapi-bodies.py`), a query parameter with its type and its description, and every name in a path is a path parameter
+(AU-209). Unit tests in `src/openapi.rs` fail on a query parameter that is left out, made up or without a description. The service passes over a
+query parameter that it does not know; it does not refuse it.
+
 ### 9.7a The workforce-service bridge (FB-1 to FB-6)
 
 | Method | Path | Bridge |

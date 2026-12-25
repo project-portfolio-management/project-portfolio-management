@@ -859,7 +859,7 @@ async fn compliance_register(
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct ConformanceQuery {
     /// Calendar days an unfinished, target-dated item may go without a gate
-    /// review before it is a finding (default 90, cap 365).
+    /// review before it is a finding, 1 to 365 (default 90); outside that, `422`.
     review_days: Option<u32>,
 }
 

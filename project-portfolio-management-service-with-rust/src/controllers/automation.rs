@@ -170,7 +170,7 @@ pub(crate) struct AutomationParams {
     /// Only rules with this trigger kind; absent applies no trigger filter.
     #[serde(default)]
     trigger: Option<String>,
-    /// `true` ⇒ only enabled rules.
+    /// `true` for only the enabled rules.
     #[serde(default)]
     enabled: Option<bool>,
 }
@@ -1336,7 +1336,7 @@ pub(crate) struct ScheduledParams {
     /// Only rows for this subject (its pid).
     #[serde(default)]
     subject: Option<Uuid>,
-    /// `true` ⇒ only rows already past their deadline.
+    /// `true` for only the rows already past their deadline.
     #[serde(default)]
     overdue: Option<bool>,
 }

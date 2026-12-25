@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the API document left out 72 query parameters (AU-209, 2026-12-25)
+
+- `openapi.json` names every query parameter that a handler reads, with its type and a description, both from the handler's own type. 72 were missing, on 38 operations, among them `GET /api/prioritization` and `GET /api/proposals`, 41 had no description, and 48 were documented as text where the service reads a whole number or a yes or no.
+- **Six operations asked for a part of their path as a query parameter** (`{version}` of a document, `{index}` of a process step, `{n}` of a cutover criterion), and seventeen did not name one at all, so a client made from the document could not call them.
+- `document_version` is among the documented subjects of a comment and a reaction, as the service has long taken it.
+- `aging-wip`, `constraints` and the two cost-only runs shared a type with other routes, and took parameters that they never used. They have types of their own, so an unreadable value of one of those is passed over and no longer a `400`.
+- The seed of a delivery forecast is documented as a whole number of 0 or more, and its trials as 1 or more, as the service has long asked.
+- Two tests and a check in the generator hold this. Nothing else changed in what the service takes or answers. Not done: a query parameter that a route does not know is passed over, not refused; and the answers of many routes are not described yet.
+
 ### Changed — testcontainers 0.29 in the tests (2026-12-24)
 
 - The tests with a real Keycloak in a container use testcontainers 0.29.2 (was 0.28). No code changes, and nothing in a built service. It no longer needs `astral-tokio-tar`, which nobody maintains, so the exception

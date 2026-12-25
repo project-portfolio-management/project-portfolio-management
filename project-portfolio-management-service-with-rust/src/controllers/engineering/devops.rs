@@ -155,7 +155,7 @@ pub(super) async fn ingest_devops_event(
 /// Query for the devops metrics window.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct DevopsMetricsQuery {
-    /// Trailing months (default 3, cap 24).
+    /// Trailing months, 1 to 24 (default 3); outside that, `422`.
     months: Option<u32>,
 }
 

@@ -63,6 +63,8 @@ fn paths() -> Value {
     merge_object(&mut paths, crate::openapi_more::paths());
     crate::openapi_bodies::document_missing(&mut paths);
     document_paging(&mut paths);
+    crate::openapi_bodies::attach_queries(&mut paths);
+    document_path_parameters(&mut paths);
     crate::openapi_schemas::attach(&mut paths);
     crate::openapi_bodies::attach(&mut paths);
     paths
@@ -198,6 +200,40 @@ fn document_paging(paths: &mut Value) {
             ok.insert("headers".to_string(), json!({
                 "Link": { "description": "<next page>; rel=\"next\" while more rows follow, absent on the last page. There is no total: it would count rows the caller may not see", "schema": { "type": "string" } },
             }));
+        }
+    }
+}
+
+/// Give each operation the parameters its path names and nobody wrote down (AU-209): required, and a string.
+fn document_path_parameters(paths: &mut Value) {
+    for (path, item) in paths.as_object_mut().into_iter().flatten() {
+        let names: Vec<&str> = path
+            .split('/')
+            .filter_map(|s| s.strip_prefix('{')?.strip_suffix('}'))
+            .collect();
+        let shared = item["parameters"].clone();
+        for (_, op) in item
+            .as_object_mut()
+            .into_iter()
+            .flatten()
+            .filter(|(method, _)| *method != "parameters")
+        {
+            let Some(op) = op.as_object_mut() else {
+                continue;
+            };
+            let list = op.entry("parameters").or_insert_with(|| json!([]));
+            let has = |list: &Value, name: &str| {
+                list.as_array()
+                    .is_some_and(|l| l.iter().any(|p| p["in"] == "path" && p["name"] == name))
+            };
+            for name in &names {
+                if !has(&shared, name)
+                    && !has(list, name)
+                    && let Some(list) = list.as_array_mut()
+                {
+                    list.push(crate::openapi_more::str_param(name));
+                }
+            }
         }
     }
 }
@@ -775,8 +811,8 @@ fn tba_forecast_paths() -> Value {
                     { "name": "periods", "in": "query", "schema": { "type": "integer", "default": 4 }, "description": "Horizon for the how-many forecast" },
                     { "name": "history_periods", "in": "query", "schema": { "type": "integer", "default": 12, "minimum": 1, "maximum": 260 } },
                     { "name": "period_days", "in": "query", "schema": { "type": "integer", "default": 7, "minimum": 1, "maximum": 90 } },
-                    { "name": "trials", "in": "query", "schema": { "type": "integer", "default": 10_000, "maximum": 100_000 } },
-                    { "name": "seed", "in": "query", "schema": { "type": "integer", "format": "int64" } }
+                    { "name": "trials", "in": "query", "schema": { "type": "integer", "default": 10_000, "minimum": 1, "maximum": 100_000 } },
+                    { "name": "seed", "in": "query", "schema": { "type": "integer", "format": "uint64", "minimum": 0 } }
                 ],
                 "responses": {
                     "200": { "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
@@ -1528,7 +1564,7 @@ fn discussion_paths() -> Value {
         "schema": { "type": "string", "format": "uuid" } });
     let subject = json!([
         { "name": "subject_kind", "in": "query", "required": true,
-          "schema": { "type": "string", "enum": ["plan", "task", "risk", "proposal", "idea", "canvas_item", "budget_line", "scenario"] } },
+          "schema": { "type": "string", "enum": crate::discussion::SUBJECT_KINDS } },
         { "name": "subject_pid", "in": "query", "required": true,
           "schema": { "type": "string", "format": "uuid" } }
     ]);
@@ -1536,7 +1572,7 @@ fn discussion_paths() -> Value {
         "/api/comments": {
             "post": {
                 "tags": ["discussion"],
-                "summary": "Comment on a plan, task, risk, proposal, idea, canvas item, budget line or scenario",
+                "summary": "Comment on a plan, task, risk, proposal, idea, canvas item, budget line, scenario or document version",
                 "description": "Notifies the subject's owner and every earlier commenter, never the author, each exactly once. A subject owned by a plan applies that plan's record-level read check, so a thread never reveals a plan its reader could not GET.",
                 "responses": {
                     "200": { "description": "Added ({ pid })" },
@@ -2220,6 +2256,122 @@ mod tests {
             contradicted.is_empty(),
             "documented with a body, yet listed as taking none: {contradicted:#?}"
         );
+    }
+
+    /// AU-209: a parameter in the path is documented as one. `{version}` was documented as a query parameter on six
+    /// routes, which is no valid `OpenAPI`, and a client made from the document asked for a path with `{version}` in it.
+    #[test]
+    fn every_name_in_a_path_is_a_path_parameter() {
+        use std::collections::BTreeSet;
+        let doc = spec();
+        let mut wrong = Vec::new();
+        for (path, item) in doc["paths"].as_object().expect("paths") {
+            let named: BTreeSet<&str> = path
+                .split('/')
+                .filter_map(|s| s.strip_prefix('{')?.strip_suffix('}'))
+                .collect();
+            for (method, op) in item.as_object().expect("a path's operations") {
+                if method == "parameters" {
+                    continue;
+                }
+                let own = op["parameters"].as_array().into_iter().flatten();
+                let shared = item["parameters"].as_array().into_iter().flatten();
+                let documented: BTreeSet<&str> = own
+                    .chain(shared)
+                    .filter(|p| p["in"] == "path")
+                    .map(|p| {
+                        assert_eq!(p["required"], true, "{method} {path}: {p}");
+                        p["name"].as_str().expect("a name")
+                    })
+                    .collect();
+                if documented != named {
+                    wrong.push(format!("{method} {path}: {documented:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// AU-209: the documented query parameters are those the handler's own type reads: none is left out (they are added
+    /// from the type), none is made up, its type is the field's, and one the type cannot do without is documented as required. `limit` and
+    /// `cursor` may come from the paging layer.
+    #[test]
+    fn the_documented_query_is_what_the_handler_reads() {
+        use std::collections::{BTreeMap, BTreeSet};
+        let read: BTreeMap<(&str, &str), Value> = crate::openapi_bodies::queries()
+            .into_iter()
+            .map(|(method, path, schema)| ((method, path), schema))
+            .collect();
+        assert!(read.len() > 130, "{}", read.len());
+        let doc = spec();
+        let mut wrong = Vec::new();
+        let routes: BTreeSet<(&str, &str)> = crate::openapi_bodies::ROUTE_DOCS
+            .iter()
+            .map(|(method, path, _, _)| (*method, *path))
+            .chain(read.keys().copied())
+            .collect();
+        for (method, path) in &routes {
+            let names = |list: &Value| -> BTreeSet<String> {
+                list.as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|n| n.as_str().map(str::to_owned))
+                    .collect()
+            };
+            let schema = read.get(&(*method, *path));
+            let fields: BTreeSet<String> = schema
+                .and_then(|s| s["properties"].as_object())
+                .map_or_default(|p| p.keys().cloned().collect());
+            let needed = schema.map_or_default(|s| names(&s["required"]));
+            let own =
+                crate::openapi_bodies::TAKES_CURSOR.contains(&format!("{method} {path}").as_str());
+            let paged = own
+                || *method == "get"
+                    && (PAGED_LISTS.contains(path) || PAGED_OBJECTS.iter().any(|(p, _)| p == path));
+            let parameters = doc["paths"][*path][*method]["parameters"].as_array();
+            let mut documented = BTreeSet::new();
+            for p in parameters
+                .into_iter()
+                .flatten()
+                .filter(|p| p["in"] == "query")
+            {
+                let name = p["name"].as_str().expect("a name").to_owned();
+                if !(fields.contains(&name)
+                    || paged && ["limit", "cursor"].contains(&name.as_str()))
+                {
+                    wrong.push(format!("{method} {path}: `{name}` is not read"));
+                }
+                let text = p["description"].as_str().unwrap_or_default();
+                // Words for the reader of the API, not of the code.
+                let inside = ["[`", "src/", "crate", "(RM-", "(NC-", "(AU-"];
+                if text.is_empty() || inside.iter().any(|w| text.contains(w)) {
+                    wrong.push(format!(
+                        "{method} {path}: `{name}` is described as {text:?}"
+                    ));
+                }
+                let kind = schema.map_or(&Value::Null, |s| &s["properties"][&name]["type"]);
+                if !kind.is_null() && p["schema"]["type"] != *kind {
+                    wrong.push(format!(
+                        "{method} {path}: `{name}` is no {}",
+                        p["schema"]["type"]
+                    ));
+                }
+                if needed.contains(&name) && p["required"] != true {
+                    wrong.push(format!("{method} {path}: `{name}` is required"));
+                }
+                if !documented.insert(name.clone()) {
+                    wrong.push(format!("{method} {path}: `{name}` twice"));
+                }
+            }
+            let paging = ["limit", "cursor"].map(str::to_owned);
+            for name in paging.iter().filter(|n| own && !documented.contains(*n)) {
+                wrong.push(format!("{method} {path}: `{name}` is not documented"));
+            }
+            for name in fields.difference(&documented) {
+                wrong.push(format!("{method} {path}: `{name}` is not documented"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     /// CQ-9: the `OpenAPI` document as a file, so the UI can generate its types from it and a change to the API shows

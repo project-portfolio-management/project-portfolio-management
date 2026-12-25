@@ -329,23 +329,39 @@ pub(crate) struct PlanQuery {
     sprint: Option<String>,
 }
 
-impl PlanQuery {
-    /// The requested percentile, validated.
-    fn percentile(&self) -> Result<f64> {
-        match self.sle_percentile {
-            None => Ok(DEFAULT_SLE_PERCENTILE),
-            Some(p) if p.is_finite() && (0.0..=1.0).contains(&p) => Ok(p),
-            Some(_) => Err(refuse("sle_percentile must be between 0 and 1")),
-        }
-    }
+/// The query of `aging-wip`.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(crate) struct AgingQuery {
+    /// The service-level-expectation percentile (default 0.85).
+    #[serde(default)]
+    sle_percentile: Option<f64>,
+    /// Restrict to one sprint.
+    #[serde(default)]
+    sprint: Option<String>,
+}
 
-    /// The sprint filter, parsed.
-    fn sprint(&self) -> Result<Option<Uuid>> {
-        self.sprint
-            .as_deref()
-            .map(|raw| Uuid::parse_str(raw).map_err(|_| refuse("sprint must be a uuid")))
-            .transpose()
+/// The query of `constraints`.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(crate) struct ConstraintsQuery {
+    /// Restrict to one sprint.
+    #[serde(default)]
+    sprint: Option<String>,
+}
+
+/// The requested percentile, validated.
+fn percentile_of(asked: Option<f64>) -> Result<f64> {
+    match asked {
+        None => Ok(DEFAULT_SLE_PERCENTILE),
+        Some(p) if p.is_finite() && (0.0..=1.0).contains(&p) => Ok(p),
+        Some(_) => Err(refuse("sle_percentile must be between 0 and 1")),
     }
+}
+
+/// The sprint filter, parsed.
+fn sprint_of(asked: Option<&str>) -> Result<Option<Uuid>> {
+    asked
+        .map(|raw| Uuid::parse_str(raw).map_err(|_| refuse("sprint must be a uuid")))
+        .transpose()
 }
 
 /// `GET /api/plans/{pid}/time-analysis` — the plan cohort (spec §7).
@@ -356,8 +372,8 @@ async fn plan_time_analysis(
     Query(query): Query<PlanQuery>,
 ) -> Result<Response> {
     let now = crate::datetime::Timestamp::now();
-    let percentile = query.percentile()?;
-    let sprint = query.sprint()?;
+    let percentile = percentile_of(query.sle_percentile)?;
+    let sprint = sprint_of(query.sprint.as_deref())?;
     if query
         .target_days
         .is_some_and(|d| !d.is_finite() || d <= 0.0)
@@ -405,10 +421,10 @@ async fn plan_time_analysis(
 async fn plan_constraints(
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
-    Query(query): Query<PlanQuery>,
+    Query(query): Query<ConstraintsQuery>,
 ) -> Result<Response> {
     let now = crate::datetime::Timestamp::now();
-    let sprint = query.sprint()?;
+    let sprint = sprint_of(query.sprint.as_deref())?;
     let item = super::governance::find_item(&ctx, &pid).await?;
     let board = load_board(&ctx, item.pid, sprint).await?;
     let classes = classes_for(&ctx, item.pid).await;
@@ -444,11 +460,11 @@ async fn plan_constraints(
 async fn aging_wip(
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
-    Query(query): Query<PlanQuery>,
+    Query(query): Query<AgingQuery>,
 ) -> Result<Response> {
     let now = crate::datetime::Timestamp::now();
-    let percentile = query.percentile()?;
-    let sprint = query.sprint()?;
+    let percentile = percentile_of(query.sle_percentile)?;
+    let sprint = sprint_of(query.sprint.as_deref())?;
     let item = super::governance::find_item(&ctx, &pid).await?;
     let board = load_board(&ctx, item.pid, sprint).await?;
     let classes = classes_for(&ctx, item.pid).await;
@@ -887,7 +903,7 @@ pub(crate) struct ForecastQuery {
     /// Calendar days per period (default 7).
     #[serde(default)]
     period_days: Option<i64>,
-    /// Simulation trials (default 10 000, capped).
+    /// Simulation trials, 1 to 100,000 (default 10,000); outside that, `422`.
     #[serde(default)]
     trials: Option<usize>,
     /// Seed, so a caller can vary the draw deliberately.

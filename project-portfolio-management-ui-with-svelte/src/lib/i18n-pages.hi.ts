@@ -3444,6 +3444,8 @@ export const PAGES_HI: Record<PageKey, string> = {
     "मापने योग्य नहीं: आरंभ और लक्ष्य एक ही हैं, इसलिए तय करने को कोई दूरी नहीं है।",
   "l.okr_view.not_measurable_a_maintain_key":
     "मापने योग्य नहीं: बनाए रखने वाले प्रमुख परिणाम के लिए सहनशीलता दायरा आवश्यक है।",
+  "l.okr_view.wrong_way":
+    "मापने योग्य नहीं: आरंभ और लक्ष्य चुनी गई दिशा (बढ़ाना या घटाना) के विपरीत हैं।",
   "l.okr_view.not_measurable_the_numbers_are":
     "मापने योग्य नहीं: संख्याएँ अंक देने के लिए बहुत बड़ी हैं।",
   "l.onboarding_view.someone_joins_this_plan": "कोई इस योजना में शामिल होता है",
@@ -8753,6 +8755,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "प्रगति नहीं: इसे बिना सहनशीलता के स्थिर रखना है",
   "p.planokr.unmeasurable_other": "प्रगति निकाली नहीं जा सकती",
+  "p.planokr.unmeasurable_wrong_way":
+    "प्रगति नहीं: इसका आरंभ और लक्ष्य दिशा के विपरीत हैं",
   "p.planokr.unmeasurable_overflow": "प्रगति नहीं: आँकड़े बहुत बड़े हैं",
   "p.planokr.unnamed": "एक उद्देश्य ({id})",
   "p.planokr.weight": "भार {weight}",

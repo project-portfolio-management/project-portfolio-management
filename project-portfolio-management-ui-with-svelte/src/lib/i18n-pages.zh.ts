@@ -3308,6 +3308,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "无法衡量：起始值与目标值相同，没有需要推进的距离。",
   "l.okr_view.not_measurable_a_maintain_key":
     "无法衡量：保持型关键结果需要容差范围。",
+  "l.okr_view.wrong_way":
+    "无法衡量：起始值与目标值和所选方向（增加或减少）相反。",
   "l.okr_view.not_measurable_the_numbers_are": "无法衡量：数字过大，无法评分。",
   "l.onboarding_view.someone_joins_this_plan": "有人加入本计划",
   "l.onboarding_view.someone_leaves_this_plan": "有人离开本计划",
@@ -8333,6 +8335,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_range": "无进展：起点与目标相同",
   "p.planokr.unmeasurable_no_tolerance": "无进展：需保持稳定但未设容差",
   "p.planokr.unmeasurable_other": "无法计算进展",
+  "p.planokr.unmeasurable_wrong_way": "无进展：起点到目标的走向与所选方向相反",
   "p.planokr.unmeasurable_overflow": "无进展：数值过大",
   "p.planokr.unnamed": "一个目标（{id}）",
   "p.planokr.weight": "权重 {weight}",

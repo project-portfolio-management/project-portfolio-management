@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — why a key result has no progress was shown as a code (AU-200, 2026-12-25)
+
+- `/okrs` looked for other codes than the service sends, so it showed "Not measurable (no_range)." in place of its sentence. `wrong_way`, a target that goes against the chosen direction, had no words on `/okrs` or in the plan's list of key results.
+- A test reads the codes from the service for this and eight other lists of reasons, which were right.
+- 2 new texts in 14 languages, machine-written; no speaker has reviewed them.
+
 ### Added — the coverage of the unit tests can be measured (AU-156, 2026-12-25)
 
 - `pnpm run test:coverage` counts every file under `src`; the figures are in the repository's `COVERAGE.md`. It adds one development dependency, `@vitest/coverage-v8`. CI does not run it, and no threshold is set.

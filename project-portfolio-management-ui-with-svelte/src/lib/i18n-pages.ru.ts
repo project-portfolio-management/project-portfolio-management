@@ -3648,6 +3648,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "Измерить невозможно: начальное значение и цель совпадают, поэтому нет расстояния, которое нужно пройти.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Измерить невозможно: ключевому результату «поддерживать» нужен диапазон допуска.",
+  "l.okr_view.wrong_way":
+    "Измерить невозможно: начальное значение и цель противоречат выбранному направлению (увеличить или уменьшить).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Измерить невозможно: числа слишком велики для оценки.",
   "l.onboarding_view.someone_joins_this_plan":
@@ -9404,6 +9406,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.planokr.unmeasurable_no_tolerance":
     "нет прогресса: значение удерживается без допуска",
   "p.planokr.unmeasurable_other": "прогресс вычислить нельзя",
+  "p.planokr.unmeasurable_wrong_way":
+    "нет прогресса: начало и цель противоречат направлению",
   "p.planokr.unmeasurable_overflow": "нет прогресса: числа слишком велики",
   "p.planokr.unnamed": "Цель ({id})",
   "p.planokr.weight": "вес {weight}",

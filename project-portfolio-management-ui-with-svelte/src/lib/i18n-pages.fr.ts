@@ -3636,6 +3636,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Non mesurable : le départ et la cible sont identiques, il n'y a donc aucune distance à parcourir.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Non mesurable : un résultat clé de maintien nécessite une plage de tolérance.",
+  "l.okr_view.wrong_way":
+    "Non mesurable : le départ et la cible vont à l'encontre du sens choisi (augmenter ou diminuer).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Non mesurable : les nombres sont trop grands pour être notés.",
   "l.onboarding_view.someone_joins_this_plan": "Quelqu'un rejoint ce plan",
@@ -9368,6 +9370,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "pas de progression : à maintenir sans tolérance",
   "p.planokr.unmeasurable_other": "aucune progression calculable",
+  "p.planokr.unmeasurable_wrong_way":
+    "pas de progression : départ et cible contraires au sens choisi",
   "p.planokr.unmeasurable_overflow":
     "pas de progression : chiffres trop grands",
   "p.planokr.unnamed": "Un objectif ({id})",

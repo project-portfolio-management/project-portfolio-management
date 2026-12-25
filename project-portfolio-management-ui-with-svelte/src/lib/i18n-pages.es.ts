@@ -3631,6 +3631,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "No medible: el inicio y el objetivo son iguales, por lo que no hay distancia que recorrer.",
   "l.okr_view.not_measurable_a_maintain_key":
     "No medible: un resultado clave de mantenimiento necesita una banda de tolerancia.",
+  "l.okr_view.wrong_way":
+    "No medible: el inicio y el objetivo van en contra del sentido elegido (aumentar o disminuir).",
   "l.okr_view.not_measurable_the_numbers_are":
     "No medible: los números son demasiado grandes para puntuar.",
   "l.onboarding_view.someone_joins_this_plan":
@@ -9306,6 +9308,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "sin avance: se mantiene sin tolerancia",
   "p.planokr.unmeasurable_other": "no puede calcularse el avance",
+  "p.planokr.unmeasurable_wrong_way":
+    "sin avance: su inicio y su meta van en contra del sentido elegido",
   "p.planokr.unmeasurable_overflow":
     "sin avance: las cifras son demasiado grandes",
   "p.planokr.unnamed": "Un objetivo ({id})",

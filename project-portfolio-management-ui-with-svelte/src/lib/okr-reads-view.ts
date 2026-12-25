@@ -21,6 +21,7 @@ import type { StringKey } from "./i18n.svelte.js";
 /** Why a key result has no progress, in words. */
 export const UNMEASURABLE_KEY: Record<string, StringKey> = {
   no_range: "p.planokr.unmeasurable_no_range",
+  wrong_way: "p.planokr.unmeasurable_wrong_way",
   no_tolerance: "p.planokr.unmeasurable_no_tolerance",
   overflow: "p.planokr.unmeasurable_overflow",
 };

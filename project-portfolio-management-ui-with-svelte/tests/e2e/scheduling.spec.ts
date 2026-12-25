@@ -719,6 +719,26 @@ test("milestones, KPIs and OKRs pass the axe audit", async ({ page }) => {
                 note: null,
               },
             },
+            {
+              key_result: {
+                pid: "kr2",
+                objective_pid: "o1",
+                title: "Complaints",
+                metric: "number",
+                direction: "decrease",
+                start_value: 10,
+                target_value: 20,
+                current_value: 12,
+                tolerance: null,
+                unit: null,
+                currency: null,
+                owner_ref: null,
+                due_date: null,
+              },
+              progress_basis_points: null,
+              unmeasurable: "wrong_way",
+              latest_check_in: null,
+            },
           ],
         },
       ],
@@ -731,6 +751,14 @@ test("milestones, KPIs and OKRs pass the axe audit", async ({ page }) => {
   }
   await page.goto("/en-001/kpis");
   await expect(page.getByText("No data yet").first()).toBeVisible();
+  // Why a key result has no progress is a sentence, not the service's code (AU-200).
+  await page.goto("/fr-001/okrs");
+  await expect(
+    page.getByText(
+      "Non mesurable : le départ et la cible vont à l'encontre du sens choisi",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("wrong_way")).toHaveCount(0);
 });
 
 const COST_ASSUMPTIONS = {

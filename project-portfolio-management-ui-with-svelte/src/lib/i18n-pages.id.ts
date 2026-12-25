@@ -3573,6 +3573,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tidak dapat diukur: titik awal dan target sama, sehingga tidak ada jarak untuk ditempuh.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Tidak dapat diukur: hasil kunci jenis pertahankan memerlukan rentang toleransi.",
+  "l.okr_view.wrong_way":
+    "Tidak dapat diukur: titik awal dan target berlawanan dengan arah yang dipilih (naik atau turun).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Tidak dapat diukur: angkanya terlalu besar untuk dinilai.",
   "l.onboarding_view.someone_joins_this_plan":
@@ -9225,6 +9227,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "tanpa kemajuan: dijaga tetap tanpa toleransi",
   "p.planokr.unmeasurable_other": "kemajuan tidak dapat dihitung",
+  "p.planokr.unmeasurable_wrong_way":
+    "tanpa kemajuan: titik awal dan targetnya berlawanan dengan arahnya",
   "p.planokr.unmeasurable_overflow": "tanpa kemajuan: angkanya terlalu besar",
   "p.planokr.unnamed": "Sebuah tujuan ({id})",
   "p.planokr.weight": "bobot {weight}",

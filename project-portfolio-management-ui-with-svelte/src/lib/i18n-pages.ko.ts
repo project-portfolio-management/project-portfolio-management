@@ -3488,6 +3488,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "측정 불가: 시작값과 목표값이 같아 이동할 거리가 없습니다.",
   "l.okr_view.not_measurable_a_maintain_key":
     "측정 불가: 유지형 핵심 결과에는 허용 범위가 필요합니다.",
+  "l.okr_view.wrong_way":
+    "측정 불가: 시작값과 목표값이 선택한 방향(증가 또는 감소)과 반대입니다.",
   "l.okr_view.not_measurable_the_numbers_are":
     "측정 불가: 숫자가 너무 커서 점수를 매길 수 없습니다.",
   "l.onboarding_view.someone_joins_this_plan": "누군가 이 계획에 합류함",
@@ -8902,6 +8904,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "진척도 없음: 허용 오차 없이 고정되어 있습니다",
   "p.planokr.unmeasurable_other": "진척도를 계산할 수 없습니다",
+  "p.planokr.unmeasurable_wrong_way":
+    "진척도 없음: 시작값과 목표값이 방향과 반대입니다",
   "p.planokr.unmeasurable_overflow": "진척도 없음: 수치가 너무 큽니다",
   "p.planokr.unnamed": "목표({id})",
   "p.planokr.weight": "가중치 {weight}",

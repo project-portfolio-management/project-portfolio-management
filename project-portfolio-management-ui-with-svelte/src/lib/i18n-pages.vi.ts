@@ -3571,6 +3571,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Không thể đo: điểm bắt đầu và mục tiêu giống nhau nên không có khoảng cách để đi.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Không thể đo: kết quả then chốt kiểu duy trì cần có khoảng dung sai.",
+  "l.okr_view.wrong_way":
+    "Không thể đo: điểm bắt đầu và mục tiêu ngược với hướng đã chọn (tăng hoặc giảm).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Không thể đo: các con số quá lớn để chấm điểm.",
   "l.onboarding_view.someone_joins_this_plan": "Có người tham gia kế hoạch này",
@@ -9123,6 +9125,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "không có tiến độ: được giữ ổn định mà không có dung sai",
   "p.planokr.unmeasurable_other": "không thể tính tiến độ",
+  "p.planokr.unmeasurable_wrong_way":
+    "không có tiến độ: điểm bắt đầu và mục tiêu ngược với hướng",
   "p.planokr.unmeasurable_overflow": "không có tiến độ: các số liệu quá lớn",
   "p.planokr.unnamed": "Một mục tiêu ({id})",
   "p.planokr.weight": "trọng số {weight}",

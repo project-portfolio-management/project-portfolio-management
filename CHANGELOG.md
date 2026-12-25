@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **The objectives page says in a sentence why a key result has no progress (AU-200)**, not with the service's code. A target that goes against its direction now has words on both pages that show it. The new texts are machine-written and unreviewed.
 - **A test reads the kinds of notification from the service, those it writes and those a person can switch off, so a new one without words on `/me/notifications` fails in CI (AU-199).** Every kind has words today, so nothing changes on the page. Not done: a new call that writes a kind does not run the test before a push.
 - **The Android job on GitHub waits up to about four minutes when Maven Central refuses a download (AU-198)**, not three seconds. All three attempts of one run had failed so. Tried against a local server that refuses. The job has passed on GitHub since, probably without meeting a refusal, so the wait has not been seen at work there.
 - **The coverage of the web unit tests can be measured: `pnpm run test:coverage` (AU-156, part of slice d).** They run 29.07% of the lines: 91.12% of the TypeScript modules, 12.05% of the components and 0.55% of the pages. Pages and components

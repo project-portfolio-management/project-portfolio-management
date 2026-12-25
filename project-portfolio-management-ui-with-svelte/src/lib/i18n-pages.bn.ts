@@ -3479,6 +3479,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "পরিমাপযোগ্য নয়: শুরু ও লক্ষ্য একই, তাই অতিক্রম করার মতো কোনো দূরত্ব নেই।",
   "l.okr_view.not_measurable_a_maintain_key":
     "পরিমাপযোগ্য নয়: বজায় রাখার মূল ফলাফলের জন্য একটি সহনসীমা দরকার।",
+  "l.okr_view.wrong_way":
+    "পরিমাপযোগ্য নয়: শুরু ও লক্ষ্য বেছে নেওয়া দিকের (বৃদ্ধি বা হ্রাস) বিপরীত।",
   "l.okr_view.not_measurable_the_numbers_are":
     "পরিমাপযোগ্য নয়: সংখ্যাগুলো স্কোর করার পক্ষে অনেক বড়।",
   "l.onboarding_view.someone_joins_this_plan": "কেউ এই পরিকল্পনায় যোগ দিচ্ছেন",
@@ -8858,6 +8860,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "কোনো অগ্রগতি নেই: এটি সহনশীলতা ছাড়া স্থির রাখা",
   "p.planokr.unmeasurable_other": "কোনো অগ্রগতি হিসাব করা যায় না",
+  "p.planokr.unmeasurable_wrong_way":
+    "কোনো অগ্রগতি নেই: এর শুরু ও লক্ষ্য দিকের বিপরীত",
   "p.planokr.unmeasurable_overflow": "কোনো অগ্রগতি নেই: সংখ্যাগুলো খুব বড়",
   "p.planokr.unnamed": "একটি উদ্দেশ্য ({id})",
   "p.planokr.weight": "ওজন {weight}",

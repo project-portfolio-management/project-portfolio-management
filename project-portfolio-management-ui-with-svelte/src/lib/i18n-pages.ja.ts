@@ -3544,6 +3544,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "測定不可：開始値と目標値が同じため、進む距離がありません。",
   "l.okr_view.not_measurable_a_maintain_key":
     "測定不可：維持型の主要成果には、許容幅が必要です。",
+  "l.okr_view.wrong_way":
+    "測定不可：開始値と目標値が、選択した方向（増加または減少）と逆になっています。",
   "l.okr_view.not_measurable_the_numbers_are":
     "測定不可：数値が大きすぎてスコアを算出できません。",
   "l.onboarding_view.someone_joins_this_plan": "この計画に誰かが加わる",
@@ -9043,6 +9045,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "進捗なし: 許容範囲なしで維持される指標です",
   "p.planokr.unmeasurable_other": "進捗を算出できません",
+  "p.planokr.unmeasurable_wrong_way": "進捗なし: 開始値と目標値が方向と逆です",
   "p.planokr.unmeasurable_overflow": "進捗なし: 数値が大きすぎます",
   "p.planokr.unnamed": "目標({id})",
   "p.planokr.weight": "重み {weight}",

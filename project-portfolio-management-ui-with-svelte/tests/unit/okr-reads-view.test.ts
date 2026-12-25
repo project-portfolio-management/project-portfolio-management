@@ -2,6 +2,7 @@
 // first.
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../src/lib/api/client";
+import { t } from "../../src/lib/i18n.svelte";
 import {
   adoptionBody,
   adoptionRefusalKey,
@@ -27,6 +28,8 @@ describe("a plan's goal score", () => {
     expect(unmeasurableKey("no_tolerance")).toBe(
       "p.planokr.unmeasurable_no_tolerance",
     );
+    expect(t(unmeasurableKey("wrong_way"))).toContain("direction");
+    expect(t(unmeasurableKey("overflow"))).toContain("too large");
     expect(unmeasurableKey(null)).toBe("p.planokr.unmeasurable_other");
     expect(okrReadRefusalKey(new ApiError(404, "service text"))).toBe(
       "p.planokr.refused_gone",

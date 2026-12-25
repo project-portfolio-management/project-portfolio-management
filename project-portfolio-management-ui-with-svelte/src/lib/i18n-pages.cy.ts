@@ -3586,6 +3586,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Methu mesur: mae'r dechrau a'r targed yr un fath, felly nid oes pellter i'w deithio.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Methu mesur: mae canlyniad allweddol cynnal angen band goddefiant.",
+  "l.okr_view.wrong_way":
+    "Methu mesur: mae'r dechrau a'r targed yn mynd yn groes i'r cyfeiriad a ddewiswyd (cynyddu neu leihau).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Methu mesur: mae'r rhifau'n rhy fawr i'w sgorio.",
   "l.onboarding_view.someone_joins_this_plan":
@@ -9211,6 +9213,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "dim cynnydd: caiff ei gadw'n gyson heb oddefiant",
   "p.planokr.unmeasurable_other": "ni ellir cyfrifo cynnydd",
+  "p.planokr.unmeasurable_wrong_way":
+    "dim cynnydd: mae ei fan cychwyn a'i darged yn mynd yn groes i'w gyfeiriad",
   "p.planokr.unmeasurable_overflow": "dim cynnydd: mae'r ffigurau'n rhy fawr",
   "p.planokr.unnamed": "Amcan ({id})",
   "p.planokr.weight": "pwysau {weight}",

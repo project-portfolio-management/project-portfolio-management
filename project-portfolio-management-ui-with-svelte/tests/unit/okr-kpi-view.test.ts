@@ -36,13 +36,15 @@ describe("okr view", () => {
     expect(progressValue(-5)).toBe(0);
   });
   it("says why a key result cannot be scored", () => {
-    expect(unmeasurableText("NoRange")).toContain("no distance to travel");
-    expect(unmeasurableText("NoTolerance")).toContain("tolerance");
+    expect(unmeasurableText("no_range")).toContain("no distance to travel");
+    expect(unmeasurableText("no_tolerance")).toContain("tolerance");
+    expect(unmeasurableText("wrong_way")).toContain("direction");
+    expect(unmeasurableText("overflow")).toContain("too large");
     expect(unmeasurableText("Weird")).toContain("Weird");
     const kr = {
       key_result: {} as never,
       progress_basis_points: null,
-      unmeasurable: "NoRange",
+      unmeasurable: "no_range",
       latest_check_in: null,
     } satisfies OkrKeyResult;
     expect(keyResultProgress(kr)).toContain("Not measurable");

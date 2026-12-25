@@ -25,13 +25,16 @@ export function progressValue(
 }
 
 const REASONS: Record<string, string> = {
-  get NoRange() {
+  get no_range() {
     return t("l.okr_view.not_measurable_the_start_and");
   },
-  get NoTolerance() {
+  get wrong_way() {
+    return t("l.okr_view.wrong_way");
+  },
+  get no_tolerance() {
     return t("l.okr_view.not_measurable_a_maintain_key");
   },
-  get Overflow() {
+  get overflow() {
     return t("l.okr_view.not_measurable_the_numbers_are");
   },
 };

@@ -3644,6 +3644,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Nicht messbar: Start und Ziel sind gleich, daher gibt es keine Strecke zurückzulegen.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Nicht messbar: Ein Halte-Schlüsselergebnis benötigt ein Toleranzband.",
+  "l.okr_view.wrong_way":
+    "Nicht messbar: Start und Ziel widersprechen der gewählten Richtung (steigern oder senken).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Nicht messbar: Die Zahlen sind zu groß für eine Bewertung.",
   "l.onboarding_view.someone_joins_this_plan":
@@ -9397,6 +9399,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_tolerance":
     "kein Fortschritt: zu halten, aber ohne Toleranz",
   "p.planokr.unmeasurable_other": "kein Fortschritt berechenbar",
+  "p.planokr.unmeasurable_wrong_way":
+    "kein Fortschritt: Start und Ziel widersprechen der Richtung",
   "p.planokr.unmeasurable_overflow":
     "kein Fortschritt: die Zahlen sind zu groß",
   "p.planokr.unnamed": "Ein Ziel ({id})",

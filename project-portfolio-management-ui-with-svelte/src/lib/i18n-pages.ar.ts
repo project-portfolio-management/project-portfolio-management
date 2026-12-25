@@ -3436,6 +3436,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "غير قابل للقياس: البداية والهدف متطابقان، فلا مسافة لقطعها.",
   "l.okr_view.not_measurable_a_maintain_key":
     "غير قابل للقياس: نتيجة الحفاظ الرئيسية تحتاج إلى نطاق تسامح.",
+  "l.okr_view.wrong_way":
+    "غير قابل للقياس: البداية والهدف يخالفان الاتجاه المختار (زيادة أو خفض).",
   "l.okr_view.not_measurable_the_numbers_are":
     "غير قابل للقياس: الأرقام أكبر من أن تُقيَّم.",
   "l.onboarding_view.someone_joins_this_plan": "شخص ينضم إلى هذه الخطة",
@@ -8703,6 +8705,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.planokr.unmeasurable_no_range": "لا تقدّم: البداية والهدف متساويان",
   "p.planokr.unmeasurable_no_tolerance": "لا تقدّم: يُحافظ عليه بلا هامش تسامح",
   "p.planokr.unmeasurable_other": "لا يمكن حساب التقدّم",
+  "p.planokr.unmeasurable_wrong_way": "لا تقدّم: البداية والهدف يخالفان الاتجاه",
   "p.planokr.unmeasurable_overflow": "لا تقدّم: الأرقام كبيرة جدًا",
   "p.planokr.unnamed": "هدف ({id})",
   "p.planokr.weight": "الوزن {weight}",

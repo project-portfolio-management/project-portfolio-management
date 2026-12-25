@@ -3492,6 +3492,8 @@ export const PAGES_EN = {
     "Not measurable: the start and the target are the same, so there is no distance to travel.",
   "l.okr_view.not_measurable_a_maintain_key":
     "Not measurable: a maintain key result needs a tolerance band.",
+  "l.okr_view.wrong_way":
+    "Not measurable: the start and the target go against the chosen direction (increase or decrease).",
   "l.okr_view.not_measurable_the_numbers_are":
     "Not measurable: the numbers are too large to score.",
   "l.onboarding_view.someone_joins_this_plan": "Someone joins this plan",
@@ -8988,6 +8990,8 @@ export const PAGES_EN = {
   "p.planokr.unmeasurable_no_tolerance":
     "no progress: it is held steady with no tolerance",
   "p.planokr.unmeasurable_other": "no progress can be worked out",
+  "p.planokr.unmeasurable_wrong_way":
+    "no progress: its start and target go against its direction",
   "p.planokr.unmeasurable_overflow": "no progress: the figures are too large",
   "p.planokr.unnamed": "An objective ({id})",
   "p.planokr.weight": "weight {weight}",

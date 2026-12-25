@@ -186,6 +186,10 @@ while IFS= read -r path; do
         project-portfolio-management-service-with-rust/domain/src/fever.rs|\
         project-portfolio-management-service-with-rust/domain/src/evm.rs|\
         project-portfolio-management-service-with-rust/src/controllers/drum.rs|\
+        project-portfolio-management-service-with-rust/domain/src/mspdi.rs|\
+        project-portfolio-management-service-with-rust/domain/src/tracker_import.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/mspdi_import.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/tracker_import.rs|\
         project-portfolio-management-service-with-rust/tests/fixtures/merge-cases.json|\
         project-portfolio-management-service-with-rust/openapi.json|\
         project-portfolio-management-service-with-rust/api-routes.txt)

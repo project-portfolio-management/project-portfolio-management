@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — three kinds of thing left out of a Microsoft Project import were shown as codes (AU-196, 2026-12-25)
+
+- The report of an import headed its groups with `task`, `duration` and `baseline` in every language. They are "Tasks skipped or with a shortened title", "Durations converted or rounded" and "Baselines not imported".
+  A test reads the kinds from the service's importers, so a new one without words fails it.
+- 3 new texts in 14 languages, machine-written; no speaker has reviewed them. Not done: the reasons under each heading are still the service's English, marked as English.
+
 ### Fixed — more codes and English of the service in front of the reader (AU-195, 2026-12-25)
 
 - In the reader's language now: the phases on `/lifecycle`, the gate of a line on `/ledger` (it read `g2_definition`), how each forecast is worked and why one stands first on the earned value page, why there is no drum on `/pipeline`, why a buffer has no

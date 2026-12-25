@@ -3416,6 +3416,10 @@ export const PAGES_HI: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "आयात न किए गए लिंक",
   "l.import_view.parents_not_used": "उपयोग न किए गए पैरेंट",
   "l.import_view.dates_not_understood": "न समझी गई तिथियाँ",
+  "l.import_view.tasks_skipped_or_shortened":
+    "छोड़े गए या छोटे किए गए शीर्षक वाले कार्य",
+  "l.import_view.durations_changed": "बदली या पूर्णांकित की गई अवधियाँ",
+  "l.import_view.baselines_not_imported": "आयात न की गई बेसलाइन",
   "l.import_view.fields_shortened": "छोटे किए गए फ़ील्ड",
   "l.import_view.status_notes": "स्थिति टिप्पणियाँ",
   "l.import_view.resources_not_matched_to_people": "लोगों से न मिलाए गए संसाधन",

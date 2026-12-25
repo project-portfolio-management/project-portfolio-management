@@ -3515,6 +3515,10 @@ export const PAGES_JA: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "インポートされなかったリンク",
   "l.import_view.parents_not_used": "使用されなかった親",
   "l.import_view.dates_not_understood": "解釈できなかった日付",
+  "l.import_view.tasks_skipped_or_shortened":
+    "スキップされた、またはタイトルが短縮されたタスク",
+  "l.import_view.durations_changed": "換算または丸められた期間",
+  "l.import_view.baselines_not_imported": "インポートされなかったベースライン",
   "l.import_view.fields_shortened": "短縮されたフィールド",
   "l.import_view.status_notes": "ステータスの注記",
   "l.import_view.resources_not_matched_to_people":

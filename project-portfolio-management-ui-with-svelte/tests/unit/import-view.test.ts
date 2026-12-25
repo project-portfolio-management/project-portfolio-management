@@ -72,6 +72,30 @@ describe("what was left out", () => {
     ]);
     expect(unmappedGroups([])).toEqual([]);
   });
+  it("has words for every kind of thing the service leaves out (AU-196)", () => {
+    const kinds = new Set<string>();
+    for (const file of [
+      "../project-portfolio-management-service-with-rust/domain/src/mspdi.rs",
+      "../project-portfolio-management-service-with-rust/domain/src/tracker_import.rs",
+      "../project-portfolio-management-service-with-rust/src/controllers/mspdi_import.rs",
+      "../project-portfolio-management-service-with-rust/src/controllers/tracker_import.rs",
+    ]) {
+      const code = readFileSync(file, "utf8").split("#[cfg(test)]")[0]!;
+      const found = [
+        ...code.matchAll(/(?:what: |\bnote\(\s*|Unread::\w+,\s*)"([a-z_]+)"/g),
+      ].map((m) => m[1]!);
+      expect(found.length, file).toBeGreaterThan(0);
+      found.forEach((k) => kinds.add(k));
+    }
+    // One from each way the importers name a kind: a field, a call, and a row of a table.
+    for (const what of ["baseline", "resource", "schedule"])
+      expect(kinds).toContain(what);
+    for (const what of kinds) {
+      const title = unmappedGroups([{ what, key: null, reason: "x" }])[0]!
+        .title;
+      expect(title, what).not.toBe(what);
+    }
+  });
   it("says in words that the plan's own parents left a parent out (AU-174)", () => {
     const service = readFileSync(
       "../project-portfolio-management-service-with-rust/src/controllers/tracker_import.rs",

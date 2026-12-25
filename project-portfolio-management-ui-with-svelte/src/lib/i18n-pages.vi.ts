@@ -3541,6 +3541,11 @@ export const PAGES_VI: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "Các liên kết không được nhập",
   "l.import_view.parents_not_used": "Các mục cha không được dùng",
   "l.import_view.dates_not_understood": "Các ngày không hiểu được",
+  "l.import_view.tasks_skipped_or_shortened":
+    "Các nhiệm vụ bị bỏ qua hoặc bị rút gọn tiêu đề",
+  "l.import_view.durations_changed":
+    "Các thời lượng được quy đổi hoặc làm tròn",
+  "l.import_view.baselines_not_imported": "Các đường cơ sở không được nhập",
   "l.import_view.fields_shortened": "Các trường bị rút gọn",
   "l.import_view.status_notes": "Ghi chú trạng thái",
   "l.import_view.resources_not_matched_to_people":

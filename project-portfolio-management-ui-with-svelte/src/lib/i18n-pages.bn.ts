@@ -3451,6 +3451,9 @@ export const PAGES_BN: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "আমদানি না হওয়া লিঙ্ক",
   "l.import_view.parents_not_used": "ব্যবহৃত না হওয়া অভিভাবক",
   "l.import_view.dates_not_understood": "বোঝা যায়নি এমন তারিখ",
+  "l.import_view.tasks_skipped_or_shortened": "এড়ানো বা শিরোনাম ছোট করা কাজ",
+  "l.import_view.durations_changed": "রূপান্তরিত বা পূর্ণাঙ্ক করা মেয়াদ",
+  "l.import_view.baselines_not_imported": "আমদানি না হওয়া বেসলাইন",
   "l.import_view.fields_shortened": "ছোট করা ক্ষেত্র",
   "l.import_view.status_notes": "অবস্থার টীকা",
   "l.import_view.resources_not_matched_to_people":

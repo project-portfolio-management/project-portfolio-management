@@ -3544,6 +3544,10 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "Tautan tidak diimpor",
   "l.import_view.parents_not_used": "Induk tidak dipakai",
   "l.import_view.dates_not_understood": "Tanggal tidak dipahami",
+  "l.import_view.tasks_skipped_or_shortened":
+    "Tugas dilewati atau judulnya dipersingkat",
+  "l.import_view.durations_changed": "Durasi dikonversi atau dibulatkan",
+  "l.import_view.baselines_not_imported": "Baseline tidak diimpor",
   "l.import_view.fields_shortened": "Kolom dipersingkat",
   "l.import_view.status_notes": "Catatan status",
   "l.import_view.resources_not_matched_to_people":

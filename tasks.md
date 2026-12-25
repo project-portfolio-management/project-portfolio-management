@@ -5400,6 +5400,8 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   `critical-chain`); the English label of *Apply* on `leveling`. The list came from a search by pattern and may not be complete. **Acceptance:** each is in the reader's language where the service sends a code; where it sends only a
   sentence, the sentence is marked as English (`ServiceText.svelte`) or the service sends a code beside it. Also found and fixed: how each forecast is worked, two kinds of notification shown as a code, the reason a task was left out of a simulation, and a
   buffer with no size that blamed the programme. Left: the workforce service's reasons in the people-impact box are not marked; no test reads the kinds of notification from the service; the texts have no reviewer yet.
+- [x] **AU-196 (S, web) — Three kinds of thing left out of a Microsoft Project import are headed by a code.** **Fixed 2026-12-25.** Found while writing tests for AU-156. **Acceptance:** each kind the importers name has words in
+  every language, and a test reads the kinds from the service. Left: the reasons under the headings are the service's English, marked so; the texts have no reviewer yet.
 - [x] **AU-191 (S) — An outage while a person signs in with the provider is shown as a refusal.** **Fixed 2026-12-24.** Found by the review of AU-156's tests: a provider or session store that could not answer
   when the person came back gave "sign-in failed" and not "unavailable" (PR-10 says that an outage is not a refusal); the request for the provider's signing keys had no time limit; and the error code in
   the callback's address went into the log as it came. **Acceptance:** each has a test that fails without its fix. Left: not tried with a real provider that is down.

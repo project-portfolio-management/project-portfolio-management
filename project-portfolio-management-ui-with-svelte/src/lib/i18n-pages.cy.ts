@@ -3557,6 +3557,10 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "Dolenni heb eu mewnforio",
   "l.import_view.parents_not_used": "Rhieni heb eu defnyddio",
   "l.import_view.dates_not_understood": "Dyddiadau heb eu deall",
+  "l.import_view.tasks_skipped_or_shortened":
+    "Tasgau a hepgorwyd neu â theitl wedi'i fyrhau",
+  "l.import_view.durations_changed": "Hydoedd wedi'u trosi neu eu talgrynnu",
+  "l.import_view.baselines_not_imported": "Llinellau sylfaen heb eu mewnforio",
   "l.import_view.fields_shortened": "Meysydd a fyrhawyd",
   "l.import_view.status_notes": "Nodiadau statws",
   "l.import_view.resources_not_matched_to_people":

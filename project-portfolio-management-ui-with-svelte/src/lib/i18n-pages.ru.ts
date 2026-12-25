@@ -3619,6 +3619,10 @@ export const PAGES_RU: Record<PageKey, string> &
   "l.import_view.links_not_imported": "Связи не импортированы",
   "l.import_view.parents_not_used": "Родители не использованы",
   "l.import_view.dates_not_understood": "Даты не распознаны",
+  "l.import_view.tasks_skipped_or_shortened":
+    "Задачи пропущены или их название сокращено",
+  "l.import_view.durations_changed": "Длительности пересчитаны или округлены",
+  "l.import_view.baselines_not_imported": "Базовые планы не импортированы",
   "l.import_view.fields_shortened": "Поля сокращены",
   "l.import_view.status_notes": "Примечания к статусам",
   "l.import_view.resources_not_matched_to_people":

@@ -3463,6 +3463,10 @@ export const PAGES_EN = {
   "l.import_view.links_not_imported": "Links not imported",
   "l.import_view.parents_not_used": "Parents not used",
   "l.import_view.dates_not_understood": "Dates not understood",
+  "l.import_view.tasks_skipped_or_shortened":
+    "Tasks skipped or with a shortened title",
+  "l.import_view.durations_changed": "Durations converted or rounded",
+  "l.import_view.baselines_not_imported": "Baselines not imported",
   "l.import_view.fields_shortened": "Fields shortened",
   "l.import_view.status_notes": "Status notes",
   "l.import_view.resources_not_matched_to_people":

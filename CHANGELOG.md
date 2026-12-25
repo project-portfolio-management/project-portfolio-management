@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **The report of a Microsoft Project import names what it left out in words (AU-196)**, not with the codes `task`, `duration` and `baseline`. The new texts are machine-written and unreviewed.
 - **More of the service's codes and English are put into the reader's language (AU-195)**: lifecycle phases, gates, the reasons on the earned value, pipeline and buffer pages, two kinds of notification and "person-1" for a hidden
   person. A buffer with no size no longer says that the programme has no project buffer. The new texts are machine-written and unreviewed. Not done: sentences that the service sends without a code stay English; most are marked so.
 - **The schedule health page showed the critical path test as "600%" (AU-194)**, on every plan with a critical path; it says now how many business days the finish moved. The names of the checks, a decision on the CEO

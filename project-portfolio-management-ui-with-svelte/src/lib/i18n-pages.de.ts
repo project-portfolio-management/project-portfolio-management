@@ -3615,6 +3615,10 @@ export const PAGES_DE: Record<PageKey, string> = {
   "l.import_view.links_not_imported": "Nicht importierte Verknüpfungen",
   "l.import_view.parents_not_used": "Nicht verwendete Elternelemente",
   "l.import_view.dates_not_understood": "Nicht erkannte Datumsangaben",
+  "l.import_view.tasks_skipped_or_shortened":
+    "Übersprungene Aufgaben oder mit gekürztem Titel",
+  "l.import_view.durations_changed": "Umgerechnete oder gerundete Dauern",
+  "l.import_view.baselines_not_imported": "Nicht importierte Basispläne",
   "l.import_view.fields_shortened": "Gekürzte Felder",
   "l.import_view.status_notes": "Statushinweise",
   "l.import_view.resources_not_matched_to_people":

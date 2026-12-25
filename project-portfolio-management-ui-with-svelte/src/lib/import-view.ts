@@ -53,6 +53,15 @@ const WHAT: Record<string, string> = {
   get field() {
     return t("l.import_view.fields_shortened");
   },
+  get task() {
+    return t("l.import_view.tasks_skipped_or_shortened");
+  },
+  get duration() {
+    return t("l.import_view.durations_changed");
+  },
+  get baseline() {
+    return t("l.import_view.baselines_not_imported");
+  },
   get status() {
     return t("l.import_view.status_notes");
   },

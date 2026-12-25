@@ -3067,7 +3067,7 @@ p.plans.pid.costs.choose_a_task,Choose a task.,タスクを選択してくださ
 p.plans.pid.costs.the_amount_must_be_above,The amount must be above zero.,金額は 0 より大きくしてください。,,,
 p.plans.pid.costs.the_currency_must_be_a,"The currency must be a 3-letter code, for example EUR, JPY or GBP.",通貨は 3 文字のコードにしてください（例：EUR、JPY、GBP）。,,,
 p.money.currency_hint,"for example EUR, JPY or GBP",例：EUR、JPY、GBP,,,
-p.money.amount_or_currency,"Give the amount as a number and the currency as a 3-letter code, for example EUR, JPY or GBP.",金額は数値で、通貨は 3 文字のコードで入力してください（例：EUR、JPY、GBP）。,,,
+p.money.amount_or_currency,"Give the amount as a number, for example {example}, and the currency as a 3-letter code, for example EUR, JPY or GBP.",金額は数値（例：{example}）で、通貨は 3 文字のコードで入力してください（例：EUR、JPY、GBP）。,,,
 p.plans.pid.costs.expense_added,Expense added.,経費を追加しました。,,,
 p.plans.pid.costs.could_not_add_the_expense,Could not add the expense,経費を追加できませんでした,,,
 p.plans.pid.costs.could_not_record,Could not record,記録できませんでした,,,

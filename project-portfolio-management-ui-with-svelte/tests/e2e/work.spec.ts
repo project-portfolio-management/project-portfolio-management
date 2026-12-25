@@ -419,8 +419,13 @@ test("a rate typed while the one before it is added stays", async ({
   const row = page.getByRole("listitem").filter({ hasText: "Engineer" });
   await row.getByLabel("Effective from").fill("2027-01-01");
   const rate = row.getByLabel("Per hour");
-  await rate.fill("50");
   const add = row.getByRole("button", { name: "Add rate" });
+  // An amount in another format is said to be one, and nothing is sent (AU-201).
+  await rate.fill("12,34");
+  await add.click();
+  await expect(page.getByText("for example 1,234.50")).toBeVisible();
+  expect(sent).toEqual([]);
+  await rate.fill("50");
   await typeWhileSaving(page, /\/x1\/rates$/, add, rate, "55");
   await expect(rate).toHaveValue("55");
   await add.click();

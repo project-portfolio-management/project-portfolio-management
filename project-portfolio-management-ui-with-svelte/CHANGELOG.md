@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a misplaced separator multiplied an amount by 100 (AU-201, 2026-12-25)
+
+- **"12,34" typed on an English page was read as 1234**, and "12.34" on a German one, so a budget of 12.34 was sent as 1,234.00. A group mark, a space or an apostrophe is now read only where a group of three digits ends (or groups as written in India). Anything else is refused and nothing is sent. The same holds for every other number typed in the app.
+- The message on the governance, scenarios, proposals, expenses, cost rates and joint risk pages shows an amount as the reader's language writes it. The 14 translations are machine-written; no speaker has reviewed them.
+- Not done: "1,234" on an English page is still 1234, as it cannot be told from a decimal with three places. Amounts that were saved wrongly before this are not found or changed.
+
 ### Fixed — seven filters were put into an address as they were (AU-209, 2026-12-25)
 
 - The API client encodes the status, date, kind, sprint and id that eight of its methods put into a query and twenty into a path. The pages pass only words from a list, dates and ids from the service there, so nobody can have met a wrong answer. Not done: some ids that other methods put into a path are still not encoded.

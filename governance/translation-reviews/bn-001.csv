@@ -3067,7 +3067,7 @@ p.plans.pid.costs.choose_a_task,Choose a task.,একটি কাজ বেছ�
 p.plans.pid.costs.the_amount_must_be_above,The amount must be above zero.,পরিমাণ শূন্যের বেশি হতে হবে।,,,
 p.plans.pid.costs.the_currency_must_be_a,"The currency must be a 3-letter code, for example EUR, JPY or GBP.","মুদ্রা ৩ অক্ষরের কোড হতে হবে, যেমন EUR, JPY বা GBP।",,,
 p.money.currency_hint,"for example EUR, JPY or GBP","যেমন EUR, JPY বা GBP",,,
-p.money.amount_or_currency,"Give the amount as a number and the currency as a 3-letter code, for example EUR, JPY or GBP.","পরিমাণ সংখ্যা হিসেবে এবং মুদ্রা ৩ অক্ষরের কোড হিসেবে দিন, যেমন EUR, JPY বা GBP।",,,
+p.money.amount_or_currency,"Give the amount as a number, for example {example}, and the currency as a 3-letter code, for example EUR, JPY or GBP.","পরিমাণ সংখ্যা হিসেবে, যেমন {example}, এবং মুদ্রা ৩ অক্ষরের কোড হিসেবে দিন, যেমন EUR, JPY বা GBP।",,,
 p.plans.pid.costs.expense_added,Expense added.,খরচ যোগ করা হয়েছে।,,,
 p.plans.pid.costs.could_not_add_the_expense,Could not add the expense,খরচ যোগ করা যায়নি,,,
 p.plans.pid.costs.could_not_record,Could not record,লিপিবদ্ধ করা যায়নি,,,

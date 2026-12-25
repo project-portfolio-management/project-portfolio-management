@@ -3245,7 +3245,7 @@ export const PAGES_HI: Record<PageKey, string> = {
     "मुद्रा 3 अक्षरों का कोड होनी चाहिए, उदाहरण के लिए EUR, JPY या GBP।",
   "p.money.currency_hint": "उदाहरण के लिए EUR, JPY या GBP",
   "p.money.amount_or_currency":
-    "राशि को संख्या के रूप में और मुद्रा को 3 अक्षरों के कोड के रूप में दें, उदाहरण के लिए EUR, JPY या GBP।",
+    "राशि को संख्या के रूप में, उदाहरण के लिए {example}, और मुद्रा को 3 अक्षरों के कोड के रूप में दें, उदाहरण के लिए EUR, JPY या GBP।",
   "p.plans.pid.costs.expense_added": "व्यय जोड़ा गया।",
   "p.plans.pid.costs.could_not_add_the_expense": "व्यय जोड़ा नहीं जा सका",
   "p.plans.pid.costs.could_not_record": "दर्ज नहीं किया जा सका",

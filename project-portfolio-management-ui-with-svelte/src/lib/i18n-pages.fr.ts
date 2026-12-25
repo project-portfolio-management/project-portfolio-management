@@ -3424,7 +3424,7 @@ export const PAGES_FR: Record<PageKey, string> = {
     "La devise doit être un code de 3 lettres, par exemple EUR, JPY ou GBP.",
   "p.money.currency_hint": "par exemple EUR, JPY ou GBP",
   "p.money.amount_or_currency":
-    "Indiquez le montant sous forme de nombre et la devise sous forme de code de 3 lettres, par exemple EUR, JPY ou GBP.",
+    "Indiquez le montant sous forme de nombre, par exemple {example}, et la devise sous forme de code de 3 lettres, par exemple EUR, JPY ou GBP.",
   "p.plans.pid.costs.expense_added": "Dépense ajoutée.",
   "p.plans.pid.costs.could_not_add_the_expense":
     "Impossible d'ajouter la dépense",

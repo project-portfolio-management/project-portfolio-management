@@ -9,6 +9,7 @@ import { LOCALES } from "../../src/lib/locales";
 import {
   MINOR_UNITS,
   currencyCode,
+  amountExample,
   exponentOf,
   minorToInput,
   money,
@@ -155,6 +156,49 @@ describe("parseAmount and toMinor", () => {
     expect(parseAmount("-5", "sv-SE")).toBe(-5);
     expect(parseAmount("5-", "en-GB")).toBeNull();
     expect(parseAmount("--5", "en-GB")).toBeNull();
+  });
+  it("reads groups of digits as every locale writes them, and as people in India do (AU-201)", () => {
+    for (const locale of LOCALES)
+      for (const n of [1234.5, 12_345, 1_234_567.25, 123_456_789]) {
+        const shown = new Intl.NumberFormat(locale).format(n);
+        expect([locale, shown, parseAmount(shown, locale)]).toEqual([
+          locale,
+          shown,
+          n,
+        ]);
+      }
+    for (const locale of LOCALES)
+      expect(parseAmount(amountExample(locale), locale)).toBe(1234.5);
+    expect(parseAmount("12,34,567.50", "en-001")).toBe(1_234_567.5);
+    expect(parseAmount("12,34,567", "hi-IN")).toBe(1_234_567);
+    expect(parseAmount("1\u202f234\u202f567,5", "fr-001")).toBe(1_234_567.5);
+    expect(parseAmount("1 234.50", "en-001")).toBe(1234.5);
+    expect(parseAmount("1'234.50", "en-001")).toBe(1234.5);
+    expect(parseAmount("- 1 234,50", "fr-001")).toBe(-1234.5);
+  });
+  it("refuses a mark that ends no group, and does not make the amount larger (AU-201)", () => {
+    expect(toMinor("12,34", "EUR", "en-001")).toBeNull();
+    expect(toMinor("12.34", "EUR", "de-001")).toBeNull();
+    expect(toMinor("12,34", "EUR", "fr-001")).toBe(1234);
+    for (const typed of [
+      "1,5",
+      "0,50",
+      "0,500",
+      "0,050",
+      "00,12,345",
+      "1,2345",
+      "1234,567",
+      "1,234,56",
+      "12,3456",
+      ",123",
+      "1,,234",
+      "1,234 567",
+      "1.234,5",
+      "1.234 5",
+      "1,23.4",
+      "1 2",
+    ])
+      expect([typed, parseAmount(typed, "en-001")]).toEqual([typed, null]);
   });
   it("scales by the exponent without float error", () => {
     expect(toMinor("1500", "JPY", "en-GB")).toBe(1500);

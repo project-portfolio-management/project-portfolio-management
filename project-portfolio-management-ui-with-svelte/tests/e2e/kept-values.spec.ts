@@ -95,6 +95,11 @@ test("an amount leaves a benefit's status alone; no currency is a dash; back ope
   await amount.press("Enter");
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(amount).toHaveValue("a lot");
+  // A decimal comma is not read as a group mark, which would send a hundred times the amount (AU-201).
+  await amount.fill("12,34");
+  await amount.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("1,234.50");
+  await expect(amount).toHaveValue("12,34");
   await amount.fill("12");
   await amount.press("Enter");
   await expect.poll(() => sent).toEqual([{ amount_minor: 1200 }]);

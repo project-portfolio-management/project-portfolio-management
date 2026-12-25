@@ -3293,7 +3293,7 @@ export const PAGES_EN = {
     "The currency must be a 3-letter code, for example EUR, JPY or GBP.",
   "p.money.currency_hint": "for example EUR, JPY or GBP",
   "p.money.amount_or_currency":
-    "Give the amount as a number and the currency as a 3-letter code, for example EUR, JPY or GBP.",
+    "Give the amount as a number, for example {example}, and the currency as a 3-letter code, for example EUR, JPY or GBP.",
   "p.plans.pid.costs.expense_added": "Expense added.",
   "p.plans.pid.costs.could_not_add_the_expense": "Could not add the expense",
   "p.plans.pid.costs.could_not_record": "Could not record",

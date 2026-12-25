@@ -3462,7 +3462,7 @@ export const PAGES_CY: Record<PageKey, string> &
     "Rhaid i'r arian cyfred fod yn god 3 llythyren, er enghraifft EUR, JPY neu GBP.",
   "p.money.currency_hint": "er enghraifft EUR, JPY neu GBP",
   "p.money.amount_or_currency":
-    "Rhowch y swm fel rhif a'r arian cyfred fel cod 3 llythyren, er enghraifft EUR, JPY neu GBP.",
+    "Rhowch y swm fel rhif, er enghraifft {example}, a'r arian cyfred fel cod 3 llythyren, er enghraifft EUR, JPY neu GBP.",
   "p.plans.pid.costs.expense_added": "Ychwanegwyd y gost.",
   "p.plans.pid.costs.could_not_add_the_expense": "Methu ychwanegu'r gost",
   "p.plans.pid.costs.could_not_record": "Methu cofnodi",

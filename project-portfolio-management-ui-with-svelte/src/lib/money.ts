@@ -152,11 +152,30 @@ function symbols(locale: string): {
 }
 
 /**
+ * A whole number with its digits in groups: threes ("1,234,567"), or twos and a last three ("12,34,567", as in India),
+ * with one mark throughout, and no zero first: "0,500" is a decimal typed in another format. `,` stands for the mark.
+ */
+const GROUPED = /^[1-9]\d{0,2}(,\d{3})+$|^[1-9]\d?(,\d{2})+,\d{3}$/;
+
+/** A whole number without its group marks, or `null` when a mark stands where no group ends. */
+function ungrouped(whole: string, group: string): string | null {
+  const spaces = /[\s\u00a0\u202f]/g;
+  const spaced = whole.replace(spaces, " ");
+  const marks = [" ", "'", "\u2019", group.replace(spaces, " ")];
+  const mark = marks.find((m) => m !== "" && spaced.includes(m));
+  if (mark === undefined) return spaced;
+  if (mark !== "," && spaced.includes(",")) return null;
+  const plain = spaced.split(mark).join(",");
+  return GROUPED.test(plain) ? plain.split(",").join("") : null;
+}
+
+/**
  * An amount typed in `locale`'s own format to a number of major units, or `null` when it is not a plain
  * number. The locale's decimal mark is the only decimal mark ("1,5" and "1 234,50" in a decimal-comma
- * locale, "1,234.50" in an English one); its group mark and any space are ignored. A leading minus may be the
- * locale's own sign or a Unicode one, with or without a direction mark, as the locale itself writes a negative
- * number (AU-101).
+ * locale, "1,234.50" in an English one). Its group mark, a space or an apostrophe may stand between groups of digits, and
+ * nowhere else: "12,34" in an English locale is refused, as reading it as 1234 would make 12.34 a hundred times as much
+ * (AU-201). A leading minus may be the locale's own sign or a Unicode one, with or without a direction mark, as the
+ * locale itself writes a negative number (AU-101).
  */
 export function parseAmount(
   text: string,
@@ -165,22 +184,33 @@ export function parseAmount(
   const { decimal, group, minus, digits } = symbols(locale);
   let s = text.replace(BIDI_MARKS, "").trim();
   if (s === "") return null;
-  s = s.replace(/[\s\u00a0\u202f']/g, "");
   for (const sign of [minus, ...MINUS_SIGNS]) {
     if (sign !== "" && sign !== "-" && s.startsWith(sign))
       s = "-" + s.slice(sign.length);
   }
-  if (group !== decimal && group.trim() !== "") s = s.split(group).join("");
-  s = s.split(decimal).join(".");
+  const negative = s.startsWith("-");
+  if (negative) s = s.slice(1).trimStart();
   s = [...s]
     .map((c) => {
       const i = digits.indexOf(c);
       return i >= 0 ? String(i) : c;
     })
     .join("");
-  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
-  const n = Number(s);
+  const [typed = "", ...rest] = s.split(decimal);
+  const whole = ungrouped(typed, group);
+  if (whole === null || rest.length > 1) return null;
+  s = [whole, ...rest].join(".");
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+  const n = negative ? -Number(s) : Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+/** How an amount is written in `locale`, for a message about one that cannot be read: "1,234.50", "1.234,50". */
+export function amountExample(locale: string = currentLocale()): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    useGrouping: "always",
+  }).format(1234.5);
 }
 
 /** An amount typed in `locale` to minor units of `currency`, or `null` when it is not a number. */

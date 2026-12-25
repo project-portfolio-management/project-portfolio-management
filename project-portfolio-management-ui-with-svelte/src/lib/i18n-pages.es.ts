@@ -3417,7 +3417,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "La moneda debe ser un código de 3 letras, por ejemplo EUR, JPY o GBP.",
   "p.money.currency_hint": "por ejemplo EUR, JPY o GBP",
   "p.money.amount_or_currency":
-    "Indique el importe como número y la moneda como código de 3 letras, por ejemplo EUR, JPY o GBP.",
+    "Indique el importe como número, por ejemplo {example}, y la moneda como código de 3 letras, por ejemplo EUR, JPY o GBP.",
   "p.plans.pid.costs.expense_added": "Gasto añadido.",
   "p.plans.pid.costs.could_not_add_the_expense": "No se pudo añadir el gasto",
   "p.plans.pid.costs.could_not_record": "No se pudo registrar",

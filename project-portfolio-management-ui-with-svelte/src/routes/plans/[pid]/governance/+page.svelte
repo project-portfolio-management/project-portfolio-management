@@ -20,7 +20,7 @@
   import LineRange from "#lib/components/LineRange.svelte";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { formatDate, formatDecimal, formatPercentValue } from "#lib/locale-format.js";
-  import { currencyCode, minorToInput, toMinor } from "#lib/money.js";
+  import { amountExample, currencyCode, minorToInput, toMinor } from "#lib/money.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { ApiError } from "#lib/api/client.js";
@@ -124,7 +124,7 @@
     const typed = input.value;
     const minor = toMinor(typed, currency);
     if (minor === null) {
-      error = t("p.money.amount_or_currency");
+      error = t("p.money.amount_or_currency", { example: amountExample() });
       return;
     }
     input.value = "";
@@ -357,7 +357,7 @@
       const code = currencyCode(lineCurrency);
       const minor = code === null ? null : toMinor(linePlanned, code);
       if (code === null || minor === null) {
-        error = t("p.money.amount_or_currency");
+        error = t("p.money.amount_or_currency", { example: amountExample() });
         return;
       }
       const sent = { lineDescription, linePlanned };
@@ -405,7 +405,7 @@
       if (benefitTarget.trim()) {
         const m = code === null ? null : toMinor(benefitTarget, code);
         if (code === null || m === null) {
-          error = t("p.money.amount_or_currency");
+          error = t("p.money.amount_or_currency", { example: amountExample() });
           return;
         }
         minor = m;

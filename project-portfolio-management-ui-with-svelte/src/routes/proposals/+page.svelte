@@ -26,7 +26,7 @@
   import { t, tn, localeHref } from "#lib/i18n.svelte.js";
   import { formatDate, formatDecimal, formatInteger, formatPercent } from "#lib/locale-format.js";
   import { enumLabel } from "#lib/enum-labels.js";
-  import { currencyCode, minorToInput, toMinor } from "#lib/money.js";
+  import { amountExample, currencyCode, minorToInput, toMinor } from "#lib/money.js";
   import { onMount } from "svelte";
   import { PpmClient, type DemandHit, type IntakeForecast, type Proposal, type ProposalLessonMatch, money } from "#lib/api/ppm.js";
   import { COLLECTIONS, type Collection } from "#lib/api/types.js";
@@ -143,7 +143,7 @@
       return;
     }
     if ("problems" in r) {
-      draftProblem = r.problems.map((k) => t(k, { min: TRADEOFF_MIN, max: TRADEOFF_MAX, bytes: TEXT_MAX_BYTES })).join(" ");
+      draftProblem = r.problems.map((k) => t(k, { min: TRADEOFF_MIN, max: TRADEOFF_MAX, bytes: TEXT_MAX_BYTES, example: amountExample() })).join(" ");
       return;
     }
     draftProblem = null;
@@ -251,7 +251,7 @@
     if (requested.trim()) {
       const m = code === null ? null : toMinor(requested, code);
       if (code === null || m === null || m < 0) {
-        error = t("p.money.amount_or_currency");
+        error = t("p.money.amount_or_currency", { example: amountExample() });
         return;
       }
       minor = m;

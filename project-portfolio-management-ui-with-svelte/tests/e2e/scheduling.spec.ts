@@ -1022,6 +1022,23 @@ test("joint risk: the joint confidence sits beside both marginals, with a quadra
   await expect(
     page.getByText("Cost — Unquantified: no probability"),
   ).toBeVisible();
+  // An amount in another format is said to be one, and nothing is asked (AU-201).
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/joint-risk")) asked.push(r.url());
+  });
+  await page.getByLabel(/^Currency/).fill("GBP");
+  const late = page.getByLabel(/Cost of each business day/);
+  await late.fill("12,34");
+  await late.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("1,234.50");
+  expect(asked).toEqual([]);
+  await late.fill("12.34");
+  await late.press("Enter");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect
+    .poll(() => asked)
+    .toEqual([expect.stringContaining("delay_cost_per_day_minor=1234")]);
   await audit(page);
 });
 

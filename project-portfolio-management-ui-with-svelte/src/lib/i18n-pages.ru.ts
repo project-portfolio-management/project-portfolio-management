@@ -3442,7 +3442,7 @@ export const PAGES_RU: Record<PageKey, string> &
     "Валюта должна быть трёхбуквенным кодом, например EUR, JPY или GBP.",
   "p.money.currency_hint": "например, EUR, JPY или GBP",
   "p.money.amount_or_currency":
-    "Укажите сумму числом, а валюту — трёхбуквенным кодом, например EUR, JPY или GBP.",
+    "Укажите сумму числом, например {example}, а валюту — трёхбуквенным кодом, например EUR, JPY или GBP.",
   "p.plans.pid.costs.expense_added": "Расход добавлен.",
   "p.plans.pid.costs.could_not_add_the_expense": "Не удалось добавить расход",
   "p.plans.pid.costs.could_not_record": "Не удалось записать",

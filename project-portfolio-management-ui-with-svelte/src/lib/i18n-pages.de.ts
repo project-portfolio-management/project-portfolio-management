@@ -3428,7 +3428,7 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Die Währung muss ein dreistelliger Code sein, zum Beispiel EUR, JPY oder GBP.",
   "p.money.currency_hint": "zum Beispiel EUR, JPY oder GBP",
   "p.money.amount_or_currency":
-    "Geben Sie den Betrag als Zahl und die Währung als dreistelligen Code an, zum Beispiel EUR, JPY oder GBP.",
+    "Geben Sie den Betrag als Zahl, zum Beispiel {example}, und die Währung als dreistelligen Code an, zum Beispiel EUR, JPY oder GBP.",
   "p.plans.pid.costs.expense_added": "Ausgabe hinzugefügt.",
   "p.plans.pid.costs.could_not_add_the_expense":
     "Ausgabe konnte nicht hinzugefügt werden",

@@ -16,7 +16,7 @@
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
   import { numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { formatDate } from "#lib/locale-format.js";
-  import { currencyCode } from "#lib/money.js";
+  import { amountExample, currencyCode } from "#lib/money.js";
   import { minorFromMajor } from "#lib/work-view.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -65,7 +65,14 @@
   const result = $derived(loaded.data);
   const error = $derived(loaded.error);
   const busy = $derived(loaded.loading);
-  const run = () => loaded.reload();
+  /** Why the cost of delay cannot be read: said before anything is asked. */
+  let delayProblem = $state<string | null>(null);
+  function run() {
+    const code = currencyCode(currency);
+    const readable = delayCost.trim() === "" || (code !== null && minorFromMajor(delayCost, code, true) !== null);
+    delayProblem = readable ? null : t("p.money.amount_or_currency", { example: amountExample() });
+    if (readable) loaded.reload();
+  }
   onMount(run);
 
   const scatter = $derived(result ? scatterGeometry(result.points, result.cost.budget_minor) : null);
@@ -111,7 +118,7 @@
 <p class="lede">{t("p.plans.pid.joint_risk.a_late_project_usually_costs")}</p>
 <p class="small"><a href={localeHref(`/plans/${pid}`)}>{t("p.plans.pid.joint_risk.plan")}</a> · <a href={localeHref(`/plans/${pid}/schedule-risk`)}>{t("p.plans.pid.joint_risk.schedule_risk")}</a> · <a href={localeHref(`/plans/${pid}/cost-risk`)}>{t("p.plans.pid.joint_risk.cost_risk")}</a></p>
 
-{#if error}<p class="banner" role="alert">{error}</p>{/if}
+{#if delayProblem ?? error}<p class="banner" role="alert">{delayProblem ?? error}</p>{/if}
 
 <form class="filter" onsubmit={(e) => { e.preventDefault(); void run(); }}>
   <label>{t("p.plans.pid.joint_risk.currency_if_the_plan_has")} <input type="text" maxlength="3" bind:value={currency} placeholder={t("p.money.currency_hint")} /></label>

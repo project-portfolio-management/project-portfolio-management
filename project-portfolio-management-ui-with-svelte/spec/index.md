@@ -375,7 +375,10 @@ the same way (it had no such module on 2026-10-30). PPM adds `formatDayMonth` fo
 A typed amount (`parseAmount` in `src/lib/money.ts`) reads a negative number as the locale itself writes one: a
 direction mark before the sign (Arabic, Hebrew, Urdu) is ignored, and the locale's own minus sign or a Unicode one
 (U+2212, and the dashes U+2012, U+2013, U+FE63 and U+FF0D) is read as `-`, so an amount the page shows in an input is one it accepts back (AU-101). A sign after the
-number is not read.
+number is not read. The locale's group mark, a space or an apostrophe is read only where a group of digits ends: groups of three, or of two and a
+last three as in India, with one mark throughout and no zero first. Anything else ("12,34" or "1,5" in an English locale) is refused and nothing is sent, as it
+is likely a decimal typed in another locale's format, and leaving the mark out would make it a hundred times as much (AU-201). The message shows
+an amount as the locale writes it (`amountExample`). "1,234" stays 1234 in an English locale: it cannot be told from a decimal with three places ("0,500" can, and is refused).
 
 A string that fills a count is a plural group (`<base>_one`, `<base>_other`, and `_zero`, `_two`, `_few`, `_many` where
 a language uses them) chosen by `tn(base, count, values)` with `Intl.PluralRules` in the page's locale, as WPM's `tn`;

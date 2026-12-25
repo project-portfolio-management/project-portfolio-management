@@ -3335,7 +3335,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "通貨は 3 文字のコードにしてください（例：EUR、JPY、GBP）。",
   "p.money.currency_hint": "例：EUR、JPY、GBP",
   "p.money.amount_or_currency":
-    "金額は数値で、通貨は 3 文字のコードで入力してください（例：EUR、JPY、GBP）。",
+    "金額は数値（例：{example}）で、通貨は 3 文字のコードで入力してください（例：EUR、JPY、GBP）。",
   "p.plans.pid.costs.expense_added": "経費を追加しました。",
   "p.plans.pid.costs.could_not_add_the_expense": "経費を追加できませんでした",
   "p.plans.pid.costs.could_not_record": "記録できませんでした",

@@ -20,7 +20,7 @@
   import FrontierChart from "#lib/components/FrontierChart.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, tn } from "#lib/i18n.svelte.js";
-  import { currencyCode, toMinor } from "#lib/money.js";
+  import { amountExample, currencyCode, toMinor } from "#lib/money.js";
   import { formatDecimal } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { onMount } from "svelte";
@@ -147,7 +147,7 @@
     if (cap.trim()) {
       const m = code === null ? null : toMinor(cap, code);
       if (code === null || m === null || m < 0) {
-        error = t("p.money.amount_or_currency");
+        error = t("p.money.amount_or_currency", { example: amountExample() });
         return;
       }
       capMinor = m;

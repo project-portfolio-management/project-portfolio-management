@@ -3368,7 +3368,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Đơn vị tiền tệ phải là mã 3 chữ cái, ví dụ EUR, JPY hoặc GBP.",
   "p.money.currency_hint": "ví dụ EUR, JPY hoặc GBP",
   "p.money.amount_or_currency":
-    "Hãy nhập số tiền dưới dạng số và đơn vị tiền tệ dưới dạng mã 3 chữ cái, ví dụ EUR, JPY hoặc GBP.",
+    "Hãy nhập số tiền dưới dạng số, ví dụ {example}, và đơn vị tiền tệ dưới dạng mã 3 chữ cái, ví dụ EUR, JPY hoặc GBP.",
   "p.plans.pid.costs.expense_added": "Đã thêm khoản chi.",
   "p.plans.pid.costs.could_not_add_the_expense": "Không thể thêm khoản chi",
   "p.plans.pid.costs.could_not_record": "Không thể ghi nhận",

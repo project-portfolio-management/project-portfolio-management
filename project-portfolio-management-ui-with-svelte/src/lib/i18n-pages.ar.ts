@@ -3435,7 +3435,7 @@ export const PAGES_AR: Record<PageKey, string> &
     "يجب أن تكون العملة رمزًا من 3 أحرف، مثل EUR أو JPY أو GBP.",
   "p.money.currency_hint": "مثل EUR أو JPY أو GBP",
   "p.money.amount_or_currency":
-    "أدخل المبلغ رقمًا والعملة رمزًا من 3 أحرف، مثل EUR أو JPY أو GBP.",
+    "أدخل المبلغ رقمًا، مثل {example}، والعملة رمزًا من 3 أحرف، مثل EUR أو JPY أو GBP.",
   "p.plans.pid.costs.expense_added": "أُضيف المصروف.",
   "p.plans.pid.costs.could_not_add_the_expense": "تعذّرت إضافة المصروف",
   "p.plans.pid.costs.could_not_record": "تعذّر التسجيل",

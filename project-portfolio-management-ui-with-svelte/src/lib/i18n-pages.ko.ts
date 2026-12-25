@@ -3287,7 +3287,7 @@ export const PAGES_KO: Record<PageKey, string> = {
     "통화는 3자 코드여야 합니다. 예: EUR, JPY, GBP.",
   "p.money.currency_hint": "예: EUR, JPY, GBP",
   "p.money.amount_or_currency":
-    "금액은 숫자로, 통화는 3자 코드로 입력하십시오. 예: EUR, JPY, GBP.",
+    "금액은 숫자로(예: {example}), 통화는 3자 코드로 입력하십시오. 예: EUR, JPY, GBP.",
   "p.plans.pid.costs.expense_added": "경비를 추가했습니다.",
   "p.plans.pid.costs.could_not_add_the_expense": "경비를 추가하지 못했습니다",
   "p.plans.pid.costs.could_not_record": "기록하지 못했습니다",

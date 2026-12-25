@@ -12,7 +12,7 @@
   import { onMount } from "svelte";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, money, type CostRateTable } from "#lib/api/ppm.js";
-  import { currencyCode } from "#lib/money.js";
+  import { amountExample, currencyCode, parseAmount } from "#lib/money.js";
   import { minorFromMajor } from "#lib/work-view.js";
   import { rebased } from "#lib/rebase.js";
 
@@ -65,6 +65,7 @@
     const minor = minorFromMajor(rate[table.pid], table.currency, true);
     const date = from[table.pid];
     const sent = rate[table.pid] ?? "";
+    if (sent.trim() !== "" && parseAmount(sent) === null) return void (status = t("p.money.amount_or_currency", { example: amountExample() }));
     if (minor === null || !date) return void (status = t("p.cost_rates.give_a_date_and_an"));
     try {
       await ppm.addCostRate(table.pid, { effective_from: date, per_hour_minor: minor });

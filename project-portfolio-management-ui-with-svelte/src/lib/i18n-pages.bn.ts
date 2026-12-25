@@ -3284,7 +3284,7 @@ export const PAGES_BN: Record<PageKey, string> = {
     "মুদ্রা ৩ অক্ষরের কোড হতে হবে, যেমন EUR, JPY বা GBP।",
   "p.money.currency_hint": "যেমন EUR, JPY বা GBP",
   "p.money.amount_or_currency":
-    "পরিমাণ সংখ্যা হিসেবে এবং মুদ্রা ৩ অক্ষরের কোড হিসেবে দিন, যেমন EUR, JPY বা GBP।",
+    "পরিমাণ সংখ্যা হিসেবে, যেমন {example}, এবং মুদ্রা ৩ অক্ষরের কোড হিসেবে দিন, যেমন EUR, JPY বা GBP।",
   "p.plans.pid.costs.expense_added": "খরচ যোগ করা হয়েছে।",
   "p.plans.pid.costs.could_not_add_the_expense": "খরচ যোগ করা যায়নি",
   "p.plans.pid.costs.could_not_record": "লিপিবদ্ধ করা যায়নি",

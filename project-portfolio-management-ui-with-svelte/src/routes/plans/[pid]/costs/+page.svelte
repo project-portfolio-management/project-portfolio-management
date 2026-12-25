@@ -19,7 +19,7 @@
   import { page } from "$app/state";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, money, type BudgetBaseline, type BudgetBoard, type CostPlan, type CpmNode, type LabourCosts, type PlanForecast } from "#lib/api/ppm.js";
-  import { currencyCode } from "#lib/money.js";
+  import { amountExample, currencyCode, parseAmount } from "#lib/money.js";
   import { NO_RATE_TEXT, UNPLACED_TEXT, hoursText, minorFromMajor } from "#lib/work-view.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -237,6 +237,7 @@
     const code = currencyCode(currency);
     if (!taskPid) return void (status = t("p.plans.pid.costs.choose_a_task"));
     if (code === null) return void (status = t("p.plans.pid.costs.the_currency_must_be_a"));
+    if (amount.trim() !== "" && parseAmount(amount) === null) return void (status = t("p.money.amount_or_currency", { example: amountExample() }));
     const minor = minorFromMajor(amount, code);
     if (minor === null) return void (status = t("p.plans.pid.costs.the_amount_must_be_above"));
     const sent = { description, amount };

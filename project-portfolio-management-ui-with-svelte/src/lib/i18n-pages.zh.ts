@@ -3129,7 +3129,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "币种必须是 3 个字母的代码，例如 EUR、JPY 或 GBP。",
   "p.money.currency_hint": "例如 EUR、JPY 或 GBP",
   "p.money.amount_or_currency":
-    "金额请填写数字，币种请填写 3 个字母的代码，例如 EUR、JPY 或 GBP。",
+    "金额请填写数字，例如 {example}，币种请填写 3 个字母的代码，例如 EUR、JPY 或 GBP。",
   "p.plans.pid.costs.expense_added": "已添加支出。",
   "p.plans.pid.costs.could_not_add_the_expense": "无法添加支出",
   "p.plans.pid.costs.could_not_record": "无法记录",

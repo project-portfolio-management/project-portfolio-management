@@ -3369,7 +3369,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Mata uang harus berupa kode 3 huruf, misalnya EUR, JPY atau GBP.",
   "p.money.currency_hint": "misalnya EUR, JPY atau GBP",
   "p.money.amount_or_currency":
-    "Isi jumlah sebagai angka dan mata uang sebagai kode 3 huruf, misalnya EUR, JPY atau GBP.",
+    "Isi jumlah sebagai angka, misalnya {example}, dan mata uang sebagai kode 3 huruf, misalnya EUR, JPY atau GBP.",
   "p.plans.pid.costs.expense_added": "Pengeluaran ditambahkan.",
   "p.plans.pid.costs.could_not_add_the_expense":
     "Pengeluaran tidak dapat ditambahkan",

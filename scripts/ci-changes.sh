@@ -190,6 +190,17 @@ while IFS= read -r path; do
         project-portfolio-management-service-with-rust/domain/src/tracker_import.rs|\
         project-portfolio-management-service-with-rust/src/controllers/mspdi_import.rs|\
         project-portfolio-management-service-with-rust/src/controllers/tracker_import.rs|\
+        project-portfolio-management-service-with-rust/domain/src/earned_value.rs|\
+        project-portfolio-management-service-with-rust/domain/src/strategy.rs|\
+        project-portfolio-management-service-with-rust/src/workflow.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/automation.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/email_deliveries.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/mod.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/paging.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/issues.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/strategy.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/bulk.rs|\
+        project-portfolio-management-service-with-rust/src/controllers/approvals.rs|\
         project-portfolio-management-service-with-rust/tests/fixtures/merge-cases.json|\
         project-portfolio-management-service-with-rust/openapi.json|\
         project-portfolio-management-service-with-rust/api-routes.txt)
@@ -219,8 +230,14 @@ while IFS= read -r path; do
           ;;
       esac
       ;;
+    .github/dependabot.yml)
+      need_ui=1
+      ;;
     project-portfolio-management.github.io/*)
       need_site=1
+      case "$path" in
+        project-portfolio-management.github.io/package.json) need_ui=1 ;;
+      esac
       ;;
     project-portfolio-management-mobile-app-with-swift/*)
       need_swift=1

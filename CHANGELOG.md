@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **The checks before a push run the web tests for eleven more service files, and for Dependabot's settings and the website's `package.json`, which those tests read (AU-197).** The check of that list looked for a test's path only from the test's own folder, so it found none of the paths that start in the
+  web directory. GitHub's CI runs every web test for each pull request and each push to `main`. Not done: one web test reads every file under the service's `src`, for the words of the audit trail, and a change there does not run it
+  before a push; and a file added to a test that is listed by hand is not noticed.
 - **The report of a Microsoft Project import names what it left out in words (AU-196)**, not with the codes `task`, `duration` and `baseline`. The new texts are machine-written and unreviewed.
 - **More of the service's codes and English are put into the reader's language (AU-195)**: lifecycle phases, gates, the reasons on the earned value, pipeline and buffer pages, two kinds of notification and "person-1" for a hidden
   person. A buffer with no size no longer says that the programme has no project buffer. The new texts are machine-written and unreviewed. Not done: sentences that the service sends without a code stay English; most are marked so.

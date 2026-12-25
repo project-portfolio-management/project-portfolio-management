@@ -172,29 +172,69 @@ for p in matcher_dir.rglob("*.rs"):
 
 # UI unit tests external reads
 ui_tests = root / "project-portfolio-management-ui-with-svelte" / "tests"
-for p in ui_tests.rglob("*.ts"):
+ui_dir = ui_tests.parent.resolve()
+unnamed_reads = set()
+for p in sorted([*ui_tests.rglob("*.ts"), *ui_tests.rglob("*.mjs")]):
     text = p.read_text(encoding="utf-8", errors="replace")
     rel_src = str(p.relative_to(root))
-    for m in re.finditer(r'["\']((?:\.\./)+[^"\']+)["\']', text):
+    # A path starts at the test's own folder or, as the tests run there, at the UI directory (AU-197).
+    for m in re.finditer(r'["\'`]((?:\./)?(?:\.\./)+[^"\'`\s]+)["\'`]', text):
         raw = m.group(1)
-        # Skip internal ui paths and deliberate path-traversal test payloads
-        if "etc/passwd" in raw or raw.startswith("../../src/") or raw.startswith("../tests/"):
+        if "etc/passwd" in raw:
             continue
-        resolved = (p.parent / raw).resolve()
-        try:
-            rel = resolved.relative_to(root.resolve())
-        except ValueError:
-            continue
-        if rel.parts[0] != "project-portfolio-management-ui-with-svelte" and (resolved.is_file() or resolved.is_dir()):
-            sample = str(rel)
-            if resolved.is_dir():
-                sample = str(rel / "sample")
-            require("ui", sample, "smoke", rel_src)
-    if 'resolve(process.cwd(), "../compose.yaml")' in text:
-        require("ui", "compose.yaml", "smoke", rel_src)
-    if 'join(process.cwd(), "..", "governance")' in text:
-        require("ui", "governance/welsh-translation-review.md", "smoke", rel_src)
-        require("ui", "governance/translation-reviews/de-001.csv", "smoke", rel_src)
+        fixed = raw.split("${")[0]
+        places = [(base / fixed).resolve() for base in (p.parent, ui_dir)]
+        places = [f for f in places if f.is_relative_to(root.resolve())]
+        # The root itself, or a path that names nothing from either place (the rest is added in the code): list it by hand.
+        if root.resolve() in places or (places and "${" not in raw and not any(f.exists() or [*f.parent.glob(f.stem + ".*")] for f in places)):
+            unnamed_reads.add((p.name, ".."))
+        for found in places:
+            if found == root.resolve() or found.is_relative_to(ui_dir):
+                continue
+            rel = str(found.relative_to(root.resolve()))
+            if "${" in raw and not found.is_dir():
+                rel = str(Path(rel).parent)  # "…/report_${n}.rs": the folder it reads from
+            if "${" in raw or found.is_dir():
+                unnamed_reads.add((p.name, rel))
+            elif found.is_file():
+                require("ui", rel, "smoke", rel_src)
+    # A path that climbs in steps, join(process.cwd(), "..", …): three steps from the test's folder, one from anywhere else.
+    for m in re.finditer(r'(dirname\s*,\s*)?((?:["\'`]\.\./?["\'`]\s*,?\s*)+)', text):
+        if len(re.findall(r'\.\.', m.group(2))) >= (3 if m.group(1) else 1):
+            unnamed_reads.add((p.name, ".."))
+    # A path that climbs right after the working directory or the test's folder, or that takes the working directory's parent.
+    climbs = re.findall(r'(cwd\(\)|dirname)\}?(?:\s*\+\s*["\'`])?((?:/\.\.)+)', text)
+    if any(steps.count("..") >= (1 if start == "cwd()" else 3) for start, steps in climbs) or re.search(r'dirname\(\s*process\.cwd\(\)', text):
+        unnamed_reads.add((p.name, ".."))
+    # Any other way to reach a sibling project names it: a name in the code that is not in a path of the first kind.
+    code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith(("//", "*", "/*")))
+    rest = re.sub(r'["\'`](?:\./)?(?:\.\./)+[^"\'`\s]+["\'`]', "", code)
+    if re.search(r'project-portfolio-management(?:-(?:service|matcher|mobile-app)-with-\w+|\.github\.io)\b', rest):
+        unnamed_reads.add((p.name, ".."))
+
+# What a pattern cannot find, a path built from a name, a whole folder or a path that climbs in steps, is named here by hand. A new
+# test that does one of these fails until it is listed. Not noticed: a file added to a test that is listed, a root that is imported
+# from another file, and any other way of writing a path: this reads the text of a test and does not run it.
+service = "project-portfolio-management-service-with-rust"
+named_reads = {
+    ("list-stops.test.ts", f"{service}/src"): [
+        f"{service}/src/controllers/{n}.rs"
+        for n in ("approvals", "bulk", "email_deliveries", "issues", "mod", "paging", "strategy")
+    ],
+    ("option-values.test.ts", f"{service}/domain/src"): [f"{service}/domain/src/{n}.rs" for n in ("governance", "strategy")],
+    ("review-records.test.ts", ".."): ["governance/welsh-translation-review.md", "governance/translation-reviews/de-001.csv"],
+    ("dependabot-groups.test.ts", ".."): [".github/dependabot.yml", "project-portfolio-management.github.io/package.json"],
+    # Reads every file under the service's src for the words of the audit trail. Not mapped: that would run the web tests before a
+    # push for almost every change of the service. GitHub's CI runs them for each pull request and each push to main.
+    ("audit-view.test.ts", f"{service}/src"): [],
+}
+for source, folder in sorted(unnamed_reads ^ set(named_reads)):
+    missing.append(f"{source}: reads under '{folder}'; name its files in named_reads (an empty list if it reads none), or remove the entry")
+for (source, _), files in named_reads.items():
+    for ref in files:
+        if not (root / ref).is_file():
+            missing.append(f"{source}: {ref} does not exist")
+        require("ui", ref, "smoke", source)
 
 # Site sync-content.mjs and site.spec.ts external reads
 sync_js = (root / "project-portfolio-management.github.io" / "scripts" / "sync-content.mjs").read_text()

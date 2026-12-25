@@ -107,6 +107,7 @@ import type {
   DevopsReleases,
   DirectorPack,
   DirectorPackMeta,
+  DirectorPackReviewed,
   DocumentInForce,
   DocumentVersion,
   DrumView,
@@ -1262,7 +1263,7 @@ export class PpmClient {
     return this.http.post("/api/director-packs", { body });
   }
   /** The portfolio office has looked over a draft (DP-12); needed before a scheduled draft is issued. Once; drafts only. */
-  reviewDirectorPack(pid: string): Promise<DirectorPackMeta> {
+  reviewDirectorPack(pid: string): Promise<DirectorPackReviewed> {
     return this.http.post(
       `/api/director-packs/${encodeURIComponent(pid)}/review`,
       { body: {} },

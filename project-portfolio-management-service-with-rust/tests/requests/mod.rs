@@ -53,6 +53,7 @@ mod milestone_slips;
 mod modules;
 mod mspdi_batch;
 mod mspdi_export;
+mod optional_fields;
 mod oversight;
 mod paging;
 mod paste_import;

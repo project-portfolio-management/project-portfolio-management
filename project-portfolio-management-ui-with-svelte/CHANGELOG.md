@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — the client's types say what the service takes and returns (AU-207, 2026-12-25)
+
+- Reviewing a director pack answers with `pid` and `reviewed`, and the client said that it was the pack. Six fields that have a default (`external_ask`, `tags`, and `person_ref`, `placeholder`, `requested` and `skills_required` of a booking) may be left out and are not `null`, which the service refuses. No page sent one or read a missing field.
+- The test of the request bodies fails on a field that may be `null` in the client's type and not in the API document.
+- Not done: no test compares the types of the answers, and the bodies nested in others are not compared.
+
 ### Fixed — a count of zero could read as one in Vietnamese (AU-208, 2026-12-25)
 
 - The button that creates pasted tasks and the three sentences of a change request's forecast say the number they are given, in every language, where they held a literal 1. A newer browser takes the form for one in Vietnamese for 0, so "1 task would finish on a different day" was shown when none would.

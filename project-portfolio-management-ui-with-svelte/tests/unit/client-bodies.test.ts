@@ -3,7 +3,8 @@
 // the type its handler deserialises). This reads every `this.http.post|put|patch(path, { body })` in the client with
 // the TypeScript checker, takes the type of `body`, and compares its fields with the document's schema for that
 // route: a field the client sends that the service does not know, or a required field the client leaves out,
-// fails here instead of in production.
+// fails here instead of in production. So does a field that may be `null` in the client's type and not in the service's
+// (AU-207).
 
 import { writeFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
@@ -24,7 +25,10 @@ const DOC = JSON.parse(
 
 type Schema = {
   $ref?: string;
-  type?: string;
+  type?: string | string[];
+  nullable?: boolean;
+  enum?: unknown[];
+  const?: unknown;
   properties?: Record<string, Schema>;
   required?: string[];
   additionalProperties?: boolean | Schema;
@@ -64,6 +68,28 @@ function objectShape(
   }
   if (props.size === 0 && !r.properties) return null; // free-form
   return { props, required, open };
+}
+
+/** Whether the service takes `null` for this field; a schema that says nothing of its type takes anything. */
+function takesNull(s: Schema | undefined): boolean {
+  const r = resolve(s);
+  if (!r || r.nullable) return true;
+  if (r.oneOf || r.anyOf)
+    return (r.oneOf ?? r.anyOf ?? []).some((part) => takesNull(part));
+  if (r.allOf) return r.allOf.every((part) => takesNull(part));
+  if (r.enum?.includes(null)) return true;
+  if (r.type === undefined) return !r.enum && !r.properties && r.const == null;
+  return [r.type].flat().includes("null");
+}
+
+/** The schema of one field of an object schema. */
+function fieldSchema(s: Schema | undefined, name: string): Schema | undefined {
+  const r = resolve(s);
+  for (const part of r?.allOf ?? [r]) {
+    const found = resolve(part)?.properties?.[name];
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** The OpenAPI path template that a client path (`{}` for a value) names. */
@@ -237,6 +263,22 @@ function check(): {
                       problem: `sends \`${name}\`, which the service does not accept`,
                     });
                 }
+              }
+              for (const name of shape.props) {
+                const mayBeNull = members.some((m) => {
+                  const field = m.getProperty(name);
+                  if (!field) return false;
+                  const t = checker.getTypeOfSymbol(field);
+                  return (t.isUnion() ? t.types : [t]).some(
+                    (part) => (part.flags & ts.TypeFlags.Null) !== 0,
+                  );
+                });
+                if (mayBeNull && !takesNull(fieldSchema(reqBody, name)))
+                  findings.push({
+                    at,
+                    route,
+                    problem: `types \`${name}\` as \`null\` too, which the service refuses`,
+                  });
               }
               for (const name of shape.required) {
                 if (!have.has(name))

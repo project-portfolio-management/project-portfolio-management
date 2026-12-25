@@ -62,7 +62,7 @@ of the matching surface (except goal titles).
   `src/lib/api/types.ts` here in the **same** change cycle — do not let
   the front-end drift. `tests/unit/client-routes.test.ts` checks that every
   path in `src/lib/api/*.ts` is a route the service mounts (its
-  `api-routes.txt`); it checks paths and methods. `client-bodies.test.ts` checks the request bodies and `client-queries.test.ts` the queries, by
+  `api-routes.txt`); it checks paths and methods. `client-bodies.test.ts` checks the request bodies (their fields, and which may be `null`) and `client-queries.test.ts` the queries, by
   calling every method, against the service's `openapi.json`; no test checks the types of the answers.
 - This project has its own [`spec.md`](spec/index.md) (§1–§18) for
   front-end-specific decisions: routes, components, design system,

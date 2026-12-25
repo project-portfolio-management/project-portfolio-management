@@ -88,7 +88,7 @@ export interface CreateProposalBody {
   title: string;
   kind_target: string;
   currency?: string | null;
-  external_ask?: boolean | null;
+  external_ask?: boolean;
   requested_minor?: number | null;
   sponsor_ref?: string | null;
   strategic_rationale?: string | null;
@@ -100,7 +100,7 @@ export interface CreateProposalBody {
 export interface CreateIdeaBody {
   title: string;
   pitch?: string | null;
-  tags?: string[] | null;
+  tags?: string[];
 }
 
 /** `POST /api/plans/{pid}/budget-lines`. */
@@ -130,11 +130,11 @@ export interface CreateAllocationBody {
   percent: number;
   booking?: string | null;
   end_date?: string | null;
-  person_ref?: string | null;
-  placeholder?: boolean | null;
-  requested?: boolean | null;
+  person_ref?: string;
+  placeholder?: boolean;
+  requested?: boolean;
   role?: string | null;
-  skills_required?: string[] | null;
+  skills_required?: string[];
   start_date?: string | null;
 }
 
@@ -1661,6 +1661,12 @@ export interface SkillPool {
     fte_centi: number | null;
     peer_event_id: string;
   }[];
+}
+
+/** The answer of `POST /api/director-packs/{pid}/review`: not the pack, which has to be read again (AU-207). */
+export interface DirectorPackReviewed {
+  pid: string;
+  reviewed: true;
 }
 
 export interface DirectorPackMeta {

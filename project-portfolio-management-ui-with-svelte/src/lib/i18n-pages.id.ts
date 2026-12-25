@@ -2598,6 +2598,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.risk.unassigned": "(belum ditugaskan)",
   "p.scenarios.alignment": "Keselarasan",
   "p.scenarios.cap": "Batas",
+  "p.scenarios.committed": "{name} telah dikomitmenkan.",
+  "p.scenarios.worked_out": "Dihitung: {at}.",
   "p.scenarios.compare": "Bandingkan",
   "p.scenarios.currency": "Mata uang",
   "p.scenarios.delta_b_a": "Selisih (b − a)",

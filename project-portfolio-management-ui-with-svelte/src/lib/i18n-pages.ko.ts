@@ -2538,6 +2538,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.risk.unassigned": "(미배정)",
   "p.scenarios.alignment": "정합성",
   "p.scenarios.cap": "상한",
+  "p.scenarios.committed": "{name}이(가) 확정되었습니다.",
+  "p.scenarios.worked_out": "계산 시각: {at}.",
   "p.scenarios.compare": "비교",
   "p.scenarios.currency": "통화",
   "p.scenarios.delta_b_a": "차이 (b − a)",

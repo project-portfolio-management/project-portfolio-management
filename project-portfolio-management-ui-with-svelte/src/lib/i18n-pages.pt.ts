@@ -2617,6 +2617,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.risk.unassigned": "(não atribuído)",
   "p.scenarios.alignment": "Alinhamento",
   "p.scenarios.cap": "Teto",
+  "p.scenarios.committed": "{name} está confirmado.",
+  "p.scenarios.worked_out": "Momento do cálculo: {at}.",
   "p.scenarios.compare": "Comparar",
   "p.scenarios.currency": "Moeda",
   "p.scenarios.delta_b_a": "Diferença (b − a)",

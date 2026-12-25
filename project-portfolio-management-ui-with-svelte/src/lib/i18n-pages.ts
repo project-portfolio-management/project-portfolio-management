@@ -2550,6 +2550,8 @@ export const PAGES_EN = {
   "p.risk.unassigned": "(unassigned)",
   "p.scenarios.alignment": "Alignment",
   "p.scenarios.cap": "Cap",
+  "p.scenarios.committed": "{name} is committed.",
+  "p.scenarios.worked_out": "Worked out {at}.",
   "p.scenarios.compare": "Compare",
   "p.scenarios.currency": "Currency",
   "p.scenarios.delta_b_a": "Delta (b − a)",

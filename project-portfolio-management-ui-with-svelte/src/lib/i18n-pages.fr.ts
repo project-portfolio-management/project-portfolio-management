@@ -2632,6 +2632,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.risk.unassigned": "(non affecté)",
   "p.scenarios.alignment": "Alignement",
   "p.scenarios.cap": "Plafond",
+  "p.scenarios.committed": "{name} est engagé.",
+  "p.scenarios.worked_out": "Moment du calcul : {at}.",
   "p.scenarios.compare": "Comparer",
   "p.scenarios.currency": "Devise",
   "p.scenarios.delta_b_a": "Écart (b − a)",

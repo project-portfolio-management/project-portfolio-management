@@ -2515,6 +2515,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.risk.unassigned": "(असौंपा)",
   "p.scenarios.alignment": "संरेखण",
   "p.scenarios.cap": "सीमा",
+  "p.scenarios.committed": "{name} प्रतिबद्ध है।",
+  "p.scenarios.worked_out": "गणना का समय: {at}।",
   "p.scenarios.compare": "तुलना करें",
   "p.scenarios.currency": "मुद्रा",
   "p.scenarios.delta_b_a": "अंतर (b − a)",

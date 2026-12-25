@@ -2640,6 +2640,8 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.risk.unassigned": "(heb ei neilltuo)",
   "p.scenarios.alignment": "Aliniad",
   "p.scenarios.cap": "Cap",
+  "p.scenarios.committed": "Mae {name} wedi'i ymrwymo.",
+  "p.scenarios.worked_out": "Amser y cyfrifo: {at}.",
   "p.scenarios.compare": "Cymharu",
   "p.scenarios.currency": "Arian cyfred",
   "p.scenarios.delta_b_a": "Delta (b − a)",

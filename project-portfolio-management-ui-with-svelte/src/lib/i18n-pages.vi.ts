@@ -2611,6 +2611,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.risk.unassigned": "(chưa giao)",
   "p.scenarios.alignment": "Mức phù hợp",
   "p.scenarios.cap": "Hạn mức",
+  "p.scenarios.committed": "{name} đã cam kết.",
+  "p.scenarios.worked_out": "Tính lúc {at}.",
   "p.scenarios.compare": "So sánh",
   "p.scenarios.currency": "Tiền tệ",
   "p.scenarios.delta_b_a": "Chênh lệch (b − a)",

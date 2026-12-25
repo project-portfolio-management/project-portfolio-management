@@ -2625,6 +2625,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.risk.unassigned": "(не назначено)",
   "p.scenarios.alignment": "Соответствие",
   "p.scenarios.cap": "Лимит",
+  "p.scenarios.committed": "Сценарий {name} зафиксирован.",
+  "p.scenarios.worked_out": "Время расчёта: {at}.",
   "p.scenarios.compare": "Сравнить",
   "p.scenarios.currency": "Валюта",
   "p.scenarios.delta_b_a": "Разница (b − a)",

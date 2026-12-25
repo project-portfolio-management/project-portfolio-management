@@ -1868,6 +1868,8 @@ export interface Scenario {
 }
 
 export interface ScenarioEvaluation {
+  /** When it was worked out. */
+  as_of?: string;
   pid: string;
   name: string;
   status: string;
@@ -2677,6 +2679,8 @@ export interface ScenarioComparison {
 
 /** One side of a scenario comparison. */
 export interface ScenarioSide {
+  /** When it was worked out. */
+  as_of?: string;
   pid: string;
   name: string;
   status: string;

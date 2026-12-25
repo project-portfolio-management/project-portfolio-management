@@ -593,3 +593,232 @@ test("an answer of a service that does not say which costs are whole is shown (A
   await expect(page.getByTestId("choice-table")).toContainText("£10.00");
   await expect(page.getByTestId("frontier-left-out")).toHaveCount(0);
 });
+
+/** AU-204: what a scenario was before it was committed or rolled back is not shown as what it is. */
+test("a commit or a rollback removes the evaluation, and a late answer does not bring it back (AU-204)", async ({
+  page,
+}) => {
+  await stub(page);
+  const evaluated = (pid: string, status: string) => ({
+    pid,
+    name: pid === "s1" ? "Roomy" : "Chosen",
+    status,
+    feasible: true,
+    as_of: "2026-12-25T09:30:00Z",
+    evaluation: {
+      planned_by_currency: [["GBP", 80000]],
+      total_exposure: 4,
+      total_alignment: 7,
+      violations: [],
+    },
+  });
+  let hold: Promise<void> | null = null;
+  let release = () => {};
+  await page.route(/\/api\/scenarios\/(s1|s2)\/evaluate/, async (r) => {
+    const pid = r.request().url().includes("/s1/") ? "s1" : "s2";
+    if (hold) await hold;
+    await r.fulfill({ json: evaluated(pid, "draft") });
+  });
+  await page.route(/\/api\/scenarios\/compare/, (r) =>
+    r.fulfill({
+      json: {
+        a: evaluated("s1", "draft"),
+        b: evaluated("s2", "committed"),
+        deltas: { planned_by_currency: [], exposure: 0, alignment: 0 },
+        note: "service text",
+      },
+    }),
+  );
+  await page.goto("/en-001/scenarios");
+  const row = (name: string) =>
+    page
+      .getByRole("row", { name: new RegExp(`^${name}`) })
+      .filter({ has: page.getByRole("button") });
+  const evaluate = (name: string) =>
+    row(name).getByRole("button", { name: "Evaluate" });
+
+  // Shown with its time, then gone with the commit, as is a comparison that names the scenario.
+  await evaluate("Roomy").click();
+  await expect(row("Roomy")).toContainText("£800.00");
+  await expect(row("Roomy").getByTestId("worked-out")).toHaveText(
+    /^Worked out .*2026.*\.$/,
+  );
+  await page.locator("form.compare select").first().selectOption("s1");
+  await page.locator("form.compare select").last().selectOption("s2");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await expect(page.getByTestId("scenario-compare")).toBeVisible();
+  await expect(page.getByTestId("worked-out")).toHaveCount(2);
+  await row("Roomy").getByRole("button", { name: "Commit" }).click();
+  await expect(page.getByText("Roomy is committed.")).toBeVisible();
+  await expect(row("Roomy")).not.toContainText("£800.00");
+  await expect(page.getByTestId("scenario-compare")).toHaveCount(0);
+
+  // An answer asked for before the rollback, and given after it, is not shown.
+  hold = new Promise((done) => (release = done));
+  await evaluate("Chosen").click();
+  await row("Chosen")
+    .getByRole("button", { name: /^Roll back/ })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
+    .click();
+  await expect(
+    row("Chosen").getByRole("button", { name: "Commit" }),
+  ).toBeVisible();
+  const late = page.waitForResponse(/\/s2\/evaluate/);
+  release();
+  hold = null;
+  await (await late).finished();
+  // The page has read the answer once the browser is idle.
+  await page.evaluate(() => new Promise((done) => requestIdleCallback(done)));
+  await expect(row("Chosen")).not.toContainText("£800.00");
+  // Asked again, it shows.
+  await evaluate("Chosen").click();
+  await expect(row("Chosen")).toContainText("£800.00");
+});
+
+/** The scenarios page with every evaluation and comparison answered by the test, in the order it chooses. */
+async function answering(page: Page, opts: Parameters<typeof stub>[1] = {}) {
+  await stub(page, opts);
+  const asked: Array<{
+    evaluated: (pounds: number) => Promise<void>;
+    refused: () => Promise<void>;
+  }> = [];
+  const side = (pid: string, pounds: number) => ({
+    pid,
+    name: pid,
+    status: "draft",
+    feasible: pounds <= 100,
+    as_of: "2026-12-25T09:30:00Z",
+    evaluation: {
+      planned_by_currency: [["GBP", pounds * 100]],
+      total_exposure: 4,
+      total_alignment: 7,
+      violations: [],
+    },
+  });
+  await page.route(/\/api\/scenarios\/(s\d\/evaluate|compare)/, (route) => {
+    const comparing = route.request().url().includes("/compare");
+    // An answer has been read by the page once the browser is idle after it.
+    const answer = async (how: Parameters<typeof route.fulfill>[0]) => {
+      await route.fulfill(how);
+      await (await route.request().response())?.finished();
+      await page.evaluate(
+        () => new Promise((done) => requestIdleCallback(done)),
+      );
+    };
+    asked.push({
+      evaluated: (pounds) =>
+        answer({
+          json: comparing
+            ? {
+                a: side("s1", pounds),
+                b: side("s2", pounds),
+                deltas: { planned_by_currency: [], exposure: 0, alignment: 0 },
+                note: "service text",
+              }
+            : side("s1", pounds),
+        }),
+      refused: () => answer({ status: 500, json: { detail: "service text" } }),
+    });
+  });
+  await page.goto("/en-001/scenarios");
+  const row = (name: string) =>
+    page
+      .getByRole("row", { name: new RegExp(`^${name}`) })
+      .filter({ has: page.getByRole("button") });
+  /** Ask, and give the question once it has reached the service. */
+  const ask = async (click: () => Promise<void>) => {
+    const before = asked.length;
+    await click();
+    await expect.poll(() => asked.length).toBe(before + 1);
+    return asked[before]!;
+  };
+  const evaluate = (name: string) =>
+    ask(() => row(name).getByRole("button", { name: "Evaluate" }).click());
+  return { row, ask, evaluate };
+}
+
+test("a refused commit removes the evaluation from before it, as an accepted one does (AU-204)", async ({
+  page,
+}) => {
+  const { row, evaluate } = await answering(page);
+  const commit = row("Roomy").getByRole("button", { name: "Commit" });
+  let refuse = true;
+  await page.route(/\/api\/scenarios\/s1\/commit/, (r) =>
+    refuse
+      ? r.fulfill({ status: 422, json: { detail: "service text" } })
+      : r.fallback(),
+  );
+  // £60 under a cap of £100; its budget is then £110, so the commit is refused.
+  await (await evaluate("Roomy")).evaluated(60);
+  await expect(row("Roomy")).toContainText("£60.00");
+  await commit.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(row("Roomy")).not.toContainText("£60.00");
+  await (await evaluate("Roomy")).evaluated(110);
+  await expect(row("Roomy")).toContainText("£110.00");
+  // £60 asked for and still to come when it is committed at £90.
+  const late = await evaluate("Roomy");
+  refuse = false;
+  await commit.click();
+  await expect(page.getByText("Roomy is committed.")).toBeVisible();
+  await late.evaluated(60);
+  await expect(row("Roomy").getByTestId("worked-out")).toHaveCount(0);
+});
+
+for (const rollbackStatus of [409, 500])
+  test(`a rollback answered ${rollbackStatus} removes the evaluation from before it (AU-204)`, async ({
+    page,
+  }) => {
+    const { row, evaluate } = await answering(page, { rollbackStatus });
+    await (await evaluate("Chosen")).evaluated(60);
+    await expect(row("Chosen")).toContainText("£60.00");
+    await row("Chosen")
+      .getByRole("button", { name: /^Roll back/ })
+      .click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "OK" })
+      .click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(row("Chosen")).not.toContainText("£60.00");
+  });
+
+test("an older evaluation does not replace a newer one, nor does its error show (AU-204)", async ({
+  page,
+}) => {
+  const { row, evaluate } = await answering(page);
+  const [first, second] = [await evaluate("Roomy"), await evaluate("Roomy")];
+  await second.evaluated(90);
+  await first.evaluated(60);
+  await expect(row("Roomy")).toContainText("£90.00");
+  const [third, fourth] = [await evaluate("Roomy"), await evaluate("Roomy")];
+  await fourth.evaluated(80);
+  await third.refused();
+  await expect(row("Roomy")).toContainText("£80.00");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // The error of the newest one shows, until it is asked again.
+  await (await evaluate("Roomy")).refused();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await evaluate("Roomy");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a comparison still to come is not shown once one of its scenarios is committed (AU-204)", async ({
+  page,
+}) => {
+  const { row, ask } = await answering(page);
+  await page.locator("form.compare select").first().selectOption("s1");
+  await page.locator("form.compare select").last().selectOption("s2");
+  const compare = () =>
+    ask(() => page.getByRole("button", { name: "Compare" }).click());
+  const late = await compare();
+  await row("Roomy").getByRole("button", { name: "Commit" }).click();
+  await expect(page.getByText("Roomy is committed.")).toBeVisible();
+  await late.evaluated(60);
+  await expect(page.getByTestId("scenario-compare")).toHaveCount(0);
+  await (await compare()).evaluated(60);
+  await expect(page.getByTestId("scenario-compare")).toBeVisible();
+});

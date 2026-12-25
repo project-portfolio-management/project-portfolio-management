@@ -307,6 +307,10 @@ const KEPT_OR_GONE: Record<string, string> = {
     "the preview was used, or is of edits staged before; the reason and the edits stay",
   "src/routes/plans/[pid]/what-if/+page.svelte commit: preview = null":
     "the preview was used, or is of edits staged before; the reason and the edits stay",
+  "src/routes/scenarios/+page.svelte commit: forgetEvaluation(): comparison = null":
+    "an answer on show, of a scenario that is another one now; nothing is typed there",
+  "src/routes/scenarios/+page.svelte rollback: forgetEvaluation(): comparison = null":
+    "an answer on show, of a scenario that is another one now; nothing is typed there",
   "src/routes/skill-pools/+page.svelte change: editing = null":
     "the pool is gone",
 };

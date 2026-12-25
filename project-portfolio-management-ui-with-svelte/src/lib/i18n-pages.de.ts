@@ -2635,6 +2635,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.risk.unassigned": "(nicht zugewiesen)",
   "p.scenarios.alignment": "Ausrichtung",
   "p.scenarios.cap": "Obergrenze",
+  "p.scenarios.committed": "{name} ist festgelegt.",
+  "p.scenarios.worked_out": "Berechnet: {at}.",
   "p.scenarios.compare": "Vergleichen",
   "p.scenarios.currency": "Währung",
   "p.scenarios.delta_b_a": "Differenz (b − a)",

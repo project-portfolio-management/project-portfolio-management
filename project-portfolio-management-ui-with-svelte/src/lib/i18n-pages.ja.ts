@@ -2572,6 +2572,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.risk.unassigned": "（未割り当て）",
   "p.scenarios.alignment": "整合性",
   "p.scenarios.cap": "上限",
+  "p.scenarios.committed": "{name} を確定しました。",
+  "p.scenarios.worked_out": "算出日時：{at}。",
   "p.scenarios.compare": "比較",
   "p.scenarios.currency": "通貨",
   "p.scenarios.delta_b_a": "差分（b − a）",

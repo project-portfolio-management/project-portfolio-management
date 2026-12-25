@@ -21,7 +21,7 @@
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { amountExample, currencyCode, toMinor } from "#lib/money.js";
-  import { formatDecimal } from "#lib/locale-format.js";
+  import { formatDateTime, formatDecimal } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { onMount } from "svelte";
   import {
@@ -59,6 +59,8 @@
   const plansRepo = PlanRepository.withFetch();
   let scenarios = $state<Scenario[]>([]);
   let evaluations = $state<Record<string, ScenarioEvaluation>>({});
+  /** The latest read of each scenario's evaluation: only its answer may show (AU-204). */
+  const evaluateTurns: Record<string, number> = {};
   let error = $state<string | null>(null);
   let listNotice = $state("");
 
@@ -84,10 +86,13 @@
 
   // Only the latest of overlapping reads may show (AU-181).
   let runCompareTurn = 0;
+  /** The two scenarios last compared, whose answer shows or is still to come. */
+  let compared: string[] = [];
   async function runCompare() {
     error = null;
     comparison = null;
     const mine = ++runCompareTurn;
+    compared = [compareA, compareB];
     try {
       const answer = await ppm.compareScenarios(compareA, compareB);
       if (mine !== runCompareTurn) return;
@@ -171,13 +176,37 @@
     cap = rebased(sent.cap, cap, "");
   }
 
+  /** Take a scenario's evaluation off the page, and the comparison it is in, with the answers still to come. After a
+   * commit or a rollback they are of what the scenario was; after a refused one the service has just found otherwise,
+   * and after a lost answer nobody here knows. */
+  function forgetEvaluation(pid: string) {
+    evaluateTurns[pid] = (evaluateTurns[pid] ?? 0) + 1;
+    const { [pid]: _gone, ...others } = evaluations;
+    evaluations = others;
+    if (compared.includes(pid)) {
+      comparison = null;
+      runCompareTurn += 1;
+    }
+  }
+
   async function evaluate(pid: string) {
+    error = null;
+    const mine = (evaluateTurns[pid] ?? 0) + 1;
+    evaluateTurns[pid] = mine;
     try {
       const answer = await ppm.evaluateScenario(pid);
+      if (mine !== evaluateTurns[pid]) return;
       evaluations = { ...evaluations, [pid]: answer };
     } catch (err) {
+      if (mine !== evaluateTurns[pid]) return;
       error = errorText(err, "p.scenarios.evaluate_failed");
     }
+  }
+
+  async function commit(s: Scenario) {
+    listNotice = "";
+    const done = await act(() => ppm.commitScenario(s.pid).finally(() => forgetEvaluation(s.pid)));
+    if (done) listNotice = t("p.scenarios.committed", { name: s.name });
   }
 
   async function rollback(s: Scenario) {
@@ -187,7 +216,7 @@
     if (!(await askConfirm(t("p.frontier.confirm_rollback", { name: s.name })))) return;
     busy = true;
     try {
-      await ppm.rollbackScenario(s.pid);
+      await ppm.rollbackScenario(s.pid).finally(() => forgetEvaluation(s.pid));
       listNotice = t("p.frontier.rolled_back", { name: s.name });
       await refresh();
     } catch (err) {
@@ -343,8 +372,13 @@
     <span class="chip">{t("ppm.scenarios.alignment")} {evaluated.evaluation.total_alignment}</span>
     {#if evaluated.evaluation.violations.length > 0}<span class="chip red">{tn("p.frontier.violations", evaluated.evaluation.violations.length, { n: evaluated.evaluation.violations.length })}</span>{/if}
     {#if evaluated.feasible}<span class="chip green">{t("ppm.scenarios.feasible")}</span>{/if}
+    {@render workedOut(evaluated.as_of)}
     {@render violationList(evaluated.evaluation.violations, row.status === "draft")}
   {/if}
+{/snippet}
+
+{#snippet workedOut(at: string | undefined)}
+  {#if at}<span class="small muted" data-testid="worked-out">{t("p.scenarios.worked_out", { at: formatDateTime(at) })}</span>{/if}
 {/snippet}
 
 {#snippet violationList(sentences: readonly string[], draft: boolean)}
@@ -362,7 +396,7 @@
   {@const s = rowOf<Scenario>(row)}
   <button class="button small" onclick={() => evaluate(s.pid)}>{t("ppm.scenarios.evaluate")}</button>
   {#if s.status === "draft"}
-    <button class="button small" onclick={() => act(() => ppm.commitScenario(s.pid))}>{t("ppm.scenarios.commit")}</button>
+    <button class="button small" onclick={() => commit(s)}>{t("ppm.scenarios.commit")}</button>
   {:else if s.status === "committed"}
     <button class="button small" aria-label={t("p.frontier.rollback_named", { name: s.name })} disabled={busy} onclick={() => rollback(s)}>{t("p.frontier.rollback")}</button>
   {/if}
@@ -425,7 +459,7 @@
 </form>
 
 {#if comparison}
-  <p class="muted">{t("p.frontier.compare_note")}</p>
+  <p class="muted">{t("p.frontier.compare_note")} {@render workedOut(comparison.a.as_of)}</p>
   <DataTable label={t("p.scenarios.delta_b_a")} columns={compareColumns(comparison)} rows={compareRows(comparison)} rowId={(_r, i) => String(i)} sortable={false} testid="scenario-compare" />
   {#each [comparison.a, comparison.b] as side, i (i)}
     {#if side.evaluation.violations.length > 0}

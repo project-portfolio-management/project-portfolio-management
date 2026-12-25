@@ -2441,6 +2441,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.risk.unassigned": "（未分配）",
   "p.scenarios.alignment": "对齐度",
   "p.scenarios.cap": "上限",
+  "p.scenarios.committed": "{name} 已承诺。",
+  "p.scenarios.worked_out": "计算时间：{at}。",
   "p.scenarios.compare": "比较",
   "p.scenarios.currency": "币种",
   "p.scenarios.delta_b_a": "差值（b − a）",

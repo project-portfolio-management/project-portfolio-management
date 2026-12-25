@@ -2576,6 +2576,8 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.risk.unassigned": "(غير مُسنَد)",
   "p.scenarios.alignment": "المواءمة",
   "p.scenarios.cap": "السقف",
+  "p.scenarios.committed": "تم اعتماد {name}.",
+  "p.scenarios.worked_out": "وقت الحساب: {at}.",
   "p.scenarios.compare": "مقارنة",
   "p.scenarios.currency": "العملة",
   "p.scenarios.delta_b_a": "الفرق (b − a)",

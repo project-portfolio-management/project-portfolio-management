@@ -2542,6 +2542,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.risk.unassigned": "(অনির্ধারিত)",
   "p.scenarios.alignment": "সামঞ্জস্য",
   "p.scenarios.cap": "সীমা",
+  "p.scenarios.committed": "{name} চূড়ান্ত হয়েছে।",
+  "p.scenarios.worked_out": "হিসাবের সময়: {at}।",
   "p.scenarios.compare": "তুলনা করুন",
   "p.scenarios.currency": "মুদ্রা",
   "p.scenarios.delta_b_a": "পার্থক্য (b − a)",

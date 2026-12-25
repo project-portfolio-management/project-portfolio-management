@@ -4085,7 +4085,7 @@ The service says when an answer is not the whole, and the page that shows it say
   capacity commitments say when they hold the latest months only.
 - **Scenarios:** each constraint a scenario breaks is a sentence of ours with the money and the plan's name (`src/lib/scenario-view.ts`), also under a comparison. A deleted
   member has no name any more and is shown by the start of its id. Only a draft is told that it cannot be committed; a scenario committed before is told only that the
-  member is gone and is in no figure. The test reads the service's sentences, and one it does not know is shown as English.
+  member is gone and is in no figure. An evaluation says when it was worked out, and a commit or a rollback, done or refused, takes it off the page, with a comparison the scenario is in and any answer still to come (AU-204). The test reads the service's sentences, and one it does not know is shown as English.
   A member typed more than once (an id in capitals is the same id) is named under the field, which is marked as invalid, and nothing is sent until each is there once
   (AU-202).
 - **Funding:** a line whose funding source changes says that it also left its allocation.

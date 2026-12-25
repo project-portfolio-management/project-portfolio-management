@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a scenario's old evaluation stayed after a commit or a rollback (AU-204, 2026-12-25)
+
+- Committing or rolling back a scenario takes its evaluation off the page, and the comparison it is in, also when it is refused or its answer is lost. The page says that a scenario is committed. An answer that was asked for before and comes after is not shown, nor is an older one after a newer.
+- An evaluation and a comparison say when they were worked out.
+- Not done: a change made elsewhere, to a budget line for example, is not noticed; the time is what tells. No speaker has reviewed the two new sentences, in any language; a screen reader was not tried, nor a real service.
+
 ### Fixed — the frontier showed an unknown cost as zero (AU-203, 2026-12-25)
 
 - A cost that does not hold every budget line is written "at least £10.00" on the chart, in its table and in the choice. A sentence under the table and under the choice names the plans with budget lines in another currency, ten at most and then how many more. Before, a plan that had to be included and was budgeted only in another currency looked free.

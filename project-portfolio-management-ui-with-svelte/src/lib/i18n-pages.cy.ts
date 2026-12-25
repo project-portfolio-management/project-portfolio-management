@@ -272,7 +272,7 @@ export const PAGES_CY: Record<PageKey, string> &
   "c.PasteTasks.col_notes": "Nodiadau",
   "c.PasteTasks.col_status": "Statws",
   "c.PasteTasks.col_title": "Teitl",
-  "c.PasteTasks.create_one": "Creu 1 dasg",
+  "c.PasteTasks.create_one": "Creu {n} dasg",
   "c.PasteTasks.create_two": "Creu {n} dasg",
   "c.PasteTasks.create_many": "Creu {n} thasg",
   "c.PasteTasks.create_other": "Creu {n} tasg",
@@ -7566,7 +7566,7 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.plan_change_requests.forecast_finish_unknown":
     "Ni ellir rhagweld diwedd y cynllun.",
   "p.plan_change_requests.forecast_moved_one":
-    "Byddai 1 dasg yn gorffen ar ddiwrnod gwahanol.",
+    "Byddai {n} dasg yn gorffen ar ddiwrnod gwahanol.",
   "p.plan_change_requests.forecast_moved_two":
     "Byddai {n} dasg yn gorffen ar ddiwrnod gwahanol.",
   "p.plan_change_requests.forecast_moved_many":
@@ -7574,13 +7574,13 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.plan_change_requests.forecast_moved_other":
     "Byddai {n} tasg yn gorffen ar ddiwrnod gwahanol.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: yn gorffen 1 diwrnod gwaith yn hwyrach",
+    "{title}: yn gorffen {n} diwrnod gwaith yn hwyrach",
   "p.plan_change_requests.forecast_later_two":
     "{title}: yn gorffen {n} ddiwrnod gwaith yn hwyrach",
   "p.plan_change_requests.forecast_later_other":
     "{title}: yn gorffen {n} diwrnod gwaith yn hwyrach",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: yn gorffen 1 diwrnod gwaith yn gynharach",
+    "{title}: yn gorffen {n} diwrnod gwaith yn gynharach",
   "p.plan_change_requests.forecast_earlier_two":
     "{title}: yn gorffen {n} ddiwrnod gwaith yn gynharach",
   "p.plan_change_requests.forecast_earlier_other":

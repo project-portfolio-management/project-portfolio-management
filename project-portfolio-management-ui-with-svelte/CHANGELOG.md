@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a count of zero could read as one in Vietnamese (AU-208, 2026-12-25)
+
+- The button that creates pasted tasks and the three sentences of a change request's forecast say the number they are given, in every language, where they held a literal 1. A newer browser takes the form for one in Vietnamese for 0, so "1 task would finish on a different day" was shown when none would.
+- The test no longer asks the runtime which languages do so. Arabic says the number in brackets after its word for one, as it does for two.
+- Not done: which browsers do this was not looked into. The changed texts read as before for 1, but in Arabic; no speaker has reviewed them.
+
 ### Fixed — a scenario's old evaluation stayed after a commit or a rollback (AU-204, 2026-12-25)
 
 - Committing or rolling back a scenario takes its evaluation off the page, and the comparison it is in, also when it is refused or its answer is lost. The page says that a scenario is committed. An answer that was asked for before and comes after is not shown, nor is an older one after a newer.

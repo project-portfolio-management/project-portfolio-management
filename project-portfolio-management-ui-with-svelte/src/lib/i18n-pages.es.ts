@@ -262,7 +262,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Notas",
   "c.PasteTasks.col_status": "Estado",
   "c.PasteTasks.col_title": "Título",
-  "c.PasteTasks.create_one": "Crear 1 tarea",
+  "c.PasteTasks.create_one": "Crear {n} tarea",
   "c.PasteTasks.create_other": "Crear {n} tareas",
   "c.PasteTasks.done": "Hecho",
   "c.PasteTasks.failed": "No se pudo pegar.",
@@ -7523,15 +7523,15 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Fin del plan: {before} ahora, {after} con el cambio.",
   "p.plan_change_requests.forecast_finish_unknown":
     "No se puede prever el fin del plan.",
-  "p.plan_change_requests.forecast_moved_one": "1 tarea terminaría otro día.",
+  "p.plan_change_requests.forecast_moved_one": "{n} tarea terminaría otro día.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} tareas terminarían otro día.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: termina 1 día hábil más tarde",
+    "{title}: termina {n} día hábil más tarde",
   "p.plan_change_requests.forecast_later_other":
     "{title}: termina {n} días hábiles más tarde",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: termina 1 día hábil antes",
+    "{title}: termina {n} día hábil antes",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: termina {n} días hábiles antes",
   "p.plan_change_requests.a_task": "Una tarea",

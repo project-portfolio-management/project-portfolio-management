@@ -261,7 +261,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "メモ",
   "c.PasteTasks.col_status": "ステータス",
   "c.PasteTasks.col_title": "タイトル",
-  "c.PasteTasks.create_one": "1件のタスクを作成",
+  "c.PasteTasks.create_one": "{n}件のタスクを作成",
   "c.PasteTasks.create_other": "{n}件のタスクを作成",
   "c.PasteTasks.done": "完了",
   "c.PasteTasks.failed": "貼り付けに失敗しました。",
@@ -7304,15 +7304,15 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "計画の終了日は予測できません。",
   "p.plan_change_requests.forecast_moved_one":
-    "1 件のタスクの終了日が変わります。",
+    "{n} 件のタスクの終了日が変わります。",
   "p.plan_change_requests.forecast_moved_other":
     "{n} 件のタスクの終了日が変わります。",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: 終了が 1 営業日遅くなる",
+    "{title}: 終了が {n} 営業日遅くなる",
   "p.plan_change_requests.forecast_later_other":
     "{title}: 終了が {n} 営業日遅くなる",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: 終了が 1 営業日早くなる",
+    "{title}: 終了が {n} 営業日早くなる",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: 終了が {n} 営業日早くなる",
   "p.plan_change_requests.a_task": "タスク",

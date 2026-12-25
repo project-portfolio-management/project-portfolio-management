@@ -161,22 +161,15 @@ describe("every plural group has the forms it needs", () => {
     ]);
   });
 
-  // AU-142. In French, Portuguese, Hindi and Bengali the singular is also the form for 0, so "1 task would finish on a
-  // different day" was shown when none would.
-  it("a singular that covers more than 1 shows the number", () => {
-    const wide = LOCALES.filter((locale) =>
-      [0, ...Array.from({ length: 200 }, (_, i) => i + 2)].some(
-        (n) => pluralCategory(n, locale) === "one",
-      ),
-    );
-    expect(wide).toEqual(
-      expect.arrayContaining(["bn-001", "fr-001", "hi-001", "pt-001"]),
-    );
+  // AU-142, AU-208. "One" is also the form for 0 in French, Portuguese, Hindi and Bengali, and in a newer runtime in
+  // Vietnamese, so "1 task would finish on a different day" was shown when none would. Which languages do so is the
+  // runtime's to say and changes, so every language's text for one shows the number that is given.
+  it("a singular shows the number, in every language and on any runtime", () => {
     const held = (text: string) => new Set(text.match(/\{\w+\}/g) ?? []);
     // "Every day" beside "every {n} days": the service takes 1 to 92 days, so 0 is never asked for.
     const neverZero = ["p.status.cadence_is", "p.status.cadence_saved"];
     const problems: string[] = [];
-    for (const locale of wide) {
+    for (const locale of LOCALES) {
       const table = STRINGS_BY_LOCALE[locale] as Record<string, string>;
       for (const base of PLURAL_KEYS) {
         const one = table[`${base}_one`];
@@ -189,11 +182,20 @@ describe("every plural group has the forms it needs", () => {
       }
     }
     expect(problems, problems.join("\n")).toEqual([]);
-    expect(
-      translatePlural("p.plan_change_requests.forecast_moved", 0, "fr-001", {
-        n: 0,
-      }),
-    ).toBe("0 tâche se terminerait un autre jour.");
+  });
+
+  it.each([
+    ["en-001", ["0 tasks would", "1 task would", "2 tasks would"]],
+    ["fr-001", ["0 tâche se", "1 tâche se", "2 tâches se"]],
+    ["vi-001", ["0 nhiệm vụ", "1 nhiệm vụ", "2 nhiệm vụ"]],
+  ])("the forecast says how many tasks move in %s", (locale, starts) => {
+    starts.forEach((start, n) =>
+      expect(
+        translatePlural("p.plan_change_requests.forecast_moved", n, locale, {
+          n,
+        }),
+      ).toMatch(new RegExp(`^${start} `)),
+    );
   });
 
   // AU-60. "other" is for 100 and more, fractions, and 0, which holds no form of its own.

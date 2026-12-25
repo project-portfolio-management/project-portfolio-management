@@ -261,7 +261,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Catatan",
   "c.PasteTasks.col_status": "Status",
   "c.PasteTasks.col_title": "Judul",
-  "c.PasteTasks.create_one": "Buat 1 tugas",
+  "c.PasteTasks.create_one": "Buat {n} tugas",
   "c.PasteTasks.create_other": "Buat {n} tugas",
   "c.PasteTasks.done": "Selesai",
   "c.PasteTasks.failed": "Penempelan tidak berhasil.",
@@ -7417,15 +7417,15 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "Waktu selesai rencana tidak dapat diramalkan.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 tugas akan selesai pada hari yang berbeda.",
+    "{n} tugas akan selesai pada hari yang berbeda.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} tugas akan selesai pada hari yang berbeda.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: selesai 1 hari kerja lebih lambat",
+    "{title}: selesai {n} hari kerja lebih lambat",
   "p.plan_change_requests.forecast_later_other":
     "{title}: selesai {n} hari kerja lebih lambat",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: selesai 1 hari kerja lebih awal",
+    "{title}: selesai {n} hari kerja lebih awal",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: selesai {n} hari kerja lebih awal",
   "p.plan_change_requests.a_task": "Sebuah tugas",

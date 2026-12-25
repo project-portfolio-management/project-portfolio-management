@@ -388,8 +388,8 @@ sign glued to a number, a timestamp sliced to a date and an ISO date field put s
 `tests/unit/plurals.test.ts` holds the plural forms and scans `src/` for a plural form chosen by hand.
 Russian holds `_one`, `_few` and `_other` for every group (`many` reads `_other`), and `_one` shows the number, as it is also
 chosen for 21 (AU-49). Arabic holds `_one`, `_two`, `_few` (3 to 10), `_many` (11 to 99) and `_other` for every group, and 0
-reads `_other`; Welsh holds `_two`, `_few` (3) and `_many` (6) wherever the number changes the first letter of the noun beside it, and reads `_other` elsewhere (AU-60). In every language whose singular covers more than 1 (0 too in
-French, Portuguese, Hindi and Bengali), `_one` shows the number as `_other` does (AU-142); only "every day" does not, as its count is never 0.
+reads `_other`; Welsh holds `_two`, `_few` (3) and `_many` (6) wherever the number changes the first letter of the noun beside it, and reads `_other` elsewhere (AU-60). In every language `_one` shows the number as
+`_other` does (AU-208): it is also the form for 0 in French, Portuguese, Hindi and Bengali (AU-142), and in a newer runtime in Vietnamese. Only "every day" does not, as its count is never 0.
 
 **Tables and chart labels (WW-1.16, 2026-10-31).** `DataTable` shows any plain column whose value is an ISO civil date
 as the locale's date (sorting and export keep the ISO value; a column with its own `format`, `cell` or `type` is left

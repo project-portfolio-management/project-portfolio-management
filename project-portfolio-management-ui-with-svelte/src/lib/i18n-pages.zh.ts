@@ -246,7 +246,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "备注",
   "c.PasteTasks.col_status": "状态",
   "c.PasteTasks.col_title": "标题",
-  "c.PasteTasks.create_one": "创建 1 个任务",
+  "c.PasteTasks.create_one": "创建 {n} 个任务",
   "c.PasteTasks.create_other": "创建 {n} 个任务",
   "c.PasteTasks.done": "完成",
   "c.PasteTasks.failed": "粘贴未成功。",
@@ -6768,12 +6768,13 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish":
     "计划完成日期：目前为 {before}，变更后为 {after}。",
   "p.plan_change_requests.forecast_finish_unknown": "无法预测计划的完成日期。",
-  "p.plan_change_requests.forecast_moved_one": "有 1 个任务的完成日期会改变。",
+  "p.plan_change_requests.forecast_moved_one":
+    "有 {n} 个任务的完成日期会改变。",
   "p.plan_change_requests.forecast_moved_other":
     "有 {n} 个任务的完成日期会改变。",
-  "p.plan_change_requests.forecast_later_one": "{title}：晚 1 个工作日完成",
+  "p.plan_change_requests.forecast_later_one": "{title}：晚 {n} 个工作日完成",
   "p.plan_change_requests.forecast_later_other": "{title}：晚 {n} 个工作日完成",
-  "p.plan_change_requests.forecast_earlier_one": "{title}：早 1 个工作日完成",
+  "p.plan_change_requests.forecast_earlier_one": "{title}：早 {n} 个工作日完成",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}：早 {n} 个工作日完成",
   "p.plan_change_requests.a_task": "一个任务",

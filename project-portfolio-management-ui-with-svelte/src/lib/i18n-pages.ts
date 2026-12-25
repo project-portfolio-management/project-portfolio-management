@@ -263,7 +263,7 @@ export const PAGES_EN = {
   "c.PasteTasks.col_notes": "Notes",
   "c.PasteTasks.col_status": "Status",
   "c.PasteTasks.col_title": "Title",
-  "c.PasteTasks.create_one": "Create 1 task",
+  "c.PasteTasks.create_one": "Create {n} task",
   "c.PasteTasks.create_other": "Create {n} tasks",
   "c.PasteTasks.done": "Done",
   "c.PasteTasks.failed": "The paste did not work.",
@@ -7254,15 +7254,15 @@ export const PAGES_EN = {
   "p.plan_change_requests.forecast_finish_unknown":
     "The plan's finish cannot be forecast.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 task would finish on a different day.",
+    "{n} task would finish on a different day.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} tasks would finish on a different day.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: finishes 1 business day later",
+    "{title}: finishes {n} business day later",
   "p.plan_change_requests.forecast_later_other":
     "{title}: finishes {n} business days later",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: finishes 1 business day earlier",
+    "{title}: finishes {n} business day earlier",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: finishes {n} business days earlier",
   "p.plan_change_requests.a_task": "A task",

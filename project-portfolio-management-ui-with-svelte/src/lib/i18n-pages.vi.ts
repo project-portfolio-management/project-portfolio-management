@@ -262,7 +262,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Ghi chú",
   "c.PasteTasks.col_status": "Trạng thái",
   "c.PasteTasks.col_title": "Tiêu đề",
-  "c.PasteTasks.create_one": "Tạo 1 nhiệm vụ",
+  "c.PasteTasks.create_one": "Tạo {n} nhiệm vụ",
   "c.PasteTasks.create_other": "Tạo {n} nhiệm vụ",
   "c.PasteTasks.done": "Xong",
   "c.PasteTasks.failed": "Việc dán không thành công.",
@@ -7364,15 +7364,15 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "Không thể dự báo ngày kết thúc của kế hoạch.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 nhiệm vụ sẽ kết thúc vào ngày khác.",
+    "{n} nhiệm vụ sẽ kết thúc vào ngày khác.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} nhiệm vụ sẽ kết thúc vào ngày khác.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: kết thúc muộn hơn 1 ngày làm việc",
+    "{title}: kết thúc muộn hơn {n} ngày làm việc",
   "p.plan_change_requests.forecast_later_other":
     "{title}: kết thúc muộn hơn {n} ngày làm việc",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: kết thúc sớm hơn 1 ngày làm việc",
+    "{title}: kết thúc sớm hơn {n} ngày làm việc",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: kết thúc sớm hơn {n} ngày làm việc",
   "p.plan_change_requests.a_task": "Một nhiệm vụ",

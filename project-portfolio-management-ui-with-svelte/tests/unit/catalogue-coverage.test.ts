@@ -225,9 +225,8 @@ for (const [lang, pages] of Object.entries(OTHERS) as [
       ).toEqual([...keys].sort());
     });
     it("keeps the placeholders of the English text", () => {
-      // A "one" form shows the count where English spells it ("Create 1 task") in a language whose "one" is more than 1:
-      // 21 too in Russian (AU-49), 0 too in the others (AU-142; `plurals.test.ts` requires it there).
-      const wideOne = ["ru", "bn", "fr", "hi", "pt"].includes(lang);
+      // A "one" form shows the count where English has none ("every day") in Russian, whose "one" is 21 too (AU-49).
+      const wideOne = lang === "ru";
       const other = (k: string) =>
         (PAGES_EN as Record<string, string>)[k.replace(/_one$/, "_other")]!;
       const bad = keys.filter((k) => {

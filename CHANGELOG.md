@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **A count of zero no longer reads as one in Vietnamese on a newer browser (AU-208).** Four texts held a literal 1; they now hold the count in every language, and the test does not depend on the runtime.
 - **The scenarios page no longer keeps an evaluation from before a commit or a rollback, done or refused (AU-204)**, and says when each was worked out. Changes made elsewhere since then are not noticed.
 - **The efficient frontier works with very large budgets (AU-205).** With the default steps, a total above about 10^18 minor units failed, though each cap fits. Totals that cannot be held at all are still an error, now one that the log names. Other money totals are not yet checked this way (AU-210).
 - **Evaluating a scenario takes the same number of database queries however many members it has (AU-206).** It took three for each plan and one for each proposal. The answers do not change; the time saved was not measured.

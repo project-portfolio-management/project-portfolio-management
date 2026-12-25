@@ -263,7 +263,7 @@ export const PAGES_AR: Record<PageKey, string> &
   "c.PasteTasks.col_notes": "الملاحظات",
   "c.PasteTasks.col_status": "الحالة",
   "c.PasteTasks.col_title": "العنوان",
-  "c.PasteTasks.create_one": "إنشاء مهمة واحدة",
+  "c.PasteTasks.create_one": "إنشاء مهمة واحدة ({n})",
   "c.PasteTasks.create_two": "إنشاء مهمتين ({n})",
   "c.PasteTasks.create_few": "إنشاء {n} مهام",
   "c.PasteTasks.create_many": "إنشاء {n} مهمة",
@@ -7432,7 +7432,7 @@ export const PAGES_AR: Record<PageKey, string> &
     "نهاية الخطة: {before} الآن، و{after} مع التغيير.",
   "p.plan_change_requests.forecast_finish_unknown": "لا يمكن توقّع نهاية الخطة.",
   "p.plan_change_requests.forecast_moved_one":
-    "ستنتهي مهمة واحدة في يوم مختلف.",
+    "ستنتهي مهمة واحدة ({n}) في يوم مختلف.",
   "p.plan_change_requests.forecast_moved_two":
     "ستنتهي مهمتان ({n}) في يوم مختلف.",
   "p.plan_change_requests.forecast_moved_few": "ستنتهي {n} مهام في يوم مختلف.",
@@ -7440,7 +7440,7 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.plan_change_requests.forecast_moved_other":
     "ستنتهي {n} مهمة في يوم مختلف.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: ينتهي بعد يوم عمل واحد",
+    "{title}: ينتهي بعد يوم عمل واحد ({n})",
   "p.plan_change_requests.forecast_later_two":
     "{title}: ينتهي بعد يومي عمل ({n})",
   "p.plan_change_requests.forecast_later_few":
@@ -7450,7 +7450,7 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.plan_change_requests.forecast_later_other":
     "{title}: ينتهي بعد {n} يوم عمل",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: ينتهي قبل يوم عمل واحد",
+    "{title}: ينتهي قبل يوم عمل واحد ({n})",
   "p.plan_change_requests.forecast_earlier_two":
     "{title}: ينتهي قبل يومي عمل ({n})",
   "p.plan_change_requests.forecast_earlier_few":

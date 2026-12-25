@@ -255,7 +255,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "메모",
   "c.PasteTasks.col_status": "상태",
   "c.PasteTasks.col_title": "제목",
-  "c.PasteTasks.create_one": "작업 1개 만들기",
+  "c.PasteTasks.create_one": "작업 {n}개 만들기",
   "c.PasteTasks.create_other": "작업 {n}개 만들기",
   "c.PasteTasks.done": "완료",
   "c.PasteTasks.failed": "붙여넣기가 작동하지 않았습니다.",
@@ -7196,14 +7196,15 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "계획의 완료일을 예측할 수 없습니다.",
   "p.plan_change_requests.forecast_moved_one":
-    "작업 1개의 완료일이 달라집니다.",
+    "작업 {n}개의 완료일이 달라집니다.",
   "p.plan_change_requests.forecast_moved_other":
     "작업 {n}개의 완료일이 달라집니다.",
-  "p.plan_change_requests.forecast_later_one": "{title}: 영업일 1일 늦게 완료",
+  "p.plan_change_requests.forecast_later_one":
+    "{title}: 영업일 {n}일 늦게 완료",
   "p.plan_change_requests.forecast_later_other":
     "{title}: 영업일 {n}일 늦게 완료",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: 영업일 1일 일찍 완료",
+    "{title}: 영업일 {n}일 일찍 완료",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: 영업일 {n}일 일찍 완료",
   "p.plan_change_requests.a_task": "작업",

@@ -264,7 +264,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Notizen",
   "c.PasteTasks.col_status": "Status",
   "c.PasteTasks.col_title": "Titel",
-  "c.PasteTasks.create_one": "1 Aufgabe erstellen",
+  "c.PasteTasks.create_one": "{n} Aufgabe erstellen",
   "c.PasteTasks.create_other": "{n} Aufgaben erstellen",
   "c.PasteTasks.done": "Fertig",
   "c.PasteTasks.failed": "Das Einfügen hat nicht funktioniert.",
@@ -7565,15 +7565,15 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "Das Planende lässt sich nicht prognostizieren.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 Aufgabe würde an einem anderen Tag enden.",
+    "{n} Aufgabe würde an einem anderen Tag enden.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} Aufgaben würden an einem anderen Tag enden.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: endet 1 Arbeitstag später",
+    "{title}: endet {n} Arbeitstag später",
   "p.plan_change_requests.forecast_later_other":
     "{title}: endet {n} Arbeitstage später",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: endet 1 Arbeitstag früher",
+    "{title}: endet {n} Arbeitstag früher",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: endet {n} Arbeitstage früher",
   "p.plan_change_requests.a_task": "Eine Aufgabe",

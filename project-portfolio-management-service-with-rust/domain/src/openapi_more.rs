@@ -2849,6 +2849,11 @@ mod tests {
     #[test]
     fn the_builders_write_the_openapi_shapes() {
         assert_eq!(
+            number_param("n", "the criterion's number"),
+            json!({ "name": "n", "in": "path", "required": true, "description": "the criterion's number",
+                "schema": { "type": "integer" } })
+        );
+        assert_eq!(
             uuid_param("pid"),
             json!({ "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } })
         );

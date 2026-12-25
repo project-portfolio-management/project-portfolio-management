@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
+The scenarios page shows costs outside the cap currency and clears stale evaluations after a commit or rollback.
+The new translations still need speaker review.
+
 ### Added — a scenario names the currencies its cap was not compared with (AU-211, 2026-12-25)
 
 - Beside "feasible", the scenarios page says which currencies there is a cost in that the cap was not compared with. A comparison has them as a row, and so do its copies and exports.

@@ -16,7 +16,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
-## 25 December
+## 25 December (release 0.4.1)
+
+The service and web client move to 0.4.1 together. Rust callers of the service and domain crates must handle missing
+values when money totals overflow. The HTTP API remains at 1.0. The matcher and mobile apps are outside this release.
+The new translations still need speaker review.
 
 - **Tests show what a bulk import does when another worker takes its job (AU-156, part of slice c)**: it writes nothing more and leaves the job to the other. The task that applies approvals left behind has tests of a decision that cannot be applied, and of a process that waits on one. Twelve faults were planted one at a time, and each is caught. No behaviour changed; the coverage figure was not measured again.
 - **A scenario says which currencies its cap was not compared with (AU-211)**, beside "feasible" and in the API. It is still called feasible, and can still be committed: whether it should be is not decided.

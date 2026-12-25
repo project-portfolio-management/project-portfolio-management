@@ -15,7 +15,7 @@ holds no token).
 
 ## More
 
-> **Status: implemented (v0.3.2), verified 2026-12-23.** `pnpm run check`
+> **Status: implemented (v0.4.1).** `pnpm run check`
 > is **0 errors / 0 warnings**, `npx vitest run` passes (`tests/unit/`), and
 > the Playwright suite (`tests/e2e/`, with axe audits) runs against a production
 > build. There are 140 page routes under `src/routes` (2026-12-23). Test counts

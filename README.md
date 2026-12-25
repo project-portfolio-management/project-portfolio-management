@@ -6,6 +6,10 @@ or Program; any plan may contain any other) with explainable duplicate
 matching, plus a project-management workspace (tasks, schedule, cost,
 resources, governance).
 
+**Version 0.4.1** shows which costs fall outside a scenario’s cap currency and flags plans with missing costs.
+Before upgrading the service, [check the database connection settings](operations/upgrade-and-migration.md#upgrading-to-axa-028).
+See the [release notes](CHANGELOG.md) for details.
+
 | Subproject | What it is | Run | Test |
 |---|---|---|---|
 | [`project-portfolio-management-matcher-with-rust`](project-portfolio-management-matcher-with-rust) | Rust library: the `Plan` type and the matching engine, embedded by the API | `cargo run` (demo) | `cargo test`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check` |

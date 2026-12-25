@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
+Before deployment, follow the [upgrade guide](https://github.com/project-portfolio-management/project-portfolio-management/blob/v0.4.1/operations/upgrade-and-migration.md#upgrading-to-axa-028)
+for axa 0.28 and migration `20261225000147`. Check `DB_URL` and `PGHOSTADDR` before starting the service.
+
+Rust callers of the service and domain 0.3.0 must now handle `Option` from `cost_rates::labour_cost_minor`,
+`cost_rates::price_days`, `financial_year::group` and `ledger::untraced`. Scenario results also have new fields.
+The HTTP API stays at 1.0. No currency conversion is included.
+
 ### Added — tests of an import that loses its job, and of stuck approvals (AU-156, 2026-12-25)
 
 - A bulk import whose job another worker takes between two rows writes neither the next row, whatever kind it is, nor its record, tries no row after it, and leaves the job `running` for the other; so when the job is taken after the last row, or before the import says how far it is. A row that is already recorded is not written again, whatever kind it is, and the import goes on.

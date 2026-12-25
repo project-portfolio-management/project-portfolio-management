@@ -2523,7 +2523,7 @@ dependencies = [
 
 [[package]]
 name = "project-portfolio-management"
-version = "0.3.2"
+version = "0.4.1"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -2575,7 +2575,7 @@ dependencies = [
 
 [[package]]
 name = "project-portfolio-management-domain"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "project-portfolio-management-datetime",
  "project-portfolio-management-matcher",
@@ -2607,7 +2607,7 @@ dependencies = [
 
 [[package]]
 name = "project-portfolio-management-migration"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "sqlx",
  "tracing",

@@ -22,7 +22,7 @@ containment-cycle check).
 - Agent guide: [AGENTS.md](./AGENTS.md)
 - Sibling UI: [project-portfolio-management-ui-with-svelte](../project-portfolio-management-ui-with-svelte)
 
-> **Status: v0.3.2, a full project-management tool.** Deferred items
+> **Status: v0.4.1, a full project-management tool.** Deferred items
 > (`/plans/deduplicate`, `/timeline`) live in
 > [spec §13](./spec/index.md); see [CHANGELOG.md](./CHANGELOG.md).
 
@@ -169,7 +169,7 @@ posture and the ABAC policy are read once per process. Details in
 
 ## Status
 
-v0.3.2. Beyond the registry core (CRUD, Tantivy search, kind-agnostic
+v0.4.1. Beyond the registry core (CRUD, Tantivy search, kind-agnostic
 matching, merge, validation, audit, events, OpenAPI, Prometheus, offline
 PASETO and OIDC auth, field masking and GDPR export), the service ships the areas
 listed above. Current migration, route, OpenAPI and test counts are generated into

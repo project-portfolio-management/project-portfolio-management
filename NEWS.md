@@ -3,6 +3,15 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 25 December 2026 — Version 0.4.1
+
+When you compare scenarios, the web client now names costs in currencies outside the budget cap.
+It clears an old evaluation after a commit or rollback. A plan with an unknown cost no longer
+looks free on the efficient frontier. The service also checks totals that could overflow.
+
+Before upgrading, run the [two checks for axa 0.28](operations/upgrade-and-migration.md#upgrading-to-axa-028).
+The service can refuse to start if either check fails.
+
 ## 24 December 2026: version 0.3.2 on crates.io
 
 Version 0.3.2 of the service is on crates.io, with the fixes that followed the

@@ -11,7 +11,7 @@ Entry point for AI coding agents at the repository root. Five projects live here
 | iOS and iPadOS app (Swift 6, SwiftUI, Lily for Swift) | `project-portfolio-management-mobile-app-with-swift` | [AGENTS.md](project-portfolio-management-mobile-app-with-swift/AGENTS.md) |
 | Android app (Kotlin, Jetpack Compose, Lily for Kotlin) | `project-portfolio-management-mobile-app-with-kotlin` | [AGENTS.md](project-portfolio-management-mobile-app-with-kotlin/AGENTS.md) |
 
-Versions: service 0.3.2, matcher 0.3.1, UI 0.3.2 (0.3.2 is on crates.io and not tagged; last tag `v0.3.1`; service uses matcher 0.3.0). Mobile apps: 0.1.0, unreleased, outside the tag (`spec/mobile-apps.md`). Rust 1.100.1 (`rust-toolchain.toml`; MSRV 1.98; axa needs it), Node 26, pnpm, Podman.
+Versions: service 0.4.1, matcher 0.3.1, UI 0.4.1 (service uses matcher 0.3.0). Mobile apps: 0.1.0, unreleased, outside the tag (`spec/mobile-apps.md`). Rust 1.100.1 (`rust-toolchain.toml`; MSRV 1.98; axa needs it), Node 26, pnpm, Podman.
 
 ## How work is done here
 

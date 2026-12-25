@@ -1,6 +1,6 @@
 [package]
 name = "project-portfolio-management-migration"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 rust-version = "1.98"
 description = "Database migrations for the project portfolio management service (frozen SQL, run by sqlx)"

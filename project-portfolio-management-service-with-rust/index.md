@@ -11,7 +11,7 @@ masking + GDPR export, and row-level integrity verification (spec
 §9.9–§9.15). `goals`, `issues`, `tasks`, `/links` and `/burndown` are wired;
 only `/timeline` remains deferred (§13).
 
-> **Implemented (v0.3.2).** The crate exists and builds (`src/`; migration,
+> **Implemented (v0.4.1).** The crate exists and builds (`src/`; migration,
 > route and test counts live in
 > [spec/14-implementation-status.md](../spec/14-implementation-status.md));
 > the remaining deferrals live in the work queue at [spec §13](./spec/index.md).

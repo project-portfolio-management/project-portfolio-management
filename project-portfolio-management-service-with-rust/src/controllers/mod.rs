@@ -179,6 +179,35 @@ pub(crate) fn or_overflow<T>(value: Option<T>, figure: &str) -> Result<T, axa::E
     })
 }
 
+/// The total of stored amounts, or the `500` of [`or_overflow`] when it does not fit; `figure` names it.
+///
+/// # Errors
+///
+/// `500` when the total does not fit an `i64`.
+pub(crate) fn total_of(
+    amounts: impl IntoIterator<Item = i64>,
+    figure: &str,
+) -> Result<i64, axa::Error> {
+    or_overflow(
+        amounts.into_iter().try_fold(0_i64, i64::checked_add),
+        figure,
+    )
+}
+
+/// [`total_of`] over the rows of one plan. A `500` for a whole ranking says in the log which plan it comes from.
+///
+/// # Errors
+///
+/// `500` when the total does not fit an `i64`.
+pub(crate) fn plan_total(
+    plan: uuid::Uuid,
+    amounts: impl IntoIterator<Item = i64>,
+    figure: &str,
+) -> Result<i64, axa::Error> {
+    total_of(amounts, figure)
+        .inspect_err(|_| tracing::error!(%plan, figure, "the plan whose amounts do not total"))
+}
+
 /// A query figure that must lie in `lo..=hi`: `default` when it is absent (RCA-IN-3), `422` naming `name` and the range
 /// when it is supplied outside the range (RCA-IN-2, RCA-IN-5). It is never moved to a bound or replaced by the default.
 ///

@@ -167,7 +167,11 @@ impl Estate {
     }
 
     /// Assemble one plan's score evidence.
-    pub(crate) fn facts(&self, plan: &plans::Model) -> rules::ScoreFacts {
+    ///
+    /// # Errors
+    ///
+    /// `500` when its benefits or its spending do not total (AU-205).
+    pub(crate) fn facts(&self, plan: &plans::Model) -> Result<rules::ScoreFacts> {
         // --- ROI, single-currency only (no FX conversion, ever) ------
         let plan_benefits = of_plan(&self.benefits, plan.pid, |b| b.plan_pid);
         let plan_budgets = self.lines_of(plan.pid);
@@ -183,10 +187,18 @@ impl Estate {
                 && (b.realized_minor != 0 || matches!(b.status.as_str(), "realized" | "missed"))
         });
         let roi = if currencies.len() == 1 && measured && !plan_budgets.is_empty() {
-            let realized: i64 = plan_benefits.iter().map(|b| b.realized_minor).sum();
+            let realized = super::plan_total(
+                plan.pid,
+                plan_benefits.iter().map(|b| b.realized_minor),
+                "plan benefits",
+            )?;
             // Spend to date is the honest cost basis; a plan that has
             // not spent anything yet has no ROI evidence.
-            let spent: i64 = plan_budgets.iter().map(|b| b.actual_minor).sum();
+            let spent = super::plan_total(
+                plan.pid,
+                plan_budgets.iter().map(|b| b.actual_minor),
+                "plan spending",
+            )?;
             roi_basis_points(realized, spent)
         } else {
             None
@@ -230,7 +242,7 @@ impl Estate {
             })
             .map(std::string::ToString::to_string);
 
-        rules::ScoreFacts {
+        Ok(rules::ScoreFacts {
             roi_basis_points: roi,
             objective_weight,
             review_score,
@@ -240,7 +252,7 @@ impl Estate {
             votes: None,
             moscow_band,
             days_since_update: Some(days_since(plan.updated_at)),
-        }
+        })
     }
 }
 
@@ -256,7 +268,7 @@ async fn plan_smart_score(
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let fence = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     let estate = Estate::load(&ctx, &fence).await?;
-    let score = rules::smart_score(&estate.facts(&plan), &weights());
+    let score = rules::smart_score(&estate.facts(&plan)?, &weights());
     let body = serde_json::json!({
         "pid": plan.pid.to_string(),
         "name": plan.name,
@@ -316,8 +328,8 @@ async fn prioritization(
         .plans
         .iter()
         .map(|plan| {
-            let score = rules::smart_score(&estate.facts(plan), &weights);
-            (
+            let score = rules::smart_score(&estate.facts(plan)?, &weights);
+            Ok((
                 score.score,
                 serde_json::json!({
                     "pid": plan.pid.to_string(),
@@ -329,9 +341,9 @@ async fn prioritization(
                     "coverage": score.coverage,
                     "missing_evidence": score.missing,
                 }),
-            )
+            ))
         })
-        .collect();
+        .collect::<Result<_>>()?;
     // Highest first; unscored last, never mixed in as zeros.
     scored.sort_by(|a, b| match (a.0, b.0) {
         (Some(x), Some(y)) => y.partial_cmp(&x).unwrap_or(std::cmp::Ordering::Equal),

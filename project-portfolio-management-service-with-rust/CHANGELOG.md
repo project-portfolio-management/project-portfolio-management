@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — large amounts in the frontier's caps and in the score (AU-205, 2026-12-25)
+
+- The evenly spread caps of `GET /api/scenarios/frontier` multiply in 128 bits, so the last cap is exactly the total and none falls. A total of 1,100,000,000,000,000,000 minor units with the default ten steps used to panic, though every cap fits.
+- The sums of a plan's budget lines, of all plans, of a plan's benefits and of its spending are checked (`scenarios/generate`, `scenarios/frontier`, `prioritization`, `plans/{pid}/smart-score`, `plans/{pid}/benefits`). One that does not fit is the same `500` as before for the caller; the log now names the figure and the plan, and nothing panics.
+- Not done: other money totals of the service still add without a check (AU-210).
+
 ### Changed — a scenario's members are read together (AU-206, 2026-12-25)
 
 - Evaluating, comparing and committing a scenario reads the plans, budget lines, risks, objective links and proposals of all members with one statement each. Before, it took three statements for each plan and one for each proposal: 768 for a scenario of 256 plans. The answers are the same; `inputs_read` lists the rows of each plan in the order they were made, where the order was not fixed before.

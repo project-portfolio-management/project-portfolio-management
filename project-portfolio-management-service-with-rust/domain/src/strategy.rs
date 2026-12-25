@@ -362,6 +362,20 @@ pub struct FrontierPoint {
     pub rationale: Vec<GenerateRationale>,
 }
 
+/// `steps` budget caps spread evenly from 0 to `total`, both ends exact, rounded down between them and never falling
+/// (AU-205). `None` for fewer than two steps or a negative total, which have no such spread.
+#[must_use]
+pub fn spread_caps(total: i64, steps: u32) -> Option<Vec<i64>> {
+    let last = steps.checked_sub(1).filter(|last| *last > 0)?;
+    if total < 0 {
+        return None;
+    }
+    // The product of an i64 and a u32 always fits an i128; the quotient is no more than the total.
+    (0..steps)
+        .map(|i| i64::try_from(i128::from(total) * i128::from(i) / i128::from(last)).ok())
+        .collect()
+}
+
 /// Run [`generate_scenario`] once for each cap (sorted, duplicates dropped) and total the value
 /// and cost of what it selects. Each point is exactly the single-cap run's selection. `None` when a figure does not
 /// fit (see [`generate_scenario`]).
@@ -770,6 +784,23 @@ mod tests {
         );
         let known = frontier(&facts, &[1_000], &[]).expect("they fit");
         assert_eq!(known[0].cost_incomplete, [pid(3)], "left out, so not named");
+    }
+
+    /// AU-205: the product of the last steps did not fit an `i64` for a total that does.
+    #[test]
+    fn the_caps_reach_the_total_exactly_and_never_fall() {
+        for total in [0, 1, 7, 1_000, 1_100_000_000_000_000_000, i64::MAX] {
+            for steps in [2, 10, 50] {
+                let caps = spread_caps(total, steps).expect("a spread");
+                assert_eq!(caps.len(), steps as usize, "{total} in {steps}");
+                assert_eq!((caps[0], caps[caps.len() - 1]), (0, total), "{steps} steps");
+                assert!(caps.is_sorted(), "{total} in {steps}: {caps:?}");
+            }
+        }
+        assert_eq!(spread_caps(1_000, 4), Some(vec![0, 333, 666, 1_000]));
+        for (total, steps) in [(1_000, 0), (1_000, 1), (-1, 10)] {
+            assert_eq!(spread_caps(total, steps), None, "{total} in {steps}");
+        }
     }
 
     #[test]

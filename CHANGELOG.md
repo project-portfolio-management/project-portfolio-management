@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **The efficient frontier works with very large budgets (AU-205).** With the default steps, a total above about 10^18 minor units failed, though each cap fits. Totals that cannot be held at all are still an error, now one that the log names. Other money totals are not yet checked this way (AU-210).
 - **Evaluating a scenario takes the same number of database queries however many members it has (AU-206).** It took three for each plan and one for each proposal. The answers do not change; the time saved was not measured.
 - **The efficient frontier no longer shows an unknown cost as zero (AU-203).** A plan that had to be included and was budgeted only in another currency looked free, so a choice could seem to fit a budget that it does not. The page now writes "at least" before such a cost and names the plans; the service names them in `cost_incomplete`. The choice itself is as before, and nothing is converted. The new texts are machine-written and unreviewed.
 - **A plan or proposal named twice in a scenario counts once (AU-202).** It was added once for each mention, so a scenario could look over its budget when it was not. New ones with a repeated member are refused, on the page and by the service (`422`); older drafts are read right without being changed. A proposal and the plan it became still count as two.

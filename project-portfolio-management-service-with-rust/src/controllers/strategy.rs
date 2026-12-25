@@ -996,27 +996,59 @@ pub(crate) struct GeneratePayload {
 /// candidate, ranked on score alone).
 ///
 /// With it, whether the plan has lines in another currency, which that cost does not hold.
-fn cost_of(estate: &prioritization::Estate, plan_pid: Uuid, currency: &str) -> (Option<i64>, bool) {
+///
+/// # Errors
+///
+/// `500` when its lines do not total (AU-205).
+fn cost_of(
+    estate: &prioritization::Estate,
+    plan_pid: Uuid,
+    currency: &str,
+) -> Result<(Option<i64>, bool)> {
     let lines = estate.lines_of(plan_pid);
     if lines.is_empty() {
-        return (Some(0), false);
+        return Ok((Some(0), false));
     }
     // A line of nothing leaves nothing out, whatever its currency.
     let elsewhere = lines
         .iter()
         .any(|b| b.currency != currency && b.planned_minor != 0);
     let cost = if lines.iter().any(|b| b.currency == currency) {
-        Some(
-            lines
-                .iter()
-                .filter(|b| b.currency == currency)
-                .map(|b| b.planned_minor)
-                .sum(),
-        )
+        let priced = lines.iter().filter(|b| b.currency == currency);
+        Some(super::plan_total(
+            plan_pid,
+            priced.map(|b| b.planned_minor),
+            "plan budget lines",
+        )?)
     } else {
         None
     };
-    (cost, elsewhere)
+    Ok((cost, elsewhere))
+}
+
+/// Every plan of the estate as a candidate: scored, and priced in `currency`. Without a currency nothing is priced, so no
+/// price is short of anything.
+fn candidates_of(
+    estate: &prioritization::Estate,
+    currency: Option<&str>,
+) -> Result<Vec<rules::GenerateCandidateFact>> {
+    let weights = prioritization::weights();
+    estate
+        .plans
+        .iter()
+        .map(|plan| {
+            let (cost_minor, cost_incomplete) = match currency {
+                Some(currency) => cost_of(estate, plan.pid, currency)?,
+                None => (None, false),
+            };
+            Ok(rules::GenerateCandidateFact {
+                pid: plan.pid,
+                score: crate::prioritization::smart_score(&estate.facts(plan)?, &weights).score,
+                cost_minor,
+                cost_incomplete,
+            })
+        })
+        .collect()
 }
 
 /// `POST /api/scenarios/generate` — a deterministic, explainable
@@ -1049,25 +1081,7 @@ async fn generate_scenario(
 
     let fence = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     let estate = prioritization::Estate::load(&ctx, &fence).await?;
-    let weights = prioritization::weights();
-    let currency = payload.currency.as_deref();
-
-    let candidates: Vec<rules::GenerateCandidateFact> = estate
-        .plans
-        .iter()
-        .map(|plan| {
-            let score = crate::prioritization::smart_score(&estate.facts(plan), &weights).score;
-            // Without a currency nothing is priced, so no price is short of anything.
-            let (cost_minor, cost_incomplete) =
-                currency.map_or((None, false), |cur| cost_of(&estate, plan.pid, cur));
-            rules::GenerateCandidateFact {
-                pid: plan.pid,
-                score,
-                cost_minor,
-                cost_incomplete,
-            }
-        })
-        .collect();
+    let candidates = candidates_of(&estate, payload.currency.as_deref())?;
 
     let rationale = super::or_overflow(
         rules::generate_scenario(candidates, payload.budget_cap_minor, &payload.must_include),
@@ -1174,20 +1188,7 @@ async fn scenario_frontier(
 
     let fence = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     let estate = prioritization::Estate::load(&ctx, &fence).await?;
-    let weights = prioritization::weights();
-    let candidates: Vec<rules::GenerateCandidateFact> = estate
-        .plans
-        .iter()
-        .map(|plan| {
-            let (cost_minor, cost_incomplete) = cost_of(&estate, plan.pid, &q.currency);
-            rules::GenerateCandidateFact {
-                pid: plan.pid,
-                score: crate::prioritization::smart_score(&estate.facts(plan), &weights).score,
-                cost_minor,
-                cost_incomplete,
-            }
-        })
-        .collect();
+    let candidates = candidates_of(&estate, Some(&q.currency))?;
 
     let caps: Vec<i64> = if let Some(text) = q.caps.as_deref() {
         parse_list(text, "caps")?
@@ -1202,14 +1203,9 @@ async fn scenario_frontier(
         if !(2..=50).contains(&steps) {
             return Err(unprocessable("steps: 2 to 50"));
         }
-        let total: i64 = candidates
-            .iter()
-            .filter(|c| c.score.is_some())
-            .filter_map(|c| c.cost_minor)
-            .sum();
-        (0..steps)
-            .map(|i| total * i64::from(i) / i64::from(steps - 1))
-            .collect()
+        let scored = candidates.iter().filter(|c| c.score.is_some());
+        let total = super::total_of(scored.filter_map(|c| c.cost_minor), "frontier caps")?;
+        super::or_overflow(rules::spread_caps(total, steps), "frontier caps")?
     };
     if caps.is_empty() {
         return Err(unprocessable("caps: at least one"));
@@ -1531,33 +1527,37 @@ async fn list_benefits(State(ctx): State<AppContext>, Path(pid): Path<String>) -
     let mut currencies: Vec<&str> = rows.iter().filter_map(|b| b.currency.as_deref()).collect();
     currencies.sort_unstable();
     currencies.dedup();
-    let totals: Vec<_> = currencies
+    let totals = currencies
         .into_iter()
         .map(|currency| {
-            let target: i64 = rows
-                .iter()
-                .filter(|b| b.currency.as_deref() == Some(currency))
-                .filter_map(|b| b.target_minor)
-                .sum();
-            let realized: i64 = rows
-                .iter()
-                .filter(|b| b.currency.as_deref() == Some(currency))
-                .map(|b| b.realized_minor)
-                .sum();
-            let spend: i64 = budget_rows
-                .iter()
-                .filter(|l| l.currency == currency)
-                .map(|l| l.actual_minor)
-                .sum();
-            serde_json::json!({
+            let own = || {
+                rows.iter()
+                    .filter(|b| b.currency.as_deref() == Some(currency))
+            };
+            let target = super::plan_total(
+                item.pid,
+                own().filter_map(|b| b.target_minor),
+                "benefit targets",
+            )?;
+            let realized =
+                super::plan_total(item.pid, own().map(|b| b.realized_minor), "plan benefits")?;
+            let spend = super::plan_total(
+                item.pid,
+                budget_rows
+                    .iter()
+                    .filter(|l| l.currency == currency)
+                    .map(|l| l.actual_minor),
+                "plan spending",
+            )?;
+            Ok(serde_json::json!({
                 "currency": currency,
                 "target_minor": target,
                 "realized_minor": realized,
                 "spend_minor": spend,
                 "roi_basis_points": rules::roi_basis_points(realized, spend),
-            })
+            }))
         })
-        .collect();
+        .collect::<Result<Vec<_>>>()?;
     format::json(serde_json::json!({ "benefits": rows, "totals": totals }))
 }
 

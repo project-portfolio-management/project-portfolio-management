@@ -115,6 +115,7 @@ mod issue_configuration;
 mod keycloak_container;
 mod keycloak_entra_broker;
 mod keycloak_guard;
+mod large_totals;
 mod licence_files;
 mod limits_signed_in;
 mod list_paging;

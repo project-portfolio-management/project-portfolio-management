@@ -4,6 +4,8 @@
 //! live in [`crate::strategy`]; every mutation audits; nothing here
 //! feeds the matcher (§8 partition rule).
 
+use std::collections::{HashMap, HashSet};
+
 use super::conflict;
 use super::unprocessable;
 use crate::prelude::*;
@@ -340,7 +342,7 @@ async fn create_scenario(
     // not see is unknown to them too.
     // One query per kind, not one per named member (CQ-11).
     // Only the pids are read; the named pids bound as one array.
-    let live_plans: std::collections::HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
+    let live_plans: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
         "SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL",
     )
     .bind(&payload.plan_pids)
@@ -354,10 +356,7 @@ async fn create_scenario(
         }
     }
     // Only the pid and the plan it was promoted to are read.
-    let visible_proposals: std::collections::HashSet<Uuid> = sqlx::query_as::<
-        _,
-        (Uuid, Option<Uuid>),
-    >(
+    let visible_proposals: HashSet<Uuid> = sqlx::query_as::<_, (Uuid, Option<Uuid>)>(
         "SELECT pid, promoted_plan_pid FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL",
     )
     .bind(&payload.proposal_pids)
@@ -453,8 +452,8 @@ async fn hidden_members(
     ctx: &AppContext,
     fence: &super::plan_access::HiddenScope,
     scenarios: &[scenarios::Model],
-) -> Result<std::collections::HashSet<Uuid>> {
-    let mut hidden = std::collections::HashSet::new();
+) -> Result<HashSet<Uuid>> {
+    let mut hidden = HashSet::new();
     if fence.is_empty() {
         return Ok(hidden);
     }
@@ -490,7 +489,7 @@ fn uuids_in(v: &serde_json::Value, key: &str) -> Vec<Uuid> {
 }
 
 /// `v` with every pid in `hidden` removed from its lists (or from itself, if a list).
-fn without(v: &serde_json::Value, hidden: &std::collections::HashSet<Uuid>) -> serde_json::Value {
+fn without(v: &serde_json::Value, hidden: &HashSet<Uuid>) -> serde_json::Value {
     match v {
         serde_json::Value::Array(a) => serde_json::Value::Array(
             a.iter()
@@ -526,20 +525,42 @@ pub(crate) struct EvaluationResult {
     pub members: Vec<Uuid>,
 }
 
-/// A plan member's facts plus the live rows that fed them.
-async fn plan_member_fact(
-    ctx: &AppContext,
+/// What the live members of a scenario bring to it, and the rows that say so.
+struct MemberFacts {
+    /// One for each live member: the plans in the order given, then the proposals.
+    members: Vec<rules::MemberFact>,
+    /// The members that were deleted, in the same order.
+    deleted: Vec<Uuid>,
+    /// The rows read: for each plan its budget lines, risks and links, then the proposals.
+    inputs_read: Vec<rules::InputRead>,
+}
+
+/// `rows` by the plan each belongs to, in their order.
+fn by_plan<T>(rows: Vec<T>, plan: impl Fn(&T) -> Uuid) -> HashMap<Uuid, Vec<T>> {
+    let mut out: HashMap<Uuid, Vec<T>> = HashMap::new();
+    for row in rows {
+        out.entry(plan(&row)).or_default().push(row);
+    }
+    out
+}
+
+/// One plan's facts, from its own rows; the rows go to `inputs_read`.
+fn plan_member_fact(
     pid: Uuid,
-) -> Result<(rules::MemberFact, Vec<rules::InputRead>)> {
-    let mut inputs_read = Vec::new();
-    // Each in the database's order, as before (no `ORDER BY`): `inputs_read` lists the rows as they come.
-    let budgets: Vec<budget_lines::Model> =
-        sqlx::query_as("SELECT * FROM budget_lines WHERE plan_pid = $1 AND deleted_at IS NULL")
-            .bind(pid)
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    budgets: &[budget_lines::Model],
+    risk_rows: &[risks::Model],
+    link_rows: &[objective_links::Model],
+    inputs_read: &mut Vec<rules::InputRead>,
+) -> Result<rules::MemberFact> {
+    let mut read = |kind: &'static str, pid: Uuid, updated_at: crate::datetime::OffsetDateTime| {
+        inputs_read.push(rules::InputRead {
+            kind,
+            pid,
+            updated_at: updated_at.to_utc(),
+        });
+    };
     let mut planned: Vec<(String, i64)> = Vec::new();
-    for line in &budgets {
+    for line in budgets {
         match planned.iter_mut().find(|(c, _)| *c == line.currency) {
             Some((_, total)) => {
                 *total =
@@ -547,86 +568,111 @@ async fn plan_member_fact(
             }
             None => planned.push((line.currency.clone(), line.planned_minor)),
         }
-        inputs_read.push(rules::InputRead {
-            kind: "budget_line",
-            pid: line.pid,
-            updated_at: line.updated_at.to_utc(),
-        });
+        read("budget_line", line.pid, line.updated_at);
     }
-    let risk_rows: Vec<risks::Model> =
-        sqlx::query_as("SELECT * FROM risks WHERE plan_pid = $1 AND deleted_at IS NULL")
-            .bind(pid)
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
-    let open_exposure: i32 = risk_rows
-        .iter()
-        .filter(|r| matches!(r.status.as_str(), "open" | "mitigating"))
-        .map(|r| r.probability * r.impact)
-        .sum();
-    for risk in &risk_rows {
-        inputs_read.push(rules::InputRead {
-            kind: "risk",
-            pid: risk.pid,
-            updated_at: risk.updated_at.to_utc(),
-        });
+    for risk in risk_rows {
+        read("risk", risk.pid, risk.updated_at);
     }
-    let link_rows: Vec<objective_links::Model> = sqlx::query_as(
-        "SELECT l.* FROM objective_links l JOIN objectives o ON o.pid = l.objective_pid
-          WHERE l.plan_pid = $1 AND o.deleted_at IS NULL",
-    )
-    .bind(pid)
-    .fetch_all(crate::db::pool(ctx))
-    .await?;
-    let alignment_weight: i32 = link_rows.iter().map(|l| l.weight).sum();
-    for link in &link_rows {
-        inputs_read.push(rules::InputRead {
-            kind: "objective_link",
-            pid: link.pid,
-            updated_at: link.updated_at.to_utc(),
-        });
+    for link in link_rows {
+        read("objective_link", link.pid, link.updated_at);
     }
-    Ok((
-        rules::MemberFact {
-            pid,
-            planned_by_currency: planned,
-            open_exposure,
-            alignment_weight,
-        },
-        inputs_read,
-    ))
+    Ok(rules::MemberFact {
+        pid,
+        planned_by_currency: planned,
+        open_exposure: risk_rows
+            .iter()
+            .filter(|r| matches!(r.status.as_str(), "open" | "mitigating"))
+            .map(|r| r.probability * r.impact)
+            .sum(),
+        alignment_weight: link_rows.iter().map(|l| l.weight).sum(),
+    })
 }
 
-/// A proposal member's facts plus the live row that fed them; `None` when it was deleted.
-async fn proposal_member_fact(
+/// Read what every live member brings, one statement for each kind of row, however many members there are (AU-206).
+async fn member_facts(
     ctx: &AppContext,
-    pid: Uuid,
-) -> Result<Option<(rules::MemberFact, rules::InputRead)>> {
-    let proposal: Option<proposals::Model> =
-        sqlx::query_as("SELECT * FROM proposals WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
-            .bind(pid)
-            .fetch_optional(crate::db::pool(ctx))
+    plan_pids: &[Uuid],
+    proposal_pids: &[Uuid],
+) -> Result<MemberFacts> {
+    let pool = crate::db::pool(ctx);
+    // The rows of a deleted plan are still there; they count for nothing (AU-139).
+    let live: HashSet<Uuid> =
+        sqlx::query_scalar("SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL")
+            .bind(plan_pids)
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .collect();
+    let plans: Vec<Uuid> = live.iter().copied().collect();
+    let budgets: Vec<budget_lines::Model> = sqlx::query_as(
+        "SELECT * FROM budget_lines WHERE plan_pid = ANY($1) AND deleted_at IS NULL ORDER BY id",
+    )
+    .bind(&plans)
+    .fetch_all(pool)
+    .await?;
+    let risk_rows: Vec<risks::Model> = sqlx::query_as(
+        "SELECT * FROM risks WHERE plan_pid = ANY($1) AND deleted_at IS NULL ORDER BY id",
+    )
+    .bind(&plans)
+    .fetch_all(pool)
+    .await?;
+    let link_rows: Vec<objective_links::Model> = sqlx::query_as(
+        "SELECT l.* FROM objective_links l JOIN objectives o ON o.pid = l.objective_pid
+          WHERE l.plan_pid = ANY($1) AND o.deleted_at IS NULL ORDER BY l.id",
+    )
+    .bind(&plans)
+    .fetch_all(pool)
+    .await?;
+    let proposal_rows: Vec<proposals::Model> =
+        sqlx::query_as("SELECT * FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL")
+            .bind(proposal_pids)
+            .fetch_all(pool)
             .await?;
-    let Some(proposal) = proposal else {
-        return Ok(None);
+    let budgets = by_plan(budgets, |r| r.plan_pid);
+    let risk_rows = by_plan(risk_rows, |r| r.plan_pid);
+    let link_rows = by_plan(link_rows, |r| r.plan_pid);
+    let mut asked: HashMap<Uuid, proposals::Model> =
+        proposal_rows.into_iter().map(|p| (p.pid, p)).collect();
+
+    let mut facts = MemberFacts {
+        members: Vec::new(),
+        deleted: Vec::new(),
+        inputs_read: Vec::new(),
     };
-    let read = rules::InputRead {
-        kind: "proposal",
-        pid: proposal.pid,
-        updated_at: proposal.updated_at.to_utc(),
-    };
-    let planned = proposal
-        .currency
-        .zip(proposal.requested_minor)
-        .map_or_default(|asked| vec![asked]);
-    Ok(Some((
-        rules::MemberFact {
-            pid,
-            planned_by_currency: planned,
+    for pid in plan_pids {
+        if !live.contains(pid) {
+            facts.deleted.push(*pid);
+            continue;
+        }
+        facts.members.push(plan_member_fact(
+            *pid,
+            budgets.get(pid).map_or(&[], Vec::as_slice),
+            risk_rows.get(pid).map_or(&[], Vec::as_slice),
+            link_rows.get(pid).map_or(&[], Vec::as_slice),
+            &mut facts.inputs_read,
+        )?);
+    }
+    for pid in proposal_pids {
+        let Some(proposal) = asked.remove(pid) else {
+            facts.deleted.push(*pid);
+            continue;
+        };
+        facts.inputs_read.push(rules::InputRead {
+            kind: "proposal",
+            pid: proposal.pid,
+            updated_at: proposal.updated_at.to_utc(),
+        });
+        facts.members.push(rules::MemberFact {
+            pid: *pid,
+            planned_by_currency: proposal
+                .currency
+                .zip(proposal.requested_minor)
+                .map_or_default(|asked| vec![asked]),
             open_exposure: 0,
             alignment_weight: 0,
-        },
-        read,
-    )))
+        });
+    }
+    Ok(facts)
 }
 
 /// Prepare a scenario's member facts, run the pure evaluation, and
@@ -657,34 +703,11 @@ pub(crate) async fn evaluate(
         .into_iter()
         .filter(|p| !hidden.contains(p))
         .collect();
-    let live: std::collections::HashSet<Uuid> =
-        sqlx::query_scalar("SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL")
-            .bind(&plan_pids)
-            .fetch_all(crate::db::pool(ctx))
-            .await?
-            .into_iter()
-            .collect();
-    let mut members = Vec::new();
-    let mut deleted = Vec::new();
-    let mut inputs_read = Vec::new();
-    for pid in &plan_pids {
-        // The rows of a deleted plan are still there; they count for nothing (AU-139).
-        if !live.contains(pid) {
-            deleted.push(*pid);
-            continue;
-        }
-        let (fact, mut read) = plan_member_fact(ctx, *pid).await?;
-        members.push(fact);
-        inputs_read.append(&mut read);
-    }
-    for pid in &proposal_pids {
-        let Some((fact, read)) = proposal_member_fact(ctx, *pid).await? else {
-            deleted.push(*pid);
-            continue;
-        };
-        members.push(fact);
-        inputs_read.push(read);
-    }
+    let MemberFacts {
+        members,
+        deleted,
+        inputs_read,
+    } = member_facts(ctx, &plan_pids, &proposal_pids).await?;
     let must_include: Vec<Uuid> =
         rules::each_once(serde_json::from_value(scenario.must_include.clone()).unwrap_or_default())
             .into_iter()
@@ -823,21 +846,22 @@ async fn evaluate_scenario(
 /// Hold the plans and proposals that were evaluated until the transaction ends; `false` when one of them has been deleted
 /// since (AU-139).
 async fn hold_members(tx: &mut crate::db::Tx, members: &[Uuid]) -> Result<bool> {
-    let plans: Vec<Uuid> = sqlx::query_scalar(
+    let mut held: HashSet<Uuid> = sqlx::query_scalar(
         "SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR SHARE",
     )
     .bind(members)
     .fetch_all(tx.conn())
-    .await?;
+    .await?
+    .into_iter()
+    .collect();
     let proposals: Vec<Uuid> = sqlx::query_scalar(
         "SELECT pid FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR SHARE",
     )
     .bind(members)
     .fetch_all(tx.conn())
     .await?;
-    Ok(members
-        .iter()
-        .all(|m| plans.contains(m) || proposals.contains(m)))
+    held.extend(proposals);
+    Ok(members.iter().all(|m| held.contains(m)))
 }
 
 /// `POST /api/scenarios/{pid}/commit` — freeze the choice: a feasible
@@ -973,11 +997,7 @@ pub(crate) struct GeneratePayload {
 ///
 /// With it, whether the plan has lines in another currency, which that cost does not hold.
 fn cost_of(estate: &prioritization::Estate, plan_pid: Uuid, currency: &str) -> (Option<i64>, bool) {
-    let lines: Vec<&budget_lines::Model> = estate
-        .budget_lines
-        .iter()
-        .filter(|b| b.plan_pid == plan_pid)
-        .collect();
+    let lines = estate.lines_of(plan_pid);
     if lines.is_empty() {
         return (Some(0), false);
     }

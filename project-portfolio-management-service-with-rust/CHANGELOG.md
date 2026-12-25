@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a scenario's members are read together (AU-206, 2026-12-25)
+
+- Evaluating, comparing and committing a scenario reads the plans, budget lines, risks, objective links and proposals of all members with one statement each. Before, it took three statements for each plan and one for each proposal: 768 for a scenario of 256 plans. The answers are the same; `inputs_read` lists the rows of each plan in the order they were made, where the order was not fixed before.
+- Pricing for `POST /api/scenarios/generate` and `GET /api/scenarios/frontier` finds a plan's budget lines by binary search and no longer goes through those of every plan.
+- Tested by the number of statements, for one member of each kind and for four. Not measured: the time either takes, and a scenario of 256 members.
+
 ### Fixed — the frontier added an unknown cost as zero (AU-203, 2026-12-25)
 
 - Each point of `GET /api/scenarios/frontier` has `cost_incomplete`: the included plans with budget lines in another currency, which `cost_minor` does not hold. Each row of its `rationale`, and of `POST /api/scenarios/generate`'s, has `cost_incomplete` (`true` or `false`). Clients that read the answers strictly must accept the two new fields.

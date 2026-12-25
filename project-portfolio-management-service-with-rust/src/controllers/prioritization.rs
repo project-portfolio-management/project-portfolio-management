@@ -113,7 +113,7 @@ pub(crate) struct Estate {
     /// Live benefits of the visible plans; the ROI numerator.
     benefits: Vec<benefits::Model>,
     /// Live budget lines of the visible plans; the ROI denominator.
-    pub(crate) budget_lines: Vec<budget_lines::Model>,
+    budget_lines: Vec<budget_lines::Model>,
     /// Plan-to-objective links, filtered by the visibility fence; used for strategic alignment.
     objective_links: Vec<objective_links::Model>,
     /// Live risks of the visible plans.
@@ -161,11 +161,16 @@ impl Estate {
         Ok(estate)
     }
 
+    /// One plan's live budget lines, found without reading those of the others (AU-206).
+    pub(crate) fn lines_of(&self, plan: Uuid) -> &[budget_lines::Model] {
+        of_plan(&self.budget_lines, plan, |b| b.plan_pid)
+    }
+
     /// Assemble one plan's score evidence.
     pub(crate) fn facts(&self, plan: &plans::Model) -> rules::ScoreFacts {
         // --- ROI, single-currency only (no FX conversion, ever) ------
         let plan_benefits = of_plan(&self.benefits, plan.pid, |b| b.plan_pid);
-        let plan_budgets = of_plan(&self.budget_lines, plan.pid, |b| b.plan_pid);
+        let plan_budgets = self.lines_of(plan.pid);
         let currencies: BTreeSet<&str> = plan_benefits
             .iter()
             .filter_map(|b| b.currency.as_deref())

@@ -1050,3 +1050,63 @@ async fn the_frontier_names_the_plans_whose_cost_is_not_whole() {
     })
     .await;
 }
+
+/// AU-206: evaluating, comparing and committing a scenario takes as many statements for four plans and four proposals as for
+/// one of each, and says the same as reading each member by itself.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main requests:: -- --ignored`"]
+async fn a_scenario_is_evaluated_with_the_same_number_of_queries_for_one_member_or_many() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let made = async |url: &str, body: Value| {
+            let answer = request.post(url).json(&body).await;
+            answer.assert_status_success();
+            answer.json::<Value>()["pid"].as_str().expect("pid").to_string()
+        };
+        let (mut plans, mut proposals, mut lines) = (Vec::new(), Vec::new(), Vec::new());
+        for n in 1..=4 {
+            let plan = made("/api/plans", json!({ "kind": "Project", "name": format!("Member {n}") })).await;
+            for (currency, amount) in [("GBP", 100 * n), ("EUR", 7), ("GBP", 1)] {
+                let line = json!({ "category": "capex", "description": "Hall", "currency": currency, "planned_minor": amount });
+                lines.push(made(&format!("/api/plans/{plan}/budget-lines"), line).await);
+            }
+            made(&format!("/api/plans/{plan}/risks"), json!({ "title": "Late", "probability": 1, "impact": n })).await;
+            plans.push(plan);
+            let idea = json!({ "title": format!("Asked {n}"), "kind_target": "projects", "currency": "GBP", "requested_minor": 1000 * n });
+            proposals.push(made("/api/proposals", idea).await);
+        }
+        // Not in the order they were made: the answer follows the scenario's.
+        plans.reverse();
+        let scenario = async |count: usize| {
+            made("/api/scenarios", json!({ "name": "Counted", "plan_pids": plans[..count], "proposal_pids": proposals[..count] })).await
+        };
+        let (one, four) = (scenario(1).await, scenario(4).await);
+        let read = async |url: String| {
+            let answer = request.get(&url).await;
+            answer.assert_status_ok();
+            (super::scale::statements_of(&answer), answer.json::<Value>())
+        };
+        let (few, _) = read(format!("/api/scenarios/{one}/evaluate")).await;
+        let (many, whole) = read(format!("/api/scenarios/{four}/evaluate")).await;
+        assert!(few > 0, "the counter sees the app's own statements");
+        assert_eq!(few, many, "one member took {few} statements, four took {many}");
+        let (few, _) = read(format!("/api/scenarios/compare?a={one}&b={one}")).await;
+        let (many, _) = read(format!("/api/scenarios/compare?a={four}&b={four}")).await;
+        assert_eq!(few, many, "comparing: {few} and {many}");
+
+        let evaluation = &whole["evaluation"];
+        assert_eq!(evaluation["planned_by_currency"], json!([["EUR", 28], ["GBP", 11_004]]), "{whole}");
+        assert_eq!(evaluation["total_exposure"], 10, "{whole}");
+        let rows: Vec<&Value> = whole["inputs_read"].as_array().expect("rows").iter().collect();
+        assert_eq!(rows.len(), 4 * 4 + 4, "{whole}");
+        // The first plan of the scenario is the last one made.
+        assert_eq!(rows[0]["pid"], json!(lines[9]), "{whole}");
+        assert_eq!(rows[3]["kind"], "risk", "{whole}");
+        assert_eq!(rows[16]["pid"], json!(proposals[0]), "{whole}");
+
+        let committed = async |pid: &str| super::scale::statements_of(&request.post(&format!("/api/scenarios/{pid}/commit")).await);
+        assert_eq!(committed(&one).await, committed(&four).await, "committing");
+    })
+    .await;
+}

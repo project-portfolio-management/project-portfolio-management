@@ -2573,6 +2573,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.scenarios.alignment": "整合性",
   "p.scenarios.cap": "上限",
   "p.scenarios.committed": "{name} を確定しました。",
+  "p.scenarios.outside_cap_row": "上限と比較していない費用",
+  "p.scenarios.outside_cap": "{currencies} の費用は上限と比較していません。",
   "p.scenarios.worked_out": "算出日時：{at}。",
   "p.scenarios.compare": "比較",
   "p.scenarios.currency": "通貨",

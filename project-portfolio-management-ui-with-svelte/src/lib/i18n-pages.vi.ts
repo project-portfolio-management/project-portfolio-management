@@ -2612,6 +2612,9 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.scenarios.alignment": "Mức phù hợp",
   "p.scenarios.cap": "Hạn mức",
   "p.scenarios.committed": "{name} đã cam kết.",
+  "p.scenarios.outside_cap_row": "Chi phí chưa so sánh với hạn mức",
+  "p.scenarios.outside_cap":
+    "Chi phí bằng {currencies} chưa được so sánh với hạn mức.",
   "p.scenarios.worked_out": "Tính lúc {at}.",
   "p.scenarios.compare": "So sánh",
   "p.scenarios.currency": "Tiền tệ",

@@ -2633,6 +2633,9 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.scenarios.alignment": "Alignement",
   "p.scenarios.cap": "Plafond",
   "p.scenarios.committed": "{name} est engagé.",
+  "p.scenarios.outside_cap_row": "Coûts non comparés au plafond",
+  "p.scenarios.outside_cap":
+    "Le coût en {currencies} n'a pas été comparé au plafond.",
   "p.scenarios.worked_out": "Moment du calcul : {at}.",
   "p.scenarios.compare": "Comparer",
   "p.scenarios.currency": "Devise",

@@ -2599,6 +2599,9 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.scenarios.alignment": "Keselarasan",
   "p.scenarios.cap": "Batas",
   "p.scenarios.committed": "{name} telah dikomitmenkan.",
+  "p.scenarios.outside_cap_row": "Biaya yang tidak dibandingkan dengan batas",
+  "p.scenarios.outside_cap":
+    "Biaya dalam {currencies} tidak dibandingkan dengan batas.",
   "p.scenarios.worked_out": "Dihitung: {at}.",
   "p.scenarios.compare": "Bandingkan",
   "p.scenarios.currency": "Mata uang",

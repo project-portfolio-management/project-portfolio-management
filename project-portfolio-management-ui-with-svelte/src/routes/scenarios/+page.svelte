@@ -320,8 +320,14 @@
     { id: "pid", header: "", sortable: false, cell: scenarioActions },
   ]);
   type CRow = { metric: string; a: string; b: string; delta: string };
+  /** The currencies whose cost was not compared with the cap, as a row, so that an export has them too (AU-211). */
+  const outsideCapRow = (c: ScenarioComparison): CRow[] => {
+    const [a, b] = [c.a, c.b].map((side) => (side.evaluation.outside_cap ?? []).join(", "));
+    return a || b ? [{ metric: t("p.scenarios.outside_cap_row"), a: a || "—", b: b || "—", delta: "—" }] : [];
+  };
   const compareRows = (c: ScenarioComparison): CRow[] => [
     { metric: t("p.scenarios.feasible"), a: c.a.feasible ? t("p.scenarios.yes") : t("p.scenarios.no"), b: c.b.feasible ? t("p.scenarios.yes") : t("p.scenarios.no"), delta: "—" },
+    ...outsideCapRow(c),
     ...c.deltas.planned_by_currency.map((r) => ({ metric: t("p.scenarios.planned", { currency: r.currency }), a: money(r.a_minor, r.currency), b: money(r.b_minor, r.currency), delta: money(r.delta_minor, r.currency) })),
     { metric: t("p.scenarios.open_exposure"), a: String(c.a.evaluation.total_exposure), b: String(c.b.evaluation.total_exposure), delta: String(c.deltas.exposure) },
     { metric: t("p.scenarios.alignment"), a: String(c.a.evaluation.total_alignment), b: String(c.b.evaluation.total_alignment), delta: String(c.deltas.alignment) },
@@ -372,9 +378,14 @@
     <span class="chip">{t("ppm.scenarios.alignment")} {evaluated.evaluation.total_alignment}</span>
     {#if evaluated.evaluation.violations.length > 0}<span class="chip red">{tn("p.frontier.violations", evaluated.evaluation.violations.length, { n: evaluated.evaluation.violations.length })}</span>{/if}
     {#if evaluated.feasible}<span class="chip green">{t("ppm.scenarios.feasible")}</span>{/if}
+    {@render outsideCap(evaluated.evaluation.outside_cap)}
     {@render workedOut(evaluated.as_of)}
     {@render violationList(evaluated.evaluation.violations, row.status === "draft")}
   {/if}
+{/snippet}
+
+{#snippet outsideCap(currencies: readonly string[] | undefined)}
+  {#if currencies?.length}<span class="small" data-testid="outside-cap">{t("p.scenarios.outside_cap", { currencies: currencies.join(", ") })}</span>{/if}
 {/snippet}
 
 {#snippet workedOut(at: string | undefined)}

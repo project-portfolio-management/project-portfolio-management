@@ -2539,6 +2539,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.scenarios.alignment": "정합성",
   "p.scenarios.cap": "상한",
   "p.scenarios.committed": "{name}이(가) 확정되었습니다.",
+  "p.scenarios.outside_cap_row": "상한과 비교하지 않은 비용",
+  "p.scenarios.outside_cap": "{currencies} 비용은 상한과 비교하지 않았습니다.",
   "p.scenarios.worked_out": "계산 시각: {at}.",
   "p.scenarios.compare": "비교",
   "p.scenarios.currency": "통화",

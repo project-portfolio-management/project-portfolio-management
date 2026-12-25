@@ -2626,6 +2626,9 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.scenarios.alignment": "Соответствие",
   "p.scenarios.cap": "Лимит",
   "p.scenarios.committed": "Сценарий {name} зафиксирован.",
+  "p.scenarios.outside_cap_row": "Затраты, не сравнённые с лимитом",
+  "p.scenarios.outside_cap":
+    "Затраты в {currencies} не сравнивались с лимитом.",
   "p.scenarios.worked_out": "Время расчёта: {at}.",
   "p.scenarios.compare": "Сравнить",
   "p.scenarios.currency": "Валюта",

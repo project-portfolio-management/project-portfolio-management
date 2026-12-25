@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — the currencies a scenario's cap was not compared with (AU-211, 2026-12-25)
+
+- The `evaluation` of a scenario (`GET /api/scenarios/{pid}/evaluate`, `GET /api/scenarios/compare`, and what a commit records) has `outside_cap`: the currencies of a cost that is in another one than the cap, A to Z; empty without a cap. Amounts are not converted.
+- Not changed: such a cost is no violation, so the scenario is `feasible` and can be committed.
+
 ### Fixed — every other money total is checked (AU-210, 2026-12-25)
 
 - The funding allocations and what one bought, the money by funding source, what a paused programme still holds, money held at gates, a plan's cost, its recorded labour and the change of labour cost in a deployment move or a sandbox add with a check. A total that does not fit is the same `500` as before for the caller; the log now names the figure, and nothing panics.

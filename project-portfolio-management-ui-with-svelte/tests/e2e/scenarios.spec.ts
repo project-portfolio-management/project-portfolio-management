@@ -594,6 +594,59 @@ test("an answer of a service that does not say which costs are whole is shown (A
   await expect(page.getByTestId("frontier-left-out")).toHaveCount(0);
 });
 
+test("beside feasible, a scenario names the currencies its cap was not compared with (AU-211)", async ({
+  page,
+}) => {
+  await stub(page);
+  const answer = (pid: string, outside_cap: string[]) => ({
+    pid,
+    name: pid === "s1" ? "Roomy" : "Chosen",
+    status: "draft",
+    feasible: true,
+    evaluation: {
+      planned_by_currency: [["GBP", 80000]],
+      outside_cap,
+      total_exposure: 0,
+      total_alignment: 0,
+      violations: [],
+    },
+  });
+  await page.route(/\/api\/scenarios\/(s1|s2)\/evaluate/, (r) =>
+    r.fulfill({
+      json: r.request().url().includes("/s1/")
+        ? answer("s1", ["EUR", "USD"])
+        : answer("s2", []),
+    }),
+  );
+  await page.route(/\/api\/scenarios\/compare/, (r) =>
+    r.fulfill({
+      json: {
+        a: answer("s1", ["EUR", "USD"]),
+        b: answer("s2", []),
+        deltas: { planned_by_currency: [], exposure: 0, alignment: 0 },
+        note: "service text",
+      },
+    }),
+  );
+  await page.goto("/en-001/scenarios");
+  const said = "The cost in EUR, USD was not compared with the cap.";
+  const outside = page.getByTestId("outside-cap");
+  await page.getByRole("button", { name: "Evaluate" }).first().click();
+  await expect(outside).toHaveText(said);
+  // Nothing is said of a scenario whose whole cost is in the cap's currency.
+  await page.getByRole("button", { name: "Evaluate" }).last().click();
+  await expect(page.getByText("feasible", { exact: true })).toHaveCount(2);
+  await expect(outside).toHaveCount(1);
+  await page.locator("form.compare select").first().selectOption("s1");
+  await page.locator("form.compare select").last().selectOption("s2");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await expect(
+    page.getByTestId("scenario-compare").getByRole("row", {
+      name: /^Costs not compared with the cap\s*EUR, USD\s*—\s*—$/,
+    }),
+  ).toBeVisible();
+});
+
 /** AU-204: what a scenario was before it was committed or rolled back is not shown as what it is. */
 test("a commit or a rollback removes the evaluation, and a late answer does not bring it back (AU-204)", async ({
   page,

@@ -2641,6 +2641,8 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.scenarios.alignment": "Aliniad",
   "p.scenarios.cap": "Cap",
   "p.scenarios.committed": "Mae {name} wedi'i ymrwymo.",
+  "p.scenarios.outside_cap_row": "Costau heb eu cymharu â'r cap",
+  "p.scenarios.outside_cap": "Ni chymharwyd y gost yn {currencies} â'r cap.",
   "p.scenarios.worked_out": "Amser y cyfrifo: {at}.",
   "p.scenarios.compare": "Cymharu",
   "p.scenarios.currency": "Arian cyfred",

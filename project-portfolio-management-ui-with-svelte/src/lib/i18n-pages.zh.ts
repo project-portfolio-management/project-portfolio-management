@@ -2442,6 +2442,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.scenarios.alignment": "对齐度",
   "p.scenarios.cap": "上限",
   "p.scenarios.committed": "{name} 已承诺。",
+  "p.scenarios.outside_cap_row": "未与上限比较的成本",
+  "p.scenarios.outside_cap": "以 {currencies} 计的成本未与上限比较。",
   "p.scenarios.worked_out": "计算时间：{at}。",
   "p.scenarios.compare": "比较",
   "p.scenarios.currency": "币种",

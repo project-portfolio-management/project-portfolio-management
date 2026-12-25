@@ -1882,6 +1882,8 @@ export interface ScenarioEvaluation {
   feasible: boolean;
   evaluation: {
     planned_by_currency: [string, number][];
+    /** The currencies of a cost that the cap was not compared with (AU-211). */
+    outside_cap?: string[];
     total_exposure: number;
     total_alignment: number;
     /** Members that were deleted: in no total, and each a violation (AU-139). */
@@ -2693,6 +2695,8 @@ export interface ScenarioSide {
   feasible: boolean;
   evaluation: {
     planned_by_currency: Array<[string, number]>;
+    /** The currencies of a cost that the cap was not compared with (AU-211). */
+    outside_cap?: string[];
     total_exposure: number;
     total_alignment: number;
     violations: string[];

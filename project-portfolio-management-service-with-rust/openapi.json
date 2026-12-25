@@ -35145,7 +35145,7 @@
     },
     "/api/scenarios/{pid}/evaluate": {
       "get": {
-        "description": "`GET /api/scenarios/{pid}/evaluate` — what-if arithmetic over live data: per-currency spend vs the cap, summed risk exposure, summed OKR alignment, and named constraint violations. Carries `as_of` (when this read ran) and `inputs_read` (each live row it summed, with that row's own `updated_at`) so two evaluations that disagree a week apart say why (T-28a).",
+        "description": "`GET /api/scenarios/{pid}/evaluate` — what-if arithmetic over live data: spend per currency, the cap vs the spend in its own currency (`outside_cap` names the others there is a cost in), summed risk exposure, summed OKR alignment, and named constraint violations. Carries `as_of` (when this read ran) and `inputs_read` (each live row it summed, with that row's own `updated_at`) so two evaluations that disagree a week apart say why (T-28a).",
         "parameters": [
           {
             "in": "path",
@@ -35161,7 +35161,7 @@
             "description": "OK; the response shape is not documented yet."
           }
         },
-        "summary": "`GET /api/scenarios/{pid}/evaluate` — what-if arithmetic over live data: per-currency spend vs the cap, summed risk exposure, summed OKR alignment, and named constraint violations",
+        "summary": "`GET /api/scenarios/{pid}/evaluate` — what-if arithmetic over live data: spend per currency, the cap vs the spend in its own currency (`outside_cap` names the others there is a cost in), summed risk exposure, summed OKR alignment, and named constraint violations",
         "tags": [
           "strategy"
         ]

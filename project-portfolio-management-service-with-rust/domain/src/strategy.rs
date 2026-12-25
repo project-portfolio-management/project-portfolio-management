@@ -77,6 +77,9 @@ pub struct InputRead {
 pub struct Evaluation {
     /// Total planned/requested spend per currency (minor units).
     pub planned_by_currency: Vec<(String, i64)>,
+    /// The currencies of a cost that the cap was not compared with, as it is in another one: amounts are never converted.
+    /// Empty without a cap (AU-211).
+    pub outside_cap: Vec<String>,
     /// Summed open risk exposure across members.
     pub total_exposure: i32,
     /// Summed OKR alignment weight across members.
@@ -119,6 +122,7 @@ pub fn evaluate_scenario(members: &[MemberFact], constraints: &Constraints) -> O
     }
     planned.sort();
     let mut violations = Vec::new();
+    let mut outside_cap = Vec::new();
     if let (Some(cap), Some(cap_currency)) = (
         constraints.budget_cap_minor,
         constraints.currency.as_deref(),
@@ -132,6 +136,8 @@ pub fn evaluate_scenario(members: &[MemberFact], constraints: &Constraints) -> O
                 "budget cap exceeded: {total} > {cap} {cap_currency} (minor units)"
             ));
         }
+        let others = planned.iter().filter(|(c, t)| c != cap_currency && *t != 0);
+        outside_cap.extend(others.map(|(c, _)| c.clone()));
     }
     let member_pids: std::collections::HashSet<Uuid> = members.iter().map(|m| m.pid).collect();
     for gone in &constraints.deleted {
@@ -145,6 +151,7 @@ pub fn evaluate_scenario(members: &[MemberFact], constraints: &Constraints) -> O
     }
     Some(Evaluation {
         planned_by_currency: planned,
+        outside_cap,
         total_exposure: members
             .iter()
             .try_fold(0_i32, |t, m| t.checked_add(m.open_exposure))?,
@@ -519,6 +526,11 @@ mod tests {
             feasible.planned_by_currency,
             vec![("EUR".to_string(), 100_000), ("GBP".to_string(), 800_000)]
         );
+        assert_eq!(
+            feasible.outside_cap,
+            ["EUR"],
+            "feasible, and not said of the euros"
+        );
         assert_eq!(feasible.total_exposure, 18);
         assert_eq!(feasible.total_alignment, 11);
         assert!(feasible.violations.is_empty());
@@ -542,6 +554,17 @@ mod tests {
             },
         );
         assert_eq!(gone.missing_members, [pid(3)]);
+        assert!(gone.outside_cap.is_empty(), "there is no cap");
+        // A line of nothing is no cost, in any currency.
+        let nothing = evaluate_scenario(
+            &[member(1, &[("GBP", 1), ("EUR", 0)], 0, 0)],
+            &Constraints {
+                budget_cap_minor: Some(0),
+                currency: Some("GBP".to_string()),
+                ..Constraints::default()
+            },
+        );
+        assert!(nothing.outside_cap.is_empty());
         assert_eq!(gone.planned_by_currency, feasible.planned_by_currency);
         assert_eq!(gone.violations.len(), 2, "{:?}", gone.violations);
         assert!(gone.violations[0].contains("it was deleted"));

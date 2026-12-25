@@ -2618,6 +2618,9 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.scenarios.alignment": "Alinhamento",
   "p.scenarios.cap": "Teto",
   "p.scenarios.committed": "{name} está confirmado.",
+  "p.scenarios.outside_cap_row": "Custos não comparados com o teto",
+  "p.scenarios.outside_cap":
+    "O custo em {currencies} não foi comparado com o teto.",
   "p.scenarios.worked_out": "Momento do cálculo: {at}.",
   "p.scenarios.compare": "Comparar",
   "p.scenarios.currency": "Moeda",

@@ -2551,6 +2551,9 @@ export const PAGES_EN = {
   "p.scenarios.alignment": "Alignment",
   "p.scenarios.cap": "Cap",
   "p.scenarios.committed": "{name} is committed.",
+  "p.scenarios.outside_cap_row": "Costs not compared with the cap",
+  "p.scenarios.outside_cap":
+    "The cost in {currencies} was not compared with the cap.",
   "p.scenarios.worked_out": "Worked out {at}.",
   "p.scenarios.compare": "Compare",
   "p.scenarios.currency": "Currency",

@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — a scenario names the currencies its cap was not compared with (AU-211, 2026-12-25)
+
+- Beside "feasible", the scenarios page says which currencies there is a cost in that the cap was not compared with. A comparison has them as a row, and so do its copies and exports.
+- Not done: such a scenario is still called feasible. No speaker has reviewed the sentence, in any language, and a screen reader was not tried.
+
 ### Added — words for amounts that are too large (AU-210, 2026-12-25)
 
 - The earned-value page says that an estimate is too large to work out, and recording labour says how many entries were not recorded because their cost is too large. The new texts are machine-written and unreviewed.

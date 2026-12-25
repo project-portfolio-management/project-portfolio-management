@@ -2516,6 +2516,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.scenarios.alignment": "संरेखण",
   "p.scenarios.cap": "सीमा",
   "p.scenarios.committed": "{name} प्रतिबद्ध है।",
+  "p.scenarios.outside_cap_row": "सीमा से तुलना न की गई लागत",
+  "p.scenarios.outside_cap": "{currencies} में लागत की तुलना सीमा से नहीं की गई।",
   "p.scenarios.worked_out": "गणना का समय: {at}।",
   "p.scenarios.compare": "तुलना करें",
   "p.scenarios.currency": "मुद्रा",

@@ -2543,6 +2543,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.scenarios.alignment": "সামঞ্জস্য",
   "p.scenarios.cap": "সীমা",
   "p.scenarios.committed": "{name} চূড়ান্ত হয়েছে।",
+  "p.scenarios.outside_cap_row": "সীমার সঙ্গে তুলনা না করা ব্যয়",
+  "p.scenarios.outside_cap": "{currencies} মুদ্রার ব্যয় সীমার সঙ্গে তুলনা করা হয়নি।",
   "p.scenarios.worked_out": "হিসাবের সময়: {at}।",
   "p.scenarios.compare": "তুলনা করুন",
   "p.scenarios.currency": "মুদ্রা",

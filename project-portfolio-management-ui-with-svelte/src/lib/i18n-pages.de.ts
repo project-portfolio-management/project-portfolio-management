@@ -2636,6 +2636,9 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.scenarios.alignment": "Ausrichtung",
   "p.scenarios.cap": "Obergrenze",
   "p.scenarios.committed": "{name} ist festgelegt.",
+  "p.scenarios.outside_cap_row": "Nicht mit der Obergrenze verglichene Kosten",
+  "p.scenarios.outside_cap":
+    "Die Kosten in {currencies} wurden nicht mit der Obergrenze verglichen.",
   "p.scenarios.worked_out": "Berechnet: {at}.",
   "p.scenarios.compare": "Vergleichen",
   "p.scenarios.currency": "Währung",

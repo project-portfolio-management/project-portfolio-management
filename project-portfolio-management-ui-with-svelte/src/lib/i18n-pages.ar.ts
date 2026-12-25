@@ -2577,6 +2577,8 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.scenarios.alignment": "المواءمة",
   "p.scenarios.cap": "السقف",
   "p.scenarios.committed": "تم اعتماد {name}.",
+  "p.scenarios.outside_cap_row": "تكاليف لم تُقارن بالسقف",
+  "p.scenarios.outside_cap": "لم تُقارن التكلفة بعملة {currencies} بالسقف.",
   "p.scenarios.worked_out": "وقت الحساب: {at}.",
   "p.scenarios.compare": "مقارنة",
   "p.scenarios.currency": "العملة",

@@ -818,7 +818,8 @@ async fn compare_scenarios(
 }
 
 /// `GET /api/scenarios/{pid}/evaluate` — what-if arithmetic over live
-/// data: per-currency spend vs the cap, summed risk exposure, summed
+/// data: spend per currency, the cap vs the spend in its own currency (`outside_cap`
+/// names the others there is a cost in), summed risk exposure, summed
 /// OKR alignment, and named constraint violations. Carries `as_of`
 /// (when this read ran) and `inputs_read` (each live row it summed,
 /// with that row's own `updated_at`) so two evaluations that disagree

@@ -83,5 +83,8 @@ jobs:
           java-version: "21"
       - run: scripts/fetch-lily.sh
       # The Android plugin downloads the SDK platform it needs; the runner image has accepted the licences.
-      - run: ./gradlew assembleDebug test lint
+      # Maven Central answered 429 (too many requests) here on 25 December, and Gradle gives up after three tries in three seconds (AU-198). Nine
+      # tries wait 1, 2, 4 … 128 seconds, about four minutes in all. The property is Gradle's internal one: check it when Gradle moves.
+      # It does not cover the Android library that Robolectric downloads itself while the tests run.
+      - run: ./gradlew -Dorg.gradle.internal.repository.max.tentatives=9 assembleDebug test lint
         working-directory: project-portfolio-management-mobile-app-with-kotlin

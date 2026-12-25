@@ -5402,6 +5402,9 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   buffer with no size that blamed the programme. Left: the workforce service's reasons in the people-impact box are not marked; no test reads the kinds of notification from the service; the texts have no reviewer yet.
 - [x] **AU-196 (S, web) — Three kinds of thing left out of a Microsoft Project import are headed by a code.** **Fixed 2026-12-25.** Found while writing tests for AU-156. **Acceptance:** each kind the importers name has words in
   every language, and a test reads the kinds from the service. Left: the reasons under the headings are the service's English, marked so; the texts have no reviewer yet.
+- [ ] **AU-198 (S, CI) — The Android job fails when Maven Central refuses a download.** All three attempts of one run, over two hours, stopped at the same 165 MB library of Robolectric with the answer 429. **Acceptance:** Gradle waits minutes, not three
+  seconds, before it gives up, and the job passes on GitHub. The setting was tried on 2026-12-25 against a local server that refused six times: the default failed and nine tries are set. Open until a run on GitHub has passed.
+  How long such a refusal lasts is not known, so four minutes may not be enough. Not covered: the Android library that Robolectric downloads itself while the tests run. Not done: a cache of the downloads, as the repository's caches are already over GitHub's 10 GB.
 - [x] **AU-197 (S, tooling) — The checks before a push skip the web tests for service files that those tests read.** **Fixed 2026-12-25.** Found while adding the test of AU-196. **Acceptance:** `scripts/test-ci-changes.sh` finds a path that starts in
   the web directory, and fails when its file does not run the web tests. Left: `audit-view.test.ts` reads every file under the service's `src` and runs only in GitHub's CI or when the web part changed;
   a file added to a test that is listed by hand is not noticed.

@@ -4697,17 +4697,11 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   check fails naming that predecessor though the network is sound. Either pick the task that drives the finish (skipping complete ones), or say in the spec that a pinned
   complete finish fails the check. Found 2026-12-12 while closing mutation survivors; behaviour unchanged, and a test
   pins it.
-- [ ] **AU-108 (S, service; needs the maintainers) — Decide how payback counts a recovery inside the last outflow's
-  period.** `viability::payback_of` looks for the running total crossing zero only in a period after the last
-  outflow. When the money comes back in the same period as the last outflow, for example
-  `assess(&[(0, -100), (0, 150)], 0, Some(5))`, no crossing is found and payback is `None`: the NPV is 50, but the
-  verdict is `too_slow`. A later inflow does not help either, because the total is then at or above zero, not below
-  it. One mutant (`before < 0` to `<=`) is left open on purpose: a test such as
-  `[(0, -100), (0, 100), (1, 10)]` would kill it, but only by pinning the behaviour this item questions. The spec says payback is "in whole periods and basis
-  points of the next" and does not say how to count a recovery in that period: zero periods, or nothing. Seen again 2026-12-23: a second outlay that
-  earlier income already covers (`[(0, -100), (1, 200), (2, -50), (3, 10)]`) is `None` too, and two inflows in one period give a fraction that depends on
-  their order in the list; the decision should cover both. Until then the weekly mutation job is red for this one mutant.
-  Found 2026-12-12 by the mutation work of shard 15/16; behaviour unchanged.
+- [x] **AU-108 (S, service; needs the maintainers) — Decide how payback counts a recovery inside the last outflow's
+  period.** **Fixed 2026-12-26 (owner decision):** flows in the same period are summed in a `BTreeMap` before crossing
+  checks (so slice order never changes the fraction), and a running total that is non-negative at the period of the last
+  outflow pays back in `0` periods and `0` basis points (`spec/learning-economics.md`). Earlier notes: `viability::payback_of`
+  previously looked only after the last outflow, leaving `[(0, -100), (0, 150)]` as `None` and one mutation survivor open.
 - [ ] **AU-109 (S, service; needs the maintainers) — Decide whether the ROI's measured share counts points or
   value.** `value::roi`'s `measured_share_basis_points` is the share of value points that are `measured`. The spec
   says it shows "how much of itself was measured", which reads as a share of value. An existing test has 1.5 m measured

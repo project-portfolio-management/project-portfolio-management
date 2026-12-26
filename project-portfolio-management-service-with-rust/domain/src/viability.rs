@@ -118,19 +118,27 @@ fn crossing(before: i128, flow: i128, period: u32, last_out: u32) -> Option<Payb
     })
 }
 
-/// The first point the running total, adding the flows in period order (each discounted by `rate_bp`), reaches zero after money has
-/// gone out. `None` when it never does.
+/// The first point the running total, summing flows per period (each discounted by `rate_bp`) in period order, reaches zero
+/// at or after the last outflow's period. Recovery by `last_out` is zero periods and zero basis points; `None` when it never does.
 fn payback_of(flows: &[Flow], rate_bp: u32, last_out: u32) -> Option<Payback> {
-    let mut sorted: Vec<Flow> = flows.to_vec();
-    sorted.sort_by_key(|f| f.period);
-    let mut total: i128 = 0;
-    for f in sorted {
+    let mut by_period: std::collections::BTreeMap<u32, i128> = std::collections::BTreeMap::new();
+    for f in flows {
         let value = present_value(f.amount_minor, f.period, rate_bp)?;
+        let entry = by_period.entry(f.period).or_insert(0);
+        *entry = entry.checked_add(value)?;
+    }
+    let mut total: i128 = 0;
+    for (period, value) in by_period {
         let before = total;
-        total += value;
-        // `before < 0 <= total` makes `value` positive.
-        if before < 0 && total >= 0 && f.period > last_out {
-            return crossing(before, value, f.period, last_out);
+        total = total.checked_add(value)?;
+        if period >= last_out && total >= 0 {
+            if period == last_out {
+                return Some(Payback {
+                    periods: 0,
+                    fraction_bp: 0,
+                });
+            }
+            return crossing(before, value, period, last_out);
         }
     }
     None
@@ -383,6 +391,54 @@ mod tests {
             Some(Payback {
                 periods: 2,
                 fraction_bp: 0
+            })
+        );
+    }
+
+    #[test]
+    fn recovery_by_the_last_outflow_period_is_zero_periods() {
+        for flows in [
+            vec![flow(0, -100), flow(0, 100)],
+            vec![flow(0, -100), flow(0, 150)],
+            vec![flow(0, -100), flow(1, 200), flow(2, -50), flow(3, 10)],
+        ] {
+            let v = assess(&flows, 0, Some(0));
+            assert_eq!(
+                v.payback,
+                Some(Payback {
+                    periods: 0,
+                    fraction_bp: 0
+                }),
+                "{flows:?}"
+            );
+            if v.npv_minor.unwrap() > 0 {
+                assert_eq!(v.verdict, Verdict::Viable, "{flows:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_later_outlay_that_erases_earlier_surplus_defers_payback_and_same_period_inflows_sum() {
+        let deferred = assess(
+            &[flow(0, -100), flow(1, 200), flow(2, -150), flow(3, 100)],
+            0,
+            None,
+        );
+        assert_eq!(
+            deferred.payback,
+            Some(Payback {
+                periods: 0,
+                fraction_bp: 5_000
+            })
+        );
+        let a = assess(&[flow(0, -100), flow(1, 30), flow(1, 90)], 0, None);
+        let b = assess(&[flow(0, -100), flow(1, 90), flow(1, 30)], 0, None);
+        assert_eq!(a.payback, b.payback);
+        assert_eq!(
+            a.payback,
+            Some(Payback {
+                periods: 0,
+                fraction_bp: 8_333
             })
         );
     }

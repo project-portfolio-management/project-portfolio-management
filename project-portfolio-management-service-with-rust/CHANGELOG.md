@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — count same-period recovery as paid back (AU-108, 2026-12-26)
+
+- `viability::payback_of` sums discounted flows per period in a `BTreeMap` before crossing checks and returns
+  `Some(Payback { periods: 0, fraction_bp: 0 })` when the cumulative total is non-negative at the last outflow's period.
+  Earlier inflows that already cover a later outlay also report zero-period payback; a later outlay that pulls the total
+  negative defers payback past that outlay.
+
 ### Fixed — run the background job worker by default in the container image (AU-212, 2026-12-26)
 
 - Changed `Containerfile` default command from `CMD ["start"]` to `CMD ["start", "--all"]` so bulk imports and exports

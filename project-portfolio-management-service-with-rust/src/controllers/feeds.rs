@@ -24,9 +24,7 @@ use uuid::Uuid;
 use crate::auth::AuthUser;
 use crate::feeds::{self as rules, Entry, Event};
 use crate::link_token;
-use crate::models::_entities::{
-    feed_tokens, milestones, notifications, planned_slots, sprints, tasks,
-};
+use crate::models::_entities::{feed_tokens, milestones, notifications, sprints, tasks};
 
 /// 401 returned for any bad feed token (unknown, revoked or expired) with one message, so callers cannot tell which case applied.
 fn unauthorized() -> Error {
@@ -270,37 +268,56 @@ async fn calendar(
     // PL-4: the owner's own planned slots, as timed events (UTC). Slots on a
     // task that is gone are skipped; recent and future ones only.
     let cutoff = super::timestamp_before(crate::datetime::Timestamp::now(), 7, "the feed window")?;
-    let mut slots: Vec<planned_slots::Model> = sqlx::query_as(
-        "SELECT * FROM planned_slots
-         WHERE sub = $1 AND deleted_at IS NULL AND ends_at > $2
-         ORDER BY starts_at, id
-         LIMIT $3",
+    let mut slot_plan_pids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT t.plan_pid
+         FROM planned_slots s
+         JOIN tasks t ON t.pid = s.task_pid AND t.deleted_at IS NULL
+         JOIN plans p ON p.pid = t.plan_pid AND p.deleted_at IS NULL
+         WHERE s.sub = $1 AND s.deleted_at IS NULL AND s.ends_at > $2",
     )
     .bind(sub.as_str())
     .bind(cutoff)
-    .bind(super::one_more(CALENDAR_SLOTS))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    let more_slots = super::cut(&mut slots, CALENDAR_SLOTS);
-    for s in slots {
-        let Some(title) = sqlx::query_scalar::<_, String>(
-            "SELECT title FROM tasks WHERE pid = $1 AND deleted_at IS NULL LIMIT 1",
+    let slot_hidden = hidden_from_owner(&ctx, &sub, &slot_plan_pids).await;
+    slot_plan_pids.retain(|p| !slot_hidden.contains(p));
+    let more_slots = if slot_plan_pids.is_empty() {
+        false
+    } else {
+        let mut slots: Vec<(
+            Uuid,
+            crate::datetime::OffsetDateTime,
+            crate::datetime::OffsetDateTime,
+            String,
+        )> = sqlx::query_as(
+            "SELECT s.pid, s.starts_at, s.ends_at, t.title
+             FROM planned_slots s
+             JOIN tasks t ON t.pid = s.task_pid AND t.deleted_at IS NULL
+             JOIN plans p ON p.pid = t.plan_pid AND p.deleted_at IS NULL
+             WHERE s.sub = $1 AND s.deleted_at IS NULL AND s.ends_at > $2
+               AND t.plan_pid = ANY($3)
+             ORDER BY s.starts_at, s.id
+             LIMIT $4",
         )
-        .bind(s.task_pid)
-        .fetch_optional(crate::db::pool(&ctx))
-        .await?
-        else {
-            continue;
-        };
-        let (a, b) = (s.starts_at.to_utc(), s.ends_at.to_utc());
-        events.push(Event {
-            uid: format!("slot-{}@ppm", s.pid),
-            date: crate::tz::deployment_date(a),
-            summary: format!("Focus: {title}"),
-            description: None,
-            span: Some((a, b)),
-        });
-    }
+        .bind(sub.as_str())
+        .bind(cutoff)
+        .bind(&slot_plan_pids)
+        .bind(super::one_more(CALENDAR_SLOTS))
+        .fetch_all(crate::db::pool(&ctx))
+        .await?;
+        let more = super::cut(&mut slots, CALENDAR_SLOTS);
+        for (slot_pid, starts_at, ends_at, title) in slots {
+            let (a, b) = (starts_at.to_utc(), ends_at.to_utc());
+            events.push(Event {
+                uid: format!("slot-{slot_pid}@ppm"),
+                date: crate::tz::deployment_date(a),
+                summary: format!("Focus: {title}"),
+                description: None,
+                span: Some((a, b)),
+            });
+        }
+        more
+    };
     events.sort_by(|a, b| a.date.cmp(&b.date).then(a.uid.cmp(&b.uid)));
     let body = rules::ical("My work", crate::datetime::Timestamp::now(), &events);
     let calendar = (

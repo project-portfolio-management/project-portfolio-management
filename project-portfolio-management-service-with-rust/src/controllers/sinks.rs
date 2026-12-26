@@ -35,9 +35,10 @@ use crate::models::_entities::{notification_sinks, notifications, sink_deliverie
 use crate::notification_prefs::recipient_sub;
 use crate::sinks::{self as rules, Note};
 
-/// Whether loopback destinations are allowed, set by the presence of `PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK`; meant for local testing only.
+/// Whether loopback destinations are allowed, controlled by `PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK` (`on`, `true`, `yes` or `1`); meant for local testing only.
 fn allow_loopback() -> bool {
-    std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK").is_ok()
+    std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK")
+        .is_ok_and(|v| crate::settings::flag_is_on(&v))
 }
 
 /// Enqueue a delivery of `note` to each of its recipient's enabled sinks,

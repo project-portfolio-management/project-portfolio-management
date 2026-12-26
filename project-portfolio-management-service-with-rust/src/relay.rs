@@ -135,10 +135,14 @@ impl EventSink for LoggingSink {
         key: &str,
         payload: &serde_json::Value,
     ) -> Result<(), SinkError> {
+        let event_type = payload
+            .get("event_type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("unknown");
         tracing::info!(
             topic = format!("mxi.{entity}.events"),
             key,
-            payload = %payload,
+            event_type,
             "relay: published outbox event"
         );
         Ok(())

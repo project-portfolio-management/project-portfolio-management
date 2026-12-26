@@ -262,6 +262,16 @@ const CHOICES: &[Choice] = &[
         expected: FLAG_WORDS,
         valid: is_flag,
     },
+    Choice {
+        name: crate::webhooks::OUTBOUND_STRICT_ENV,
+        expected: FLAG_WORDS,
+        valid: is_flag,
+    },
+    Choice {
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK",
+        expected: FLAG_WORDS,
+        valid: is_flag,
+    },
 ];
 
 /// Check one word-valued setting: `Ok` when absent or blank, or a valid value.
@@ -404,6 +414,8 @@ mod tests {
             "PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS_REVIEWED_ONLY",
             "PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS_NOINDEX",
             "PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY",
+            "PROJECT_PORTFOLIO_MANAGEMENT_OUTBOUND_STRICT",
+            "PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK",
         ] {
             assert!(with(flag, "On").is_ok(), "{flag}");
             assert!(with(flag, "no").is_ok(), "{flag}");

@@ -23,6 +23,9 @@ use axum::response::Response;
 /// Paths that keep their own idempotency (the bulk import returns the original job).
 const NATIVE: &[&str] = &["/api/plans/import"];
 
+/// Paths whose responses carry a one-time value and are not cached for replay.
+const UNSTORED: &[&str] = &["/api/me/feed-token"];
+
 /// The caller name given to a request with no token, where enforcement is off.
 pub const ANONYMOUS: &str = "anonymous";
 
@@ -30,10 +33,10 @@ pub const ANONYMOUS: &str = "anonymous";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Caller(pub String);
 
-/// Whether a request is covered: a `POST` outside the paths with their own key.
+/// Whether a request is covered: a `POST` outside the native and unstored paths.
 #[must_use]
 pub fn covers(method: &Method, path: &str) -> bool {
-    method == Method::POST && !NATIVE.contains(&path)
+    method == Method::POST && !NATIVE.contains(&path) && !UNSTORED.contains(&path)
 }
 
 /// The key store, on the service's own pool.
@@ -81,6 +84,7 @@ mod tests {
         assert!(!covers(&Method::PUT, "/api/plans/x"));
         assert!(!covers(&Method::DELETE, "/api/plans/x"));
         assert!(!covers(&Method::POST, "/api/plans/import"));
+        assert!(!covers(&Method::POST, "/api/me/feed-token"));
     }
 
     #[test]

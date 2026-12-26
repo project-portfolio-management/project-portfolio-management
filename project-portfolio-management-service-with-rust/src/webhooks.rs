@@ -331,11 +331,10 @@ pub fn url_is_permitted(url: &str) -> bool {
 /// The environment variable that turns on strict outbound targets (RG-1).
 pub const OUTBOUND_STRICT_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_OUTBOUND_STRICT";
 
-/// Whether strict outbound mode is on (`on`, `true` or `1`).
+/// Whether strict outbound mode is on (`on`, `true`, `yes` or `1`, checked by [`crate::settings::validate`]).
 #[must_use]
 pub fn outbound_strict() -> bool {
-    std::env::var(OUTBOUND_STRICT_ENV)
-        .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "on" | "true" | "1"))
+    std::env::var(OUTBOUND_STRICT_ENV).is_ok_and(|v| crate::settings::flag_is_on(&v))
 }
 
 /// Whether an **operator-configured** target may be called. Always the

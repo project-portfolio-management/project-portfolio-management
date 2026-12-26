@@ -1072,6 +1072,36 @@ pub(crate) struct AccessPayload {
     confirm_roadmap_public: bool,
 }
 
+/// Refuse changing access settings of a private plan unless the caller is a listed member or an administrator.
+pub(crate) fn require_private_member_or_admin(
+    row: Option<&plan_access::Model>,
+    claims: &authentication_verifier::Claims,
+) -> Result<()> {
+    if let Some(r) = row
+        && r.private
+        && !rules::can_see(true, &members_of(r), Some(&claims.sub), is_admin(Some(claims)))
+    {
+        return Err(super::forbidden(
+            "only a member or administrator may change access to a private plan",
+        ));
+    }
+    Ok(())
+}
+
+/// Transaction-scoped [`require_private_member_or_admin`] check for a plan.
+pub(crate) async fn require_private_member_or_admin_on(
+    tx: &mut crate::db::Tx,
+    plan_pid: Uuid,
+    claims: &authentication_verifier::Claims,
+) -> Result<()> {
+    let row: Option<plan_access::Model> =
+        sqlx::query_as("SELECT * FROM plan_access_settings WHERE plan_pid = $1 LIMIT 1 FOR SHARE")
+            .bind(plan_pid)
+            .fetch_optional(tx.conn())
+            .await?;
+    require_private_member_or_admin(row.as_ref(), claims)
+}
+
 /// `PUT /api/plans/{pid}/access` — make a plan private (with its members) or
 /// public again. The caller is always added as a member when making a plan
 /// private, so a plan can never be locked away from the person who locked it.
@@ -1104,6 +1134,7 @@ async fn put_access(
             .bind(plan.pid)
             .fetch_optional(tx.conn())
             .await?;
+    require_private_member_or_admin(existing.as_ref(), &claims)?;
     let opens_roadmap = super::public_reader::opens_roadmap(
         &mut tx,
         plan.pid,
@@ -1307,5 +1338,45 @@ mod tests {
         assert!(grant_subs(&ctx, &[id]).await.is_empty());
         assert!(hidden_plans(&ctx, &[id], &anon).await.contains(&id));
         assert!(readable_plans(&ctx, &anon, &[id]).await.is_empty());
+    }
+
+    #[test]
+    fn require_private_member_or_admin_checks_membership() {
+        use super::{Uuid, plan_access, require_private_member_or_admin};
+        let make_claims = |sub: &str, admin: bool| -> authentication_verifier::Claims {
+            let mut attrs = serde_json::Map::new();
+            if admin {
+                attrs.insert("access".into(), serde_json::json!(["admin"]));
+            }
+            serde_json::from_value(serde_json::json!({
+                "sub": sub, "email": "", "name": "", "iss": "", "aud": "",
+                "exp": 0, "iat": 0, "sid": "", "attrs": attrs,
+            }))
+            .unwrap()
+        };
+        let row = plan_access::Model {
+            id: 1,
+            pid: Uuid::new_v4(),
+            plan_pid: Uuid::new_v4(),
+            private: true,
+            members: serde_json::json!(["member-1"]),
+            created_at: crate::datetime::Timestamp::now().into(),
+            updated_at: crate::datetime::Timestamp::now().into(),
+        };
+        assert!(require_private_member_or_admin(None, &make_claims("outsider", false)).is_ok());
+        assert!(
+            require_private_member_or_admin(Some(&row), &make_claims("outsider", false)).is_err()
+        );
+        assert!(
+            require_private_member_or_admin(Some(&row), &make_claims("member-1", false)).is_ok()
+        );
+        assert!(require_private_member_or_admin(Some(&row), &make_claims("outsider", true)).is_ok());
+        let public = plan_access::Model {
+            private: false,
+            ..row
+        };
+        assert!(
+            require_private_member_or_admin(Some(&public), &make_claims("outsider", false)).is_ok()
+        );
     }
 }

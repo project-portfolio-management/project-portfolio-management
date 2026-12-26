@@ -191,6 +191,7 @@ async fn grant(
     let caller = MaybeAuthUser(Some(claims.clone()));
     let subject = resolve_subject(&ctx, &caller, "plan", &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
+    super::plan_access::require_private_member_or_admin_on(&mut tx, subject.pid, &claims).await?;
     let row: guest_grants::Model = sqlx::query_as(
         "INSERT INTO guest_grants
              (pid, guest_sub, subject_kind, subject_pid, access, expires_at, granted_by, revoked_at)
@@ -268,6 +269,8 @@ async fn revoke(
     if row.revoked_at.is_none() {
         let revoked_at = crate::datetime::OffsetDateTime::from(Timestamp::now());
         let mut tx = crate::db::begin(&ctx).await?;
+        super::plan_access::require_private_member_or_admin_on(&mut tx, subject.pid, &claims)
+            .await?;
         // `fetch_one`: an update that finds no row is an error, as before SQ-1.
         sqlx::query_scalar::<_, i64>(
             "UPDATE guest_grants SET revoked_at = $1 WHERE id = $2 RETURNING id",

@@ -5328,7 +5328,7 @@ owner's.
 ## Repository audit of 22 December 2026 (AU-124 to AU-160), assessed 2026-12-22
 
 Source: [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md), written against `009e2128` (`v0.3.1`). It has the file, the line, the
-evidence and what was not checked for each item; this list has only what makes each one done. A ticked item is fixed. The second pass, AU-161 to AU-188, is only in the audit. Items marked
+evidence and what was not checked for each item; this list has only what makes each one done. A ticked item is fixed. Items marked
 *reported* were read once by one reviewer: write the failing test first, and close the item with the reason if it does not fail.
 Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec edit, code and test.
 
@@ -5481,7 +5481,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 - [x] **AU-153 (S) — The public-identifier scan skips file names that are not ASCII** **Fixed 2026-12-23.** (2,500 of 6,936 files). **Acceptance:** every tracked file is read or
   named as skipped; the self-test plants a file with such a name and runs in CI. RE-30 is not fully done until then.
-- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files and the Dependabot groups done 2026-12-23;** open: the owner's part, the groups were seen working the same day (pull request 81 raises Svelte in both packages). **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
+- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files and the Dependabot groups done 2026-12-23;** open: the owner must toggle **Dependency graph** on in GitHub repository Settings UI (Code security), or remove the dependency-review job. The Dependabot groups were seen working the same day (pull request 81 raises Svelte in both packages). **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.
@@ -5499,3 +5499,62 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and
   `spec/local-ci-cd.md`.
 - [x] **AU-158 (S, owner decision, OQ-29) — The `v0.4.0` tag and release are older than `v0.1.0`.** **Done 2026-12-25:** release marked "v0.4.0 (withdrawn)" on GitHub; tag kept and version number retired (OQ-29).
+
+### Second pass of 22 December 2026 (AU-161 to AU-187)
+
+Source: [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md#second-pass-the-same-evening).
+
+- [x] **AU-161 (S, security, high) — `rusty_paseto` RUSTSEC-2026-0714 advisory kept CI red.** Fixed (`d4d5f037`).
+- [x] **AU-162 (M, service and web, high) — Editing an unscheduled task on critical path erased its dates.** Fixed (`d410696e`, `41799ba2`).
+- [x] **AU-163 (S, web, high) — Emptied number boxes saved 0 or broke forms.** Fixed (`f7643937`, `3e20e80d`).
+- [x] **AU-164 (S, service and web, high) — Handover failed when both people held the same RACI letter.** Fixed (`d55963dd`, `7a38493d`, `c3a72b0c`, `556baa6e`).
+- [x] **AU-165 (S, service, high) — Smart Score marked a plan down with no benefit line.** Fixed (`0367a158`, `d3d569b0`).
+- [x] **AU-166 (S, service, high) — Resource levelling counted a milestone as a full day's work.** Fixed (`c2e293c6`, `36510a09`).
+- [x] **AU-167 (M, service) — Critical chain bugs in four cases (milestones, part-time days, join lag, negative float).** Fixed (`819b6856`, `d6f3b18a`, `3fb2659d`).
+- [x] **AU-168 (S–M, service and web) — Finished task counted only when status was spelled `done`.** Fixed (`3eb2ca54`, `14000e5c`, `0276e2b3`).
+- [x] **AU-169 (S, service) — Capacity and utilization ignored window bounds and corrected working days.** Fixed (`0dd37deb`, `5b1dda76`, `3fb2659d`).
+- [x] **AU-170 (S, service) — Mixed currencies, cost-code reconciliation, moved budget lines, and omitted work in cost plan.** Fixed (`1b0b548b`, `cb3cc527`, `7ca047f2`, `5aa3e277`, `49f290df`, `47c3dd93`).
+- [x] **AU-171 (M, service) — Earned value schedule index after completion and large-tree roll-ups.** Fixed (`6d21d085`, `e5180d40`, `fb8ecf6c`, `5ff0cf14`, `3fb2659d`).
+- [x] **AU-172 (S, service) — Limits applied before filtering (ranked queue, TBA, tolerances, capacity commitments, milestone sweep).** Fixed (`e449b1aa`, `17369da4`, `30764f6e`, `0502f376`, `89e364b3`, `47c3dd93`).
+- [x] **AU-173 (S, service) — Schedule loop allowed across `precedes` relations and dependencies.** Fixed (`9c4a0da0`).
+- [x] **AU-174 (M, service) — Concurrent write races found across write-path census.** Fixed (`0a42e32f`, `19bc63f5`, `5e19177f`, `1e22ac18`, `b00e3ae6`, `e7b63389`, `16ac7dc3`, `69132dd0`, `47c3dd93`).
+- [x] **AU-175 (S, service) — Stuck rejected change-request issues, default workflow withdrawal, framework deletion, required register.** Fixed (`12586ab9`, `5e3b9e1a`, `70ee3101`, `e5a8c9e2`, `93b4003d`).
+- [x] **AU-176 (S, service) — Valid Office files and `MZ`-prefixed CSVs refused by content check.** Fixed (`ef65cbd7`).
+- [x] **AU-177 (S, web) — Authentication service outage appeared as signed-out for magic-link users.** Fixed (`04b3d6ef`, `826a89c7`).
+- [x] **AU-178 (S, service, low) — Smaller domain and service rules, deployment-zone dating, and currency-grouped forecast.** Fixed (`bdf7e0df`, `85a082f1`, `ef2c2366`, `d8559afc`, `0764fd7d`, `df15b0ba`, `8172009a`).
+- [x] **AU-179 (S, web) — Actions applying to stale screen state (review cancel, timesheet week, document review).** Fixed (`bbcb9ca8`, `4aaf4539`, `bad727ad`).
+- [x] **AU-180 (M, web) — Typed text lost after refused save or sibling section reload.** Fixed (`c16a6fae`, `b8c1c10a`, `c92a24d9`, `110c30fd`, `0ba29d15`, `81c9cb1f`, `9716e079`, `3f25cb0d`).
+- [x] **AU-181 (M, web) — Late answers replacing newer state across remaining pages.** Fixed (`20bb1a0c`, `62b1bc50`, `9d2620c8`).
+- [x] **AU-182 (S, web) — Broken `/projects/...` links on objectives and technology pages.** Fixed (`56a4ef0e`).
+- [x] **AU-183 (S, web) — Truncated lists and misleading error/confirmation copy.** Fixed (`4eec2d62`, `9dfab1bd`, `af284515`).
+- [x] **AU-184 (S, operations) — Inspection runbook commands ran migrations before backup.** Fixed (`1da04081`).
+- [x] **AU-185 (S, operations) — Restore and rollback against newer schemas and backup safety.** Fixed (`cbda7da5`, `e773cdb4`, `8220714f`, `e6a36c9a`, `a2ccdb36`).
+- [x] **AU-186 (S, operations) — Rate-limit startup check names and Compose/guide settings drift.** Fixed (`8641803b`, `e94a11a9`, `d8393f3c`, `d8666e4a`).
+- [x] **AU-187 (S, docs) — Entra, governance, and sign-in documentation drift.** Fixed (`9cbfde1d`, `eb525def`, `8f7ee42c`).
+
+## Repository audit of 25 December 2026, second pass (AU-212 to AU-231) and release follow-ups (AU-232 to AU-233)
+
+Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-same-evening) (reviewed against `v0.4.1`).
+
+- [x] **AU-212 (S, operations, high) — Bulk jobs never ran on the shipped image and Compose stack.** Fixed 2026-12-26 (`7fae24d7`): the service image runs `start --all`, and `scripts/container-smoke.sh full` imports a row and waits for `completed`.
+- [ ] **AU-213 (S, service, high) — Levelling runs away when critical tasks may move.** Rank delayed tasks by pre-levelling float and start, return `truncated` from critical-chain and buffer routes, and add a property test for one full-time person.
+- [ ] **AU-214 (M, service, high) — A part-time person's task slides past declared availability.** Do not slide a task requesting more capacity than the person has on a working day; report it with its own reason. Owner decision needed on whether to stretch the task instead.
+- [ ] **AU-215 (S, web, high) — An amount in another locale format (e.g. `1.500` EUR in `en-001`) is rounded as a thousandth.** Refuse decimals beyond the currency's minor units and dots in decimal-comma locales (owner decision on rounding `1.005`).
+- [ ] **AU-216 (S, web) — What-if page can commit an edit that was not previewed.** Drop preview answers older than the current staged list.
+- [ ] **AU-217 (S–M, service) — "Within float" levelling can increase overload.** Keep only moves that reduce overloaded days, with a property test.
+- [ ] **AU-218 (M, service) — Cross-plan critical path omits `precedes` relations outside the viewed plan.** Read both dependency and `precedes` links in `load_network_cross`.
+- [ ] **AU-219 (S–M, service) — Moving a task to another plan leaves critical-chain estimates, RACI rows, and milestone links behind.** Move or remove them in the same transaction and add a census of tables holding both task and plan.
+- [ ] **AU-220 (S, operations) — Stopping the demo profile stops the normal Compose stack.** Replace `podman compose --profile demo down` with `rm -sf` targeting demo services by name.
+- [ ] **AU-221 (S, web) — Number columns sort as text.** Return numbers from accessors and format for display in planned hours, utilization, time reports, plan readings, benefit targets, and grant end dates.
+- [ ] **AU-222 (S, web) — Network diagram, budget bars, and capacity bars break direction in Arabic (RTL).** Force left-to-right direction on those SVG/bar drawings.
+- [ ] **AU-223 (S, web) — Calendar weekday headings truncated to three characters collide in Welsh and Vietnamese.** Use the locale's `Intl` short weekday names.
+- [ ] **AU-224 (S, mobile) — Plans with the tasks module disabled show "may have been deleted" on iOS and Android.** Read the service error code (`module_disabled`) as the web app does.
+- [ ] **AU-225 (S, site) — Localised site canonical URLs are percent-encoded twice (844 of 1,458 pages).** Encode once in `+layout.svelte` and `src/lib/jsonld.ts`, and add a non-Latin URL test.
+- [ ] **AU-226 (S, site, owner decision) — Public evaluation page shows "TODO", offers paid hosting, and names AI models as security audits.** Owner to correct or remove `/en-001/evaluate/`.
+- [ ] **AU-227 (S, service, low) — Milestone-due rule after rescheduling, BOM-prefixed ledger CSV refusal reason, and duplicate scorecard template measure names.**
+- [ ] **AU-228 (S, web, low) — S-curve tooltips display raw minor units instead of formatted currency.**
+- [ ] **AU-229 (S, matcher, low) — `Uri` identifiers match case-insensitively unlike `same_as` (AU-97).**
+- [ ] **AU-230 (S, iOS, low) — Server settings screen has no back action, and saving unchanged settings signs the user out.**
+- [ ] **AU-231 (S, operations, low) — `load-test.mjs run --slo-p95-ms` passes with 0 requests; add `0.4.1`/`0.4.2` entries to `operations/release-evidence.md`.**
+- [ ] **AU-232 (M, containerization) — Optional Fluvio broker source `Containerfile`.** Build from source if a deployment requires a self-hosted Fluvio broker image inside the Podman stack.
+- [ ] **AU-233 (S, operations, owner/maintainer) — Configure `PPM_RELEASE_SIGNING_KEY` secret in GitHub Actions.** Required for maintainer-signed release artifacts.

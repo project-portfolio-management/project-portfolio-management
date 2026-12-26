@@ -30,8 +30,8 @@ services:
       - "127.0.0.1:${TEST_DB_PORT:-5432}:5432"
     volumes:
       - ../ci/postgres-init:/docker-entrypoint-initdb.d:ro,z
+      - postgres-test-data:/var/lib/postgresql
     tmpfs:
-      - /var/lib/postgresql:rw,noexec,nosuid,nodev,uid=70,gid=70,size=1g
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h /tmp -U postgres -d project_portfolio_management_test"]
@@ -63,3 +63,6 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+volumes:
+  postgres-test-data:

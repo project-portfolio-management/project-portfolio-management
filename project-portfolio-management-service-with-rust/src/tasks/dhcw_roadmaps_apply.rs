@@ -66,3 +66,46 @@ impl Task for DhcwRoadmapsApply {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_ctx() -> AppContext {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        AppContext::new(env, pool, cfg)
+    }
+
+    #[tokio::test]
+    async fn run_reports_missing_args_unreadable_plans_and_invalid_index() {
+        let ctx = test_ctx();
+        let t = DhcwRoadmapsApply;
+        assert_eq!(t.task().name, "dhcw_roadmaps_apply");
+
+        let empty = task::Vars::default();
+        assert!(t.run(&ctx, &empty).await.is_err());
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut vars = task::Vars::default();
+        vars.cli
+            .insert("dir".into(), dir.path().display().to_string());
+        vars.cli.insert(
+            "plans".into(),
+            dir.path().join("missing.csv").display().to_string(),
+        );
+        assert!(t.run(&ctx, &vars).await.is_err());
+
+        let plans_path = dir.path().join("plans.csv");
+        std::fs::write(&plans_path, "Sheet,Plan\n").unwrap();
+        std::fs::write(dir.path().join("Roadmaps.csv"), "not,the,right,headers\n").unwrap();
+        std::fs::write(dir.path().join("Tab.csv"), "a,b\n1,2\n").unwrap();
+        vars.cli
+            .insert("plans".into(), plans_path.display().to_string());
+        assert!(t.run(&ctx, &vars).await.is_ok());
+    }
+}

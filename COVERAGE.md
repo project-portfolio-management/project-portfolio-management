@@ -2,8 +2,9 @@
 
 How much of the service workspace's code the tests run, measured with
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), and where tests are most needed. The numbers come from real
-runs; what was not measured is said. **No threshold is set**: this page is the baseline, and a gate (a
-`fail-under` figure, per crate or overall) is for the maintainers to decide.
+runs; what was not measured is said. **Per-crate Rust line floors are enforced in CI toward the 99% aim (OQ-28,
+AU-156):** `domain` 99.48%, `datetime` 99.21%, `migration` 99.71%, `service` 97.56% (from CI run `51865435902` on
+`af72bb8b`, 2026-12-26: **98.21%** overall, 114,369 of 116,458 lines across 370 files). Floors can only rise.
 
 **Re-measured with cargo-llvm-cov (2026-12-01), `llvm-cov.sh --db`: 98.00% of lines (100,619 of 102,676 across 357 files; 96.95% functions, 94.92% regions): domain 99.15% (29,366 of 29,617), datetime 99.16% (2,369 of 2,389), migration 99.70% (330 of 331), service 97.46% (68,554 of 70,339).** Previous cargo-llvm-cov baseline (2026-11-29): 95.96% (96,418 of 100,477: domain 98.88%, datetime 97.69%, migration 97.89%, service 94.64%). Every file in the workspace now exceeds 82% line coverage; of the 2,057 uncovered lines in `llvm-cov-report.json`, 452 are LLVM macro/multi-line region artefacts with no zero-hit line in `lcov.info`, 139 are inside inline `#[cfg(test)]` modules (including `#[ignore]`d timing benchmarks and failure-branch panics), and the remaining 1,466 production zero-hit lines are predominantly `App::start` server-bind and relay loops, mid-handler database-disconnect/overflow/join error guards, and `tracing::warn!`/`error!` failure paths. No threshold was added, and `llvm-cov.sh`'s `IGNORE` regex was not widened. The historical figures below were measured with cargo-tarpaulin and its denominator; the two tools count lines a little differently, so they are not directly comparable.
 
@@ -185,12 +186,21 @@ None of these tests were written in this change.
 
 The `coverage` job in [`ci.yml`](.github/workflows/ci.yml) runs `./llvm-cov.sh --db` on Ubuntu against a PostgreSQL 19 service container (as `api-db` does), prints the totals by
 crate and the least-covered files, writes them to the job summary, and uploads `target/coverage/` as the
-`coverage-api` artifact (30 days). It fails only if cargo-llvm-cov or a test fails, never on a figure.
+`coverage-api` artifact (30 days), and fails if any crate drops below its floor (`--check-floors`, below).
 
 It runs on every push and pull request, beside the other jobs, rather than weekly: locally the full run took under
 ten minutes after the build, and CI's longest jobs (the UI and the database suites) already set the wall-clock time, so a
-coverage job in parallel adds runner time but not waiting. It is **not** part of `ci-ok`: a failing test already fails
-`api` or `api-db`, so the coverage job would only add a second, slower report of the same failure, and a fault in
-cargo-llvm-cov itself (not in the code) would block merging. Make it a required check, and set a threshold, when a gate is
-decided. **CI's figure, 2026-12-18** (run 50371537169, 23 minutes): 98.06% of lines (107,151 of 109,276): domain 99.40%, datetime 99.21%,
-migration 99.71%, service 97.39%.
+coverage job in parallel adds runner time but not waiting. Since OQ-28 (2026-12-25), it **is** part of `ci-ok`, and
+`scripts/coverage-summary.py --check-floors` fails if any Rust crate drops below its last measured CI figure (rounded
+to two decimal places; aim 99.0%):
+
+| Crate | Floor | Aim | Baseline (CI run `51865435902`, 2026-12-26) |
+| --- | --- | --- | --- |
+| `domain` | 99.48% | 99.0% | 99.48% (36,496 / 36,687 lines in 122 files) |
+| `datetime` | 99.21% | 99.0% | 99.21% (2,374 / 2,393 lines in 10 files) |
+| `migration` | 99.71% | 99.0% | 99.71% (347 / 348 lines in 1 file) |
+| `service` | 97.56% | 99.0% | 97.56% (75,152 / 77,030 lines in 237 files) |
+| **all** | — | 99.0% | 98.21% (114,369 / 116,458 lines in 370 files) |
+
+Earlier CI figure (2026-12-18, run 50371537169, 23 minutes): 98.06% of lines (107,151 of 109,276): domain 99.40%,
+datetime 99.21%, migration 99.71%, service 97.39%.

@@ -2368,6 +2368,7 @@ mod tests {
                 "<Resource><UID>{i}</UID><Name>R{i}</Name></Resource>"
             );
         }
+        let _ = write!(too_many_res, "<Resource><UID>99999</UID></Resource>");
         let p = parse(&format!(
             "<Project><Resources>{too_many_res}</Resources></Project>"
         ))
@@ -2376,7 +2377,7 @@ mod tests {
         assert_eq!(p.resource_terms.len(), MAX_RESOURCES);
         assert!(p.unmapped.iter().any(|u| u.what == "resource"));
 
-        let build_cal = |working: u8, last_from: &str, last_to: &str| {
+        let build_cal = |working: u8, last_from: &str, last_to: &str, trailing: bool| {
             let mut ex = String::new();
             for year in 2021..=2030 {
                 let _ = write!(
@@ -2392,6 +2393,12 @@ mod tests {
                 ex,
                 "<Exception><DayWorking>{working}</DayWorking><TimePeriod><FromDate>{last_from}</FromDate><ToDate>{last_to}</ToDate></TimePeriod></Exception>"
             );
+            if trailing {
+                let _ = write!(
+                    ex,
+                    "<Exception><DayWorking>{working}</DayWorking><TimePeriod><FromDate>2031-01-10</FromDate><ToDate>2031-01-11</ToDate></TimePeriod></Exception>"
+                );
+            }
             parse(&format!(
                 "<Project><Calendars><Calendar><UID>1</UID><IsBaseCalendar>1</IsBaseCalendar><Exceptions>{ex}</Exceptions></Calendar></Calendars></Project>"
             ))
@@ -2403,7 +2410,7 @@ mod tests {
                 .any(|u| u.what == "calendar" && u.reason.contains("later days are not read"))
         };
         for working in [0, 1] {
-            let exact = build_cal(working, "2031-01-01", "2031-01-02");
+            let exact = build_cal(working, "2031-01-01", "2031-01-02", false);
             assert!(!has_cap_note(&exact), "exact limit for working={working}");
             if working == 0 {
                 assert_eq!(
@@ -2411,7 +2418,7 @@ mod tests {
                     MAX_CALENDAR_DAYS
                 );
             }
-            let over = build_cal(working, "2031-01-01", "2031-01-04");
+            let over = build_cal(working, "2031-01-01", "2031-01-04", true);
             assert!(has_cap_note(&over), "over limit for working={working}");
             if working == 0 {
                 assert_eq!(

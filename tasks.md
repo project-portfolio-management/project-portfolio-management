@@ -5485,7 +5485,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.
-- [ ] **AU-156 (L, in slices; the gate waits for OQ-28) — Test coverage.** Service crate 97.44% of lines, web unit tests 30.36% (TypeScript modules 95.57%), iOS package 39.7%, Android
+- [ ] **AU-156 (L, in slices; floors set by OQ-28 on 2026-12-25) — Test coverage.** Aim 99% of lines; CI now enforces per-crate Rust floors (`domain` 99.48%, `datetime` 99.21%, `migration` 99.71%, `service` 97.56% from run `51865435902`, `scripts/coverage-summary.py --check-floors`, included in `ci-ok`). Web unit tests 30.36% (TypeScript modules 95.57%), iOS package 39.7%, Android
   not measured. **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android
   figures are measured in CI; (c) the service crate reaches 99%, starting with `bulk.rs`, `automation.rs`, `webhooks.rs`, `relay.rs`,
   `scheduler.rs` and `reconcile_approvals.rs`; (d) the web modules under 99% get tests, starting with the session, sign-in and proxy code. A line

@@ -98,3 +98,27 @@ impl Task for ExceptionBreaches {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn run_once_returns_error_when_database_is_unreachable() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        assert_eq!(ExceptionBreaches.task().name, "exception_breaches");
+        assert!(run_once(&ctx, Timestamp::now()).await.is_err());
+        assert!(
+            ExceptionBreaches
+                .run(&ctx, &task::Vars::default())
+                .await
+                .is_err()
+        );
+    }
+}

@@ -19,7 +19,7 @@
 #   .cargo/registry/         macro expansions of dependencies (tokio, tracing, axa-test) the report would otherwise list
 #   target/                  sources build scripts write into the target directory (dependencies' probes)
 #
-# No threshold (`--fail-under-lines`) is set: the baseline is recorded in COVERAGE.md and a gate is still to be decided.
+# Per-crate line floors toward the 99% aim are enforced in CI by `scripts/coverage-summary.py --check-floors` (OQ-28, AU-156).
 # Reports in target/coverage/: html/index.html, lcov.info and llvm-cov-report.json (for `scripts/coverage-summary.py`).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"

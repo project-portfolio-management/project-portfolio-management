@@ -167,6 +167,7 @@ spec §16 once that crate is scaffolded.
   28.49%, without its browser tests. Options: (a) a gate at 99%, which blocks every merge until it is reached; (b) a floor for each crate at its
   last measured figure, which can only rise, with 99% as the aim; (c) no threshold, as now. (Lean: (b). A gate at 99% rewards tests that run a line
   and check nothing.) Decides AU-156. Asked 2026-12-22.
+  (**Decided 2026-12-25 by the owner: (b).** 99% of lines is the aim; no Rust crate may fall below its last measured CI figure (`domain` 99.48%, `datetime` 99.21%, `migration` 99.71%, `service` 97.56%; CI run `51865435902`, `scripts/coverage-summary.py --check-floors`). Floors can only rise.)
 - **OQ-29 — What happens to the `v0.4.0` tag and release?** They date from 18 October 2026, before the project was renumbered to 0.1.0, and are
   older than every later release, so anything that picks the highest version picks the oldest. Options: (a) mark the release as withdrawn and
   keep the tag; (b) delete both, which breaks anyone who pinned them; (c) leave them, and skip 0.4.0 when the version gets there. (Lean: (a)

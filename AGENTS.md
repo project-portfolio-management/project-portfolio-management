@@ -45,9 +45,9 @@ agents read it: `security-reviewer`, `database-reviewer`, `rust-reviewer` and `u
 
 ## Coverage
 
-[`COVERAGE.md`](COVERAGE.md) records the service workspace's test coverage (cargo-llvm-cov, CI's `coverage` job),
-its baseline by crate, and where tests are most needed, and the web unit tests' (`pnpm run test:coverage`). No threshold is set yet; do not add one without the
-maintainers' decision.
+[`COVERAGE.md`](COVERAGE.md) records the service workspace's test coverage (cargo-llvm-cov, CI's `coverage` job) and the web
+unit tests' (`pnpm run test:coverage`). Aim: 99% of lines; per-crate Rust floors (`domain` 99.48%, `datetime` 99.21%,
+`migration` 99.71%, `service` 97.56%) are enforced in CI (`coverage-summary.py --check-floors`, OQ-28).
 
 ## Gates
 
@@ -78,7 +78,7 @@ cargo nextest run --test main
 # chaos test (random database and service faults under load; Podman, Node 22+; weekly in CI, not a merge gate): scripts/chaos-test.sh --seconds 60
 # benchmarks (Criterion, quick mode, both Rust workspaces): make test-benchmarks
 # test coverage, same as the two lines below, from the repository root: make test-coverage (add DB_URL for the database suites)
-# test coverage (cargo-llvm-cov 0.9.1, `cargo install cargo-llvm-cov --version 0.9.1 --locked`; no threshold yet, COVERAGE.md):
+# test coverage (cargo-llvm-cov 0.9.1, `cargo install cargo-llvm-cov --version 0.9.1 --locked`; floors in COVERAGE.md):
 #   cd project-portfolio-management-service-with-rust && make coverage   (unit + DB-free integration; reports in target/coverage/)
 #   make coverage-db with DB_URL set adds the database suites, as CI's `coverage` job runs them
 # UI (other projects on this machine may hold port 4173: use PW_PORT)

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Per-crate Rust line coverage floors are enforced in CI toward the 99% aim (OQ-28, AU-156).** `scripts/coverage-summary.py --check-floors`
+  blocks `ci-ok` if `domain` (99.48%), `datetime` (99.21%), `migration` (99.71%) or `service` (97.56%) falls below its
+  last measured figure from CI run `51865435902`. Floors can only rise.
 - **Scenarios with costs outside the cap currency are no longer feasible (AU-211, owner decision).** When a capped
   scenario has costs in another currency (`outside_cap` non-empty), `GET /api/scenarios/{pid}/evaluate` and
   `GET /api/scenarios/compare` now report `feasible: false`, and **`POST /api/scenarios/{pid}/commit` refuses it with

@@ -301,3 +301,28 @@ pub fn routes() -> Routes {
         .add("/plans/{pid}/guests", get(list))
         .add("/plans/{pid}/guests/{grant}/revoke", post(revoke))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn anonymous_caller_holds_no_guest_grant_and_empty_query_has_no_param() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        assert!(!guest_covers_plan(&ctx, &MaybeAuthUser(None), Uuid::new_v4(), "read").await);
+        assert_eq!(query_param(None, "subject_pid"), None);
+        assert_eq!(
+            query_param(Some("a=1&subject_pid=abc"), "subject_pid").as_deref(),
+            Some("abc")
+        );
+        assert_eq!(plan_of(&ctx, "other", Uuid::new_v4()).await, None);
+        assert_eq!(plan_of(&ctx, "task", Uuid::new_v4()).await, None);
+        assert_eq!(plan_of(&ctx, "risk", Uuid::new_v4()).await, None);
+    }
+}

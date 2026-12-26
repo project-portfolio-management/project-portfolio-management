@@ -63,8 +63,10 @@ Line coverage at `v0.3.1` (22 December 2026; [the audit](../docs/audits/2026-12-
 | iOS package, unit tests only | 39.7% (its screens are tested in a simulator, which is not counted) | no |
 | Android app | not measured | no |
 
-**Proposed, not decided (AU-156, OQ-28):** 99% of lines is the aim for the Rust crates; no crate may fall below its last
-measured figure; and coverage from the browser tests is collected before an aim is set for the web interface.
+**Decided (AU-156, OQ-28, 2026-12-25):** 99% of lines is the aim for the Rust crates. Each crate has an enforced floor at
+its last measured CI figure (`domain` 99.48%, `datetime` 99.21%, `migration` 99.71%, `service` 97.56%; CI run
+`51865435902`, `scripts/coverage-summary.py --check-floors`), which can only rise. Coverage from the browser tests is
+still to be collected before an aim is set for the web interface.
 
 **A covered line is not a tested rule.** The audit found defects in domain files at 95% to 99.5%. So a change
 that matches a row below includes that test, whatever the coverage figure says:

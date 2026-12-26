@@ -78,19 +78,23 @@ pub async fn capture_on(db: &mut impl crate::db::Session) -> Result<insight_snap
 /// estate snapshot. Unset / `0` / unparsable ⇒ no ticker (the
 /// default); capture failures are warned and the loop continues.
 pub fn spawn(ctx: AppContext) {
-    let hours = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_SNAPSHOT_HOURS")
-        .ok()
-        .and_then(|raw| raw.trim().parse::<u64>().ok())
-        .unwrap_or(0);
+    let raw = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_SNAPSHOT_HOURS").ok();
+    spawn_with(ctx, raw.as_deref());
+}
+
+/// [`spawn`] with the setting's value given, so a test need not touch the process environment.
+/// Returns whether the background loop was started.
+pub fn spawn_with(ctx: AppContext, raw: Option<&str>) -> bool {
+    let hours = raw.and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(0);
     if hours == 0 {
-        return;
+        return false;
     }
     // A period past `u64` seconds is a configuration defect, not a long period: no ticker, said aloud (RCA-IN-4).
     let Some(seconds) = hours.checked_mul(3600) else {
         tracing::error!(
             "PROJECT_PORTFOLIO_MANAGEMENT_SNAPSHOT_HOURS is too large; the snapshot ticker stays off"
         );
-        return;
+        return false;
     };
     let period = std::time::Duration::from_secs(seconds);
     tokio::spawn(async move {
@@ -101,4 +105,33 @@ pub fn spawn(ctx: AppContext) {
             }
         }
     });
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn spawn_with_handles_disabled_overflow_and_valid_periods() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        assert!(!spawn_with(ctx.clone(), None));
+        assert!(!spawn_with(ctx.clone(), Some("0")));
+        assert!(!spawn_with(ctx.clone(), Some("bad")));
+        assert!(!spawn_with(ctx.clone(), Some("18446744073709551615")));
+        assert!(spawn_with(ctx.clone(), Some("1")));
+        assert!(capture_on(&mut crate::db::pool(&ctx)).await.is_err());
+        let sub = tracing_subscriber::fmt()
+            .with_writer(std::io::sink)
+            .finish();
+        let _guard = tracing::subscriber::set_default(sub);
+        assert!(!spawn_with(ctx.clone(), Some("18446744073709551615")));
+        assert!(spawn_with(ctx.clone(), Some("2")));
+    }
 }

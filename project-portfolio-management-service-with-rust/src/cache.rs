@@ -329,4 +329,18 @@ mod tests {
             .unwrap();
         assert!(cache.get::<u64>("number").await.is_err());
     }
+
+    #[tokio::test]
+    async fn of_falls_back_to_memory_and_bad_url_errors() {
+        assert!(Cache::from_url(&Environment::Test, Some("not-a-url"), None).is_err());
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        let fallback = Cache::of(&ctx);
+        assert_eq!(format!("{fallback:?}"), "Cache::Memory");
+    }
 }

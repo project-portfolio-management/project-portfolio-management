@@ -16,3 +16,6 @@ e22b067ec1218d257f970e720188d513f305eaaf:project-portfolio-management-api-with-r
 # two synthetic hex test keys in the PQC-10 MAC rotation unit test, since replaced by generate_key(); they protect nothing
 8428c377068157117f2f1617589a2ac4bce5fcc9:project-portfolio-management-service-with-rust/src/compliance/mac.rs:generic-api-key:290
 8428c377068157117f2f1617589a2ac4bce5fcc9:project-portfolio-management-service-with-rust/src/compliance/mac.rs:generic-api-key:291
+# public SHA-256 digest of PostgreSQL's official PGDG apt signing key (ACCC4CF8.asc), not a secret
+e14f27612736cf4467c4e0980ea52b8c65743d05:ci/postgres-plpgsql-check/Containerfile:generic-api-key:57
+e14f27612736cf4467c4e0980ea52b8c65743d05:ci/postgres-tls/Containerfile:generic-api-key:57

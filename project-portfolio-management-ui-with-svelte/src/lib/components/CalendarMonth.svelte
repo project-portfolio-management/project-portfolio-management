@@ -82,7 +82,7 @@
     return `${spoken(date)}, ${WEEKDAY_NAMES[sundayFirst(wd)] ?? ""}: ${state}`;
   }
 
-  const labels = $derived({
+  const messages = $derived({
     weekView: t("c.CalendarMonth.week"),
     fourWeekView: t("c.CalendarMonth.four_weeks"),
     monthView: t("c.CalendarMonth.month"),
@@ -106,7 +106,7 @@
     bind:view
     bind:anchorDate
     {today}
-    {labels}
+    {messages}
     isDisabled={disabled}
     onNavigate={(_v: Mode, start: string, end: string) => (range = [start, end])}
     onDayClick={(d: string) => ontoggle?.(d)}

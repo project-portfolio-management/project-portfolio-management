@@ -75,7 +75,7 @@
   const unitName = (u: GanttTimeUnit) => tDynamic(`c.GanttView.unit_${u}`);
   const critical = (task: GanttTask) => (task.critical ? t("c.GanttView.critical", { name: task.label }) : task.label);
 
-  const labels = $derived({
+  const messages = $derived({
     taskColumnHeader: t("c.GanttView.task"),
     columnLabel: (start: string, _end: string, unit: GanttTimeUnit) => (unit === "month" ? formatMonth(start) : formatDayMonth(start)),
     dependencySummary: (names: string[]) => t("c.GanttView.depends_on", { names: names.join(", ") }),
@@ -100,7 +100,7 @@
     {/each}
   </fieldset>
   {#if range}
-    <GanttChart {label} {range} {fields} locale={i18n.locale} tasks={tasks as GanttTask[]} bind:timeUnit {today} taskLabel={critical} readonly dependencyArrows {weekends} {unavailable} {labels} exportFilename="schedule" />
+    <GanttChart {label} {range} {fields} locale={i18n.locale} tasks={tasks as GanttTask[]} bind:timeUnit {today} taskLabel={critical} readonly dependencyArrows {weekends} {unavailable} {messages} exportFilename="schedule" />
   {/if}
   {#if shaded}<p class="small muted">{t("c.GanttView.shaded")}</p>{/if}
 </div>

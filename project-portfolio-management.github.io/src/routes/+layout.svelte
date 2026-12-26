@@ -256,7 +256,7 @@
       {links}
       linkProps={{ navigate: (to: string) => void goto(to) }}
       searchProps={{ action: href("/search/"), navigate: (to: string) => void goto(to) }}
-      labels={{
+      messages={{
         link: t("picker.link"),
         search: t("picker.search"),
         searchInput: t("picker.searchInput"),

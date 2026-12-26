@@ -292,7 +292,7 @@
         links={pickerLinks}
         linkProps={{ navigate: (href: string) => void goto(href) }}
         searchProps={{ action: localeHref("/search"), navigate: (href: string) => void goto(href) }}
-        labels={{
+        messages={{
           link: t("p.layout.link_picker"),
           search: t("p.layout.search_picker"),
           searchInput: t("p.layout.search_input"),

@@ -347,7 +347,7 @@
       {columns}
       {cards}
       {fields}
-      labels={boardLabels}
+      messages={boardLabels}
       exportFilename="tasks"
       showSearchLabel
       fieldLayout="compact"

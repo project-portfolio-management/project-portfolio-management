@@ -111,7 +111,7 @@
       {cards}
       {canMove}
       onMove={(id: string, to: string) => void move(id, to)}
-      labels={{
+      messages={{
         cardCount: (n: number) => t("p.kanban.card_count", { n }),
         moveButton: (card: KanbanCard) => t("p.kanban.move_button", { title: card.title }),
         moveMenuLabel: t("p.kanban.move_menu"),

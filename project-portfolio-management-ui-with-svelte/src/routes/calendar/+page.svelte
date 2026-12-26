@@ -74,7 +74,7 @@
     return [String(Number(date.slice(8, 10))), ...shown, ...more].join(" ");
   }
 
-  const labels = $derived({
+  const messages = $derived({
     dayView: t("p.calendar.day"),
     weekView: t("c.CalendarMonth.week"),
     fourWeekView: t("c.CalendarMonth.four_weeks"),
@@ -131,7 +131,7 @@
       {today}
       {events}
       {eventFields}
-      {labels}
+      {messages}
       maxEvents={MAX_SHOWN}
       agendaBelow={640}
       bind:search

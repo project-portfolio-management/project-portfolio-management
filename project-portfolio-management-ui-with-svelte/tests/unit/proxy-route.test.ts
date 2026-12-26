@@ -71,18 +71,16 @@ describe("the API proxy", () => {
     }
   });
 
-  it("asks the service without a token when the session has ended, so that it answers 401", async () => {
-    const service = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response("{}", { status: 401 }));
+  it("answers 401 without calling the service when the session has ended", async () => {
+    const service = vi.spyOn(globalThis, "fetch");
     try {
       const ended = vi
         .fn()
         .mockResolvedValue(new Response(null, { status: 401 }));
       const res = await call({ sessionId: "sid-1" }, ended);
       expect(res.status).toBe(401);
-      const sent = service.mock.calls[0]?.[1]?.headers as Headers;
-      expect(sent.get("authorization")).toBeNull();
+      expect(await res.json()).toMatchObject({ code: "unauthorized" });
+      expect(service).not.toHaveBeenCalled();
     } finally {
       service.mockRestore();
     }
@@ -111,6 +109,7 @@ describe("what the API proxy sends on", () => {
       body,
       locals = {},
       fetchFn = vi.fn(),
+      clientAddress,
     }: {
       path?: string;
       query?: string;
@@ -118,6 +117,7 @@ describe("what the API proxy sends on", () => {
       body?: string;
       locals?: object;
       fetchFn?: unknown;
+      clientAddress?: string;
     } = {},
   ) => {
     const url = new URL(`http://localhost/api/proxy/${path}${query}`);
@@ -127,8 +127,15 @@ describe("what the API proxy sends on", () => {
       locals: { sessionId: null, oidc: null, ...locals },
       request: new Request(url, { method, headers, body }),
       fetch: fetchFn,
+      ...(clientAddress !== undefined
+        ? { getClientAddress: () => clientAddress }
+        : {}),
     } as never) as Promise<Response>;
   };
+  const authed = (fetchFn?: unknown) => ({
+    locals: { sessionId: "sid-1" },
+    fetchFn: fetchFn ?? token("from-the-session"),
+  });
   const sent = () => {
     const [to, init] = service.mock.calls[0]!;
     return { to: String(to), init: init!, headers: init!.headers as Headers };
@@ -156,6 +163,7 @@ describe("what the API proxy sends on", () => {
     expect(headers.get("if-none-match")).toBe('"e"');
     expect(init.body).toBeUndefined();
     expect(init.redirect).toBe("manual");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     // SvelteKit's fetch would add the browser's cookie and the app's origin (RE-26), so it asks for the token only.
     expect(authService).toHaveBeenCalledOnce();
     expect(String(authService.mock.calls[0]![0])).toMatch(
@@ -163,8 +171,40 @@ describe("what the API proxy sends on", () => {
     );
   });
 
-  it("no token when nobody is signed in, whatever the browser sends", async () => {
-    await send("GET", { headers: { authorization: "Bearer mine" } });
+  it("answers 401 when nobody is signed in, whatever the browser sends, and replaces forwarding headers", async () => {
+    const res = await send("GET", {
+      headers: {
+        authorization: "Bearer mine",
+        "x-forwarded-for": "198.51.100.1",
+      },
+      clientAddress: "203.0.113.9",
+    });
+    expect(res.status).toBe(401);
+    expect(service).not.toHaveBeenCalled();
+
+    await send("GET", {
+      path: "api/feeds/calendar.ics",
+      query: "?token=abc",
+      headers: {
+        authorization: "Bearer mine",
+        "x-forwarded-for": "198.51.100.1",
+        "x-real-ip": "198.51.100.2",
+        forwarded: "for=198.51.100.3",
+      },
+      clientAddress: "203.0.113.9",
+    });
+    const { headers } = sent();
+    expect(headers.get("authorization")).toBeNull();
+    expect(headers.get("x-forwarded-for")).toBe("203.0.113.9");
+    expect(headers.get("x-real-ip")).toBeNull();
+    expect(headers.get("forwarded")).toBeNull();
+  });
+
+  it("forwards anonymous GET requests for public roadmaps without a bearer", async () => {
+    await send("GET", {
+      path: "api/public/roadmaps/example",
+      headers: { authorization: "Bearer mine" },
+    });
     expect(sent().headers.get("authorization")).toBeNull();
   });
 
@@ -202,7 +242,7 @@ describe("what the API proxy sends on", () => {
     expect(sent().headers.get("authorization")).toBe("Bearer from-the-session");
   });
 
-  it("no token when the provider has ended the sign-in, so that the service answers 401", async () => {
+  it("answers 401 when the provider has ended the sign-in without calling the service", async () => {
     provider.on = true;
     const over = await sessions().createSession({
       accessToken: "access",
@@ -210,8 +250,9 @@ describe("what the API proxy sends on", () => {
       sessionSeconds: 3600,
       claims: { sub: "user-1" } as never,
     });
-    await send("GET", { locals: { oidc: over } });
-    expect(sent().headers.get("authorization")).toBeNull();
+    const res = await send("GET", { locals: { oidc: over } });
+    expect(res.status).toBe(401);
+    expect(service).not.toHaveBeenCalled();
     expect(await sessions().get(over.id)).toBeNull();
   });
 
@@ -219,6 +260,7 @@ describe("what the API proxy sends on", () => {
     await send("POST", {
       headers: { origin: "http://localhost", "content-type": "text/csv" },
       body: "name\nŴyn",
+      ...authed(),
     });
     const { init, headers } = sent();
     expect(new TextDecoder().decode(init.body as Uint8Array)).toBe("name\nŴyn");
@@ -254,6 +296,7 @@ describe("what the API proxy sends on", () => {
     const res = await send("POST", {
       headers: { "content-length": String(32 * 1024 * 1024 + 1) },
       body: "{}",
+      ...authed(),
     });
     expect(res.status).toBe(413);
     expect(await res.json()).toMatchObject({ code: "payload_too_large" });
@@ -272,7 +315,7 @@ describe("what the API proxy sends on", () => {
         },
       }),
     );
-    const res = await send("GET");
+    const res = await send("GET", authed());
     expect(res.status).toBe(206);
     expect(await res.text()).toBe("[1]");
     expect(res.headers.get("etag")).toBe('"7"');
@@ -283,7 +326,7 @@ describe("what the API proxy sends on", () => {
 
   it("says that the service cannot be reached, rather than fail", async () => {
     service.mockRejectedValue(new TypeError("fetch failed"));
-    const res = await send("GET");
+    const res = await send("GET", authed());
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ code: "bad_gateway" });
   });

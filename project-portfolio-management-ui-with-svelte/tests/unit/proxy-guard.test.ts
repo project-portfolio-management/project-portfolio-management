@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   allowedProxyPath,
+  allowsAnonymousProxy,
   crossSiteRefusal,
   forwardedRequestHeaders,
   readBoundedBody,
@@ -28,6 +29,21 @@ describe("forwardedRequestHeaders (CQ-5)", () => {
     expect(out.get("content-length")).toBeNull();
     expect(out.get("content-type")).toBe("application/json");
     expect(out.get("idempotency-key")).toBe("k1");
+  });
+
+  it("drops client-supplied forwarding headers", () => {
+    const out = forwardedRequestHeaders(
+      new Headers({
+        "X-Forwarded-For": "198.51.100.1",
+        Forwarded: "for=198.51.100.1",
+        "X-Real-IP": "198.51.100.1",
+        Accept: "application/json",
+      }),
+    );
+    expect(out.get("x-forwarded-for")).toBeNull();
+    expect(out.get("forwarded")).toBeNull();
+    expect(out.get("x-real-ip")).toBeNull();
+    expect(out.get("accept")).toBe("application/json");
   });
 
   it("does not pass on where the browser's request came from, which the proxy has judged", () => {
@@ -150,8 +166,58 @@ describe("allowedProxyPath", () => {
     expect(allowedProxyPath("metrics.prom")).toBe(false);
     expect(allowedProxyPath("api/../metrics.prom")).toBe(false);
     expect(allowedProxyPath("api/%2e%2e/_health/live")).toBe(false);
+    expect(allowedProxyPath("api/.%09./_health/live")).toBe(false);
+    expect(allowedProxyPath("api/plans%09foo")).toBe(false);
+    expect(allowedProxyPath("api/plans\\tasks")).toBe(false);
+    expect(allowedProxyPath("api/plans%5ctasks")).toBe(false);
     expect(allowedProxyPath("api/%ZZ")).toBe(false);
     expect(allowedProxyPath("")).toBe(false);
+  });
+});
+
+describe("allowsAnonymousProxy", () => {
+  it("permits only GET/HEAD to public roadmaps and token-bearing feeds", () => {
+    expect(
+      allowsAnonymousProxy("GET", "api/public/roadmaps", new URLSearchParams()),
+    ).toBe(true);
+    expect(
+      allowsAnonymousProxy(
+        "HEAD",
+        "api/public/roadmaps/example",
+        new URLSearchParams(),
+      ),
+    ).toBe(true);
+    expect(
+      allowsAnonymousProxy(
+        "GET",
+        "api/feeds/calendar.ics",
+        new URLSearchParams("token=abc"),
+      ),
+    ).toBe(true);
+    expect(
+      allowsAnonymousProxy(
+        "GET",
+        "api/feeds/calendar.ics",
+        new URLSearchParams(),
+      ),
+    ).toBe(false);
+    expect(
+      allowsAnonymousProxy(
+        "GET",
+        "api/feeds/calendar.ics",
+        new URLSearchParams("token=%20%20"),
+      ),
+    ).toBe(false);
+    expect(
+      allowsAnonymousProxy(
+        "POST",
+        "api/public/roadmaps",
+        new URLSearchParams(),
+      ),
+    ).toBe(false);
+    expect(
+      allowsAnonymousProxy("GET", "api/plans", new URLSearchParams()),
+    ).toBe(false);
   });
 });
 

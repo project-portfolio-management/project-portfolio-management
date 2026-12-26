@@ -15,6 +15,10 @@ const DROPPED_REQUEST_HEADERS = [
   "connection",
   "content-length",
   "authorization",
+  // Proxy hop headers are set by the proxy itself from the incoming connection.
+  "x-forwarded-for",
+  "forwarded",
+  "x-real-ip",
   // Where the browser's request came from describes the browser-to-app hop, which crossSiteRefusal has already
   // judged. Sent on, the API (axa 0.13 refuses a cross-site write) would compare the app's origin with its own host.
   "origin",
@@ -41,17 +45,61 @@ function safeMethod(method: string): boolean {
  * Whether a BFF proxy path targets the public `/api/...` surface and carries no
  * traversal segments, backslashes, or control characters.
  */
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 export function allowedProxyPath(path: string): boolean {
   if (!path || (path !== "api" && !path.startsWith("api/"))) return false;
-  if (path.includes("\\") || /[\r\n\0]/.test(path)) return false;
+  if (path.includes("\\") || hasControlChar(path)) return false;
   let decoded: string;
   try {
     decoded = decodeURIComponent(path);
   } catch {
     return false;
   }
-  const segments = decoded.split("/");
-  return !segments.some((s) => s === ".." || s === ".");
+  if (decoded.includes("\\") || hasControlChar(decoded)) return false;
+  if (decoded.split("/").some((s) => s === ".." || s === ".")) return false;
+  try {
+    const resolved = new URL(path, "http://api.internal/");
+    if (resolved.origin !== "http://api.internal") return false;
+    if (
+      resolved.pathname !== "/api" &&
+      !resolved.pathname.startsWith("/api/")
+    ) {
+      return false;
+    }
+    return !resolved.pathname.split("/").some((s) => s === ".." || s === ".");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a read request may be forwarded without a session bearer token
+ * (token-authenticated feed endpoints and opt-in public roadmap reads).
+ */
+export function allowsAnonymousProxy(
+  method: string,
+  path: string,
+  searchParams: URLSearchParams,
+): boolean {
+  const m = method.toUpperCase();
+  if (m !== "GET" && m !== "HEAD") return false;
+  if (
+    path === "api/public/roadmaps" ||
+    path.startsWith("api/public/roadmaps/")
+  ) {
+    return true;
+  }
+  return (
+    path.startsWith("api/feeds/") &&
+    (searchParams.get("token")?.trim().length ?? 0) > 0
+  );
 }
 
 /**

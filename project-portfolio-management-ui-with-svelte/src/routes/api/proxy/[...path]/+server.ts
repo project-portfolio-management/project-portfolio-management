@@ -17,6 +17,7 @@ import { demoEnabled } from "#lib/server/demo.js";
 import { relayResponseHeaders } from "#lib/server/proxy-headers.js";
 import {
   allowedProxyPath,
+  allowsAnonymousProxy,
   crossSiteRefusal,
   forwardedRequestHeaders,
   readBoundedBody,
@@ -48,6 +49,7 @@ const proxy: RequestHandler = async ({
   url,
   locals,
   fetch,
+  getClientAddress,
 }) => {
   const refusal = crossSiteRefusal(request.method, request.headers, url.origin);
   if (refusal) return problem(403, "forbidden", refusal);
@@ -61,6 +63,14 @@ const proxy: RequestHandler = async ({
   // Copy request headers, but drop hop-by-hop / origin-specific ones, the
   // browser's cookie and any bearer the browser chose (see proxy-guard.ts).
   const headers = forwardedRequestHeaders(request.headers);
+  if (typeof getClientAddress === "function") {
+    try {
+      const clientAddress = getClientAddress();
+      if (clientAddress) headers.set("x-forwarded-for", clientAddress);
+    } catch {
+      // Adapters or unit tests without a socket address leave the header unset.
+    }
+  }
 
   // Negotiate the API version via header, not the URL (URLs are
   // version-free). See `agents/share/api-versioning.md` §6.4.
@@ -99,11 +109,26 @@ const proxy: RequestHandler = async ({
     }
   }
 
+  if (
+    !headers.has("authorization") &&
+    !allowsAnonymousProxy(request.method, params.path, url.searchParams)
+  ) {
+    return problem(401, "unauthorized", "authentication required");
+  }
+
   const MAX_PROXY_BODY_BYTES = 32 * 1024 * 1024;
+  const UPSTREAM_TIMEOUT_MS = 120_000;
+  const signal = request.signal
+    ? AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      ])
+    : AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
   const init: RequestInit = {
     method: request.method,
     headers,
     redirect: "manual",
+    signal,
   };
   if (request.method !== "GET" && request.method !== "HEAD") {
     const body = await readBoundedBody(request, MAX_PROXY_BODY_BYTES);

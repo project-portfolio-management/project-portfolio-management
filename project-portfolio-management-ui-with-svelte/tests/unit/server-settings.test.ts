@@ -369,10 +369,12 @@ describe("the demonstration", () => {
       (service.mock.lastCall![1]!.headers as Headers).get("authorization");
     await read();
     expect(sent()).toBe(`Bearer ${session!.accessToken}`);
-    // Off again, and with no provider set, a session left from the demonstration sends nothing.
+    // Off again, and with no provider set, a session left from the demonstration is refused locally.
+    service.mockClear();
     set({});
-    await read();
-    expect(sent()).toBeNull();
+    const refused = await read();
+    expect(refused.status).toBe(401);
+    expect(service).not.toHaveBeenCalled();
   });
 
   it("refuses every other address", async () => {

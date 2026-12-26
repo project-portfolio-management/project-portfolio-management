@@ -266,6 +266,14 @@ down file.
 2. **If it is `local-stack`**, set `PPM_DEPLOYMENT_ID=local-stack` to go on as before, and finish the upgrade. With more than one installation,
    then [give each a name of its own](deployment.md#give-a-deployment-another-name).
 
+### Background job worker runs by default (AU-212)
+
+The service container image now starts with `start --all`, running the HTTP API and the PostgreSQL-backed job queue
+worker in the same process. Earlier images ran `start` only, leaving bulk imports and exports in `queued` state.
+Before upgrading to this image, inspect `bulk_jobs` for old `queued` rows, because the worker will execute them as
+soon as the new container starts. Deployments that prefer separate replicas can override the command to `start` on
+API replicas and `start --worker` on worker replicas.
+
 ### Moving PostgreSQL 19 from Alpine to Debian
 
 The PostgreSQL 19 container image (`ci/postgres-tls/Containerfile`) now uses Debian 13 (glibc) and initializes fresh

@@ -289,6 +289,10 @@ its `_FILE` pair are set, or if the file is empty or unreadable. See
 
 ## Persistence
 
+The service container runs `start --all` by default (AU-212), serving HTTP requests **and** running the PostgreSQL-backed
+job queue worker for bulk imports and exports in one process. Deployments that scale API and worker processes
+separately can run `start` on API replicas and `start --worker` on worker replicas.
+
 Three named volumes: `postgres-data`, `ppm-artifacts` (uploaded files; **back
 it up**), and `ppm-search` (derived; safe to lose). Without `ARTIFACT_DIR` on a
 volume, uploaded files would live in the container's temporary directory and

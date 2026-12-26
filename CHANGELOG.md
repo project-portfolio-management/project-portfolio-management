@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **The service container runs the background job worker by default (AU-212).** The shipped `Containerfile` now uses
+  `CMD ["start", "--all"]` so queued bulk imports and exports are processed without separate configuration; split
+  deployments can still run `start` and `start --worker` apart. **Before upgrading:** check `bulk_jobs` for old
+  `queued` imports or exports from earlier releases, as they will run as soon as the worker starts. The hardened
+  Podman smoke test now submits a 1-row import and waits for `completed`.
 - **Rootless Podman and `FROM scratch` OCI containerization (`spec/containerization-with-podman/index.md`).** Replaced
   `Dockerfile*`, `.dockerignore`, and `osv-scanner.toml` with `Containerfile*`, `.containerignore`, a version-controlled
   minimal Debian 13 (`trixie`) base (`ci/debian-base/`, `mmdebstrap` on Linux and `debootstrap` in the Fedora 43

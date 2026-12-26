@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — run the background job worker by default in the container image (AU-212, 2026-12-26)
+
+- Changed `Containerfile` default command from `CMD ["start"]` to `CMD ["start", "--all"]` so bulk imports and exports
+  are processed out of the box. Deployers who split HTTP and worker replicas can run `start` and `start --worker`.
+- **Operator warning:** inspect `bulk_jobs` for any old `queued` rows before upgrading, as they will execute once the
+  worker starts.
+- Verified by `scripts/container-smoke.sh full`, which now submits a 1-row JSONL import against the default image and
+  waits for `status: "completed"`.
+
 ### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
 
 - Replaced `Dockerfile` / `Dockerfile.fluvio-cli` with `Containerfile` / `Containerfile.fluvio-cli` building a minimal

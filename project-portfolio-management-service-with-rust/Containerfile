@@ -250,4 +250,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/app/project-portfolio-management", "health"]
 
 ENTRYPOINT ["/app/project-portfolio-management"]
-CMD ["start"]
+CMD ["start", "--all"]

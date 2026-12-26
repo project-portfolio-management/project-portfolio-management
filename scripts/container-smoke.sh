@@ -124,7 +124,20 @@ start_core_stack() {
   PG_PW="$(rand_hex)"
   REDIS_PW="$(rand_hex)"
   CURSOR_KEY="$(rand_hex)"
-  PASETO_KEYS="$(sh "$REPO_ROOT/scripts/smoke-keys.sh")"
+  if [ "${1:-}" = "full" ] || [ "$MODE" = "full" ]; then
+    openssl genpkey -algorithm ED25519 -out "$SEC_DIR/smoke-ed25519-priv.pem" >/dev/null 2>&1
+    PASETO_KEYS="$(python3 - "$SEC_DIR/smoke-ed25519-priv.pem" <<'PY'
+import base64, hashlib, json, subprocess, sys
+der = subprocess.check_output(["openssl", "pkey", "-in", sys.argv[1], "-pubout", "-outform", "DER"])
+public = der[-32:]
+b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+print(json.dumps({"keys": [{"kty": "OKP", "crv": "Ed25519", "use": "sig",
+                            "kid": b64(hashlib.sha256(public).digest()), "x": b64(public)}]}))
+PY
+)"
+  else
+    PASETO_KEYS="$(sh "$REPO_ROOT/scripts/smoke-keys.sh")"
+  fi
   DEPLOYMENT_ID="smoke-check"
 
   umask 077
@@ -237,7 +250,7 @@ start_api_container() {
     -v "${VOL_ART}:/app/data/artifacts" \
     -v "${VOL_SEARCH}:/app/data/search-index" \
     -p "127.0.0.1:${API_PORT}:1241" \
-    project-portfolio-management-service:local start >/dev/null
+    project-portfolio-management-service:local >/dev/null
   podman network connect --alias api "$NET_FRONT" "$C_API"
   wait_http "http://127.0.0.1:${API_PORT}/_health/ready" 60
 }
@@ -308,6 +321,75 @@ run_full_smoke() {
     echo "FAIL: Redis accepted unauthenticated ping" >&2
     exit 1
   fi
+
+  # Background queue worker runs by default (AU-212): submit a 1-row import and wait for completion.
+  smoke_token="$(python3 - "$SEC_DIR/smoke-ed25519-priv.pem" "$SEC_DIR" <<'PY'
+import base64, hashlib, json, os, struct, subprocess, sys, time
+priv, sec_dir = sys.argv[1], sys.argv[2]
+der = subprocess.check_output(["openssl", "pkey", "-in", priv, "-pubout", "-outform", "DER"])
+pub = der[-32:]
+b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+kid = b64(hashlib.sha256(pub).digest())
+now = int(time.time())
+payload = json.dumps({
+    "sub": "00000000-0000-4000-8000-000000000091",
+    "email": "smoke@example.test",
+    "name": "Smoke Check",
+    "iss": "authentication-service",
+    "aud": "main-x-service",
+    "iat": now,
+    "exp": now + 300,
+    "sid": "smoke-session",
+    "attrs": {"access": ["write", "admin"]},
+}, separators=(",", ":")).encode()
+footer = json.dumps({"kid": kid}, separators=(",", ":")).encode()
+header = b"v4.public."
+pieces = [header, payload, footer, b""]
+pae = struct.pack("<Q", len(pieces)) + b"".join(struct.pack("<Q", len(p)) + p for p in pieces)
+pae_path = os.path.join(sec_dir, "smoke-pae.bin")
+sig_path = os.path.join(sec_dir, "smoke-sig.bin")
+with open(pae_path, "wb") as fh:
+    fh.write(pae)
+subprocess.check_call(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", priv, "-in", pae_path, "-out", sig_path])
+with open(sig_path, "rb") as fh:
+    sig = fh.read()
+os.unlink(pae_path)
+os.unlink(sig_path)
+print(f"v4.public.{b64(payload + sig)}.{b64(footer)}")
+PY
+)"
+  import_resp="$(curl -sS -w '\n%{http_code}' -X POST \
+    -H "Authorization: Bearer ${smoke_token}" \
+    -H "Accepts-version: 1.0" \
+    -H "Content-Type: application/x-ndjson" \
+    --data-binary '{"kind":"Project","name":"Smoke Import Plan"}' \
+    "http://127.0.0.1:${API_PORT}/api/plans/import?format=jsonl&on_keyless=create")"
+  import_code="$(printf '%s\n' "$import_resp" | tail -n 1)"
+  import_body="$(printf '%s\n' "$import_resp" | sed '$d')"
+  if [ "$import_code" != "200" ] && [ "$import_code" != "202" ]; then
+    echo "FAIL: smoke import returned HTTP $import_code: $import_body" >&2
+    podman logs --tail 20 "$C_API" >&2 || true
+    exit 1
+  fi
+  job_id="$(printf '%s' "$import_body" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("job_id") or d.get("id") or "")')"
+  test -n "$job_id" || { echo "FAIL: import did not return job id ($import_resp)" >&2; exit 1; }
+  job_status=""
+  i=0
+  while [ "$i" -lt 30 ]; do
+    job_json="$(curl --fail --silent --show-error \
+      -H "Authorization: Bearer ${smoke_token}" \
+      -H "Accepts-version: 1.0" \
+      "http://127.0.0.1:${API_PORT}/api/plans/import/${job_id}")"
+    job_status="$(printf '%s' "$job_json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status", ""))')"
+    case "$job_status" in
+      completed) break ;;
+      failed|cancelled) echo "FAIL: smoke import ended as $job_status ($job_json)" >&2; exit 1 ;;
+    esac
+    i=$((i + 1))
+    sleep 1
+  done
+  test "$job_status" = "completed" || { echo "FAIL: smoke import stayed $job_status after 30s (is the worker running?)" >&2; exit 1; }
+  echo "OK: bulk import job ${job_id} completed via default background worker"
 
   # Deployment identity refusal & rename round-trip.
   dep="$(podman exec "$C_PG" psql -h /tmp -U ppm -d project_portfolio_management -Atc 'SELECT deployment_id FROM deployment')"
@@ -394,7 +476,7 @@ start_demo_stack() {
     -v "${VOL_ART}:/app/data/artifacts" \
     -v "${VOL_SEARCH}:/app/data/search-index" \
     -p "127.0.0.1:${DEMO_API_PORT}:1241" \
-    project-portfolio-management-service:local start >/dev/null
+    project-portfolio-management-service:local >/dev/null
   podman network connect --alias api-demo "$NET_FRONT" "$C_API"
   wait_http "http://127.0.0.1:${DEMO_API_PORT}/_health/ready" 60
 

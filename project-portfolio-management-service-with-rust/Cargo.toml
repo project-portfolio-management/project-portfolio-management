@@ -27,7 +27,7 @@ include = ["src/**/*", "README.md"]
 [workspace.dependencies]
 # The plumbing every service shares. `postgres-sqlx` (called `sqlx` before axa 0.12) makes `AppContext::db` sqlx's
 # `PgPool` (spec §8.3b).
-axa = { version = "0.28.0", features = ["cursor-pagination", "idempotency", "openapi", "outbox", "queue", "ratelimit", "postgres-sqlx"] }
+axa = { version = "0.28.1", features = ["cursor-pagination", "idempotency", "openapi", "outbox", "queue", "ratelimit", "postgres-sqlx"] }
 
 [dependencies]
 # Keyed integrity MACs with key handling (retired keys, key files): one implementation shared by every service,
@@ -45,7 +45,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # Request-body schemas for the OpenAPI document (CQ-8): derived from the handlers' own types.
 schemars = { version = "1", features = ["uuid1"] }
-tokio = { version = "1.54", default-features = false, features = [
+tokio = { version = "1.55", default-features = false, features = [
   "rt-multi-thread",
   # `sync` for the live-update broadcast channel (src/live.rs); `time` for
   # its SSE keep-alive.
@@ -79,11 +79,11 @@ futures-core = "0.3"
 sqlx = { version = "0.9", default-features = false, features = ["derive", "json", "postgres", "runtime-tokio", "rust_decimal", "uuid"] }
 # `total_project_control`'s `NUMERIC` columns; `serde` keeps its row's JSON (a string), as before.
 rust_decimal = { version = "1", default-features = false, features = ["serde", "std"] }
-uuid = { version = "1.29", features = ["v4", "serde"] }
+uuid = { version = "1.30", features = ["v4", "serde"] }
 prometheus = { version = "0.14" }
 
 # Canonical matching algorithm (published crate) — embedded and used directly as the API DTO.
-project-portfolio-management-matcher = "0.3.0"
+project-portfolio-management-matcher = "0.3.1"
 
 # Offline PASETO v4.public verification against the authentication-service Ed25519 keys (the published `authentication-verifier` crate).
 # The `fetch` feature adds `Verifier::from_paseto_keys_url` for the boot-time key-set fetch (`PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL`).
@@ -178,7 +178,7 @@ axum-test = { version = "21" }
 # `#[tokio::test]` + a local ephemeral-port HTTP listener for the boot-time key-set fetch tests.
 # `time` also lets tests/otlp_collector's `wait_for` poll with
 # `tokio::time::sleep` instead of busy-waiting.
-tokio = { version = "1.54", default-features = false, features = [
+tokio = { version = "1.55", default-features = false, features = [
   "rt-multi-thread",
   "macros",
   "net",

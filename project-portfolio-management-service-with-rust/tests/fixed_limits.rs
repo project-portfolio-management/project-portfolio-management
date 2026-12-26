@@ -429,7 +429,7 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/mspdi_import.rs",
-        "run",
+        "run_parsed",
         1,
         Says::Word("holidays were imported"),
     ),
@@ -710,6 +710,18 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         "stagger",
         1,
         Says::Word("possible starts fits"),
+    ),
+    (
+        "domain/src/mspdi.rs",
+        "days_off",
+        2,
+        Says::Word("later days are not read"),
+    ),
+    (
+        "domain/src/mspdi.rs",
+        "parse",
+        1,
+        Says::NotCut("resource list capped at MAX_RESOURCES; resource_terms_of reports it"),
     ),
     (
         "domain/src/mspdi_exceptions.rs",

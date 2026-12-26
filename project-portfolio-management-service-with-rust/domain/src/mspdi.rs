@@ -13,6 +13,7 @@
 //! Dates are zone-free (the time part is dropped, never converted).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::cpm::Kind;
 use crate::datetime::Date;
@@ -24,6 +25,12 @@ pub const MAX_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_TASKS: usize = 5_000;
 /// Most XML nodes parsed.
 pub const MAX_NODES: u32 = 400_000;
+/// Most distinct resource calendars expanded per file.
+pub const MAX_CALENDARS: usize = 200;
+/// Most exception days collected per calendar.
+pub const MAX_CALENDAR_DAYS: usize = 4_000;
+/// Most resources read per file.
+pub const MAX_RESOURCES: usize = 5_000;
 
 /// A constraint as MS Project numbers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,8 +182,8 @@ pub struct MsResource {
     pub overtime_per_hour_minor: Option<i64>,
     /// `CostPerUse` in minor currency units (not stored anywhere: reported).
     pub cost_per_use_minor: Option<i64>,
-    /// The resource's own calendar (`CalendarUID`), when it has one.
-    pub calendar: Option<MsCalendar>,
+    /// The resource's own calendar (`CalendarUID`), shared across resources referencing it.
+    pub calendar: Option<Arc<MsCalendar>>,
     /// A rate that could not be converted, and why.
     pub rate_notes: Vec<String>,
 }
@@ -541,22 +548,49 @@ fn days_off(
 ) -> Vec<Date> {
     let mut holidays = Vec::new();
     let mut worked_days = Vec::new();
+    let mut worked_count = 0usize;
+    let mut days_capped = false;
     for (exception, worked) in exceptions {
         let which = format!(
             "the calendar exception from {} to {}",
             exception.from, exception.to
         );
         match exception.days() {
-            Ok(covered) if *worked => worked_days.push((which, covered.days)),
+            Ok(covered) if *worked => {
+                if worked_count >= MAX_CALENDAR_DAYS {
+                    days_capped = true;
+                } else {
+                    let room = MAX_CALENDAR_DAYS - worked_count;
+                    if covered.days.len() > room {
+                        days_capped = true;
+                    }
+                    let kept: Vec<Date> = covered.days.into_iter().take(room).collect();
+                    worked_count += kept.len();
+                    worked_days.push((which, kept));
+                }
+            }
             Ok(covered) => {
-                holidays.extend(covered.days);
-                notes.extend(covered.note);
+                if holidays.len() >= MAX_CALENDAR_DAYS {
+                    days_capped = true;
+                } else {
+                    let room = MAX_CALENDAR_DAYS - holidays.len();
+                    if covered.days.len() > room {
+                        days_capped = true;
+                    }
+                    holidays.extend(covered.days.into_iter().take(room));
+                    notes.extend(covered.note);
+                }
             }
             Err(why) if *worked => {
                 notes.push(format!("{which}, of worked days, is not read: {why}"));
             }
             Err(why) => notes.push(format!("{which} is not read, and takes no day off: {why}")),
         }
+    }
+    if days_capped {
+        notes.push(format!(
+            "calendar exceptions exceed {MAX_CALENDAR_DAYS} days; later days are not read"
+        ));
     }
     holidays.sort_unstable();
     holidays.dedup();
@@ -694,47 +728,82 @@ fn resource_terms_of(
     let Some(rs) = child(root, "Resources") else {
         return Vec::new();
     };
-    // Each calendar is read once, however many resources work to it.
-    let mut calendars: HashMap<i64, Option<MsCalendar>> = HashMap::new();
-    rs.children()
+    // Each calendar is parsed once and shared across resources via Arc.
+    let mut calendars: HashMap<i64, Option<Arc<MsCalendar>>> = HashMap::new();
+    let mut calendar_capped = false;
+    let mut resources_capped = false;
+    let mut out = Vec::new();
+    for r in rs
+        .children()
         .filter(|c| c.is_element() && c.tag_name().name() == "Resource")
-        .filter_map(|r| {
-            let uid = int(r, "UID").filter(|u| *u != 0)?;
-            let name = text(r, "Name")?.to_string();
-            let mut rate_notes = Vec::new();
-            let mut rate = |tag: &str, fmt: &str| -> Option<i64> {
-                let v = text(r, tag)?.parse::<f64>().ok().filter(|v| *v > 0.0)?;
-                let minor = per_hour_minor(v, int(r, fmt), minutes_per_day);
-                if minor.is_none() {
-                    rate_notes.push(format!(
-                        "{tag} is written per week, month or year, which needs the resource's hours; not converted"
-                    ));
-                }
-                minor
-            };
-            let standard = rate("StandardRate", "StandardRateFormat");
-            let overtime = rate("OvertimeRate", "OvertimeRateFormat");
-            let cost_per_use = text(r, "CostPerUse")
-                .and_then(|c| c.parse::<f64>().ok())
-                .map(|c| (c * 100.0).round())
-                .filter(|c| (1.0..9.0e15).contains(c));
-            Some(MsResource {
-                uid,
-                name,
-                standard_per_hour_minor: standard,
-                overtime_per_hour_minor: overtime,
-                #[expect(clippy::cast_possible_truncation)]
-                cost_per_use_minor: cost_per_use.map(|c| c as i64),
-                calendar: int(r, "CalendarUID").and_then(|u| {
-                    calendars
-                        .entry(u)
-                        .or_insert_with(|| calendar_with(root, Some(u), false, unmapped))
-                        .clone()
-                }),
-                rate_notes,
-            })
-        })
-        .collect()
+    {
+        let Some(uid) = int(r, "UID").filter(|u| *u != 0) else {
+            continue;
+        };
+        let Some(name) = text(r, "Name").map(str::to_string) else {
+            continue;
+        };
+        if out.len() >= MAX_RESOURCES {
+            resources_capped = true;
+            break;
+        }
+        let mut rate_notes = Vec::new();
+        let mut rate = |tag: &str, fmt: &str| -> Option<i64> {
+            let v = text(r, tag)?.parse::<f64>().ok().filter(|v| *v > 0.0)?;
+            let minor = per_hour_minor(v, int(r, fmt), minutes_per_day);
+            if minor.is_none() {
+                rate_notes.push(format!(
+                    "{tag} is written per week, month or year, which needs the resource's hours; not converted"
+                ));
+            }
+            minor
+        };
+        let standard = rate("StandardRate", "StandardRateFormat");
+        let overtime = rate("OvertimeRate", "OvertimeRateFormat");
+        let cost_per_use = text(r, "CostPerUse")
+            .and_then(|c| c.parse::<f64>().ok())
+            .map(|c| (c * 100.0).round())
+            .filter(|c| (1.0..9.0e15).contains(c));
+        let calendar = int(r, "CalendarUID").and_then(|u| {
+            if let Some(cached) = calendars.get(&u) {
+                return cached.clone();
+            }
+            if calendars.len() >= MAX_CALENDARS {
+                calendar_capped = true;
+                return None;
+            }
+            let parsed = calendar_with(root, Some(u), false, unmapped).map(Arc::new);
+            calendars.insert(u, parsed.clone());
+            parsed
+        });
+        out.push(MsResource {
+            uid,
+            name,
+            standard_per_hour_minor: standard,
+            overtime_per_hour_minor: overtime,
+            #[expect(clippy::cast_possible_truncation)]
+            cost_per_use_minor: cost_per_use.map(|c| c as i64),
+            calendar,
+            rate_notes,
+        });
+    }
+    if calendar_capped {
+        unmapped.push(Unmapped {
+            what: "calendar",
+            uid: None,
+            reason: format!(
+                "more than {MAX_CALENDARS} distinct resource calendars; later calendars are not read"
+            ),
+        });
+    }
+    if resources_capped {
+        unmapped.push(Unmapped {
+            what: "resource",
+            uid: None,
+            reason: format!("more than {MAX_RESOURCES} resources; later resources are not read"),
+        });
+    }
+    out
 }
 
 /// Parse an MSPDI document.
@@ -1020,6 +1089,7 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
                     text(r, "Name")?.to_string(),
                 ))
             })
+            .take(MAX_RESOURCES)
             .collect()
     });
     let assignments: Vec<(i64, i64)> = child(root, "Assignments").map_or_default(|asg| {
@@ -2246,5 +2316,109 @@ mod tests {
     fn a_namespace_prefix_does_not_matter() {
         let p = parse(r#"<ns:Project xmlns:ns="http://schemas.microsoft.com/project"><ns:Tasks><ns:Task><ns:UID>1</ns:UID><ns:Name>X</ns:Name></ns:Task></ns:Tasks></ns:Project>"#).unwrap();
         assert_eq!(p.tasks.len(), 1);
+    }
+
+    #[test]
+    fn resources_on_one_calendar_share_it() {
+        let xml = r"<Project>
+          <Calendars><Calendar><UID>2</UID><IsBaseCalendar>1</IsBaseCalendar>
+            <Exceptions><Exception><DayWorking>0</DayWorking><TimePeriod>
+              <FromDate>2026-01-05</FromDate><ToDate>2026-01-07</ToDate>
+            </TimePeriod></Exception></Exceptions>
+          </Calendar></Calendars>
+          <Resources>
+            <Resource><UID>1</UID><Name>One</Name><CalendarUID>2</CalendarUID></Resource>
+            <Resource><UID>2</UID><Name>Two</Name><CalendarUID>2</CalendarUID></Resource>
+          </Resources>
+        </Project>";
+        let p = parse(xml).unwrap();
+        let c1 = p.resource_terms[0].calendar.as_ref().unwrap();
+        let c2 = p.resource_terms[1].calendar.as_ref().unwrap();
+        assert!(Arc::ptr_eq(c1, c2));
+        assert_eq!(c1.holidays.len(), 3);
+    }
+
+    #[test]
+    fn calendar_and_resource_limits_are_reported() {
+        use std::fmt::Write as _;
+        let mut cals = String::new();
+        let mut res_for_cals = String::new();
+        for i in 1..=MAX_CALENDARS + 2 {
+            let _ = write!(cals, "<Calendar><UID>{i}</UID></Calendar>");
+            let _ = write!(
+                res_for_cals,
+                "<Resource><UID>{i}</UID><Name>R{i}</Name><CalendarUID>{i}</CalendarUID></Resource>"
+            );
+        }
+        let p = parse(&format!(
+            "<Project><Calendars>{cals}</Calendars><Resources>{res_for_cals}</Resources></Project>"
+        ))
+        .unwrap();
+        assert!(
+            p.unmapped
+                .iter()
+                .any(|u| u.what == "calendar" && u.reason.contains("distinct resource calendars"))
+        );
+        assert!(p.resource_terms[MAX_CALENDARS + 1].calendar.is_none());
+
+        let mut too_many_res = String::new();
+        for i in 1..=MAX_RESOURCES + 2 {
+            let _ = write!(
+                too_many_res,
+                "<Resource><UID>{i}</UID><Name>R{i}</Name></Resource>"
+            );
+        }
+        let p = parse(&format!(
+            "<Project><Resources>{too_many_res}</Resources></Project>"
+        ))
+        .unwrap();
+        assert_eq!(p.resources.len(), MAX_RESOURCES);
+        assert_eq!(p.resource_terms.len(), MAX_RESOURCES);
+        assert!(p.unmapped.iter().any(|u| u.what == "resource"));
+
+        let build_cal = |working: u8, last_from: &str, last_to: &str| {
+            let mut ex = String::new();
+            for year in 2021..=2030 {
+                let _ = write!(
+                    ex,
+                    "<Exception><DayWorking>{working}</DayWorking><TimePeriod><FromDate>{year}-01-01</FromDate><ToDate>{year}-12-31</ToDate></TimePeriod></Exception>"
+                );
+            }
+            let _ = write!(
+                ex,
+                "<Exception><DayWorking>{working}</DayWorking><TimePeriod><FromDate>2020-01-01</FromDate><ToDate>2020-12-11</ToDate></TimePeriod></Exception>"
+            );
+            let _ = write!(
+                ex,
+                "<Exception><DayWorking>{working}</DayWorking><TimePeriod><FromDate>{last_from}</FromDate><ToDate>{last_to}</ToDate></TimePeriod></Exception>"
+            );
+            parse(&format!(
+                "<Project><Calendars><Calendar><UID>1</UID><IsBaseCalendar>1</IsBaseCalendar><Exceptions>{ex}</Exceptions></Calendar></Calendars></Project>"
+            ))
+            .unwrap()
+        };
+        let has_cap_note = |p: &Parsed| {
+            p.unmapped
+                .iter()
+                .any(|u| u.what == "calendar" && u.reason.contains("later days are not read"))
+        };
+        for working in [0, 1] {
+            let exact = build_cal(working, "2031-01-01", "2031-01-02");
+            assert!(!has_cap_note(&exact), "exact limit for working={working}");
+            if working == 0 {
+                assert_eq!(
+                    exact.calendar.as_ref().unwrap().holidays.len(),
+                    MAX_CALENDAR_DAYS
+                );
+            }
+            let over = build_cal(working, "2031-01-01", "2031-01-04");
+            assert!(has_cap_note(&over), "over limit for working={working}");
+            if working == 0 {
+                assert_eq!(
+                    over.calendar.as_ref().unwrap().holidays.len(),
+                    MAX_CALENDAR_DAYS
+                );
+            }
+        }
     }
 }

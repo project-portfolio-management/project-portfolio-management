@@ -610,13 +610,17 @@ async fn batch(
             .await
             .map_err(|_| unprocessable("parent_pid names no plan this caller can see"))?;
     }
-    // Everything is read before anything is written.
-    let mut parsed: Vec<Parsed> = Vec::new();
-    for (i, p) in b.projects.iter().enumerate() {
-        parsed.push(
-            mspdi::parse(&p.xml).map_err(|e| unprocessable(&format!("project {}: {e}", i + 1)))?,
-        );
-    }
+    // Everything is read before anything is written, on the blocking pool.
+    let xmls: Vec<String> = b.projects.iter().map(|p| p.xml.clone()).collect();
+    let parsed: Vec<Parsed> = tokio::task::spawn_blocking(move || {
+        xmls.iter()
+            .enumerate()
+            .map(|(i, xml)| mspdi::parse(xml).map_err(|e| (i, e)))
+            .collect::<std::result::Result<Vec<_>, _>>()
+    })
+    .await
+    .map_err(|e| Error::Message(format!("MSPDI parser task failed: {e}")))?
+    .map_err(|(i, e)| unprocessable(&format!("project {}: {e}", i + 1)))?;
     let labels: Vec<String> = b
         .projects
         .iter()
@@ -665,7 +669,14 @@ async fn batch(
             }
             let report = match plan_pid {
                 Some(pid) => {
-                    mspdi_import_run(&ctx, &caller, pid, dry_run, p.xml.as_bytes()).await?
+                    super::mspdi_import::run_parsed(
+                        &ctx,
+                        &caller,
+                        &pid.to_string(),
+                        dry_run,
+                        &parsed[i],
+                    )
+                    .await?
                 }
                 None => summary_of(&parsed[i]),
             };
@@ -772,17 +783,6 @@ fn unresolved_json(items: &[rules::Unresolved]) -> Vec<Value> {
         .iter()
         .map(|u| json!({ "project": u.project, "successor": u.successor, "reason": u.reason }))
         .collect()
-}
-
-/// Alias so the call reads as the single-file importer's.
-async fn mspdi_import_run(
-    ctx: &AppContext,
-    caller: &MaybeAuthUser,
-    plan_pid: Uuid,
-    dry_run: bool,
-    xml: &[u8],
-) -> Result<Value> {
-    super::mspdi_import::run(ctx, caller, &plan_pid.to_string(), dry_run, xml).await
 }
 
 /// The batch import route (body limit raised to ten files).

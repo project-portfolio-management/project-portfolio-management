@@ -113,9 +113,7 @@ async fn import(
     format::json(run(&ctx, &caller, &pid, params.dry_run.unwrap_or(true), &body).await?)
 }
 
-/// Import one MSPDI file into the plan `pid`; the report is the route's answer. Also called once per file by the
-/// batch import ([`super::mspdi_batch`]).
-#[expect(clippy::too_many_lines)]
+/// Import one MSPDI file into the plan `pid`; the report is the route's answer. Parses XML on the blocking pool.
 pub(super) async fn run(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
@@ -123,10 +121,26 @@ pub(super) async fn run(
     dry_run: bool,
     body: &[u8],
 ) -> Result<serde_json::Value> {
-    let plan = super::governance::find_item(ctx, pid).await?;
     let xml = std::str::from_utf8(body)
-        .map_err(|_| unprocessable("the file is not UTF-8 text; export MS Project XML as UTF-8"))?;
-    let parsed = mspdi::parse(xml).map_err(|e| unprocessable(&e.to_string()))?;
+        .map_err(|_| unprocessable("the file is not UTF-8 text; export MS Project XML as UTF-8"))?
+        .to_owned();
+    let parsed = tokio::task::spawn_blocking(move || mspdi::parse(&xml))
+        .await
+        .map_err(|e| Error::Message(format!("MSPDI parser task failed: {e}")))?
+        .map_err(|e| unprocessable(&e.to_string()))?;
+    run_parsed(ctx, caller, pid, dry_run, &parsed).await
+}
+
+/// Import an already-parsed MSPDI document into the plan `pid`; also called by the batch import ([`super::mspdi_batch`]).
+#[expect(clippy::too_many_lines)]
+pub(super) async fn run_parsed(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pid: &str,
+    dry_run: bool,
+    parsed: &mspdi::Parsed,
+) -> Result<serde_json::Value> {
+    let plan = super::governance::find_item(ctx, pid).await?;
     let mut report = Report::default();
     for u in &parsed.unmapped {
         report.note(u.what, u.uid, u.reason.clone());

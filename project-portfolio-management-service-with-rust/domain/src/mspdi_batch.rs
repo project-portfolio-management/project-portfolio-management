@@ -10,6 +10,7 @@
 //! its number of values.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -261,8 +262,8 @@ pub struct Terms {
     pub overtime: Option<i64>,
     /// Per-use cost in minor units (reported, not stored).
     pub cost_per_use: Option<i64>,
-    /// The resource's own calendar.
-    pub calendar: Option<MsCalendar>,
+    /// The resource's own calendar, shared across resources referencing it.
+    pub calendar: Option<Arc<MsCalendar>>,
     /// The currency the files agree on.
     pub currency: Option<String>,
     /// Which of the above the files disagree on.

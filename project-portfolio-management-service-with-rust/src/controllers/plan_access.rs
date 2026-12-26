@@ -1079,7 +1079,12 @@ pub(crate) fn require_private_member_or_admin(
 ) -> Result<()> {
     if let Some(r) = row
         && r.private
-        && !rules::can_see(true, &members_of(r), Some(&claims.sub), is_admin(Some(claims)))
+        && !rules::can_see(
+            true,
+            &members_of(r),
+            Some(&claims.sub),
+            is_admin(Some(claims)),
+        )
     {
         return Err(super::forbidden(
             "only a member or administrator may change access to a private plan",
@@ -1370,7 +1375,9 @@ mod tests {
         assert!(
             require_private_member_or_admin(Some(&row), &make_claims("member-1", false)).is_ok()
         );
-        assert!(require_private_member_or_admin(Some(&row), &make_claims("outsider", true)).is_ok());
+        assert!(
+            require_private_member_or_admin(Some(&row), &make_claims("outsider", true)).is_ok()
+        );
         let public = plan_access::Model {
             private: false,
             ..row

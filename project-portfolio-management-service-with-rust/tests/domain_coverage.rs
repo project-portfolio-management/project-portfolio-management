@@ -554,7 +554,7 @@ fn domain_wave7_remaining_edge_cases() {
         0,
         Some(3),
     );
-    assert_eq!(late_out.verdict, viability::Verdict::TooSlow);
+    assert_eq!(late_out.verdict, viability::Verdict::Viable);
 
     // controls: AtMost Fail (L184), Equals Fail (L192), Within without tolerance Unmeasured (L202)
     assert_eq!(

@@ -1,0 +1,229 @@
+# Multi-stage OCI container build for the Project Portfolio Management UI (SvelteKit, adapter-node).
+#
+# BUILD CONTEXT IS THE REPOSITORY ROOT, as for the service image:
+#
+#   podman build --format oci -f project-portfolio-management-ui-with-svelte/Containerfile \
+#     -t project-portfolio-management-ui:local .
+#
+# Or pass a pre-built shared minimal Debian 13 base (ci/debian-base/build.sh):
+#
+#   podman build --format oci --build-arg BASE_IMAGE=localhost/ppm-debian-base:local \
+#     -f project-portfolio-management-ui-with-svelte/Containerfile \
+#     -t project-portfolio-management-ui:local .
+#
+# The Node version matches `engines.node` in package.json (Node 26).
+# The runtime stage starts FROM scratch and carries only the node executable, exact ldd-resolved shared
+# libraries, CA certificates, timezone data, minimal user records, sliced dpkg metadata, embedded CycloneDX
+# SBOM, and the built production application — no shell, npm, pnpm, apt, or dpkg.
+
+ARG BASE_IMAGE=debian-base
+
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch AS debian-base
+COPY --from=debian-bootstrap /rootfs /
+
+# ---- builder ---------------------------------------------------------------
+FROM ${BASE_IMAGE} AS builder
+
+ARG NODE_VERSION=26.15.1
+ARG NODE_SHA256_X64=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
+ARG NODE_SHA256_ARM64=47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420
+ARG OFFLINE=0
+
+RUN set -eu; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/apt-ui ]; then \
+      set -- /offline-cache/apt-ui/*.deb; \
+      if [ -f "$1" ]; then dpkg -i "$@" || dpkg --configure -a; fi; \
+    else \
+      apt-get update; \
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        libatomic1 \
+        xz-utils; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# Install official Node.js 26 and verify its pinned SHA-256 checksum.
+RUN set -eu; \
+    case "$(uname -m)" in \
+      x86_64)  arch=x64;   sha="${NODE_SHA256_X64}" ;; \
+      aarch64) arch=arm64; sha="${NODE_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    tarball="node-v${NODE_VERSION}-linux-${arch}.tar.xz"; \
+    if [ "${OFFLINE}" = "1" ] && [ -f "/offline-cache/dist/${tarball}" ]; then \
+      cp "/offline-cache/dist/${tarball}" "/tmp/${tarball}"; \
+    else \
+      curl -fsSL -o "/tmp/${tarball}" "https://nodejs.org/dist/v${NODE_VERSION}/${tarball}"; \
+    fi; \
+    echo "${sha}  /tmp/${tarball}" | sha256sum -c -; \
+    tar -xJf "/tmp/${tarball}" -C /usr/local --strip-components=1; \
+    rm -f "/tmp/${tarball}"
+
+WORKDIR /ui
+COPY project-portfolio-management-ui-with-svelte/package.json project-portfolio-management-ui-with-svelte/pnpm-lock.yaml project-portfolio-management-ui-with-svelte/pnpm-workspace.yaml project-portfolio-management-ui-with-svelte/.npmrc ./
+
+# The version in `packageManager`, as CI takes it (AG-15).
+RUN set -eu; \
+    pm="$(node -p "require('./package.json').packageManager")"; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/pnpm-cli ]; then \
+      mkdir -p /usr/local/lib/pnpm-cli; \
+      cp -a /offline-cache/pnpm-cli/. /usr/local/lib/pnpm-cli/; \
+      ln -sf /usr/local/lib/pnpm-cli/.bin/pnpm /usr/local/bin/pnpm; \
+      want="${pm#*@}"; \
+      have="$(pnpm --version)"; \
+      test "${want}" = "${have}"; \
+    else \
+      npm install --global "${pm}"; \
+    fi
+
+RUN set -eu; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/pnpm-store ]; then \
+      if [ -d /offline-cache/pnpm-cache ]; then \
+        mkdir -p /root/.cache; \
+        cp -a /offline-cache/pnpm-cache/. /root/.cache/; \
+      fi; \
+      mkdir -p /root/pnpm-store; \
+      cp -a /offline-cache/pnpm-store/. /root/pnpm-store/; \
+      pnpm install --frozen-lockfile --offline --store-dir /root/pnpm-store; \
+    else \
+      pnpm install --frozen-lockfile; \
+    fi
+
+COPY project-portfolio-management-ui-with-svelte/ ./
+
+RUN set -eu; \
+    pnpm run build; \
+    pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.5 --prod --lockfile-only --out /ui/ui.cdx.json; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /root/pnpm-store ]; then \
+      pnpm install --frozen-lockfile --prod --offline --store-dir /root/pnpm-store; \
+      rm -rf /root/pnpm-store /root/.cache; \
+    else \
+      pnpm install --frozen-lockfile --prod; \
+    fi
+
+# Assemble the minimal FROM scratch root filesystem for the UI server.
+RUN set -eu; \
+    rm -rf /runtime; \
+    mkdir -p /runtime/usr/local/bin /runtime/app /runtime/etc/ssl/certs \
+             /runtime/usr/share/sbom /runtime/var/lib/dpkg /runtime/tmp \
+             /runtime/dev /runtime/proc /runtime/sys /runtime/run; \
+    : > /runtime/etc/resolv.conf; \
+    : > /runtime/etc/hosts; \
+    : > /runtime/etc/hostname; \
+    chmod 1777 /runtime/tmp; \
+    cp /usr/local/bin/node /runtime/usr/local/bin/node; \
+    chmod 0555 /runtime/usr/local/bin/node; \
+    ldd /runtime/usr/local/bin/node | tee /tmp/ldd.out; \
+    if grep -q 'not found' /tmp/ldd.out; then \
+      echo "ERROR: unresolved dynamic library dependency for node" >&2; \
+      exit 1; \
+    fi; \
+    awk '/=> \// { print $3 } /^[[:space:]]*\// { print $1 }' /tmp/ldd.out | sort -u > /tmp/libs.list; \
+    : > /tmp/pkgs.list; \
+    echo "ca-certificates" >> /tmp/pkgs.list; \
+    echo "tzdata" >> /tmp/pkgs.list; \
+    while IFS= read -r lib; do \
+      [ -n "${lib}" ] || continue; \
+      mkdir -p "/runtime$(dirname "${lib}")"; \
+      cp -L "${lib}" "/runtime${lib}"; \
+      real="$(readlink -f "${lib}")"; \
+      for probe in "${lib}" "${real}"; do \
+        dpkg-query -S "${probe}" 2>/dev/null | cut -d: -f1 | cut -d, -f1 >> /tmp/pkgs.list || true; \
+      done; \
+    done < /tmp/libs.list; \
+    sort -u /tmp/pkgs.list > /tmp/pkgs.uniq; \
+    awk ' \
+      BEGIN { while ((getline line < "/tmp/pkgs.uniq") > 0) { sub(/:.*/, "", line); want[line] = 1 } } \
+      /^Package: / { keep = ($2 in want) } \
+      keep { print } \
+      /^$/ && keep { keep = 0 } \
+    ' /var/lib/dpkg/status > /runtime/var/lib/dpkg/status; \
+    cp -L /etc/ssl/certs/ca-certificates.crt /runtime/etc/ssl/certs/ca-certificates.crt; \
+    cp -a /usr/share/zoneinfo /runtime/usr/share/zoneinfo; \
+    printf 'root:x:0:0:root:/nonexistent:/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/sbin/nologin\nnode:x:1000:1000:node:/app:/sbin/nologin\n' > /runtime/etc/passwd; \
+    printf 'root:x:0:\nnogroup:x:65534:\nnode:x:1000:\n' > /runtime/etc/group; \
+    printf 'hosts: files dns\n' > /runtime/etc/nsswitch.conf; \
+    cp -a /ui/build /runtime/app/build; \
+    cp -a /ui/node_modules /runtime/app/node_modules; \
+    cp /ui/package.json /runtime/app/package.json; \
+    cp /ui/container-server.mjs /runtime/app/container-server.mjs; \
+    cp /ui/ui.cdx.json /runtime/usr/share/sbom/project-portfolio-management-ui.cdx.json; \
+    for forbidden in /runtime/bin/sh /runtime/bin/bash /runtime/usr/bin/sh /runtime/usr/bin/bash /runtime/usr/bin/apt /runtime/usr/bin/dpkg /runtime/usr/local/bin/npm /runtime/usr/local/bin/npx /runtime/usr/local/bin/pnpm; do \
+      if [ -e "${forbidden}" ]; then echo "ERROR: forbidden file in scratch runtime: ${forbidden}" >&2; exit 1; fi; \
+    done; \
+    chroot /runtime /usr/local/bin/node --version; \
+    rm -f /tmp/ldd.out /tmp/libs.list /tmp/pkgs.list /tmp/pkgs.uniq
+
+# ---- runtime (FROM scratch) ------------------------------------------------
+FROM scratch
+
+LABEL org.opencontainers.image.title="project-portfolio-management-ui" \
+      org.opencontainers.image.description="Project portfolio management operator UI (SvelteKit, adapter-node)" \
+      org.opencontainers.image.source="https://github.com/project-portfolio-management/project-portfolio-management" \
+      org.opencontainers.image.licenses="MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
+
+# BODY_SIZE_LIMIT: matches the service's transport ceiling for attachments (10 MiB + 64 KiB).
+ENV NODE_ENV=production \
+    PORT=3000 \
+    HOST=0.0.0.0 \
+    PROTOCOL_HEADER=x-forwarded-proto \
+    BODY_SIZE_LIMIT=10304K \
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
+COPY --from=builder /runtime /
+
+WORKDIR /app
+
+# Explicit numeric non-root UID and GID (node).
+USER 1000:1000
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s \
+  CMD ["/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+
+ENTRYPOINT ["/usr/local/bin/node"]
+CMD ["/app/container-server.mjs"]

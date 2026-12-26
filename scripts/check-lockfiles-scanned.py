@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail if a tracked lockfile is not in the OSV scan's list in ci.yml, or the list names one that is not tracked (AG-13).
+"""Fail if a tracked lockfile is not in the vulnerability scan's list in ci.yml, or the list names one that is not tracked (AG-13).
 
 The `osv` job names each lockfile, so a new one is not scanned until someone adds it.
 
@@ -16,7 +16,7 @@ NAMES = ("Cargo.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "grad
 
 
 def problems(tracked: set[str], workflow: str) -> list[str]:
-    scanned = set(re.findall(r"^\s*--lockfile=(\S+)\s*$", workflow, re.MULTILINE))
+    scanned = set(re.findall(r"^\s*--lockfile=(\S+?)(?:\s+\\)?\s*$", workflow, re.MULTILINE))
     return [f"{f} is tracked and not scanned: add --lockfile={f} to the osv job in ci.yml" for f in sorted(tracked - scanned)] + [
         f"{f} is scanned and not tracked: remove it from the osv job in ci.yml" for f in sorted(scanned - tracked)
     ]

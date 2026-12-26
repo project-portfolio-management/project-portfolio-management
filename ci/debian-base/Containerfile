@@ -1,0 +1,56 @@
+# Minimal shared Debian 13 (trixie) base image built from signed Debian packages via mmdebstrap.
+#
+# Preferred on Linux hosts with mmdebstrap installed: run ci/debian-base/build.sh (zero registry pulls).
+# Fallback (macOS or bootstrap hosts): Podman builds this Containerfile using Fedora solely as the
+# mmdebstrap execution environment, and copies only the resulting verified Debian rootfs into scratch.
+#
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch
+LABEL org.opencontainers.image.title="ppm-debian-base" \
+      org.opencontainers.image.description="Minimal Debian 13 (trixie) base built with mmdebstrap from signed Debian packages" \
+      org.opencontainers.image.source="https://github.com/project-portfolio-management/project-portfolio-management" \
+      org.opencontainers.image.licenses="MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
+
+COPY --from=debian-bootstrap /rootfs /
+CMD ["/usr/bin/apt-get", "--version"]

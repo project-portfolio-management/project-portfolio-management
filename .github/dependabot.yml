@@ -139,6 +139,18 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /ci/debian-base
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /ci/redis
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
   # Compose files hold digest-pinned images too (the demo, the Fluvio stack, the test stack).
   - package-ecosystem: docker-compose
     directory: /

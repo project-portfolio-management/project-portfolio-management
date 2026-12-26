@@ -11,7 +11,7 @@ registry; a field nobody has checked says so.
 | --- | --- |
 | Version and commit | The tag, and the commit it names |
 | Components | The service, matcher and web client versions in that commit; the mobile apps are outside the release tag (`spec/mobile-apps.md`) |
-| Image | The registry, and the multi-architecture image's digest (a tag can move; the digest cannot) |
+| Image | The registry (default `ghcr.io`, replaceable via `OCI_REGISTRY`), portable `.oci.tar` archives, and the multi-architecture manifest digest |
 | Provenance | Whether the build-provenance attestation was made, and whether anyone verified it |
 | CI | The CI run on the tagged commit, and the Release workflow run |
 | Intended use | What the release is for and not for, in the words the specification uses |

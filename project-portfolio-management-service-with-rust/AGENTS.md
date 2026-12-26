@@ -242,7 +242,7 @@ Walk-through: [`../operations/wpm-bridge.md`](../operations/wpm-bridge.md).
 - `ModelError::EntityNotFound` is not mapped to `404` for you; route
   lookups through `controllers::model_not_found`.
 - There are no configuration files: `src/app.rs` reads the environment (`spec/08-architecture.md` §8.3a). The family
-  issues PASETO, and the Dockerfile must `COPY benches/`
+  issues PASETO, and the Containerfile must `COPY benches/`
   (the manifest declares `[[bench]] service_bench`; `domain/` and `datetime/`, copied whole, declare
   `calculation_bench` and `datetime_bench`).
 
@@ -298,10 +298,10 @@ config/                     development / production / test yaml
 
 ## Container image
 
-`Dockerfile` (multi-stage, Debian 13 slim) must be built with the
+`Containerfile` (multi-stage, minimal `FROM scratch` runtime over the shared Debian 13 base in `ci/debian-base/`) must be built with the
 **repository root** as context (it reads the root `rust-toolchain.toml`; the
 matcher, `authentication-verifier` and `integrity-mac` all come from crates.io, and the `migration/` and `domain/`
-crates are path dependencies inside this directory, which the `Dockerfile` copies):
-`podman build -f project-portfolio-management-service-with-rust/Dockerfile -t project-portfolio-management-service .`
+crates are path dependencies inside this directory, which the `Containerfile` copies):
+`podman build --format oci -f project-portfolio-management-service-with-rust/Containerfile -t project-portfolio-management-service:local .`
 Exclude every `target/` via `.containerignore`. `GET /_health/live` returns
 `200` once the service listens; `/_health/ready` and `/_health/startup` once Postgres is reachable.

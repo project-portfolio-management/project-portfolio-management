@@ -1,0 +1,73 @@
+# Support image for compose.fluvio.yaml's one-shot `sc-setup` step: installs the `fluvio` CLI so it can
+# register the `spu` service with the `sc` service. Not the project-portfolio-management-service image
+# (see project-portfolio-management-service-with-rust/Containerfile).
+#
+# Built on the shared minimal Debian 13 (trixie) base (no Docker Hub dependency).
+
+ARG BASE_IMAGE=debian-base
+
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch AS debian-base
+COPY --from=debian-bootstrap /rootfs /
+
+FROM ${BASE_IMAGE}
+
+RUN set -eu; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      unzip; \
+    rm -rf /var/lib/apt/lists/*; \
+    useradd --create-home --uid 1000 --shell /usr/sbin/nologin fluvio
+
+USER 1000:1000
+WORKDIR /home/fluvio
+
+# Optional opt-in tool install: pin FLUVIO_VERSION when using the local Fluvio test stack.
+ARG FLUVIO_VERSION=0.17.1
+RUN curl -fsSL https://hub.infinyon.cloud/install/install.sh?ctx=dc | VERSION="${FLUVIO_VERSION}" bash
+
+ENV PATH="/home/fluvio/.fluvio/bin:/home/fluvio/.fvm/bin:${PATH}"
+CMD ["/home/fluvio/.fluvio/bin/fluvio", "--version"]

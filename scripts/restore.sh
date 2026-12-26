@@ -19,9 +19,10 @@
 #
 # Environment: PG_RESTORE, PSQL override the commands (see scripts/backup.sh).
 # ARTIFACT_UNTAR_CMD reads the gzip tar on stdin and unpacks it where the service
-# expects it (compose: "podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -xz");
+# expects it (the api image is FROM scratch with no tar; mount the volume in a helper container):
+#   "podman run --rm -i --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts --entrypoint tar project-portfolio-management-postgres:local -C /artifacts -xz"
 # it is instead of -a (both together are refused), and must delete nothing. ARTIFACT_FIND_CMD is the `find` command that lists what is there
-# (compose: "podman compose run --rm --no-deps -T api find /app/data/artifacts -mindepth 1"); give it just so. Without -f a store that
+#   "podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts --entrypoint find project-portfolio-management-postgres:local /artifacts -mindepth 1"
 # holds anything is refused, and so is one that cannot be looked at. With -f the same command runs again with -delete, once the
 # database is restored, and once more to see that nothing is left; with -f and no ARTIFACT_FIND_CMD the old files stay beside the restored ones.
 # With the compose overrides pg_restore must read the dump from stdin

@@ -217,6 +217,9 @@ run_docs() {
   run_step "locale peers" "python3 scripts/check-locale-peers.py"
   run_step "runbook commands" "python3 scripts/check-runbook-commands.py"
   run_step "settings documented" "python3 scripts/check-settings-documented.py"
+  run_step "containerization rules" "python3 scripts/check-containerization.py --self-test && python3 scripts/check-containerization.py"
+  run_step "vulnerability scanner self-test" "python3 scripts/scan-vulnerabilities.py --self-test"
+  run_step "digest updater self-test" "python3 scripts/update-image-digests.py --self-test"
   run_step "locale sitemaps" "python3 scripts/generate-locale-sitemaps.py --check"
   run_step "public identifiers" "python3 scripts/check-public-identifiers.py --self-test && python3 scripts/check-public-identifiers.py"
   run_step "relative links" "python3 scripts/check-links.py ."
@@ -233,6 +236,8 @@ run_docs() {
     run_step "release gate tests" "python3 scripts/test-check-release-ci.py"
     run_step "pre-push gate tests" "bash scripts/test-pre-push.sh"
     run_step "ci-changes tests" "bash scripts/test-ci-changes.sh"
+    run_step "container release verification tests" "bash scripts/test-container-release-verify.sh"
+    run_step "container independence self-test" "bash scripts/test-container-independence.sh --self-test"
     if [ "${PPM_CI_LOCAL_IN_SELF_TEST:-0}" != "1" ]; then
       run_step "ci-local tests" "bash scripts/test-ci-local.sh"
     fi

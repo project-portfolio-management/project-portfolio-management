@@ -301,7 +301,8 @@ impl App {
             renamed_settings(|name| std::env::var(name).ok()).map_err(Error::Message)?;
             crate::deployment_id::from_env(&environment).map_err(Error::Message)?;
             axa::cli::check(&environment, &defaults())?;
-            // axa's check knows nothing of the settings that are this service's own, and these two refuse a bad boot.
+            // axa's check knows nothing of the settings that are this service's own, and these refuse a bad boot.
+            crate::cursor::Cursors::from_env(&environment)?;
             crate::cache::Cache::from_env(&environment)?;
             crate::email::Mailer::from_env(&environment)?;
             return Ok(());

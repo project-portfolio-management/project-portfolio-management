@@ -1,17 +1,20 @@
 # Run the Project Portfolio Management API with its database.
 #
 #   podman compose up -d --build --wait
-#   curl -fsS http://localhost:1241/_health/ready
+#   curl -fsS http://127.0.0.1:1241/_health/ready
 #   podman compose down -v                     # stop and delete the database volume
 #
 # Build context is this directory (the repository root); the image is built
-# from project-portfolio-management-service-with-rust/Dockerfile.
+# from project-portfolio-management-service-with-rust/Containerfile.
+#
+# To pass secrets via mounted files instead of environment variables (recommended):
+#
+#   podman compose -f compose.yaml -f compose.secrets.yaml up -d --build --wait
 #
 # SAFE BY DEFAULT: the API container runs with login enforcement ON
 # (PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=true): every route except
 # the health probes (/_health/live, /_health/ready, /_health/startup) and the OpenAPI documents demands a valid PASETO
-# bearer token. To verify tokens it needs the public keys of whatever service
-# issues them. MINIMAL ENVIRONMENT for a usable stack (put in a `.env` file
+# bearer token. MINIMAL ENVIRONMENT for a usable stack (put in a `.env` file
 # next to this file, or export before `compose up`):
 #
 #   POSTGRES_PASSWORD=<a long random password>             # required
@@ -24,165 +27,136 @@
 #   PPM_TOKEN_ISSUER=authentication-service                 # expected `iss` (default shown)
 #   PPM_TOKEN_AUDIENCE=main-x-service                       # expected `aud` (default shown)
 #
-# EVERY OTHER SETTING of the service goes, under its full name, in a file `.env.service` next to this one (`.env.ui` for the UI), which the
-# containers read if it is there: operations/deployment.md, "Settings in the Compose stack". What `environment:` below sets wins over it.
+# EVERY OTHER SETTING of the service goes, under its full name, in a file `.env.service` next to this one (`.env.ui` for the UI),
+# which the containers read if it is there: operations/deployment.md, "Settings in the Compose stack". What `environment:` below
+# sets wins over it.
 #
-# With neither keys variable set the service REFUSES TO START (login is on and
-# nothing could verify a token), which is the safe failure. For a throwaway
-# stack that proves the secure defaults boot, `scripts/smoke-keys.sh` prints a
-# public-only key set (it can verify tokens but mint none).
-#
-# DEVELOPMENT OVERRIDE (UNSAFE, NEVER FOR A SHARED NETWORK): the compose
-# profile `dev-insecure` starts `api-dev-insecure` instead, with login
-# enforcement and rate limiting OFF (APP_ENV=container-dev; the service
-# refuses to run that way in the `production` environment), so you can poke
-# the API with curl and no token issuer:
+# DEVELOPMENT OVERRIDE (UNSAFE, NEVER FOR A SHARED NETWORK):
 #
 #   podman compose --profile dev-insecure up -d --build --wait postgres migrate api-dev-insecure
 #
-# (with the same three secrets set, any values of the right length, and a name such as PPM_DEPLOYMENT_ID=try-out.) Do not run both `api` and `api-dev-insecure` at once (they share host port 1241).
-#
 # THE DEMONSTRATION (profile `demo`, fictitious data, sign in as example@example.com): operations/demo.md.
 #
-#   POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-demo && open http://localhost:3000
+#   POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-demo && open http://127.0.0.1:3000
 #
-# EMAIL (optional): the compose profile `mail` adds a Stalwart mail server (SMTP, IMAP and JMAP in one
-# container) so notifications can be sent and read without an outside mail host:
-#
-#   podman compose --profile mail up -d mail          # the server on its own
-#   SMTP_HOST=mail SMTP_PORT=587 EMAIL_FROM=ppm@example.test podman compose --profile mail up -d
-#
-# Stalwart starts in a bootstrap mode: its administration page (http://127.0.0.1:8081/, user `admin`,
-# password pinned by PPM_MAIL_ADMIN=admin:<password>, else the one-time one in the mail log) is where the domain, an account for the API and the certificate are set
-# up once. Until then it listens on the administration port only. Steps and limits:
-# operations/email-with-stalwart.md. The ports are bound to 127.0.0.1; they are a development and
-# small-site convenience, not a hardened public mail host.
+# EMAIL (optional): the compose profile `mail` adds a Stalwart mail server (SMTP, IMAP and JMAP).
+# The ports are bound to 127.0.0.1. See operations/email-with-stalwart.md.
 #
 # The UI (project-portfolio-management-ui-with-svelte) is the compose profile `ui`: a Node server
-# (SvelteKit, adapter-node) on http://localhost:3000 that proxies to the API with the session's token.
-#
-#   podman compose --profile ui up -d --build --wait
-#
-# Sign-in goes through your token issuer (AUTH_API_URL, default the API itself). Behind a TLS proxy, have the
-# proxy send X-Forwarded-Proto: https (project-portfolio-management-ui-with-svelte/container-server.mjs). It is a separate profile so the default stack
-# (and the CI container and ZAP jobs) stays the API and its database.
+# (SvelteKit, adapter-node) on http://127.0.0.1:3000 that proxies to the API with the session's token.
+# If the UI uses OIDC_SESSION_STORE=redis, attach `backend` to `ui` in compose.override.yaml.
 
 name: project-portfolio-management
 
 x-api-environment: &api-environment
   APP_ENV: production
-  # Names this deployment, one name per customer (SA-R13), and the database keeps it: `production` refuses to start without
-  # it, or with another than the one kept. No default, as two installations would then share a name (PR-4). Not `:?` here, for
-  # the reason given at the cache below.
   PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID: ${PPM_DEPLOYMENT_ID:-}
   PORT: "1241"
-  DB_URL: postgres://ppm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (any value for local use)}@postgres:5432/project_portfolio_management?sslmode=require
-  # A statement that runs longer than this is cancelled by PostgreSQL (RE-27; axa's setting, `0` means none and is its default).
-  # 30 s is above the slowest statement seen in the tests. A job that is cancelled says `canceling statement due to statement
-  # timeout` in the log; raise the number for it. Applies to every connection the API opens, the scheduled jobs included.
+  DB_URL: ${PPM_DB_URL:-postgres://ppm:${POSTGRES_PASSWORD:-}@postgres:5432/project_portfolio_management?sslmode=require}
   DB_STATEMENT_TIMEOUT_MS: ${PPM_DB_STATEMENT_TIMEOUT_MS:-30000}
-  # The cache (Redis), with a password of its own. Not `:?` here: Compose reads the whole file for every profile, so the
-  # demonstration would ask for a secret that it does not use. The `redis` container refuses to start without it instead.
   PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL: redis://:${PPM_REDIS_PASSWORD:-}@redis:6379/0
-  # Signs list cursors (FR-46): 32 bytes or more, the same on every replica. Empty, `production` refuses to start and
-  # `container-dev` makes one up.
   PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY: ${PPM_CURSOR_KEY:-}
   PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL: ${PPM_PASETO_KEYS_URL:-}
   PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS: ${PPM_PASETO_KEYS:-}
   PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_ISSUER: ${PPM_TOKEN_ISSUER:-authentication-service}
   PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_AUDIENCE: ${PPM_TOKEN_AUDIENCE:-main-x-service}
-  # Uploaded files and export files live here (a named volume, so they survive a
-  # restart; back them up with the database: operations/backup-and-restore.md).
   PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR: /app/data/artifacts
-  # The full-text index is derived from the database and rebuilt on demand
-  # (`task search_reindex`); it is kept on a volume only to avoid a rebuild on restart.
   PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH: /app/data/search-index
-  # Outgoing email (notifications, sinks). Empty by default: no mail is sent. With the `mail` profile
-  # (below), SMTP_HOST=mail SMTP_PORT=587 points the API at the bundled Stalwart server; see
-  # operations/email-with-stalwart.md.
   SMTP_HOST: ${SMTP_HOST:-localhost}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM: ${EMAIL_FROM:-}
 
-# The service's image: built from this checkout, unless PPM_SERVICE_IMAGE names a published one. Then `podman compose pull api` and
-# `podman compose build postgres`, and never a plain `build` or `up --build`, which would give a local build the published name
-# (operations/upgrade-and-migration.md). A local build always has the same name, so check out AND build to change version.
 x-api-image: &api-image ${PPM_SERVICE_IMAGE:-project-portfolio-management-service:local}
 
-# Settings this file does not name (operations/deployment.md, "Settings in the Compose stack"). This form needs Compose 2.24. A file, and not a `${X:-}` for each: a setting
-# that is not in it stays unset, and to some settings an empty value means something else than none. The demonstration does not read it.
 x-service-settings: &service-settings
   - path: .env.service
     required: false
 
 x-api-build: &api-build
   context: .
-  dockerfile: project-portfolio-management-service-with-rust/Dockerfile
+  dockerfile: project-portfolio-management-service-with-rust/Containerfile
 
 services:
-  # PostgreSQL 19 with TLS (ci/postgres-tls/Dockerfile): production refuses a DB_URL without sslmode, so the
-  # API connects with sslmode=require to a self-signed certificate made on first start.
+  # PostgreSQL 19 with TLS (ci/postgres-tls/Containerfile), non-root 70:70, backend-only internal network.
   postgres:
     build:
-      context: ci/postgres-tls
+      context: .
+      dockerfile: ci/postgres-tls/Containerfile
     image: project-portfolio-management-postgres:local
+    user: "70:70"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - backend
     environment:
       POSTGRES_USER: ppm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (any value for local use)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: project_portfolio_management
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./ci/postgres-init:/docker-entrypoint-initdb.d:ro,z
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ppm -d project_portfolio_management"]
+      test: ["CMD-SHELL", "pg_isready -h /tmp -U ppm -d project_portfolio_management"]
       interval: 2s
       timeout: 3s
       retries: 30
       start_period: 5s
-    # A limit to start from, not a measured need; a number of CPUs above the machine's is refused by the engine.
     deploy:
       resources:
         limits:
           cpus: ${PPM_POSTGRES_CPUS:-2}
           memory: ${PPM_POSTGRES_MEMORY:-2g}
+          pids: 256
     restart: unless-stopped
 
-  # The cache. Not published on the host; only the API reaches it. It holds nothing that cannot be rebuilt
-  # (cached reads, each with a short lifetime), so there is no volume.
+  # Redis 8 cache built on the shared Debian 13 base (ci/redis/Containerfile), non-root 999:999.
   redis:
-    image: docker.io/library/redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
-    user: redis
-    # The password goes in by a file only this user can read, not on the command line. (It is still in the container's environment.)
-    command:
-      - sh
-      - -c
-      - |
-        case "$$REDISCLI_AUTH" in
-          "" | *[!A-Za-z0-9_.~-]*)
-            echo "redis: set PPM_REDIS_PASSWORD, of letters, digits and _ . ~ - only (it is part of an address)" >&2
-            exit 1 ;;
-        esac
-        umask 077
-        printf 'requirepass %s\n' "$$REDISCLI_AUTH" > /tmp/redis.conf
-        exec redis-server /tmp/redis.conf --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru
+    build:
+      context: .
+      dockerfile: ci/redis/Containerfile
+    image: project-portfolio-management-redis:local
+    user: "999:999"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    networks:
+      - backend
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      test: ["CMD", "/usr/local/bin/redis-healthcheck.sh"]
       interval: 2s
       timeout: 3s
       retries: 30
     environment:
-      # redis-cli reads the password from this name.
       REDISCLI_AUTH: ${PPM_REDIS_PASSWORD:-}
+      REDIS_MAXMEMORY: 128mb
+    deploy:
+      resources:
+        limits:
+          cpus: ${PPM_REDIS_CPUS:-1}
+          memory: ${PPM_REDIS_MEMORY:-256m}
+          pids: 128
     restart: unless-stopped
 
   # One-shot: applies the migrations compiled into the binary, then exits.
-  # (Production never migrates on start, on purpose.)
   migrate:
     build: *api-build
     image: *api-image
-    command: ["/app/project-portfolio-management", "db", "migrate"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - backend
+    command: ["db", "migrate"]
     env_file: *service-settings
     environment: *api-environment
     depends_on:
@@ -190,11 +164,26 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: ${PPM_API_CPUS:-2}
+          memory: ${PPM_API_MEMORY:-2g}
+          pids: 64
     restart: "no"
 
   api:
     build: *api-build
     image: *api-image
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - backend
+      - frontend
     env_file: *service-settings
     environment:
       <<: *api-environment
@@ -208,17 +197,17 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:1241/_health/ready"]
+      test: ["CMD", "/app/project-portfolio-management", "health", "--ready"]
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 20
       start_period: 10s
-    # The load tests reached 1.7 GB, with a plan of 12,667 tasks (BENCHMARKS.md): raise it for plans of that size.
     deploy:
       resources:
         limits:
           cpus: ${PPM_API_CPUS:-2}
           memory: ${PPM_API_MEMORY:-2g}
+          pids: 256
     restart: unless-stopped
 
   # The UI (profile `ui`). Sessions are kept in memory (one replica); OIDC_SESSION_STORE=redis shares them.
@@ -226,21 +215,27 @@ services:
     profiles: ["ui"]
     build:
       context: .
-      dockerfile: project-portfolio-management-ui-with-svelte/Dockerfile
+      dockerfile: project-portfolio-management-ui-with-svelte/Containerfile
     image: project-portfolio-management-ui:local
-    # Sign-in and session settings (operations/sign-in-with-entra.md, the UI's .env.example).
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    networks:
+      - frontend
     env_file:
       - path: .env.ui
         required: false
     environment:
       PROJECT_PORTFOLIO_MANAGEMENT_API_URL: http://api:1241
       AUTH_API_URL: ${AUTH_API_URL:-http://api:1241}
-      # Part of every key, where sessions are in Redis (SA-21).
       PPM_DEPLOYMENT_ID: ${PPM_DEPLOYMENT_ID:-}
     ports:
       - "${PPM_BIND_ADDR:-127.0.0.1}:3000:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -253,48 +248,87 @@ services:
         limits:
           cpus: ${PPM_UI_CPUS:-1}
           memory: ${PPM_UI_MEMORY:-512m}
+          pids: 128
     restart: unless-stopped
 
   # ---- The demonstration (profile `demo`): see operations/demo.md ---------------------------------
-  # An API that trusts one published test key, with a database, cache and volumes of its own that hold only FICTITIOUS data
-  # (AG-20: it shares none of them, and no password, with the normal stack), a UI whose sign-in accepts only
-  # example@example.com, and a one-shot job that fills the API with the made-up Northgate portfolio.
-  # NEVER point this at real data or put it on a shared network.
+  # Isolated database, cache, networks and volumes holding only FICTITIOUS data (AG-20).
   postgres-demo:
     profiles: ["demo"]
     build:
-      context: ci/postgres-tls
+      context: .
+      dockerfile: ci/postgres-tls/Containerfile
     image: project-portfolio-management-postgres:local
+    user: "70:70"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - demo-backend
     environment:
       POSTGRES_USER: ppm_demo
-      # Not a secret: the database is reachable only inside this stack and holds only made-up data.
       POSTGRES_PASSWORD: demo
       POSTGRES_DB: project_portfolio_management_demo
     volumes:
       - postgres-demo-data:/var/lib/postgresql
       - ./ci/postgres-init:/docker-entrypoint-initdb.d:ro,z
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ppm_demo -d project_portfolio_management_demo"]
+      test: ["CMD-SHELL", "pg_isready -h /tmp -U ppm_demo -d project_portfolio_management_demo"]
       interval: 2s
       timeout: 3s
       retries: 30
       start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+          pids: 256
 
   redis-demo:
     profiles: ["demo"]
-    image: docker.io/library/redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
-    command: ["redis-server", "--requirepass", "demo", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    build:
+      context: .
+      dockerfile: ci/redis/Containerfile
+    image: project-portfolio-management-redis:local
+    user: "999:999"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    networks:
+      - demo-backend
+    environment:
+      REDISCLI_AUTH: demo
+      REDIS_MAXMEMORY: 128mb
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a demo --no-auth-warning ping | grep -q PONG"]
+      test: ["CMD", "/usr/local/bin/redis-healthcheck.sh"]
       interval: 2s
       timeout: 3s
       retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256m
+          pids: 128
 
   migrate-demo:
     profiles: ["demo"]
     build: *api-build
     image: *api-image
-    command: ["/app/project-portfolio-management", "db", "migrate"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - demo-backend
+    command: ["db", "migrate"]
     environment: &demo-environment
       <<: *api-environment
       APP_ENV: container-dev
@@ -302,7 +336,6 @@ services:
       DB_URL: postgres://ppm_demo:demo@postgres-demo:5432/project_portfolio_management_demo?sslmode=require
       PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL: redis://:demo@redis-demo:6379/0
       PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY: demonstration-cursor-key-not-a-secret
-      # One key only (below), whatever the normal stack trusts; and no mail leaves the demonstration.
       PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL: ""
       PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_ISSUER: authentication-service
       PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_AUDIENCE: main-x-service
@@ -314,22 +347,32 @@ services:
         condition: service_healthy
       redis-demo:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+          pids: 64
     restart: "no"
 
   api-demo:
     profiles: ["demo"]
     build: *api-build
     image: *api-image
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - demo-backend
+      - demo-frontend
     environment:
       <<: *demo-environment
-      # Login is ON. The API trusts one PUBLISHED test key (its private half is in the UI's demonstration code and
-      # in scripts/demo/token.mjs), so the signed-in demonstration person has a real identity: "My work", saved
-      # views and the kanban board work. Safe only because the data is fictitious.
       PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH: "true"
       PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS: '{"keys":[{"kty":"OKP","crv":"Ed25519","use":"sig","kid":"sUcFiI9KaDkaCapZaN0l0Ww7unuzttFb81TY3KroWkc","x":"11l5O7wTooGagnx2rbb7qKSa7gB_SfLQmS2ZuCWtLEg"}]}'
-      # Two programmes may be in delivery at once: the third waits in the start queue (the demonstration shows it).
       PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT: "2"
-      # Who approves a deployment move.
       PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER: "person:00000000-0000-4000-8000-0000000000a1"
     volumes:
       - ppm-demo-artifacts:/app/data/artifacts
@@ -338,18 +381,32 @@ services:
       migrate-demo:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:1241/_health/ready"]
+      test: ["CMD", "/app/project-portfolio-management", "health", "--ready"]
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 20
       start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+          pids: 256
 
   ui-demo:
     profiles: ["demo"]
     build:
       context: .
-      dockerfile: project-portfolio-management-ui-with-svelte/Dockerfile
+      dockerfile: project-portfolio-management-ui-with-svelte/Containerfile
     image: project-portfolio-management-ui:local
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    networks:
+      - demo-frontend
     environment:
       PPM_DEMO_MODE: "true"
       PROJECT_PORTFOLIO_MANAGEMENT_API_URL: http://api-demo:1241
@@ -357,7 +414,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -367,12 +424,30 @@ services:
         condition: service_healthy
       seed-demo:
         condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512m
+          pids: 128
 
   seed-demo:
     profiles: ["demo"]
-    image: docker.io/library/node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc
+    build:
+      context: .
+      dockerfile: project-portfolio-management-ui-with-svelte/Containerfile
+    image: project-portfolio-management-ui:local
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    networks:
+      - demo-frontend
     working_dir: /repo
-    command: ["node", "scripts/seed-demo.mjs"]
+    entrypoint: ["/usr/local/bin/node"]
+    command: ["/repo/scripts/seed-demo.mjs"]
     environment:
       PPM_API_URL: http://api-demo:1241
     volumes:
@@ -380,6 +455,12 @@ services:
     depends_on:
       api-demo:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256m
+          pids: 64
     restart: "no"
 
   # UNSAFE development override; see the header. Login enforcement is OFF.
@@ -387,6 +468,15 @@ services:
     profiles: ["dev-insecure"]
     build: *api-build
     image: *api-image
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - backend
+      - frontend
     env_file: *service-settings
     environment:
       <<: *api-environment
@@ -401,29 +491,42 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:1241/_health/ready"]
+      test: ["CMD", "/app/project-portfolio-management", "health", "--ready"]
       interval: 5s
-      timeout: 3s
+      timeout: 5s
       retries: 20
       start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: ${PPM_API_CPUS:-2}
+          memory: ${PPM_API_MEMORY:-2g}
+          pids: 256
 
-  # Optional mail server (profile `mail`): Stalwart. Pinned to a release line, not to `latest`.
+  # Optional mail server (profile `mail`): Stalwart from GHCR (no Docker Hub dependency).
+  # Human-readable version: Stalwart v1.2 (ghcr.io/stalwartlabs/stalwart:v1.2)
   mail:
     profiles: ["mail"]
-    image: docker.io/stalwartlabs/stalwart:v1.2@sha256:df7bab393cf4cf35c66358cec777d8329049b523ec0a3846f79741f9136b4518
+    image: ghcr.io/stalwartlabs/stalwart:v1.2@sha256:df7bab393cf4cf35c66358cec777d8329049b523ec0a3846f79741f9136b4518
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    networks:
+      - frontend
     hostname: mail
     environment:
-      # Optional: PPM_MAIL_ADMIN=admin:<password> pins the bootstrap administrator. Empty (the default) leaves
-      # Stalwart to print a one-time password in its log (`podman compose logs mail`). Not required, so the
-      # rest of the stack starts without it.
       STALWART_RECOVERY_ADMIN: ${PPM_MAIL_ADMIN:-}
     ports:
-      - "127.0.0.1:8081:8080"   # administration and web mail
-      - "127.0.0.1:2525:25"     # SMTP (incoming)
-      - "127.0.0.1:2587:587"    # SMTP submission (the API reaches it as mail:587 inside the network)
-      - "127.0.0.1:2465:465"    # SMTP submission over TLS
-      - "127.0.0.1:2143:143"    # IMAP
-      - "127.0.0.1:2993:993"    # IMAP over TLS
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:2525:25"
+      - "127.0.0.1:2587:587"
+      - "127.0.0.1:2465:465"
+      - "127.0.0.1:2143:143"
+      - "127.0.0.1:2993:993"
     volumes:
       - mail-config:/etc/stalwart
       - mail-data:/var/lib/stalwart
@@ -433,6 +536,20 @@ services:
       timeout: 3s
       retries: 20
       start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: ${PPM_MAIL_CPUS:-1}
+          memory: ${PPM_MAIL_MEMORY:-512m}
+          pids: 128
+
+networks:
+  backend:
+    internal: true
+  frontend:
+  demo-backend:
+    internal: true
+  demo-frontend:
 
 volumes:
   mail-config:

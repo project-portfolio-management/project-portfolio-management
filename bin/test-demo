@@ -31,9 +31,10 @@ FAILED=0
 pass() { echo -e "${GREEN}✓${NC} $1"; }
 fail() { echo -e "${RED}✗${NC} $1"; FAILED=$((FAILED + 1)); }
 
-# GET a path on the demonstration API from inside its container; prints the HTTP status.
+# GET a path on the demonstration API from inside ui-demo (api-demo is FROM scratch and carries no curl); prints the HTTP status.
 api_status() {
-  "${COMPOSE[@]}" exec -T api-demo curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:1241$1" || echo 000
+  "${COMPOSE[@]}" exec -T ui-demo /usr/local/bin/node -e \
+    "fetch('http://api-demo:1241' + process.argv[1]).then(r=>{console.log(r.status)},()=>{console.log('000')})" "$1"
 }
 
 start_demo() {

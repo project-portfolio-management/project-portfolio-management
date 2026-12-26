@@ -36,6 +36,10 @@ const NAMED_BY_HAND: &[(&str, &str)] = &[
         "PROJECT_PORTFOLIO_MANAGEMENT_WEBHOOKS_FILE",
         "\"PROJECT_PORTFOLIO_MANAGEMENT_WEBHOOKS_FILE\"",
     ),
+    (
+        "PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE",
+        "\"PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE\"",
+    ),
 ];
 
 fn service_root() -> PathBuf {

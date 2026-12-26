@@ -2,6 +2,7 @@
 
 import * as env from "$app/env/private";
 import { RedisClient } from "./resp";
+import { readEnvOrFile } from "./secret-file";
 import {
   MemorySessionStore,
   RedisSessionStore,
@@ -20,8 +21,16 @@ export function sessions(): SessionStore {
   if (kind === "memory") {
     chosen = new MemorySessionStore();
   } else if (kind === "redis") {
-    const url = (env.REDIS_URL ?? "").trim();
-    if (!url) throw new Error("OIDC_SESSION_STORE=redis needs REDIS_URL");
+    const url = readEnvOrFile(
+      env.REDIS_URL,
+      env.REDIS_URL_FILE,
+      "REDIS_URL",
+      "REDIS_URL_FILE",
+    );
+    if (!url)
+      throw new Error(
+        "OIDC_SESSION_STORE=redis needs REDIS_URL or REDIS_URL_FILE",
+      );
     if (
       url.startsWith("redis://") &&
       !/@(localhost|127\.0\.0\.1|\[::1\])([:/]|$)|\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/.test(

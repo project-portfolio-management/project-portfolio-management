@@ -81,8 +81,9 @@ def self_test() -> None:
 IMAGE_KEY = re.compile(r"^\s*(?:image:|-\s+&\w+)\s*[\"']?([^\s\"']+)")
 FROM = re.compile(r"^FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
 COPY_FROM = re.compile(r"--from=(\S+)")
-REGISTRY = re.compile(r"\b((?:docker\.io|quay\.io|ghcr\.io)/[\w./:@-]+)")
+REGISTRY = re.compile(r"\b((?:docker\.io|quay\.io|ghcr\.io|registry\.fedoraproject\.org)/[\w./:@-]+)")
 DIGEST = "@sha256:"
+GENERIC_IMAGE = re.compile(r'GenericImage::new\(\s*"([^"]+)"\s*,\s*"([^"]+)"')
 
 
 def unpinned_images() -> list[str]:
@@ -100,6 +101,14 @@ def unpinned_images() -> list[str]:
         except UnicodeDecodeError:
             continue
         stages: set[str] = set()
+        full_text = "\n".join(lines)
+        if path.suffix == ".rs":
+            for m in GENERIC_IMAGE.finditer(full_text):
+                ref = f"{m.group(1)}:{m.group(2)}"
+                if DIGEST not in ref:
+                    ln = full_text.count("\n", 0, m.start()) + 1
+                    bad.append(f"{name}:{ln}: image {ref} has no @sha256 digest")
+            continue
         for number, line in enumerate(lines, 1):
             refs = []
             if path.suffix in {".yml", ".yaml"} and (m := IMAGE_KEY.match(line)):

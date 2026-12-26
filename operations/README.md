@@ -11,6 +11,7 @@ back. Each guide says what was **tested** and what was not.
 | [Backup and restore](backup-and-restore.md) | back up the database and the artifact store, restore them, and run the restore drill |
 | [Free text, and withdrawing a mistaken entry](free-text.md) | know what free text may hold, where saved text is copied, and how to withdraw a name or detail that should never have been typed (OA-4) |
 | [Release evidence](release-evidence.md) | see, for each release, the commit, the image digest, the CI and Release runs, the intended use and the open risks (OA-5) |
+| [Self-hosted OCI registry with zot](oci-registry-with-zot.md) | run a replaceable OCI registry (zot), verify portable `.oci.tar` releases, and deploy by digest |
 | [Upgrade and migration](upgrade-and-migration.md) | move to a new version safely, and roll back |
 | [Runbook](runbook.md) | diagnose a symptom and act: refusals at start-up, `401`, `429`, `500`, slow, disk, search, keys |
 | [When a customer leaves](exit.md) | export the whole deployment: every table as JSON Lines and CSV, every stored file, a manifest and digests (SA-10) |

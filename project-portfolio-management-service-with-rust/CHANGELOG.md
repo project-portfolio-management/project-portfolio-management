@@ -9,14 +9,35 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
+
+- Replaced `Dockerfile` / `Dockerfile.fluvio-cli` with `Containerfile` / `Containerfile.fluvio-cli` building a minimal
+  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`,
+  exact `ldd`-resolved loader/libraries, CA certs, zoneinfo, minimal `/etc/{passwd,group,nsswitch.conf}`, sliced
+  `/var/lib/dpkg/status`, and embedded CycloneDX 1.5 SBOM).
+- Added `src/secret_file.rs` (`read_env_or_file`) accepting `PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE`,
+  `PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY_FILE`, `PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_FILE`,
+  `PROJECT_PORTFOLIO_MANAGEMENT_PSEUDONYM_SALT_FILE`, and `SMTP_PASSWORD_FILE` alongside `DB_URL_FILE`, refusing when
+  both `NAME` and `NAME_FILE` are set.
+- Updated dependencies: `axa` 0.28.1 (`axa-test` 0.19.1), `tokio` 1.55.0, `uuid` 1.30.0, and
+  `project-portfolio-management-matcher` 0.3.1 (`fuzz/Cargo.toml` aligned). `axa` 0.28.1 was taken before the usual
+  two-day publish-age wait at the maintainer's direction.
+- Verified: `cargo fmt`, `cargo clippy --locked --workspace --all-targets --all-features -D warnings`, nextest lib
+  (1,824 passed, 2 skipped), DB-free `main` (63 passed, 618 skipped), `cargo doc -D warnings`, rootless Podman build,
+  hardened smoke test (TLS 1.3 `X25519MLKEM768`, `SIGTERM` exit 0), Syft/Grype scan (411 packages: `deb` +
+  `rust-crate`, 0 blocking findings), `--network=none` offline rebuild, and Ed25519 bundle transfer/verification.
+- Not verified here: `linux/amd64` native build/smoke (host is `arm64`), hosted CI workflow runs, optional Fluvio
+  broker image (upstream publishes prebuilt broker images only to Docker Hub), and production signing key custody.
+
 ## [0.4.1] - 2026-12-25
 
 Before deployment, follow the [upgrade guide](https://github.com/project-portfolio-management/project-portfolio-management/blob/v0.4.1/operations/upgrade-and-migration.md#upgrading-to-axa-028)
 for axa 0.28 and migration `20261225000147`. Check `DB_URL` and `PGHOSTADDR` before starting the service.
 
 Rust callers of the service and domain 0.3.0 must now handle `Option` from `cost_rates::labour_cost_minor`,
-`cost_rates::price_days`, `financial_year::group` and `ledger::untraced`. Scenario results also have new fields.
-The HTTP API stays at 1.0. No currency conversion is included.
+`cost_rates::price_days`, `financial_year::group` and `ledger::untraced`, an `Option<i128>` last parameter on
+`evm::eac_variants`, `evm::Absent::TooLarge`, and the new `AmountsTooLarge` errors of `cost_risk` and `joint_risk`.
+Scenario results also have new fields. The HTTP API stays at 1.0. No currency conversion is included.
 
 ### Added — tests of an import that loses its job, and of stuck approvals (AU-156, 2026-12-25)
 

@@ -113,7 +113,7 @@ pub fn startup_verdict(
         return Err(
             "refusing to start: authentication enforcement is on but no token verifier is \
              configured, so every request would be 401. Set \
-             PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS (or ..._PASETO_KEYS_URL, ..._OIDC_ISSUER \
+             PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS (or ..._PASETO_KEYS_FILE, ..._PASETO_KEYS_URL, ..._OIDC_ISSUER \
              or the Keycloak settings), or explicitly opt out for development with \
              PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false."
                 .to_string(),

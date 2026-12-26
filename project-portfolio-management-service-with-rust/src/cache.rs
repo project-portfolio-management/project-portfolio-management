@@ -66,13 +66,13 @@ impl Cache {
         let name = std::env::var(crate::deployment_id::DEPLOYMENT_ID_ENV).ok();
         let name = crate::deployment_id::resolve(environment, name.as_deref())
             .map_err(|refusal| Error::string(&refusal))?;
-        Self::from_url(
-            environment,
-            std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL")
-                .ok()
-                .as_deref(),
-            name.as_deref(),
+        let redis_url = crate::secret_file::read_env_or_file(
+            "PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL",
+            "PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE",
+            |k| std::env::var(k).ok(),
         )
+        .map_err(|refusal| Error::string(&refusal))?;
+        Self::from_url(environment, redis_url.as_deref(), name.as_deref())
     }
 
     /// [`Cache::from_env`] with the settings' values given, so a test need not change the process's environment.

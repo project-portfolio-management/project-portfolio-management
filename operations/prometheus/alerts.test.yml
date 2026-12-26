@@ -1,5 +1,5 @@
 # promtool unit tests for alerts.yml:
-#   podman run --rm -v "$PWD/operations/prometheus:/r:ro,Z" --entrypoint promtool docker.io/prom/prometheus:v3.7.3 test rules /r/alerts.test.yml
+#   podman run --rm -v "$PWD/operations/prometheus:/r:ro,Z" --entrypoint promtool quay.io/prometheus/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 test rules /r/alerts.test.yml
 rule_files:
   - alerts.yml
 evaluation_interval: 1m

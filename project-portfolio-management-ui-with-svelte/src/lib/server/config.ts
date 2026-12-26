@@ -13,6 +13,7 @@ export const PROJECT_PORTFOLIO_MANAGEMENT_API_URL =
 export const AUTH_API_URL = env.AUTH_API_URL || "http://localhost:1241";
 
 import type { OidcConfig } from "./oidc";
+import { readEnvOrFile } from "./secret-file";
 
 /**
  * Direct OpenID Connect sign-in (HD-12), or `null` when it is not configured
@@ -27,7 +28,12 @@ export function oidcConfig(): OidcConfig | null {
   return {
     issuer,
     clientId,
-    clientSecret: (env.OIDC_CLIENT_SECRET ?? "").trim() || undefined,
+    clientSecret: readEnvOrFile(
+      env.OIDC_CLIENT_SECRET,
+      env.OIDC_CLIENT_SECRET_FILE,
+      "OIDC_CLIENT_SECRET",
+      "OIDC_CLIENT_SECRET_FILE",
+    ),
     scopes:
       (env.OIDC_SCOPES ?? "").trim() || "openid profile email offline_access",
     tenantId: (env.OIDC_TENANT_ID ?? "").trim() || undefined,

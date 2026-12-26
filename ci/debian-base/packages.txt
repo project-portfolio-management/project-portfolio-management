@@ -1,0 +1,7 @@
+# Explicit minimal package list for the shared Debian 13 (trixie) base image.
+# Keep one package per line; comments start with #.
+apt
+ca-certificates
+debian-archive-keyring
+gpgv
+tzdata

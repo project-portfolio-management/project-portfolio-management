@@ -1,9 +1,8 @@
 name: Release
 
-# Push a tag `vX.Y.Z` to publish a release. The tag must equal the API crate's
-# version; the matcher and UI versions are reported (they version independently).
-# Action pinning: full commit SHAs, enforced by the `pins` job in ci.yml. The `verify` job requires a
-# completed passing push run of `ci.yml` on `main` for the exact tagged commit before any image or release is published (PR-1).
+# Push a tag `vX.Y.Z` to publish a release. The tag must equal the API crate's and UI package's versions.
+# Built, smoked, scanned, packaged as portable OCI archives, and published with rootless Podman (no Docker,
+# no Google software or services). Signing uses an independently controlled Ed25519 key when configured.
 
 on:
   push:
@@ -36,9 +35,11 @@ jobs:
         with:
           persist-credentials: false
       - id: v
+        env:
+          TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
+          tag="$TAG_NAME"
           version="${tag#v}"
           crate_version() { sed -n 's/^version *= *"\(.*\)"/\1/p' "$1" | head -1; }
           api="$(crate_version "$API/Cargo.toml")"
@@ -49,14 +50,11 @@ jobs:
             echo "::error::tag $tag does not match the API crate version $api"
             exit 1
           fi
-          # The UI is released with the service, so its version must agree too (HD-8).
           if [ "$version" != "$ui" ]; then
             echo "::error::tag $tag does not match the UI package version $ui"
             exit 1
           fi
-          # The matcher crate is versioned independently; surface its value.
           echo "::notice::matcher crate $matcher, UI package $ui"
-          # Release notes must exist (also proves the CHANGELOG has the section).
           scripts/release-notes.sh "$tag" "$API/CHANGELOG.md" >/dev/null
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "major_minor=${version%.*}" >> "$GITHUB_OUTPUT"
@@ -64,11 +62,13 @@ jobs:
         name: Require passing CI for the tagged commit (PR-1)
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          run_url="$(python3 scripts/check-release-ci.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --workflow ci.yml)"
+          run_url="$(python3 scripts/check-release-ci.py --repo "$REPO" --sha "$COMMIT_SHA" --workflow ci.yml)"
           echo "ci_run_url=$run_url" >> "$GITHUB_OUTPUT"
-          echo "Verified CI run for ${GITHUB_SHA}: ${run_url}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified CI run for ${COMMIT_SHA}: ${run_url}" >> "$GITHUB_STEP_SUMMARY"
 
   deny:
     name: cargo deny
@@ -91,105 +91,6 @@ jobs:
           arguments: --all-features
           command: check
 
-  # SA-15. Scans the image before anything is pushed: builds it for linux/amd64 alone, loads it locally and runs Grype,
-  # failing on a critical vulnerability that has a fix. This job has no write permission and no secret, so the scanner
-  # (a third-party tool) never runs beside the registry token or the signing identity. Grype, not Trivy: trivy-action's
-  # tags were rewritten by an attacker in March 2026. The arm64 image is built from the same Dockerfile and Debian base
-  # but is not scanned on its own, and the scanned image is a second build, not the bytes `image` pushes.
-  scan:
-    name: Scan the image for known vulnerabilities
-    needs: [verify, deny]
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ env.API }}/Dockerfile
-          push: false
-          load: true
-          platforms: linux/amd64
-          tags: ppm-release-candidate:local
-          # No attestations on this local build: they would not change what Grype finds, and plain output loads cleanly.
-          provenance: false
-          sbom: false
-          build-args: |
-            VERSION=${{ needs.verify.outputs.version }}
-            REVISION=${{ github.sha }}
-      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        with:
-          image: ppm-release-candidate:local
-          grype-version: v0.122.1
-          severity-cutoff: critical
-          only-fixed: "true"
-          fail-build: "true"
-          output-format: table
-
-  image:
-    name: Build and push the container image
-    # The bills of materials too: a release whose SBOM cannot be made must not leave a published image behind (AU-155).
-    needs: [verify, deny, scan, sbom]
-    runs-on: ubuntu-latest
-    timeout-minutes: 240   # 169 minutes in the v0.2.2 run: linux/arm64 is built under QEMU, with no cache by design
-    permissions:
-      contents: read
-      packages: write
-      id-token: write       # provenance / attestation signing
-      attestations: write
-    outputs:
-      digest: ${{ steps.push.outputs.digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,format=long,prefix=sha-
-      - id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ env.API }}/Dockerfile
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # The build fails unless VERSION equals the crate's version (see the Dockerfile).
-          build-args: |
-            VERSION=${{ needs.verify.outputs.version }}
-            REVISION=${{ github.sha }}
-          provenance: mode=max
-          sbom: true
-          # No build cache in a release job: a poisoned cache must not reach a published artifact. (The v0.2.1 run also
-          # failed after it had pushed the image, when GitHub's cache service answered 503 on the cache export.)
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ghcr.io/${{ github.repository }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
-      - env:
-          REPO: ${{ github.repository }}
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: echo "Pushed ghcr.io/${REPO}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
-
   sbom:
     name: CycloneDX SBOMs
     needs: [verify, deny]
@@ -200,7 +101,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
-      # No build cache in a release job: a poisoned cache must not reach a published artifact.
       - run: cargo install cargo-cyclonedx --version 0.5.10 --locked
       - name: Rust SBOMs
         run: |
@@ -223,8 +123,6 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
-          # `pnpm sbom` reads pnpm's own lock file (cyclonedx-npm refuses to run under pnpm).
-          # No --prod: the app bundles its development-time dependencies into what ships.
           pnpm sbom --sbom-format cyclonedx > "$GITHUB_WORKSPACE/sbom/$UI.cdx.json"
           python3 "$GITHUB_WORKSPACE/scripts/check-sbom.py" "$GITHUB_WORKSPACE/sbom/$UI.cdx.json" pnpm-lock.yaml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -233,13 +131,23 @@ jobs:
           path: sbom/*.cdx.json
           if-no-files-found: error
 
-  release:
-    name: Create the GitHub release
-    needs: [verify, image, sbom]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  # Build, smoke-test under hardened restrictions, scan (OS + compiled Rust crates), and package
+  # portable OCI archives natively on BOTH linux/amd64 and linux/arm64 with no registry secrets.
+  build-and-verify:
+    name: Build, smoke, and scan OCI archive (linux/${{ matrix.arch }})
+    needs: [verify, deny, sbom]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     permissions:
-      contents: write
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,21 +156,150 @@ jobs:
         with:
           name: sbom
           path: sbom
-      - name: Extract notes from CHANGELOG.md
-        run: scripts/release-notes.sh "$GITHUB_REF_NAME" "$API/CHANGELOG.md" > release-notes.md
-      - name: Publish
+      - name: Build OCI images with rootless Podman
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          REVISION: ${{ github.sha }}
+          ARCH: ${{ matrix.arch }}
+        run: scripts/container-build.sh --target all --version "$VERSION" --revision "$REVISION" --arch "$ARCH"
+      - name: Hardened Podman smoke test
+        run: scripts/container-smoke.sh full
+      - name: Package, scan (--release), and generate provenance for OCI archive
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          REVISION: ${{ github.sha }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          scripts/container-release.sh \
+            --image project-portfolio-management-service:local \
+            --out "release-bundle-$ARCH" \
+            --version "$VERSION" \
+            --arch "$ARCH" \
+            --revision "$REVISION" \
+            --sbom "sbom/$API.cdx.json" \
+            --allow-unsigned
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oci-bundle-${{ matrix.arch }}
+          path: release-bundle-${{ matrix.arch }}/*
+          if-no-files-found: error
+
+  publish:
+    name: Sign, push to OCI registry, and create release
+    needs: [verify, sbom, build-and-verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oci-bundle-amd64
+          path: bundle-amd64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oci-bundle-arm64
+          path: bundle-arm64
+      - name: Sign release manifests with independent Ed25519 key (if configured)
+        env:
+          SIGNING_KEY: ${{ secrets.PPM_RELEASE_SIGNING_KEY }}
+          REQUIRE_SIG: ${{ vars.PPM_REQUIRE_RELEASE_SIGNATURE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SIGNING_KEY" ]; then
+            if [ "$REQUIRE_SIG" = "1" ]; then
+              echo "::error::PPM_RELEASE_SIGNING_KEY secret is required when PPM_REQUIRE_RELEASE_SIGNATURE=1"
+              exit 1
+            fi
+            echo "::warning::PPM_RELEASE_SIGNING_KEY is not configured; OCI bundles are checksummed and carry provenance but are unsigned"
+            exit 0
+          fi
+          umask 077
+          keyfile="$RUNNER_TEMP/release-signing.pem"
+          pubfile="$RUNNER_TEMP/release-signing-pub.pem"
+          printf '%s\n' "$SIGNING_KEY" > "$keyfile"
+          openssl pkey -in "$keyfile" -pubout -out "$pubfile"
+          for dir in bundle-amd64 bundle-arm64; do
+            arch="${dir#bundle-}"
+            manifest="release-manifest-linux-${arch}.json"
+            sig="${manifest}.sig"
+            sums="SHA256SUMS-linux-${arch}"
+            openssl pkeyutl -sign -rawin -inkey "$keyfile" -in "$dir/$manifest" -out "$dir/$sig"
+            (cd "$dir" && sha256sum "$sig" >> "$sums")
+            scripts/container-verify.sh --bundle "$dir" --arch "$arch" --public-key "$pubfile"
+          done
+          rm -f "$keyfile"
+      - id: push
+        name: Load, assemble multi-arch manifest, and push to replaceable OCI registry
+        env:
+          REGISTRY: ${{ vars.OCI_REGISTRY || 'ghcr.io' }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          REG_TOKEN: ${{ secrets.OCI_REGISTRY_TOKEN || github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          MAJOR_MINOR: ${{ needs.verify.outputs.major_minor }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          target_base="${REGISTRY}/${REPO}"
+          list_ref="localhost/ppm-release:${VERSION}"
+          podman manifest rm "$list_ref" >/dev/null 2>&1 || true
+          podman manifest create "$list_ref"
+          for arch in amd64 arm64; do
+            archive="bundle-${arch}/project-portfolio-management-service-${VERSION}-linux-${arch}.oci.tar"
+            loaded="$(podman load -i "$archive" | sed -n 's/^Loaded image: //p' | tail -1)"
+            podman manifest add "$list_ref" "$loaded"
+          done
+          printf '%s' "$REG_TOKEN" | podman login "$REGISTRY" --username "$ACTOR" --password-stdin
+          podman manifest push --all --digestfile "$RUNNER_TEMP/manifest.digest" "$list_ref" "docker://${target_base}:${VERSION}"
+          podman manifest push --all "$list_ref" "docker://${target_base}:${MAJOR_MINOR}"
+          podman manifest push --all "$list_ref" "docker://${target_base}:sha-${COMMIT_SHA}"
+          case "$VERSION" in
+            *-*) ;;
+            *) podman manifest push --all "$list_ref" "docker://${target_base}:latest" ;;
+          esac
+          digest="$(cat "$RUNNER_TEMP/manifest.digest")"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Published ${target_base}:${VERSION} (${digest})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest build provenance (GHCR)
+        if: (vars.OCI_REGISTRY || 'ghcr.io') == 'ghcr.io'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Create GitHub release with portable OCI archives, provenance, and SBOMs
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          REGISTRY: ${{ vars.OCI_REGISTRY || 'ghcr.io' }}
           REPO: ${{ github.repository }}
           VERSION: ${{ needs.verify.outputs.version }}
-          DIGEST: ${{ needs.image.outputs.digest }}
+          DIGEST: ${{ steps.push.outputs.digest }}
           CI_RUN_URL: ${{ needs.verify.outputs.ci_run_url }}
           TESTED_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          scripts/release-notes.sh "$TAG_NAME" "$API/CHANGELOG.md" > release-notes.md
+          mkdir -p release-assets
+          cp sbom/*.cdx.json release-assets/
+          for arch in amd64 arm64; do
+            cp bundle-"$arch"/* release-assets/
+          done
           {
             echo
-            echo "Container image: \`ghcr.io/${REPO}:${VERSION}\` (digest \`${DIGEST}\`)"
+            echo "Container image: \`${REGISTRY}/${REPO}:${VERSION}\` (digest \`${DIGEST}\`; multi-arch OCI archives attached)"
             echo "Tested commit: \`${TESTED_SHA}\` ([CI run](${CI_RUN_URL}))"
           } >> release-notes.md
-          gh release create "$GITHUB_REF_NAME" sbom/*.cdx.json \
-            --title "$GITHUB_REF_NAME" --notes-file release-notes.md --verify-tag
+          gh release create "$TAG_NAME" release-assets/* \
+            --title "$TAG_NAME" --notes-file release-notes.md --verify-tag

@@ -44,7 +44,7 @@ specification disagree, the specification governs behaviour of the software and 
 - the source in this repository: the service (`project-portfolio-management-service-with-rust`), the matcher library
   (`project-portfolio-management-matcher-with-rust`), the operator UI (`project-portfolio-management-ui-with-svelte`),
   the scripts, the CI workflows and the documentation;
-- the default configuration the repository ships (`compose.yaml`, the Dockerfiles, the service's defaults);
+- the default configuration the repository ships (`compose.yaml`, `compose.secrets.yaml`, the `Containerfile`s, the service's defaults);
 - the release artifacts: the service container image published to GitHub Container Registry
   (`ghcr.io/project-portfolio-management/project-portfolio-management`), and the CycloneDX SBOMs and release notes
   attached to the GitHub release ([`release.yml`](../.github/workflows/release.yml)).
@@ -161,13 +161,13 @@ origin is not on the allow-list.
 service `tests/requests/cross_site.rs`.
 
 5.6. In the repository and CI, workflows MUST default to `permissions: contents: read` and grant more only to the job
-that needs it (the release `image` job's `packages: write`, `id-token: write` and `attestations: write`; the `release`
-job's `contents: write`). Checkouts SHOULD set `persist-credentials: false`.
+that needs it (the release `publish` job's `contents: write`, `packages: write`, `id-token: write` and `attestations: write`).
+Checkouts SHOULD set `persist-credentials: false`.
 *Evidence:* [`ci.yml`](../.github/workflows/ci.yml), [`release.yml`](../.github/workflows/release.yml); the `pins`
 job runs `zizmor` over `.github`.
 
 5.7. The service container MUST run as a non-root user.
-*Evidence:* `USER portfolio` in `project-portfolio-management-service-with-rust/Dockerfile`.
+*Evidence:* `USER 1000:1000` in `project-portfolio-management-service-with-rust/Containerfile` (`FROM scratch` runtime).
 
 ## 6. Input validation and output encoding
 
@@ -334,15 +334,15 @@ matcher on every CI run and before every release (the `deny` jobs in [`ci.yml`](
 [`release.yml`](../.github/workflows/release.yml)). An ignored advisory MUST carry its reason in the crate's
 `deny.toml`. Unused dependencies are refused by the `machete` job.
 
-11.3. **Updates.** Dependabot MUST watch every ecosystem the repository uses (cargo, npm, GitHub Actions, Dockerfiles
+11.3. **Updates.** Dependabot MUST watch every ecosystem the repository uses (cargo, npm, GitHub Actions, Containerfiles
 and Compose files), weekly, with a cooldown of 7 calendar days before a new release is proposed
 ([`.github/dependabot.yml`](../.github/dependabot.yml)). pnpm's default minimum release age (one day) applies to the
 UI; a package taken inside it MUST be named in `minimumReleaseAgeExclude` in the UI's `pnpm-workspace.yaml`, with the
 reason in the changelog. Cargo has no equivalent setting in this repository (section 17).
 
 11.4. **Pinning.** Every GitHub Action MUST be pinned to a full commit SHA, and every container image (workflow
-services, Compose `image:`, Dockerfile `FROM`) to a `sha256` digest.
-*Evidence:* `scripts/check-actions-pinned.py` and `zizmor`, both in the CI `pins` job.
+services, Compose `image:`, `Containerfile` `FROM`, and Testcontainers calls) to a `sha256` digest.
+*Evidence:* `scripts/check-actions-pinned.py`, `scripts/check-containerization.py`, and `zizmor`, all in the CI `pins` job.
 
 11.5. **Toolchain.** The Rust toolchain MUST be pinned exactly in [`rust-toolchain.toml`](../rust-toolchain.toml)
 (1.100.1), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
@@ -409,13 +409,15 @@ release notes exist in the service changelog; the workflow MUST refuse otherwise
 14.2. A release MUST pass `cargo deny` before an image is built, and the image MUST be built from a pinned base image
 by digest with `--locked`.
 
-14.3. A released image MUST carry build provenance and an SBOM: BuildKit provenance (`mode=max`) and SBOM, and a
-GitHub build-provenance attestation pushed to the registry (`actions/attest-build-provenance`, signed through the
-workflow's OIDC identity). CycloneDX SBOMs for both crates and the UI MUST be attached to the GitHub release, each
-checked against its lockfile (`scripts/check-sbom.py`).
+14.3. A released image MUST carry build provenance and an SBOM: portable per-architecture in-toto/SLSA v1.0 provenance
+statements (`provenance-linux-*.intoto.json`), CycloneDX SBOMs embedded inside the image and attached to the GitHub
+release (each checked against its lockfile with `scripts/check-sbom.py`), and a GitHub build-provenance attestation
+pushed to GHCR when publishing there (`actions/attest-build-provenance`). When `PPM_RELEASE_SIGNING_KEY` is configured,
+the release manifest (binding the archive, provenance, SBOM, and OCI manifest digests) is signed with an independent
+Ed25519 key and verified by `scripts/container-verify.sh`.
 
-14.4. A deployer SHOULD pull the image by digest (the release notes give it) and MAY verify its attestation with
-`gh attestation verify`.
+14.4. A deployer SHOULD pull the image by digest (the release notes give it) and verify either its offline Ed25519
+bundle (`scripts/container-verify.sh`) or, for GHCR pulls, its attestation (`gh attestation verify`).
 
 14.5. What release integrity does not yet include is in section 17 (no signed tags and no published UI image).
 

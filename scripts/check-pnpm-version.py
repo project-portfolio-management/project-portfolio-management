@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ("project-portfolio-management-ui-with-svelte", "project-portfolio-management.github.io")
 
 
-def problems(managers: dict[str, str | None], workflows: dict[str, str], dockerfile: str) -> list[str]:
+def problems(managers: dict[str, str | None], workflows: dict[str, str], containerfile: str) -> list[str]:
     bad = [f"{name}/package.json: packageManager is {m}, not an exact pnpm@x.y.z" for name, m in managers.items() if not re.fullmatch(r"pnpm@\d+\.\d+\.\d+", m or "")]
     if len(set(managers.values())) > 1:
         bad.append(f"packageManager differs: {managers}")
@@ -21,8 +21,8 @@ def problems(managers: dict[str, str | None], workflows: dict[str, str], dockerf
         for step in re.split(r"\n(?=\s*- )", text):
             if "pnpm/action-setup@" in step and re.search(r"^\s+version:", step, re.MULTILINE):
                 bad.append(f"{name}: pnpm/action-setup names its own version; use package_json_file")
-    if re.search(r"pnpm@\d", dockerfile) or "packageManager" not in dockerfile:
-        bad.append("the UI's Dockerfile does not take pnpm's version from packageManager")
+    if re.search(r"pnpm@\d", containerfile) or "packageManager" not in containerfile:
+        bad.append("the UI's Containerfile does not take pnpm's version from packageManager")
     return bad
 
 
@@ -47,7 +47,7 @@ def main() -> int:
     managers = {p: json.loads((ROOT / p / "package.json").read_text()).get("packageManager") for p in PACKAGES}
     folders = (ROOT / ".github" / "workflows", ROOT / PACKAGES[1] / ".github" / "workflows")
     workflows = {str(f.relative_to(ROOT)): f.read_text() for d in folders for f in sorted(d.glob("*.y*ml"))}
-    bad = problems(managers, workflows, (ROOT / PACKAGES[0] / "Dockerfile").read_text())
+    bad = problems(managers, workflows, (ROOT / PACKAGES[0] / "Containerfile").read_text())
     for line in bad:
         print(line)
     print(f"{len(bad)} problem(s)" if bad else f"one pnpm version: {managers[PACKAGES[0]]}")

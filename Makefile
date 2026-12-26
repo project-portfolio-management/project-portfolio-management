@@ -179,6 +179,32 @@ test-coverage:
 	./bin/test-coverage
 
 ##
+# make container-check: Run containerization policy and release-verification checks.
+##
+.PHONY: container-check
+container-check:
+	python3 scripts/check-containerization.py --self-test
+	python3 scripts/check-containerization.py
+	python3 scripts/scan-vulnerabilities.py --self-test
+	python3 scripts/update-image-digests.py --self-test
+	bash scripts/test-container-release-verify.sh
+	bash scripts/test-container-independence.sh --self-test
+
+##
+# make container-build: Build all OCI container images with rootless Podman.
+##
+.PHONY: container-build
+container-build:
+	scripts/container-build.sh --target all
+
+##
+# make container-smoke: Run the hardened rootless Podman smoke test suite.
+##
+.PHONY: container-smoke
+container-smoke:
+	scripts/container-smoke.sh full
+
+##
 # make ci-minimum-supported-rust-version: Check and test on the minimum supported Rust version (N-2) and the next (N-1).
 ##
 .PHONY: ci-minimum-supported-rust-version

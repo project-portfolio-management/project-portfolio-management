@@ -1,74 +1,75 @@
-# A local Fluvio broker for the bus-gated test tier (BUS-3, following
-# BUS-1's case-service reference).
+# An opt-in local Fluvio broker for the bus-gated test tier (BUS-3).
 #
-# This is opt-in and separate from compose.test.yaml on purpose: the
-# Postgres compose file is what every
-# DB-gated run uses, and this crate's default and DB-gated suites must stay
-# green with no broker present at all (the relay's LoggingSink is the
-# no-broker dev/CI path — see src/relay.rs). Bring this up only when you
-# want to exercise `FluvioSink` (the `fluvio` cargo feature) for real:
+# NOTE (supply-chain independence): upstream InfinyOn publishes prebuilt Fluvio images only on
+# Docker Hub (`infinyon/fluvio`). To avoid pulling from Docker Hub, this file leaves the image
+# configurable via PPM_FLUVIO_IMAGE (default: localhost/fluvio:local). Build or mirror an OCI
+# archive into your own registry (such as zot) first, as documented in
+# spec/containerization-with-podman/inventory.md.
 #
-#   podman compose -f compose.fluvio.yaml up -d
+#   PPM_FLUVIO_IMAGE=registry.example.org/fluvio:0.17.1 podman compose -f compose.fluvio.yaml up -d
 #   PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ENDPOINT=127.0.0.1:9103 \
 #     cargo test --features fluvio -- --ignored fluvio_relay
 #   podman compose -f compose.fluvio.yaml down -v
-#
-# Podman. Three services —
-# a Stream Controller (sc), a one-shot SPU-registration step (sc-setup),
-# and a Stream Processing Unit (spu) — mirroring Fluvio's own documented
-# Docker Compose layout (fluvio.io/docs/fluvio/installation/docker/),
-# translated to this repo's conventions (fully-qualified image refs,
-# `mxi-project-portfolio-management-` container-name prefix). Unlike
-# compose.test.yaml, this file has **not** been exercised in this repo's
-# CI — no Fluvio broker is stood up by any automated run today, so the
-# `#[ignore]`d test this feeds is verified by compiling under `--features
-# fluvio`, not by an actual round-trip. See src/relay.rs's `fluvio_relay`
-# test module docs.
 services:
   sc:
-    image: docker.io/infinyon/fluvio:stable@sha256:4adb6669eeda7a6b137a5e09a9f68a63cd3dd034419d4c5cf2d25b3634c83ce2
+    image: ${PPM_FLUVIO_IMAGE:-localhost/fluvio:local}
     container_name: mxi-project-portfolio-management-fluvio-sc
     hostname: sc
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
     ports:
-      # Host 9103 -> container 9003, so a client on the host connects to
-      # 127.0.0.1:9103 (matches PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ENDPOINT above).
-      - "9103:9003"
+      - "127.0.0.1:9103:9003"
     environment:
       RUST_LOG: info
-    command: "./fluvio-run sc --local /fluvio/metadata"
+    command: ["./fluvio-run", "sc", "--local", "/fluvio/metadata"]
     volumes:
       - fluvio-metadata:/fluvio/metadata
 
   sc-setup:
     build:
-      context: .
-      dockerfile: Dockerfile.fluvio-cli
+      context: ..
+      dockerfile: project-portfolio-management-service-with-rust/Containerfile.fluvio-cli
     container_name: mxi-project-portfolio-management-fluvio-sc-setup
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
     environment:
       RUST_LOG: info
-    # One-shot: registers the spu service with the sc, then exits. Compose
-    # restarts this only if it fails; a clean exit 0 leaves it stopped.
-    entrypoint: >
-      /bin/sh -c "
-      fluvio profile add docker sc:9003 docker;
-      fluvio cluster spu register --id 5001 -p 0.0.0.0:9110 --private-server spu:9011;
-      exit 0;
-      "
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        fluvio profile add local sc:9003 local
+        fluvio cluster spu register --id 5001 -p 0.0.0.0:9110 --private-server spu:9011
+        exit 0
     depends_on:
       - sc
 
   spu:
-    image: docker.io/infinyon/fluvio:stable@sha256:4adb6669eeda7a6b137a5e09a9f68a63cd3dd034419d4c5cf2d25b3634c83ce2
+    image: ${PPM_FLUVIO_IMAGE:-localhost/fluvio:local}
     container_name: mxi-project-portfolio-management-fluvio-spu
     hostname: spu
+    user: "1000:1000"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
     volumes:
       - fluvio-data:/fluvio/data
     environment:
       RUST_LOG: info
     ports:
-      - "9110:9010"
-      - "9111:9011"
-    command: "./fluvio-run spu -i 5001 -p spu:9010 -v spu:9011 --sc-addr sc:9004 --log-base-dir /fluvio/data"
+      - "127.0.0.1:9110:9010"
+      - "127.0.0.1:9111:9011"
+    command: ["./fluvio-run", "spu", "-i", "5001", "-p", "spu:9010", "-v", "spu:9011", "--sc-addr", "sc:9004", "--log-base-dir", "/fluvio/data"]
     depends_on:
       - sc
 

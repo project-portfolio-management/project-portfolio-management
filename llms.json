@@ -121,6 +121,16 @@
           "description": "Active spec (TO, LC-4 and LC-11): non-weakening invariants, --smoke/--changed/--fast tiers, change-classifier census, kache/nextest/matcher profiles, Vitest jsdom vs node evaluation, and 4-mirror pre-push deduplication"
         },
         {
+          "title": "Containerization with Podman",
+          "path": "spec/containerization-with-podman/index.md",
+          "description": "Rootless Podman, Containerfile, FROM scratch minimal runtimes, secret mounts, vulnerability scanning, signing, and Docker/Google independence"
+        },
+        {
+          "title": "Container supply-chain inventory",
+          "path": "spec/containerization-with-podman/inventory.md",
+          "description": "Pinned external container images, tool downloads, mirrors, runtime privilege exceptions, and independence test record"
+        },
+        {
           "title": "Bulk import/export",
           "path": "spec/bulk-import-export.md",
           "description": "Design of asynchronous import and export jobs"
@@ -426,6 +436,11 @@
           "description": "Per release: commit, image digest, CI and Release runs, intended use, open risks, next review"
         },
         {
+          "title": "Self-hosted OCI registry with zot",
+          "path": "operations/oci-registry-with-zot.md",
+          "description": "Run a replaceable zot OCI registry, verify portable .oci.tar release bundles, and deploy by digest"
+        },
+        {
           "title": "Runbook",
           "path": "operations/runbook.md",
           "description": "Logs, health, common faults"
@@ -626,9 +641,9 @@
           "description": "What the project owner has knowingly accepted, with what bounds each risk and the decision it rests on"
         },
         {
-          "title": "OSV-Scanner configuration",
-          "path": "osv-scanner.toml",
-          "description": "Each ignored dependency advisory, with its reason and the date it stops being ignored"
+          "title": "Vulnerability scan exceptions",
+          "path": "governance/vulnerability-exceptions.toml",
+          "description": "Each excepted vulnerability advisory for Grype/Syft scanning, with owner, mitigation, reason, and expiry date"
         },
         {
           "title": "Assurance mapping",

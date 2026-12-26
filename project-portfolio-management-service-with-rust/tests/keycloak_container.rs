@@ -75,20 +75,23 @@ async fn a_real_keycloak_token_is_authenticated_and_authorized_through_the_real_
     let realm_file = dir.path().join("mxi-realm.json");
     std::fs::write(&realm_file, REALM_JSON).expect("write realm");
 
-    let container = GenericImage::new("quay.io/keycloak/keycloak", "26.8.3")
-        .with_exposed_port(8080.tcp())
-        .with_wait_for(WaitFor::message_on_stdout("Listening on:"))
-        .with_cmd(["start-dev", "--import-realm"])
-        .with_env_var("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
-        .with_env_var("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
-        .with_mount(testcontainers::core::Mount::bind_mount(
-            realm_file.to_string_lossy().to_string(),
-            "/opt/keycloak/data/import/mxi-realm.json",
-        ))
-        .with_startup_timeout(Duration::from_secs(240))
-        .start()
-        .await
-        .expect("keycloak container (is DOCKER_HOST set to the Podman socket?)");
+    let container = GenericImage::new(
+        "quay.io/keycloak/keycloak",
+        "26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222",
+    )
+    .with_exposed_port(8080.tcp())
+    .with_wait_for(WaitFor::message_on_stdout("Listening on:"))
+    .with_cmd(["start-dev", "--import-realm"])
+    .with_env_var("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
+    .with_env_var("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
+    .with_mount(testcontainers::core::Mount::bind_mount(
+        realm_file.to_string_lossy().to_string(),
+        "/opt/keycloak/data/import/mxi-realm.json",
+    ))
+    .with_startup_timeout(Duration::from_secs(240))
+    .start()
+    .await
+    .expect("keycloak container (is DOCKER_HOST set to the Podman socket?)");
     let port = container.get_host_port_ipv4(8080).await.expect("port");
     // Keycloak derives `iss` from the request host, so the token fetch and
     // the verifier must name the same origin.

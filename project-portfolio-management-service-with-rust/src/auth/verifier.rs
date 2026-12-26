@@ -241,9 +241,18 @@ pub(super) fn build_from_env() -> Option<Verifier> {
         "PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_AUDIENCE",
         DEFAULT_AUDIENCE,
     );
-    let keys = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
+    let raw_keys = match crate::secret_file::read_env_or_file(
+        "PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS",
+        "PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_FILE",
+        |k| std::env::var(k).ok(),
+    ) {
+        Ok(value) => value,
+        Err(refusal) => {
+            tracing::error!(error = %refusal, "auth: invalid PASETO key configuration");
+            return empty_verifier(&issuer, &audience);
+        }
+    };
+    let keys = raw_keys
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
         .unwrap_or_else(|| serde_json::json!({ "keys": [] }));
     Verifier::from_paseto_keys_value(&keys, &issuer, &audience)

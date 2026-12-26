@@ -1,0 +1,116 @@
+# Test-only PostgreSQL 19 with the `plpgsql_check` extension (RE-28, spec §8.3), built on the shared
+# minimal Debian 13 (trixie) base from signed PGDG packages (no Docker Hub image dependency).
+#
+# Never deployed: the Compose stack's database is ci/postgres-tls/Containerfile, which has no extension.
+# The extension tarball SHA-256 is pinned here and verified before compilation.
+
+ARG BASE_IMAGE=debian-base
+
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch AS debian-base
+COPY --from=debian-bootstrap /rootfs /
+
+# ---- plpgsql_check test database -------------------------------------------
+FROM ${BASE_IMAGE}
+
+ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
+ARG PG_MAJOR=19
+ARG PLPGSQL_CHECK_VERSION=2.12.1
+ARG PLPGSQL_CHECK_SHA256=da676f4d95bb1ce6e18e82256337b36e58e130fa10a37dfe5343dbd33c5ba430
+
+RUN set -eu; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      gpg \
+      openssl \
+      build-essential; \
+    install -d -m 0755 /usr/share/postgresql-common/pgdg; \
+    curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+      https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
+    echo "${PGDG_KEY_SHA256}  /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc" | sha256sum -c -; \
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+      > /etc/apt/sources.list.d/pgdg.list; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      "postgresql-${PG_MAJOR}" \
+      "postgresql-client-${PG_MAJOR}" \
+      "postgresql-server-dev-${PG_MAJOR}"; \
+    curl -fsSL -o /tmp/pc.tgz "https://github.com/okbob/plpgsql_check/archive/refs/tags/v${PLPGSQL_CHECK_VERSION}.tar.gz"; \
+    echo "${PLPGSQL_CHECK_SHA256}  /tmp/pc.tgz" | sha256sum -c -; \
+    mkdir /tmp/pc; \
+    tar -xzf /tmp/pc.tgz -C /tmp/pc --strip-components=1; \
+    cd /tmp/pc; \
+    make USE_PGXS=1 with_llvm=no; \
+    make USE_PGXS=1 with_llvm=no install; \
+    cd /; \
+    rm -rf /tmp/pc /tmp/pc.tgz; \
+    apt-get purge -y --auto-remove build-essential curl gpg "postgresql-server-dev-${PG_MAJOR}"; \
+    rm -rf /var/lib/apt/lists/*; \
+    test -f "/usr/share/postgresql/${PG_MAJOR}/extension/plpgsql_check.control"; \
+    groupmod -o -g 70 postgres; \
+    usermod -o -u 70 -g 70 -d /var/lib/postgresql postgres; \
+    mkdir -p /var/lib/postgresql /docker-entrypoint-initdb.d; \
+    chown -R 70:70 /var/lib/postgresql; \
+    chmod 0700 /var/lib/postgresql
+
+ENV PG_MAJOR=19 \
+    PGDATA=/var/lib/postgresql/19/docker \
+    PGHOST=/tmp \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    POSTGRES_TLS=off \
+    PATH="/usr/lib/postgresql/19/bin:$PATH"
+
+COPY --chmod=0755 ci/postgres-tls/tls-entrypoint.sh /usr/local/bin/tls-entrypoint.sh
+
+USER 70:70
+
+EXPOSE 5432
+
+STOPSIGNAL SIGINT
+
+ENTRYPOINT ["/usr/local/bin/tls-entrypoint.sh"]
+CMD ["postgres"]

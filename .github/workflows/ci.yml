@@ -90,18 +90,6 @@ jobs:
     defaults:
       run:
         working-directory: project-portfolio-management-service-with-rust
-    services:
-      postgres:
-        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: project_portfolio_management_test
-        ports:
-          - "5432:5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres -d project_portfolio_management_test"
-          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DB_URL: postgres://postgres:postgres@localhost:5432/project_portfolio_management_test
       # The test pool has ONE connection and a 500 ms wait for it. On a busy
@@ -112,6 +100,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start PostgreSQL 19 (rootless Podman)
+        working-directory: .
+        run: scripts/ci-service.sh postgres-up project_portfolio_management_test 5432 postgres
       # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
       - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -126,25 +117,24 @@ jobs:
         env:
           FILTER: ${{ matrix.filter }}
         run: cargo nextest run --locked --profile db --test main --run-ignored only -E "$FILTER"
-      # RE-28: every PL/pgSQL function, read by plpgsql_check on a freshly migrated database (spec/10-persistence.md). The image is
-      # test-only and is built here; the extension is not in the database the tests above ran on. It needs Docker, which this
-      # runner has, and `psql`, which it has too.
+      # RE-28: every PL/pgSQL function, read by plpgsql_check on a freshly migrated database (spec/10-persistence.md).
       - name: PL/pgSQL functions pass plpgsql_check
         if: matrix.plpgsql
         env:
           CHECK_DB_URL: postgres://postgres:postgres@localhost:5433/ppm
         run: |
-          docker build -t ppm-pg-plpgsql-check ../ci/postgres-plpgsql-check
-          docker run -d --name plcheck -e POSTGRES_PASSWORD=postgres -p 5433:5432 ppm-pg-plpgsql-check
-          # The image restarts its server once after initialising, so wait for the second "ready".
-          until [ "$(docker logs plcheck 2>&1 | grep -c 'ready to accept connections')" -ge 2 ]; do sleep 1; done
-          docker exec plcheck psql -U postgres -c 'create database ppm'
+          ../scripts/ci-service.sh plcheck-up 5433 postgres
           DB_URL="$CHECK_DB_URL" cargo run --locked --quiet -- db migrate
           ../scripts/check-plpgsql.sh "$CHECK_DB_URL" --self-test
           ../scripts/check-plpgsql.sh "$CHECK_DB_URL"
       - name: Stop the check database
         if: always() && matrix.plpgsql
-        run: docker rm -f plcheck || true
+        working-directory: .
+        run: scripts/ci-service.sh plcheck-down
+      - name: Stop PostgreSQL 19
+        if: always()
+        working-directory: .
+        run: scripts/ci-service.sh postgres-down
 
   coverage:
     name: API test coverage (cargo-llvm-cov, the database suites included)
@@ -158,18 +148,6 @@ jobs:
     defaults:
       run:
         working-directory: project-portfolio-management-service-with-rust
-    services:
-      postgres:
-        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: project_portfolio_management_test
-        ports:
-          - "5432:5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres -d project_portfolio_management_test"
-          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DB_URL: postgres://postgres:postgres@localhost:5432/project_portfolio_management_test
       # As in api-db: the one-connection test pool waits up to 10 s, so a slow runner does not fail a request.
@@ -178,6 +156,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start PostgreSQL 19 (rootless Podman)
+        working-directory: .
+        run: scripts/ci-service.sh postgres-up project_portfolio_management_test 5432 postgres
       # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
       - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -200,6 +181,10 @@ jobs:
           path: project-portfolio-management-service-with-rust/target/coverage
           if-no-files-found: warn
           retention-days: 30
+      - name: Stop PostgreSQL 19
+        if: always()
+        working-directory: .
+        run: scripts/ci-service.sh postgres-down
 
   restore:
     name: Restore drill (pg_dump, restore, compare, read it through the service)
@@ -208,18 +193,6 @@ jobs:
     defaults:
       run:
         working-directory: project-portfolio-management-service-with-rust
-    services:
-      postgres:
-        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ppm_source
-        ports:
-          - "5432:5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres -d ppm_source"
-          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DB_URL: postgres://postgres:postgres@localhost:5432/ppm_source
       ARTIFACT_DIR: ${{ github.workspace }}/restore-artifacts
@@ -228,6 +201,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start PostgreSQL 19 (rootless Podman)
+        working-directory: .
+        run: scripts/ci-service.sh postgres-up ppm_source 5432 postgres
       - name: Backups are published complete and same-second runs stay separate
         working-directory: .
         run: scripts/test-backup-publication.sh
@@ -319,6 +295,10 @@ jobs:
           fi
           cat "$RUNNER_TEMP/mismatch.log"
           grep -F 'RESTORE TEST FAILED: restored artifact store differs from source' "$RUNNER_TEMP/mismatch.log"
+      - name: Stop PostgreSQL 19
+        if: always()
+        working-directory: .
+        run: scripts/ci-service.sh postgres-down
 
   matcher:
     name: Matcher (fmt, clippy, test)
@@ -497,7 +477,7 @@ jobs:
           comment-summary-in-pr: never
 
   osv:
-    name: OSV scan (all lockfiles)
+    name: Vulnerability scan (all lockfiles, Grype)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -506,16 +486,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
-        with:
-          scan-args: |-
-            --config=osv-scanner.toml
-            --lockfile=pnpm-lock.yaml
-            --lockfile=project-portfolio-management-service-with-rust/Cargo.lock
-            --lockfile=project-portfolio-management-service-with-rust/fuzz/Cargo.lock
-            --lockfile=project-portfolio-management-matcher-with-rust/Cargo.lock
-            --lockfile=project-portfolio-management-matcher-with-rust/fuzz/Cargo.lock
-            --lockfile=project-portfolio-management-ui-with-svelte/pnpm-lock.yaml
+      - name: Scan every tracked lockfile with Grype and Syft
+        run: |
+          python3 scripts/scan-vulnerabilities.py lockfiles \
+            --config=governance/vulnerability-exceptions.toml \
+            --lockfile=pnpm-lock.yaml \
+            --lockfile=project-portfolio-management-service-with-rust/Cargo.lock \
+            --lockfile=project-portfolio-management-service-with-rust/fuzz/Cargo.lock \
+            --lockfile=project-portfolio-management-matcher-with-rust/Cargo.lock \
+            --lockfile=project-portfolio-management-matcher-with-rust/fuzz/Cargo.lock \
+            --lockfile=project-portfolio-management-ui-with-svelte/pnpm-lock.yaml \
             --lockfile=project-portfolio-management.github.io/pnpm-lock.yaml
 
   machete:
@@ -544,22 +524,16 @@ jobs:
     defaults:
       run:
         working-directory: project-portfolio-management-ui-with-svelte
-    # A real Redis, so the shared session store (RG-12) is tested against the real thing and not
-    # only a stand-in, in unit tests and in the browser sign-in flow.
-    # Redis 8 (AGPL-3.0, RSALv2 or SSPLv1; tests only, see LICENSE.md).
-    services:
-      redis:
-        image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
-        ports:
-          - "6379:6379"
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    # A real Redis started with rootless Podman, so the shared session store (RG-12) is tested against the real thing.
     env:
-      REDIS_TEST_URL: redis://127.0.0.1:6379/0
+      REDIS_TEST_URL: redis://:redis-ci-password@127.0.0.1:6379/0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start Redis 8 (rootless Podman)
+        working-directory: .
+        run: scripts/ci-service.sh redis-up 6379 redis-ci-password
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: ${{ env.UI }}/package.json
@@ -586,7 +560,11 @@ jobs:
           CI: "true"
           PW_PREBUILT: "true"
           OIDC_SESSION_STORE: redis
-          REDIS_URL: redis://127.0.0.1:6379/0
+          REDIS_URL: redis://:redis-ci-password@127.0.0.1:6379/0
+      - name: Stop Redis 8
+        if: always()
+        working-directory: .
+        run: scripts/ci-service.sh redis-down
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -657,6 +635,8 @@ jobs:
         run: |
           bash scripts/test-ci-changes.sh
           bash scripts/test-ci-local.sh
+          bash scripts/test-container-release-verify.sh
+          bash scripts/test-container-independence.sh --self-test
           python3 scripts/mutation-base.py --self-test
           bash scripts/test-run-mutants.sh
       - name: Every scripts/test-* runs in a workflow (AU-155)
@@ -666,11 +646,11 @@ jobs:
           test -z "${bad:-}"
       - name: The alert rules load and their unit tests pass
         run: |
-          docker run --rm -v "$PWD/operations/prometheus:/r:ro" -w /r --entrypoint promtool \
-            prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 \
+          podman run --rm -v "$PWD/operations/prometheus:/r:ro,Z" -w /r --entrypoint promtool \
+            quay.io/prometheus/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 \
             check rules alerts.yml
-          docker run --rm -v "$PWD/operations/prometheus:/r:ro" -w /r --entrypoint promtool \
-            prom/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 \
+          podman run --rm -v "$PWD/operations/prometheus:/r:ro,Z" -w /r --entrypoint promtool \
+            quay.io/prometheus/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038 \
             test rules alerts.test.yml
       - name: Link check (offline)
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
@@ -759,119 +739,48 @@ jobs:
           if-no-files-found: ignore
 
   container:
-    name: Container (build and compose smoke)
+    name: Container (rootless Podman build, hardened smoke, vulnerability scan)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      POSTGRES_PASSWORD: ci-only-password
-      PPM_REDIS_PASSWORD: ci-only-cache-password
-      PPM_CURSOR_KEY: ci-only-cursor-key-of-32-characters
-      PPM_DEPLOYMENT_ID: ci-container
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build the API image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ env.API }}/Dockerfile
-          load: true
-          tags: project-portfolio-management-service:local
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Build the UI image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ env.UI }}/Dockerfile
-          load: true
-          tags: project-portfolio-management-ui:local
-          cache-from: type=gha,scope=ui
-          cache-to: type=gha,mode=max,scope=ui
-      - name: Public-only test key set (so the secure stack can boot)
-        run: echo "PPM_PASETO_KEYS=$(scripts/smoke-keys.sh)" >> "$GITHUB_ENV"
-      - name: Build the database image (PostgreSQL with TLS)
-        run: docker compose build postgres
-      - name: Start the stack
-        # The images are already built and tagged; do not rebuild. The `ui` profile adds the UI server.
-        run: docker compose --profile ui up -d --no-build --wait --wait-timeout 180
-      - name: The API reaches its database over TLS
+      - name: Validate Compose files with Podman Compose
         run: |
-          used="$(docker compose exec -T postgres psql -U ppm -d project_portfolio_management -Atc \
-            "SELECT count(*) FILTER (WHERE ssl), count(*) FILTER (WHERE NOT ssl) FROM pg_stat_ssl JOIN pg_stat_activity USING (pid) WHERE client_addr IS NOT NULL")"
-          echo "network connections with TLS|without: $used"
-          test "${used%%|*}" -gt 0
-          test "${used##*|}" = 0
-      - name: The database agrees the post-quantum hybrid key exchange
-        # Service spec PQC-4 and PQC-5. Run inside the database image, whose openssl is 3.5 (the runner's is older).
-        run: docker compose exec -T postgres sh -s -- localhost:5432 postgres < scripts/check-tls-group.sh
-      - name: The cache keeps its password off the command line, and the containers have limits (AG-21)
+          POSTGRES_PASSWORD=ci-check podman compose -f compose.yaml config >/dev/null
+          podman compose -f compose.yaml -f compose.secrets.yaml config >/dev/null
+      - name: Build minimal base, postgres, redis, service, and UI images with rootless Podman
+        run: scripts/container-build.sh --target all
+      - name: Run hardened Podman smoke test (non-root, read-only, cap-drop ALL, secrets, TLS/PQC, persistence, SIGTERM)
+        run: scripts/container-smoke.sh full
+      - name: Scan service OCI image with Grype and Syft (verifying OS + Rust crate coverage)
         run: |
-          # As configured: Redis rewrites its own process title, so /proc never shows what it was started with.
-          docker inspect --format '{{json .Config.Cmd}}' "$(docker compose ps -q redis)" > /tmp/redis-command
-          grep -q redis-server /tmp/redis-command
-          if grep -qF "$PPM_REDIS_PASSWORD" /tmp/redis-command; then echo "the cache's password is on its command line"; exit 1; fi
-          if docker compose exec -T redis env -u REDISCLI_AUTH redis-cli ping | grep PONG; then echo "the cache asks for no password"; exit 1; fi
-          PPM_REDIS_PASSWORD= timeout 60 docker compose run --rm --no-deps -T redis > /tmp/redis-refusal 2>&1 || true
-          grep -F 'set PPM_REDIS_PASSWORD' /tmp/redis-refusal
-          docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' $(docker compose --profile ui ps -q postgres api ui) | tee /tmp/limits
-          awk '$2 > 0 && $3 > 0 { n++ } END { exit n != 3 }' /tmp/limits
-      - name: The database keeps this stack's name, and the stack has no name of its own to fall back on (PR-4)
+          podman save --format oci-archive -o "$RUNNER_TEMP/service.oci.tar" project-portfolio-management-service:local
+          python3 scripts/scan-vulnerabilities.py image "oci-archive:$RUNNER_TEMP/service.oci.tar" \
+            --expect-app-type rust-crate --config governance/vulnerability-exceptions.toml
+      - name: Scan UI OCI image with Grype and Syft (verifying OS + npm coverage)
         run: |
-          test "$(docker compose exec -T postgres psql -U ppm -d project_portfolio_management -Atc 'SELECT deployment_id FROM deployment')" = ci-container
-          PPM_DEPLOYMENT_ID= timeout 60 docker compose run --rm --no-deps -T api /app/project-portfolio-management check > /tmp/name-refusal 2>&1 || true
-          grep -F 'PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID is required' /tmp/name-refusal
-          # The rename as operations/deployment.md gives it, there and back.
-          service=/app/project-portfolio-management
-          PPM_DEPLOYMENT_ID=ci-renamed docker compose run --rm --no-deps -T api "$service" task deployment_rename old:ci-container new:ci-renamed
-          if docker compose run --rm --no-deps -T api "$service" task reconcile_approvals > /tmp/old-name 2>&1; then echo "the old name still opens the database"; exit 1; fi
-          grep -F 'belongs to deployment' /tmp/old-name
-          docker compose run --rm --no-deps -T api "$service" task deployment_rename old:ci-renamed new:ci-container
-      - name: The UI serves its sign-in page, with its security headers, and its proxy refuses an anonymous call
-        run: |
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 2 -o /dev/null http://localhost:3000/
-          curl --silent --head http://localhost:3000/en-001/signin | grep -i '^content-security-policy:.*frame-ancestors'
-          code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/proxy/api/plans)"
-          echo "anonymous GET via the UI proxy -> $code"
-          test "$code" = 401
-      - name: The health probes answer, and axa 0.10's old route does not
-        run: |
-          for probe in live ready startup; do
-            curl --fail --silent --show-error --retry 5 --retry-delay 2 "http://localhost:1241/_health/$probe"
-          done
-          code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:1241/_readiness)"
-          echo "GET /_readiness -> $code"
-          test "$code" != 200
-      - name: Login enforcement is on (anonymous API call is refused)
-        run: |
-          code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:1241/api/plans)"
-          echo "anonymous GET /api/plans -> $code"
-          test "$code" = 401
-      - name: Logs on failure
-        if: failure()
-        run: docker compose --profile ui logs --no-color
-      - name: Stop the stack
-        if: always()
-        run: docker compose --profile ui down -v
+          podman save --format oci-archive -o "$RUNNER_TEMP/ui.oci.tar" project-portfolio-management-ui:local
+          python3 scripts/scan-vulnerabilities.py image "oci-archive:$RUNNER_TEMP/ui.oci.tar" \
+            --expect-app-type npm --config governance/vulnerability-exceptions.toml
 
   ui-real:
-    # RE-26, PR-8. The browser against the real service: sign in to the demonstration stack, read a plan the service stored,
-    # sign out; change a risk and read its history after a reload; a private plan refused to somebody else (project-portfolio-management-ui-with-svelte/tests/real). Not in `ci-ok` until it has been stable for a week
-    # (then add it to `needs` below). It cannot show: any other screen, the Entra sign-in, load, or a real identity provider.
+    # RE-26, PR-8. The browser against the real service running under rootless Podman.
     name: UI against the real service
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      POSTGRES_PASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build and start the demonstration stack (the service with login on, Postgres, the UI, the seed job)
-        run: docker compose -f compose.yaml -f compose.real-test.yaml --profile demo up -d --build --wait --wait-timeout 900 ui-demo
+      - name: Build and start the demonstration stack (rootless Podman)
+        env:
+          PPM_SMOKE_UI_PORT: "3000"
+          PPM_SMOKE_DEMO_API_PORT: "1242"
+        run: |
+          scripts/container-build.sh --target all
+          scripts/container-smoke.sh demo-up
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: ${{ env.UI }}/package.json
@@ -891,46 +800,39 @@ jobs:
           CI: "true"
           PPM_REAL_URL: http://localhost:3000
           PPM_REAL_API_URL: http://127.0.0.1:1242
-      - name: Logs on failure
-        if: failure()
-        run: docker compose --profile demo logs --no-color
       - name: Stop the stack
         if: always()
-        run: docker compose --profile demo down -v
+        env:
+          PPM_SMOKE_UI_PORT: "3000"
+          PPM_SMOKE_DEMO_API_PORT: "1242"
+        run: scripts/container-smoke.sh demo-down
 
   zap:
     name: ZAP baseline scan
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      POSTGRES_PASSWORD: ci-only-password
-      PPM_REDIS_PASSWORD: ci-only-cache-password
-      PPM_CURSOR_KEY: ci-only-cursor-key-of-32-characters
-      PPM_DEPLOYMENT_ID: ci-zap
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Public-only test key set (so the secure stack can boot)
-        run: echo "PPM_PASETO_KEYS=$(scripts/smoke-keys.sh)" >> "$GITHUB_ENV"
-      - name: Start the stack
-        run: docker compose up -d --build --wait --wait-timeout 600
-      - name: ZAP baseline (passive) scan
-        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
-        with:
-          target: http://localhost:1241
-          rules_file_name: .zap/rules.tsv
-          fail_action: true
-          # Needs `issues: write`, which this workflow does not grant.
-          allow_issue_writing: false
-          cmd_options: -a
-      - name: Logs on failure
-        if: failure()
-        run: docker compose logs --no-color
+      - name: Build and start the secure API stack (rootless Podman)
+        env:
+          PPM_SMOKE_API_PORT: "1241"
+        run: |
+          scripts/container-build.sh --target base,postgres,redis,service
+          scripts/container-smoke.sh api-up
+      - name: ZAP baseline (passive) scan via Podman
+        # Human-readable version: OWASP ZAP v2.17.1 (ghcr.io/zaproxy/zaproxy:stable)
+        run: |
+          podman run --rm --network=host \
+            -v "$PWD/.zap:/zap/wrk:ro,Z" \
+            ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-baseline.py -t http://127.0.0.1:1241 -c rules.tsv -a
       - name: Stop the stack
         if: always()
-        run: docker compose down -v
+        env:
+          PPM_SMOKE_API_PORT: "1241"
+        run: scripts/container-smoke.sh api-down
 
   fresh-clone:
     name: Fresh clone builds with the documented commands
@@ -1017,6 +919,10 @@ jobs:
       - run: python3 scripts/check-runbook-commands.py --self-test
       - run: python3 scripts/check-settings-documented.py
       - run: python3 scripts/check-settings-documented.py --self-test
+      - run: python3 scripts/check-containerization.py
+      - run: python3 scripts/check-containerization.py --self-test
+      - run: python3 scripts/scan-vulnerabilities.py --self-test
+      - run: python3 scripts/update-image-digests.py --self-test
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: zizmor

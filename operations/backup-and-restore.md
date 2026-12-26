@@ -52,14 +52,15 @@ contains personal data (see the [retention schedule](../governance/retention-sch
 
 ### With the Compose deployment
 
-The database and the artifact volume live in containers, so run the tools there, from the directory of `compose.yaml`, with the
-password that is in your `.env`:
+The database lives in a container and the `api` image is `FROM scratch` (no shell or `tar`), so run `pg_dump` in
+`postgres` and archive the artifact volume with a read-only helper container (from the directory of `compose.yaml`,
+with the password that is in your `.env`):
 
 ```sh
 export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
 export PG_DUMP="podman compose exec -T postgres pg_dump"
 export PSQL="podman compose exec -T postgres psql"
-export ARTIFACT_TAR_CMD="podman compose exec -T api tar -C /app/data/artifacts -cz ."
+export ARTIFACT_TAR_CMD="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts:ro --entrypoint tar project-portfolio-management-postgres:local -C /artifacts -cz ."
 scripts/backup.sh -o /backups
 ```
 
@@ -77,7 +78,7 @@ export PATH=/usr/local/bin:/usr/bin:/bin
 export DB_URL='postgresql://ppm:<the password>@localhost:5432/project_portfolio_management'
 export PG_DUMP="podman compose exec -T postgres pg_dump"
 export PSQL="podman compose exec -T postgres psql"
-export ARTIFACT_TAR_CMD="podman compose exec -T api tar -C /app/data/artifacts -cz ."
+export ARTIFACT_TAR_CMD="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts:ro --entrypoint tar project-portfolio-management-postgres:local -C /artifacts -cz ."
 export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass     # leave out for a backup that is not encrypted
 export XDG_RUNTIME_DIR=/run/user/$(id -u)              # rootless Podman finds its socket here; cron does not set it
 export PODMAN_COMPOSE_WARNING_LOGS=false               # or cron mails one notice for each table
@@ -169,11 +170,11 @@ export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfol
 export PSQL="podman compose exec -T postgres psql" &&
 export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1 &&
 # the files: how to see what is in the volume, and how to unpack into it; restore.sh runs both
-export ARTIFACT_FIND_CMD="podman compose run --rm --no-deps -T api find /app/data/artifacts -mindepth 1" &&
-export ARTIFACT_UNTAR_CMD="podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -xz" &&
+export ARTIFACT_FIND_CMD="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts --entrypoint find project-portfolio-management-postgres:local /artifacts -mindepth 1" &&
+export ARTIFACT_UNTAR_CMD="podman run --rm -i --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts --entrypoint tar project-portfolio-management-postgres:local -C /artifacts -xz" &&
 export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass &&      # for a backup made with it
 scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL" &&    # add -f before the && to replace what is there
-podman compose run --rm --no-deps -T api find /app/data/search-index -mindepth 1 -delete &&    # the search index
+podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-search:/search --entrypoint find project-portfolio-management-postgres:local /search -mindepth 1 -delete &&    # the search index
 podman compose up -d --wait api                            # start the service (migrate has nothing to do)
 ```
 

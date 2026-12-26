@@ -22,6 +22,9 @@ const EXPORT_ROWS_PER_TABLE: i64 = 1_000;
 /// The environment variable holding the secret salt for pseudonyms.
 pub const SALT_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_PSEUDONYM_SALT";
 
+/// The environment variable holding the path to a file with the secret salt for pseudonyms.
+pub const SALT_FILE_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_PSEUDONYM_SALT_FILE";
+
 /// 403 error returned when the caller lacks write access to the `subjects` area (administrators).
 fn forbidden() -> Error {
     Error::CustomError(
@@ -405,14 +408,22 @@ fn replacement_id(ctx: &AppContext, subject: &str, deleting: bool) -> Result<Uui
     if deleting {
         return Ok(rules::erasure_marker());
     }
-    let salt = std::env::var(SALT_ENV).unwrap_or_default();
+    let salt =
+        crate::secret_file::read_env_or_file(SALT_ENV, SALT_FILE_ENV, |k| std::env::var(k).ok())
+            .map_err(|refusal| {
+                Error::CustomError(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    ErrorDetail::new("misconfigured", refusal),
+                )
+            })?
+            .unwrap_or_default();
     if ctx.environment == axa::environment::Environment::Production && salt.trim().len() < 16 {
         return Err(Error::CustomError(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorDetail::new(
                 "misconfigured",
                 format!(
-                    "{SALT_ENV} must be set to at least 16 characters in production before pseudonymising subjects"
+                    "{SALT_ENV} (or {SALT_FILE_ENV}) must be set to at least 16 characters in production before pseudonymising subjects"
                 ),
             ),
         ));

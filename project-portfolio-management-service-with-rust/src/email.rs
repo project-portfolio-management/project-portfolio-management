@@ -114,7 +114,13 @@ impl Mailer {
                     .port(port);
                 let user = lookup("SMTP_USER").unwrap_or_default();
                 if !user.is_empty() {
-                    let password = lookup("SMTP_PASSWORD").unwrap_or_default();
+                    let password = crate::secret_file::read_env_or_file(
+                        "SMTP_PASSWORD",
+                        "SMTP_PASSWORD_FILE",
+                        &lookup,
+                    )
+                    .map_err(axa::Error::Message)?
+                    .unwrap_or_default();
                     builder = builder.credentials(Credentials::new(user, password));
                 }
                 Ok(Self::Smtp(builder.build()))
@@ -358,19 +364,22 @@ mod tests {
         // Production: the defaults, then every setting (a bad port falls back to 587).
         let production = axa::Environment::Production;
         assert!(Mailer::from_lookup(&production, none).is_ok());
-        let settings = |name: &str| {
-            Some(
-                match name {
-                    "SMTP_HOST" => "smtp.example.invalid",
-                    "SMTP_PORT" => "not-a-port",
-                    "SMTP_USER" => "relay",
-                    _ => "secret",
-                }
-                .to_string(),
-            )
+        let settings = |name: &str| match name {
+            "SMTP_HOST" => Some("smtp.example.invalid".to_string()),
+            "SMTP_PORT" => Some("not-a-port".to_string()),
+            "SMTP_USER" => Some("relay".to_string()),
+            "SMTP_PASSWORD" => Some("secret".to_string()),
+            _ => None,
         };
         let configured = Mailer::from_lookup(&production, settings).unwrap();
         assert_eq!(format!("{configured:?}"), "Mailer::Smtp");
+
+        let both = |name: &str| match name {
+            "SMTP_USER" => Some("relay".to_string()),
+            "SMTP_PASSWORD" | "SMTP_PASSWORD_FILE" => Some("secret".to_string()),
+            _ => None,
+        };
+        assert!(Mailer::from_lookup(&production, both).is_err());
     }
 
     #[tokio::test]

@@ -1,0 +1,42 @@
+# Regular rescan of released OCI images and pinned base-image digest check.
+# Runs weekly even when application code has not changed (spec/containerization-with-podman/index.md).
+name: Container rescan
+
+on:
+  schedule:
+    - cron: "23 5 * * 4"
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Optional published OCI image reference to rescan (default builds from HEAD)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rescan:
+    name: Rescan container images and check base digests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check for upstream digest updates on pinned OCI images
+        run: python3 scripts/update-image-digests.py --dry-run
+      - name: Rescan service image with Grype and Syft
+        env:
+          TARGET_IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TARGET_IMAGE" ]; then
+            podman pull "$TARGET_IMAGE"
+            podman save --format oci-archive -o "$RUNNER_TEMP/service.oci.tar" "$TARGET_IMAGE"
+          else
+            scripts/container-build.sh --target base,service
+            podman save --format oci-archive -o "$RUNNER_TEMP/service.oci.tar" project-portfolio-management-service:local
+          fi
+          python3 scripts/scan-vulnerabilities.py image "oci-archive:$RUNNER_TEMP/service.oci.tar" \
+            --expect-app-type rust-crate \
+            --config governance/vulnerability-exceptions.toml

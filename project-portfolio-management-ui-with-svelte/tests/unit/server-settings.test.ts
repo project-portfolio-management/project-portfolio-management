@@ -10,6 +10,7 @@ const env = vi.hoisted(() => {
     "OIDC_ISSUER",
     "OIDC_CLIENT_ID",
     "OIDC_CLIENT_SECRET",
+    "OIDC_CLIENT_SECRET_FILE",
     "OIDC_SCOPES",
     "OIDC_TENANT_ID",
     "OIDC_IDP_HINT",
@@ -19,6 +20,7 @@ const env = vi.hoisted(() => {
     "OIDC_END_SESSION",
     "OIDC_SESSION_STORE",
     "REDIS_URL",
+    "REDIS_URL_FILE",
     "PPM_DEPLOYMENT_ID",
     "PPM_DEMO_MODE",
     "PPM_ENV",
@@ -378,5 +380,55 @@ describe("the demonstration", () => {
     const { answer, cookies } = await send("someone@example.com");
     expect(answer).toEqual({ sent: false, error: "demo-email" });
     expect(cookies).toEqual([]);
+  });
+});
+
+describe("secret files (_FILE)", () => {
+  it("reads secrets from files, strips one trailing newline, and refuses both or empty/missing files", async () => {
+    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { readEnvOrFile } = await import("../../src/lib/server/secret-file");
+    const dir = mkdtempSync(join(tmpdir(), "ppm-secret-file-"));
+    try {
+      const secretPath = join(dir, "secret");
+      writeFileSync(secretPath, "mounted-secret\r\n");
+      expect(readEnvOrFile(undefined, secretPath, "X", "X_FILE")).toBe(
+        "mounted-secret",
+      );
+      expect(readEnvOrFile("direct", undefined, "X", "X_FILE")).toBe("direct");
+      expect(readEnvOrFile("   ", "", "X", "X_FILE")).toBeUndefined();
+      expect(() => readEnvOrFile("direct", secretPath, "X", "X_FILE")).toThrow(
+        "set either X or X_FILE, not both",
+      );
+      const missingPath = join(dir, "does-not-exist-secret");
+      expect(() =>
+        readEnvOrFile(undefined, missingPath, "X", "X_FILE"),
+      ).toThrow("X_FILE could not be read");
+      const emptyPath = join(dir, "empty");
+      writeFileSync(emptyPath, "  \n");
+      expect(() => readEnvOrFile(undefined, emptyPath, "X", "X_FILE")).toThrow(
+        "X_FILE is empty",
+      );
+
+      set({
+        OIDC_ISSUER: "https://idp.example",
+        OIDC_CLIENT_ID: "ppm",
+        OIDC_CLIENT_SECRET_FILE: secretPath,
+      });
+      expect((await config()).oidcConfig()?.clientSecret).toBe(
+        "mounted-secret",
+      );
+
+      writeFileSync(secretPath, "redis://:secret@redis:6379/0\n");
+      set({
+        OIDC_SESSION_STORE: "redis",
+        REDIS_URL_FILE: secretPath,
+        PPM_DEPLOYMENT_ID: "acme",
+      });
+      expect((await store()).sessions()).toBeTruthy();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOWS = [ROOT / ".github" / "workflows" / name for name in ("ci.yml", "mobile.yml", "release.yml")]
+WORKFLOWS = [ROOT / ".github" / "workflows" / name for name in ("ci.yml", "mobile.yml", "release.yml", "container-rescan.yml")]
 
 
 def jobs_without_timeout(text: str) -> list[str]:

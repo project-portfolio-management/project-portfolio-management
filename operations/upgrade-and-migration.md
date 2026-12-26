@@ -266,6 +266,18 @@ down file.
 2. **If it is `local-stack`**, set `PPM_DEPLOYMENT_ID=local-stack` to go on as before, and finish the upgrade. With more than one installation,
    then [give each a name of its own](deployment.md#give-a-deployment-another-name).
 
+### Moving PostgreSQL 19 from Alpine to Debian
+
+The PostgreSQL 19 container image (`ci/postgres-tls/Containerfile`) now uses Debian 13 (glibc) and initializes fresh
+clusters with PostgreSQL 19's builtin libc-independent `C.UTF-8` locale provider. Because Alpine (musl) and Debian
+(glibc) sort text differently, the entrypoint refuses to start on an existing volume whose `LC_COLLATE` is a non-`C`
+locale such as `en_US.utf8`.
+
+1. On the previous release image, take a verified backup with `scripts/backup.sh`.
+2. Stop the stack and create a fresh `postgres-data` volume (keep the old volume until verification passes).
+3. Start the new `postgres` image and restore the backup into the fresh volume with `scripts/restore.sh`.
+4. Confirm the service starts cleanly and passes `/_health/ready`.
+
 ## Upgrading the Compose stack: two secrets of their own (AG-21)
 
 `compose.yaml` no longer makes the cursor key and the cache's password from `POSTGRES_PASSWORD`. Add both to your `.env`
@@ -572,7 +584,7 @@ Its name is `project-portfolio-management_postgres-data` (`podman volume ls` sho
 podman compose stop api ui
 export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
 export PG_DUMP="podman compose exec -T postgres pg_dump" PSQL="podman compose exec -T postgres psql"
-export ARTIFACT_TAR_CMD="podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -cz ."
+export ARTIFACT_TAR_CMD="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts:ro --entrypoint tar project-portfolio-management-postgres:local -C /artifacts -cz ."
 scripts/backup.sh -o /backups
 BEFORE=/backups/ppm-backup-...                             # the directory it printed
 podman compose down                                        # never with -v, which deletes the volumes

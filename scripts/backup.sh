@@ -19,8 +19,8 @@
 #                         PSQL="podman compose exec -T postgres psql"
 #                       (DB_URL is then resolved inside that container).
 #   ARTIFACT_TAR_CMD    a command that writes the artifact store as a gzip tar to stdout, for
-#                       a store that is not a host directory (compose: a named volume):
-#                         ARTIFACT_TAR_CMD="podman compose exec -T api tar -C /app/data/artifacts -cz ."
+#                       a store that is not a host directory (the api image is FROM scratch with no tar):
+#                         ARTIFACT_TAR_CMD="podman run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 1000:1000 -v project-portfolio-management_ppm-artifacts:/artifacts:ro --entrypoint tar project-portfolio-management-postgres:local -C /artifacts -cz ."
 #
 # Encryption (optional, RG-5): the database dump and the artifact archive hold personal data, so
 # encrypt a backup that leaves the machine. Set ONE of

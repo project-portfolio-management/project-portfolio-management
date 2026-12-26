@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
+
+- Replaced `Dockerfile` with `Containerfile` building a minimal `FROM scratch` Node 26 runtime (485 MB, 143 MB
+  `.oci.tar`, `USER 1000:1000`, exact `ldd`-resolved libraries including `libatomic1`, CA certs, zoneinfo, minimal
+  `/etc/{passwd,group,nsswitch.conf}`, sliced `/var/lib/dpkg/status`, and embedded CycloneDX 1.5 SBOM).
+- Added `src/lib/server/secret-file.ts` and declared `OIDC_CLIENT_SECRET_FILE` and `REDIS_URL_FILE` in `src/env.ts`
+  (refusing when both `NAME` and `NAME_FILE` are set), with unit tests in `tests/unit/server-settings.test.ts`.
+- Verified: `prettier`, `eslint --max-warnings 0`, `svelte-check`, 184/184 Vitest files (2,383 passed, 7 skipped),
+  rootless Podman build, hardened smoke test (CSP `frame-ancestors`, anonymous proxy `401`), Syft/Grype scan (310
+  packages: `deb` + `npm`, 0 blocking findings), and `--network=none` offline rebuild.
+- Not verified here: `linux/amd64` native build/smoke (host is `arm64`) and hosted CI workflow execution.
+
 ## [0.4.1] - 2026-12-25
 
 The scenarios page shows costs outside the cap currency and clears stale evaluations after a commit or rollback.

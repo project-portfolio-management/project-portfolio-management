@@ -105,7 +105,7 @@ cd project-portfolio-management-mobile-app-with-kotlin && ./gradlew assembleDebu
   version is the action's ref (the trailing `# 1.100.1`), not an input (`toolchain:` is ignored at a version ref); bump both by hand together with
   `rust-toolchain.toml` (the `fresh-clone` job checks that every step's comment and `RUST_TOOLCHAIN` agree with it).
 - Releases: a `v*.*.*` tag must equal the service crate and UI versions; the workflow pushes an image to GHCR.
-- Use Podman (`podman compose`), not Docker, in instructions and scripts. CI still builds with Docker.
+- Use Podman (`podman compose`), not Docker, everywhere including CI (`spec/containerization-with-podman/index.md`).
 - The service has no ORM: plain sqlx through `src/db.rs` (`db::pool(&ctx)`, `db::begin(&ctx)`), so every statement
   is counted; `ctx.db` is the `PgPool`, and a census refuses it outside `src/db.rs`, tests included (spec §8.3b).
   Rows are read into `src/models/_entities` (`Model` row structs, whose JSON some routes answer with).

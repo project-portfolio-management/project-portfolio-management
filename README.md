@@ -27,8 +27,9 @@ they do not need the service. Run `pkill -f 'vite preview'` before
 ## Run the API from a fresh clone
 
 `compose.yaml` at the repository root runs the API with its database; it
-builds from `project-portfolio-management-service-with-rust/Dockerfile` with the
-repository root as the build context.
+builds from `project-portfolio-management-service-with-rust/Containerfile` with the
+repository root as the build context (rootless Podman, `FROM scratch` runtime;
+see [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)).
 
 ```sh
 # Secure by default: login enforcement is ON, so the API needs the public keys

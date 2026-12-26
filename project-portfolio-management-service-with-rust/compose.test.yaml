@@ -1,75 +1,65 @@
 # Postgres (and Redis) for this service's DB-gated test suite.
+# Built from the repository's own Debian 13 Containerfiles (no Docker Hub dependency).
 #
 # From this crate's directory:
 #
-#   podman compose -f compose.test.yaml up -d --wait
-#   DB_URL=postgres://postgres:postgres@localhost:5432/project_portfolio_management_test \
+#   podman compose -f compose.test.yaml up -d --build --wait
+#   DB_URL=postgres://postgres:postgres@127.0.0.1:5432/project_portfolio_management_test \
 #     cargo test --test main requests:: -- --ignored --test-threads=1
 #   podman compose -f compose.test.yaml down -v
-#
-# Redis (the production cache provider) is started with Postgres, on 127.0.0.1:6379 with the password `redis`
-# (override the port with TEST_REDIS_PORT). The tests keep the in-memory cache and do not
-# need it; it is there to run the service against Redis by hand:
-#
-#   PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL=redis://:redis@127.0.0.1:6379/0 APP_ENV=production ...
-#
-# Redis is 8 (AGPL-3.0, RSALv2 or SSPLv1, at the user's choice; used here for development and tests only, see the
-# root LICENSE.md).
-#
-# The file is plain Compose spec.
-#
-# The connection details deliberately match what CI provides
-# (/.github/workflows/ci.yml job `api-db`): superuser `postgres`/`postgres` on 5432.
-# A database a test passes against locally but CI cannot reproduce is
-# worse than no local database.
+
 services:
   postgres:
-    # Fully qualified: podman refuses a short name (or prompts for a
-    # registry), which would hang an unattended run.
-    image: docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
+    build:
+      context: ..
+      dockerfile: ci/postgres-tls/Containerfile
+    image: project-portfolio-management-postgres:local
     # scripts/chaos-test.sh names its own, so that it never takes this one down.
     container_name: ${TEST_DB_CONTAINER:-mxi-project-portfolio-management-test-db}
+    user: "70:70"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      # Matches the default test database, so a bare `cargo test -- --ignored`
-      # finds its database.
       POSTGRES_DB: project_portfolio_management_test
+      POSTGRES_TLS: "off"
     ports:
-      # Override to run two services' databases side by side:
-      #   TEST_DB_PORT=5433 podman compose -f compose.test.yaml up -d
       - "127.0.0.1:${TEST_DB_PORT:-5432}:5432"
     volumes:
-      # One shared init script rather than a copy per service; it enables
-      # the extensions in template1, so every database created later
-      # inherits them.
       - ../ci/postgres-init:/docker-entrypoint-initdb.d:ro,z
     tmpfs:
-      # PGDATA lives under /var/lib/postgresql in the 19 image (18+:
-      # /var/lib/postgresql/<major>/docker — *not* the /var/lib/postgresql/data
-      # of earlier majors, which is why an earlier tmpfs mount at that path
-      # silently did nothing). In RAM: a test database is disposable, and
-      # every `up` should start from a clean initdb.
-      - /var/lib/postgresql
+      - /var/lib/postgresql:rw,noexec,nosuid,nodev,uid=70,gid=70,size=1g
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
     healthcheck:
-      # `up --wait` waits on this, so a test run cannot start
-      # against a database that is still initializing.
-      test: ["CMD-SHELL", "pg_isready -U postgres -d project_portfolio_management_test"]
+      test: ["CMD-SHELL", "pg_isready -h /tmp -U postgres -d project_portfolio_management_test"]
       interval: 2s
       timeout: 3s
       retries: 30
       start_period: 5s
 
-  # The production cache provider, for running the service against Redis locally. Throwaway: nothing is
-  # saved to disk. Bound to the loopback address only.
   redis:
-    image: docker.io/library/redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    build:
+      context: ..
+      dockerfile: ci/redis/Containerfile
+    image: project-portfolio-management-redis:local
     container_name: mxi-project-portfolio-management-test-redis
-    command: ["redis-server", "--requirepass", "redis", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    user: "999:999"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    environment:
+      REDISCLI_AUTH: redis
+      REDIS_MAXMEMORY: 64mb
     ports:
       - "127.0.0.1:${TEST_REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a redis --no-auth-warning ping | grep -q PONG"]
+      test: ["CMD", "/usr/local/bin/redis-healthcheck.sh"]
       interval: 2s
       timeout: 3s
       retries: 30

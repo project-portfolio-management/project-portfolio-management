@@ -1,0 +1,92 @@
+# Redis 8 cache built on the shared minimal Debian 13 (trixie) base from signed Debian packages
+# (no Docker Hub image dependency).
+#
+# Runs as explicit non-root UID/GID 999:999 under read-only rootfs and writes its runtime config
+# (including requirepass read from REDIS_PASSWORD_FILE or REDISCLI_AUTH) to /tmp/redis.conf so the
+# password never appears on the redis-server command line.
+
+ARG BASE_IMAGE=debian-base
+
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch AS debian-base
+COPY --from=debian-bootstrap /rootfs /
+
+# ---- redis runtime ---------------------------------------------------------
+FROM ${BASE_IMAGE}
+
+ARG OFFLINE=0
+
+RUN set -eu; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/apt-redis ]; then \
+      dpkg -i /offline-cache/apt-redis/*.deb; \
+    else \
+      apt-get update; \
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        redis-server \
+        redis-tools; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    if ! getent group redis >/dev/null 2>&1; then \
+      groupadd --system --gid 999 redis; \
+    else \
+      groupmod -g 999 redis; \
+    fi; \
+    if ! id -u redis >/dev/null 2>&1; then \
+      useradd --system --uid 999 --gid 999 --home-dir /nonexistent --shell /usr/sbin/nologin redis; \
+    else \
+      usermod -u 999 -g 999 redis; \
+    fi
+
+COPY --chmod=0755 ci/redis/redis-entrypoint.sh /usr/local/bin/redis-entrypoint.sh
+COPY --chmod=0755 ci/redis/redis-healthcheck.sh /usr/local/bin/redis-healthcheck.sh
+
+USER 999:999
+
+EXPOSE 6379
+
+HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=3s \
+    CMD ["/usr/local/bin/redis-healthcheck.sh"]
+
+ENTRYPOINT ["/usr/local/bin/redis-entrypoint.sh"]
+CMD ["redis-server"]

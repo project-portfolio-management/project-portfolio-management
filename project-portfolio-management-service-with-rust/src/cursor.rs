@@ -13,24 +13,28 @@ use axa::cursor_pagination::{CursorKey, MIN_KEY_LEN};
 /// The setting that holds the key: at least [`MIN_KEY_LEN`] bytes of secret text.
 pub const CURSOR_KEY: &str = "PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY";
 
+/// The setting that holds the path to a file containing the cursor key.
+pub const CURSOR_KEY_FILE: &str = "PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY_FILE";
+
 /// The cursor key this service signs with.
 #[derive(Debug, Clone)]
 pub struct Cursors(pub CursorKey);
 
 impl Cursors {
-    /// The key from [`CURSOR_KEY`]. Where the environment opts out of the production guards and the setting is unset,
-    /// a random key for this process, so cursors stop working on a restart, which is fine for development.
+    /// The key from [`CURSOR_KEY`] or [`CURSOR_KEY_FILE`]. Where the environment opts out of the production guards and
+    /// neither setting is set, a random key for this process, so cursors stop working on a restart, which is fine for
+    /// development.
     ///
     /// # Errors
     ///
-    /// When the setting is shorter than [`MIN_KEY_LEN`] bytes, or unset outside development and test.
+    /// When both settings are set, the file cannot be read or is empty, the key is shorter than [`MIN_KEY_LEN`] bytes,
+    /// or unset outside development and test.
     pub fn from_env(environment: &Environment) -> Result<Self> {
-        Self::from_setting(
-            std::env::var(CURSOR_KEY)
-                .ok()
-                .filter(|key| !key.trim().is_empty()),
-            environment,
-        )
+        let setting = crate::secret_file::read_env_or_file(CURSOR_KEY, CURSOR_KEY_FILE, |k| {
+            std::env::var(k).ok()
+        })
+        .map_err(Error::Message)?;
+        Self::from_setting(setting, environment)
     }
 
     /// As [`Cursors::from_env`], with the setting given.

@@ -1,0 +1,22 @@
+# Build context is the repository root (see project-portfolio-management-service-with-rust/Containerfile).
+# Keep the context small and keep local build output, secrets, and signing material out of images.
+.git
+.claude
+vendor
+backups
+**/target
+**/node_modules
+**/.svelte-kit
+**/build
+**/test-results
+**/playwright-report
+project-portfolio-management-ui-with-svelte/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.sig
+**/secrets
+**/data/search-index
+*.oci.tar

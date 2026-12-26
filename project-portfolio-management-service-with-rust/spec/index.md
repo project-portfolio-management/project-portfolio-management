@@ -1451,10 +1451,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   fallback on an explicit backend choice" rule
   (`agents/share/bulk-import-export.md` §12). The initial connection
   retries indefinitely rather than falling back, for the same reason.
-  `compose.fluvio.yaml` + `Dockerfile.fluvio-cli` provision a local
-  SC+SPU broker (Fluvio's own documented Docker Compose layout,
-  translated to this repo's Podman conventions, `mxi-project-portfolio-management-fluvio-*`
-  container names) for opt-in manual runs; **not** wired into any
+  `compose.fluvio.yaml` + `Containerfile.fluvio-cli` provision a local
+  SC+SPU broker (`PPM_FLUVIO_IMAGE`, no Docker Hub default,
+  `mxi-project-portfolio-management-fluvio-*` container names) for opt-in manual runs; **not** wired into any
   automated CI stage. Tests: `cargo build`/`clippy --all-targets -D
   warnings`/`fmt --check` clean under both default features and
   `--features fluvio` (the real `fluvio` 0.50 API compiling is the

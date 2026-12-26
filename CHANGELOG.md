@@ -16,6 +16,34 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## Unreleased
+
+- **Rootless Podman and `FROM scratch` OCI containerization (`spec/containerization-with-podman/index.md`).** Replaced
+  `Dockerfile*`, `.dockerignore`, and `osv-scanner.toml` with `Containerfile*`, `.containerignore`, a version-controlled
+  minimal Debian 13 (`trixie`) base (`ci/debian-base/`, `mmdebstrap` on Linux and `debootstrap` in the Fedora 43
+  fallback), non-root PostgreSQL 19 (`ci/postgres-tls`, UID `70:70`, `C.UTF-8`, TLS 1.3 + `X25519MLKEM768`) and Redis 8
+  (`ci/redis`, UID `999:999`), and `FROM scratch` service (90.2 MB / 31 MB `.oci.tar`) and UI (485 MB / 143 MB
+  `.oci.tar`) runtime images carrying only the binary/Node 26 runtime, exact `ldd`-resolved shared libraries, CA certs,
+  zoneinfo, minimal `/etc/{passwd,group,nsswitch.conf}`, sliced `/var/lib/dpkg/status`, and embedded CycloneDX 1.5
+  SBOMs. Added first-class `*_FILE` secret mounts (`compose.secrets.yaml`, `src/secret_file.rs`,
+  `src/lib/server/secret-file.ts`), hardened `compose*.yaml` (`read_only`, `cap_drop: ALL`, `no-new-privileges`,
+  internal backend network, loopback ports, resource/`pids_limit` caps), Anchore Syft v1.58.0 + Grype v0.124.0 scanning
+  with package-coverage and KEV/fixable High+Critical gates (`scripts/scan-vulnerabilities.py`,
+  `governance/vulnerability-exceptions.toml`), Ed25519 release signing/verification (`scripts/container-release.sh`,
+  `scripts/container-verify.sh`), replaceable `OCI_REGISTRY` publishing (`operations/oci-registry-with-zot.md`),
+  weekly rescans (`.github/workflows/container-rescan.yml`), digest updater (`scripts/update-image-digests.py`), and
+  full supply-chain inventory (`spec/containerization-with-podman/inventory.md`). Verified locally on `arm64` macOS
+  rootless Podman including all four steps of `scripts/test-container-independence.sh` (offline `--network=none` rebuild
+  of `service` and `ui`, Ed25519 bundle transfer + smoke test, PostgreSQL TLS 1.3 `X25519MLKEM768`) and Syft/Grype
+  scans (0 blocking findings; `service` 411 packages, `ui` 310 packages, all four lockfiles covered).
+- **Dependencies:** `axa` 0.28.1 (`axa-test` 0.19.1), `tokio` 1.55.0, `uuid` 1.30.0, and
+  `project-portfolio-management-matcher` 0.3.1 (`fuzz/Cargo.toml` aligned). `axa` 0.28.1 was taken before the usual
+  two-day publish-age wait at the maintainer's direction.
+- **Not done / not verified:** `linux/amd64` native container builds and smoke tests were not run on this `arm64`
+  host; the updated GitHub Actions workflows have not yet executed on a hosted runner; optional Fluvio broker images
+  still need to be built from upstream source or mirrored because upstream publishes prebuilt broker images only on
+  Docker Hub; production `PPM_RELEASE_SIGNING_KEY` custody is the maintainer's.
+
 ## 25 December (release 0.4.1)
 
 The service and web client move to 0.4.1 together. Rust callers of the service and domain crates must handle missing

@@ -1,0 +1,253 @@
+# Multi-stage OCI container build for Project Portfolio Management Service.
+#
+# BUILD CONTEXT IS THE REPOSITORY ROOT (the root rust-toolchain.toml is read from it).
+# Build with rootless Podman:
+#
+#   podman build --format oci -f project-portfolio-management-service-with-rust/Containerfile \
+#     -t project-portfolio-management-service:local .
+#
+# Or pass a pre-built shared minimal Debian 13 base (ci/debian-base/build.sh) to skip the bootstrap stage:
+#
+#   podman build --format oci --build-arg BASE_IMAGE=localhost/ppm-debian-base:local \
+#     -f project-portfolio-management-service-with-rust/Containerfile \
+#     -t project-portfolio-management-service:local .
+#
+# Optional offline cache (mounted into the builder via --volume <cache>:/offline-cache:ro,Z --network=none):
+#   /offline-cache/apt-service/*.deb    Debian packages for building
+#   /offline-cache/dist/                rust-1.100.1-<arch>-unknown-linux-gnu.tar.xz
+#   /offline-cache/cargo-vendor/        vendored crates from `cargo vendor`
+#
+# Version: pass `--build-arg VERSION=<x.y.z>` (the release workflow does, from the tag) and the build fails
+# unless it equals the crate's `version` in Cargo.toml, and the image is labelled with it.
+
+ARG BASE_IMAGE=debian-base
+
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch AS debian-base
+COPY --from=debian-bootstrap /rootfs /
+
+# ---- builder ---------------------------------------------------------------
+FROM ${BASE_IMAGE} AS builder
+
+ARG RUST_VERSION=1.100.1
+ARG RUST_SHA256_X86_64=cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
+ARG RUST_SHA256_AARCH64=480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153
+ARG OFFLINE=0
+
+RUN set -eu; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/apt-service ]; then \
+      set -- /offline-cache/apt-service/*.deb; \
+      if [ -f "$1" ]; then dpkg -i "$@" || dpkg --configure -a; fi; \
+    else \
+      apt-get update; \
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        gcc \
+        libc6-dev \
+        make \
+        perl \
+        pkg-config \
+        xz-utils; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# Install the pinned official Rust standalone toolchain and verify its SHA-256 checksum.
+RUN set -eu; \
+    case "$(uname -m)" in \
+      x86_64)  target=x86_64-unknown-linux-gnu;  sha="${RUST_SHA256_X86_64}" ;; \
+      aarch64) target=aarch64-unknown-linux-gnu; sha="${RUST_SHA256_AARCH64}" ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    tarball="rust-${RUST_VERSION}-${target}.tar.xz"; \
+    if [ "${OFFLINE}" = "1" ] && [ -f "/offline-cache/dist/${tarball}" ]; then \
+      cp "/offline-cache/dist/${tarball}" "/tmp/${tarball}"; \
+    else \
+      curl -fsSL -o "/tmp/${tarball}" "https://static.rust-lang.org/dist/${tarball}"; \
+    fi; \
+    echo "${sha}  /tmp/${tarball}" | sha256sum -c -; \
+    tar -xJf "/tmp/${tarball}" -C /tmp; \
+    "/tmp/rust-${RUST_VERSION}-${target}/install.sh" --prefix=/usr/local --components=rustc,cargo,rust-std-"${target}"; \
+    rm -rf "/tmp/${tarball}" "/tmp/rust-${RUST_VERSION}-${target}"
+
+# Keep the builder in lock-step with the repository toolchain pin.
+COPY rust-toolchain.toml /tmp/rust-toolchain.toml
+RUN set -eu; \
+    want="$(sed -n 's/^channel *= *"\(.*\)"/\1/p' /tmp/rust-toolchain.toml)"; \
+    have="$(rustc --version | cut -d' ' -f2)"; \
+    echo "pinned toolchain ${want}, builder rustc ${have}"; \
+    test "${want}" = "${have}"
+
+WORKDIR /app
+
+COPY project-portfolio-management-service-with-rust/Cargo.toml project-portfolio-management-service-with-rust/Cargo.lock project-portfolio-management-service-with-rust/
+COPY project-portfolio-management-service-with-rust/migration project-portfolio-management-service-with-rust/migration
+COPY project-portfolio-management-service-with-rust/domain project-portfolio-management-service-with-rust/domain
+COPY project-portfolio-management-service-with-rust/datetime project-portfolio-management-service-with-rust/datetime
+COPY project-portfolio-management-service-with-rust/src project-portfolio-management-service-with-rust/src
+COPY project-portfolio-management-service-with-rust/benches project-portfolio-management-service-with-rust/benches
+
+WORKDIR /app/project-portfolio-management-service-with-rust
+
+ARG VERSION=""
+RUN set -eu; \
+    crate="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)"; \
+    echo "crate version ${crate}, VERSION argument '${VERSION}'"; \
+    test -z "${VERSION}" || test "${VERSION}" = "${crate}"
+
+ARG CARGO_FEATURES="keycloak"
+RUN set -eu; \
+    offline_flag=""; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/cargo-vendor ]; then \
+      mkdir -p .cargo; \
+      printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/offline-cache/cargo-vendor"\n' > .cargo/config.toml; \
+      offline_flag="--offline"; \
+    fi; \
+    cargo build --release --locked ${offline_flag} --features "${CARGO_FEATURES}" --bin project-portfolio-management
+
+# Assemble the minimal FROM scratch root filesystem: binary, exact ldd-resolved loader and shared libs,
+# CA certificates, timezone data, minimal user/group/nss records, runtime data dirs, sliced dpkg metadata,
+# and an embedded CycloneDX SBOM of every compiled Rust crate. No shell, package manager, curl, or compiler.
+RUN set -eu; \
+    rm -rf /runtime; \
+    mkdir -p /runtime/app/data/artifacts /runtime/app/data/search-index \
+             /runtime/etc/ssl/certs /runtime/usr/share/sbom \
+             /runtime/var/lib/dpkg /runtime/tmp \
+             /runtime/dev /runtime/proc /runtime/sys /runtime/run; \
+    : > /runtime/etc/resolv.conf; \
+    : > /runtime/etc/hosts; \
+    : > /runtime/etc/hostname; \
+    chmod 1777 /runtime/tmp; \
+    chown -R 1000:1000 /runtime/app; \
+    chmod 0750 /runtime/app/data/artifacts /runtime/app/data/search-index; \
+    cp /app/project-portfolio-management-service-with-rust/target/release/project-portfolio-management /runtime/app/project-portfolio-management; \
+    chmod 0555 /runtime/app/project-portfolio-management; \
+    ldd /runtime/app/project-portfolio-management | tee /tmp/ldd.out; \
+    if grep -q 'not found' /tmp/ldd.out; then \
+      echo "ERROR: unresolved dynamic library dependency" >&2; \
+      exit 1; \
+    fi; \
+    awk '/=> \// { print $3 } /^[[:space:]]*\// { print $1 }' /tmp/ldd.out | sort -u > /tmp/libs.list; \
+    : > /tmp/pkgs.list; \
+    echo "ca-certificates" >> /tmp/pkgs.list; \
+    echo "tzdata" >> /tmp/pkgs.list; \
+    while IFS= read -r lib; do \
+      [ -n "${lib}" ] || continue; \
+      mkdir -p "/runtime$(dirname "${lib}")"; \
+      cp -L "${lib}" "/runtime${lib}"; \
+      real="$(readlink -f "${lib}")"; \
+      for probe in "${lib}" "${real}"; do \
+        dpkg-query -S "${probe}" 2>/dev/null | cut -d: -f1 | cut -d, -f1 >> /tmp/pkgs.list || true; \
+      done; \
+    done < /tmp/libs.list; \
+    sort -u /tmp/pkgs.list > /tmp/pkgs.uniq; \
+    awk ' \
+      BEGIN { while ((getline line < "/tmp/pkgs.uniq") > 0) { sub(/:.*/, "", line); want[line] = 1 } } \
+      /^Package: / { keep = ($2 in want) } \
+      keep { print } \
+      /^$/ && keep { keep = 0 } \
+    ' /var/lib/dpkg/status > /runtime/var/lib/dpkg/status; \
+    cp -L /etc/ssl/certs/ca-certificates.crt /runtime/etc/ssl/certs/ca-certificates.crt; \
+    cp -a /usr/share/zoneinfo /runtime/usr/share/zoneinfo; \
+    printf 'root:x:0:0:root:/nonexistent:/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/sbin/nologin\nportfolio:x:1000:1000:portfolio:/app:/sbin/nologin\n' > /runtime/etc/passwd; \
+    printf 'root:x:0:\nnogroup:x:65534:\nportfolio:x:1000:\n' > /runtime/etc/group; \
+    printf 'hosts: files dns\n' > /runtime/etc/nsswitch.conf; \
+    offline_flag=""; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/cargo-vendor ]; then offline_flag="--offline"; fi; \
+    cargo tree --locked ${offline_flag} -e normal --features "${CARGO_FEATURES}" --prefix none -f '{p}' \
+      | awk '{ print $1 "\t" $2 }' | sort -u > /tmp/crates.tsv; \
+    perl -MJSON::PP -e ' \
+      open my $fh, "<", "/tmp/crates.tsv" or die $!; \
+      my @comps; \
+      while (<$fh>) { \
+        chomp; \
+        next unless length; \
+        my ($name, $ver) = split /\t/, $_; \
+        $ver =~ s/^v//; \
+        push @comps, { type => "library", name => $name, version => $ver, purl => "pkg:cargo/$name\@$ver" }; \
+      } \
+      print JSON::PP->new->utf8->canonical->pretty->encode({ \
+        bomFormat => "CycloneDX", \
+        specVersion => "1.5", \
+        version => 1, \
+        components => \@comps \
+      }); \
+    ' > /runtime/usr/share/sbom/project-portfolio-management.cdx.json; \
+    for forbidden in /runtime/bin/sh /runtime/bin/bash /runtime/usr/bin/sh /runtime/usr/bin/bash /runtime/usr/bin/apt /runtime/usr/bin/apt-get /runtime/usr/bin/dpkg /runtime/usr/bin/curl /runtime/usr/bin/gcc /runtime/usr/local/bin/rustc /runtime/usr/local/bin/cargo; do \
+      if [ -e "${forbidden}" ]; then echo "ERROR: forbidden file in scratch runtime: ${forbidden}" >&2; exit 1; fi; \
+    done; \
+    chroot /runtime /app/project-portfolio-management --version; \
+    rm -f /tmp/ldd.out /tmp/libs.list /tmp/pkgs.list /tmp/pkgs.uniq /tmp/crates.tsv
+
+# ---- runtime (FROM scratch) ------------------------------------------------
+FROM scratch
+
+ARG VERSION=""
+ARG REVISION=""
+LABEL org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.title="project-portfolio-management" \
+      org.opencontainers.image.description="Project portfolio management service (Axum and axa REST API, PostgreSQL)" \
+      org.opencontainers.image.source="https://github.com/project-portfolio-management/project-portfolio-management" \
+      org.opencontainers.image.licenses="MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0" \
+      org.opencontainers.image.revision="${REVISION}"
+
+COPY --from=builder /runtime /
+
+WORKDIR /app
+
+# Explicit numeric non-root UID and GID (portfolio).
+USER 1000:1000
+
+EXPOSE 1241
+
+ENV APP_ENV=production \
+    PORT=1241 \
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
+# Executable-form healthcheck using the binary's built-in probe (no curl, no shell).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["/app/project-portfolio-management", "health"]
+
+ENTRYPOINT ["/app/project-portfolio-management"]
+CMD ["start"]

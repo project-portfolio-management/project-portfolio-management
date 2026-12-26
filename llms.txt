@@ -44,6 +44,8 @@
 - [Public product roadmap value](spec/public-product-roadmap-value.md): Proposed (RE-36 to RE-41, OQ-26, OQ-27): DHCW's ten acceptance journeys matched to the public product roadmap; no surprise publication, the whole change reviewed, filters that say they filter
 - [Local-first CI/CD](spec/local-ci-cd.md): Proposed (LC-1 to LC-11): run CI locally first and record the result; smoke-first runner, change classifier and pre-push deduplication
 - [Test and local CI optimization](spec/tests/optimizations/index.md): Active spec (TO, LC-4 and LC-11): non-weakening invariants, --smoke/--changed/--fast tiers, change-classifier census, kache/nextest/matcher profiles, Vitest jsdom vs node evaluation, and 4-mirror pre-push deduplication
+- [Containerization with Podman](spec/containerization-with-podman/index.md): Rootless Podman, Containerfile, FROM scratch minimal runtimes, secret mounts, vulnerability scanning, signing, and Docker/Google independence
+- [Container supply-chain inventory](spec/containerization-with-podman/inventory.md): Pinned external container images, tool downloads, mirrors, runtime privilege exceptions, and independence test record
 - [Bulk import/export](spec/bulk-import-export.md): Design of asynchronous import and export jobs
 - [Project management standards](spec/project-management-standards/index.md): ISO 21502, PMI and IPMA mapped onto the service; which terms are one method's
 - [PRINCE2 mapping](spec/prince2/index.md): How the service maps to PRINCE2, one example method
@@ -109,6 +111,7 @@
 - [Upgrade and migration](operations/upgrade-and-migration.md): Upgrading, migrations and rollback
 - [Free text, and withdrawing a mistaken entry](operations/free-text.md): What free text may hold, where saved text is copied, and how a mistaken entry is withdrawn
 - [Release evidence](operations/release-evidence.md): Per release: commit, image digest, CI and Release runs, intended use, open risks, next review
+- [Self-hosted OCI registry with zot](operations/oci-registry-with-zot.md): Run a replaceable zot OCI registry, verify portable .oci.tar release bundles, and deploy by digest
 - [Runbook](operations/runbook.md): Logs, health, common faults
 - [When a customer leaves](operations/exit.md): Export the whole deployment: every table, every stored file, manifest and digests
 - [The audit feed for security monitoring](operations/audit-feed.md): How a SIEM collects every audit row: token, JSON schema, guarantees, example collector
@@ -151,7 +154,7 @@
 - [Assurance checklist](governance/assurance-checklist.md): Assurance checklist
 - [Information security policy](governance/security-policy.md): The project's security rules with the evidence for each, vulnerability classes and targets, incident response, exceptions and known gaps
 - [Accepted risks](governance/accepted-risks.md): What the project owner has knowingly accepted, with what bounds each risk and the decision it rests on
-- [OSV-Scanner configuration](osv-scanner.toml): Each ignored dependency advisory, with its reason and the date it stops being ignored
+- [Vulnerability scan exceptions](governance/vulnerability-exceptions.toml): Each excepted vulnerability advisory for Grype/Syft scanning, with owner, mitigation, reason, and expiry date
 - [Assurance mapping](governance/assurance-mapping.md): The assurance checklist against ISO/IEC 27001, SOC 2 and national schemes; the docs/<country-or-body>/ convention
 - [Data-flow diagram](governance/data-flow.md): Where personal and operational data goes, including the WPM bridge
 - [Data protection impact assessment (template)](governance/dpia.md): Data protection impact assessment

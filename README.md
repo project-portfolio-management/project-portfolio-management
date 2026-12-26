@@ -6,9 +6,10 @@ or Program; any plan may contain any other) with explainable duplicate
 matching, plus a project-management workspace (tasks, schedule, cost,
 resources, governance).
 
-**Version 0.4.1** shows which costs fall outside a scenario’s cap currency and flags plans with missing costs.
-Before upgrading the service, [check the database connection settings](operations/upgrade-and-migration.md#upgrading-to-axa-028).
-See the [release notes](CHANGELOG.md) for details.
+**Version 0.4.2** adds rootless Podman `FROM scratch` OCI containers with the background job worker enabled by default
+(AU-212), marks scenarios with costs outside the cap currency infeasible (AU-211), enforces per-crate Rust line
+coverage floors in CI (OQ-28), and updates dependencies. Known open issues: do not rely on critical-chain schedules
+where a person has overlapping or part-time work (AU-213, AU-214). See the [release notes](CHANGELOG.md) for details.
 
 | Subproject | What it is | Run | Test |
 |---|---|---|---|

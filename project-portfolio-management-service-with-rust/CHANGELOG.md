@@ -9,6 +9,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-26
+
+Released together with web client `0.4.2` and `project-portfolio-management-domain` `0.4.0`. The `migration` (`0.2.1`),
+`datetime` (`0.2.0`), and `matcher` (`0.3.1`) crates are unchanged.
+
+### Updated — dependencies
+
+- Updated Cargo dependencies (including `axa` 0.28.1, `tokio` 1.55.0, `uuid` 1.30.0, and `zip` 9.10.1 in `Cargo.lock`
+  and `fuzz/Cargo.lock`).
+
+### Not done / not verified
+
+- Critical-chain levelling can run away when critical tasks may move on one person (AU-213) and slides part-time tasks
+  past declared availability (AU-214).
+- `linux/amd64` native container builds and smoke tests were not run on this `arm64` host; optional Fluvio broker source
+  `Containerfile` (AU-232) is not built; `PPM_RELEASE_SIGNING_KEY` custody is external (AU-233).
+
 ### Changed — scenarios with costs outside the cap currency are infeasible (AU-211, 2026-12-26)
 
 - Added `strategy::Evaluation::is_feasible()`, which requires both `violations` and `outside_cap` to be empty.

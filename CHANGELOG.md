@@ -16,7 +16,24 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
-## Unreleased
+## 26 December (release 0.4.2)
+
+The service and web client move to 0.4.2 together, and the `domain` crate moves to 0.4.0. The `migration` (0.2.1),
+`datetime` (0.2.0), and `matcher` (0.3.1) crates are unchanged. The HTTP API remains at 1.0. Mobile apps are outside
+this release.
+
+- **Breaking for scenario commit callers (AU-211):** `GET /api/scenarios/{pid}/evaluate` and `/compare` return
+  `feasible: false` when `outside_cap` is non-empty, and `POST /api/scenarios/{pid}/commit` refuses with `422`.
+- **Operator warning (AU-212):** the service container now runs `start --all` by default; check `bulk_jobs` for old
+  `queued` imports or exports before upgrading, as they will run when the worker starts.
+- **Dependencies:** updated Cargo, npm, and GitHub Actions dependencies (including `axa` 0.28.1, `tokio` 1.55.0,
+  `uuid` 1.30.0, `zip` 9.10.1, `syncpack` 15.6.0, `svelte` 5.63.0, `@playwright/test` 1.66.1, Lily 0.x widgets migrated
+  from `labels` to `messages`, and `taiki-e/install-action` v2.91.5). `typescript` remains held at 6.0.3.
+- **Not done / not verified:** critical-chain levelling can run away for overlapping work on one person (AU-213) and
+  slides part-time tasks past declared availability (AU-214); `linux/amd64` native container builds and smoke tests were
+  not run on this `arm64` host; optional Fluvio broker source `Containerfile` (AU-232) is not built; maintainer
+  `PPM_RELEASE_SIGNING_KEY` custody is external (AU-233); all non-English translations (including
+  `@lilydesignsystem/svelte-locale-translations` 0.11.0 packs) remain machine-written drafts pending speaker review.
 
 - **Per-crate Rust line coverage floors are enforced in CI toward the 99% aim (OQ-28, AU-156).** `scripts/coverage-summary.py --check-floors`
   blocks `ci-ok` if `domain` (99.48%), `datetime` (99.21%), `migration` (99.71%) or `service` (97.56%) falls below its

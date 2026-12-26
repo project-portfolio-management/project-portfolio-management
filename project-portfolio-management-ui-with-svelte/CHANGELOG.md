@@ -9,6 +9,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-26
+
+Released together with the service `0.4.2` (`domain` `0.4.0`).
+
+### Changed — dependencies and Lily 0.x `messages` prop migration
+
+- Updated npm dependencies (including `svelte` 5.63.0, `@sveltejs/kit` 3.7.0, `@playwright/test` 1.66.1, `vite` 8.4.6,
+  `@fontsource/opendyslexic` 6.0.0, `@sveltia/i18n` 1.6.1, and `@lilydesignsystem/*`). `typescript` stays at `6.0.3`.
+- Migrated `PickerBar`, `GanttChart`, `CalendarView`, and `KanbanBoard` call sites from `labels` to `messages`.
+- Updated `governance/translation-reviews/` records to reference `@lilydesignsystem/svelte-locale-translations` 0.11.0.
+
+### Not done / not verified
+
+- Non-English translations (including Lily widget-label packs) remain machine-written drafts pending speaker review.
+- `linux/amd64` native container builds and smoke tests were not run on this `arm64` host.
+
 ### Changed — scenarios with costs outside the cap currency are not feasible (AU-211, 2026-12-26)
 
 - Aligned the scenarios specification and browser test with the service change: a scenario with `outside_cap`

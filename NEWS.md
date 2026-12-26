@@ -3,6 +3,17 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 26 December 2026 — Version 0.4.2
+
+The service and web client move to 0.4.2 (with `domain` 0.4.0) with rootless Podman `FROM scratch` OCI images,
+`*_FILE` secret mounts, and anchors/scans through Syft and Grype. The service image now runs the background job worker
+by default (`start --all`, AU-212) — inspect `bulk_jobs` for old `queued` rows before upgrading. Scenarios with costs
+outside the cap currency are now infeasible and refused at commit (AU-211), economic viability counts same-period
+recovery as paid back (AU-108), CI enforces per-crate Rust line coverage floors (OQ-28), and dependencies are updated.
+
+**Known open issues:** do not rely on critical-chain schedules or buffers where a person has overlapping work or is
+part-time (AU-213, AU-214).
+
 ## 25 December 2026 — Version 0.4.1
 
 When you compare scenarios, the web client now names costs in currencies outside the budget cap.

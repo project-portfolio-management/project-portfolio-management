@@ -1729,7 +1729,7 @@
     }
   ],
   "facts": {
-    "version": "service 0.4.1, matcher 0.3.1, UI 0.4.1",
+    "version": "service 0.4.2, matcher 0.3.1, UI 0.4.2",
     "layout": {
       "service": "project-portfolio-management-service-with-rust",
       "matcher": "project-portfolio-management-matcher-with-rust",

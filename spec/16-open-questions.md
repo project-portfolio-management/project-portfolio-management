@@ -171,3 +171,4 @@ spec §16 once that crate is scaffolded.
   older than every later release, so anything that picks the highest version picks the oldest. Options: (a) mark the release as withdrawn and
   keep the tag; (b) delete both, which breaks anyone who pinned them; (c) leave them, and skip 0.4.0 when the version gets there. (Lean: (a)
   with (c)'s skip.) Decides AU-158. Asked 2026-12-22.
+  (**Decided 2026-12-25 by the owner: (a) with (c)'s skip.** Marked on GitHub as "v0.4.0 (withdrawn)"; the tag stays so nothing pinned breaks, and the version number is never reused. Closes AU-158.)

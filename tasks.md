@@ -5505,5 +5505,4 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   PJ-10 and CC-5. **Then left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
   (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and
   `spec/local-ci-cd.md`.
-- [ ] **AU-158 (S, owner decision, OQ-29) — The `v0.4.0` tag and release are older than `v0.1.0`.** **Acceptance:** the owner decides whether to mark or withdraw
-  them, and the guide follows.
+- [x] **AU-158 (S, owner decision, OQ-29) — The `v0.4.0` tag and release are older than `v0.1.0`.** **Done 2026-12-25:** release marked "v0.4.0 (withdrawn)" on GitHub; tag kept and version number retired (OQ-29).

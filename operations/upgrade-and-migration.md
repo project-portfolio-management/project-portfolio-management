@@ -6,7 +6,7 @@
   with that tag in the registry; the release notes come from
   [`CHANGELOG.md`](../project-portfolio-management-service-with-rust/CHANGELOG.md).
   Deploy a **tag**, never `latest`, so a rollback is "deploy the previous tag".
-  Take the tag from the changelog, not the highest number: `v0.4.0` (18 October 2026) is older than `v0.1.0`, as the numbering started again.
+  Take the tag from the changelog, not the highest number: `v0.4.0` (18 October 2026, marked withdrawn on GitHub) is older than `v0.1.0`, as the numbering started again; that version number is never reused.
 - In the Compose stack the image comes from one of two places. **By default it is built from the checkout**, and it always has the same
   local name, so `git checkout` alone changes nothing: `podman compose build` must follow it. **Or it is a published one:** set
   `PPM_SERVICE_IMAGE=ghcr.io/project-portfolio-management/project-portfolio-management:X.Y.Z` in `.env` (no `v` in the image's tag) and,

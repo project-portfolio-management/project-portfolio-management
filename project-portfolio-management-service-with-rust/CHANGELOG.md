@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — scenarios with costs outside the cap currency are infeasible (AU-211, 2026-12-26)
+
+- Added `strategy::Evaluation::is_feasible()`, which requires both `violations` and `outside_cap` to be empty.
+- `GET /api/scenarios/{pid}/evaluate` and `GET /api/scenarios/compare` now return `feasible: false` when `outside_cap`
+  is non-empty.
+- **Breaking for commit callers:** `POST /api/scenarios/{pid}/commit` now refuses (`422`) scenarios with costs in
+  currencies other than the cap's, naming those currencies.
+
 ### Fixed — count same-period recovery as paid back (AU-108, 2026-12-26)
 
 - `viability::payback_of` sums discounted flows per period in a `BTreeMap` before crossing checks and returns

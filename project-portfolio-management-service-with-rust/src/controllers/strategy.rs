@@ -803,10 +803,10 @@ async fn compare_scenarios(
         .collect::<Result<_>>()?;
     format::json(serde_json::json!({
         "a": { "pid": a_side.pid, "name": a_side.name, "status": a_side.status,
-               "feasible": a_eval.violations.is_empty(), "evaluation": a_eval,
+               "feasible": a_eval.is_feasible(), "evaluation": a_eval,
                "as_of": a_result.as_of, "inputs_read": a_result.inputs_read },
         "b": { "pid": b_side.pid, "name": b_side.name, "status": b_side.status,
-               "feasible": b_eval.violations.is_empty(), "evaluation": b_eval,
+               "feasible": b_eval.is_feasible(), "evaluation": b_eval,
                "as_of": b_result.as_of, "inputs_read": b_result.inputs_read },
         "deltas": {
             "planned_by_currency": planned_delta,
@@ -838,7 +838,7 @@ async fn evaluate_scenario(
         "name": scenario.name,
         "status": scenario.status,
         "evaluation": result.evaluation,
-        "feasible": result.evaluation.violations.is_empty(),
+        "feasible": result.evaluation.is_feasible(),
         "as_of": result.as_of,
         "inputs_read": result.inputs_read,
     }))
@@ -880,10 +880,17 @@ async fn commit_scenario(
         return Err(unprocessable(&format!("scenario is {}", scenario.status)));
     }
     let result = evaluate(&ctx, &scenario, &fence).await?;
-    if !result.evaluation.violations.is_empty() {
+    if !result.evaluation.is_feasible() {
+        let mut reasons = result.evaluation.violations.clone();
+        if !result.evaluation.outside_cap.is_empty() {
+            reasons.push(format!(
+                "cost in {} cannot be compared with the cap",
+                result.evaluation.outside_cap.join(", ")
+            ));
+        }
         return Err(unprocessable(&format!(
             "cannot commit an infeasible scenario: {}",
-            result.evaluation.violations.join("; ")
+            reasons.join("; ")
         )));
     }
     let row_pid = scenario.pid;

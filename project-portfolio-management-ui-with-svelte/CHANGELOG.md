@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — scenarios with costs outside the cap currency are not feasible (AU-211, 2026-12-26)
+
+- Aligned the scenarios specification and browser test with the service change: a scenario with `outside_cap`
+  currencies is no longer marked `feasible`, and `POST /api/scenarios/{pid}/commit` now refuses it with `422`.
+
 ### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
 
 - Replaced `Dockerfile` with `Containerfile` building a minimal `FROM scratch` Node 26 runtime (485 MB, 143 MB

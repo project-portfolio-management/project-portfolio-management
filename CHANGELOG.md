@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Scenarios with costs outside the cap currency are no longer feasible (AU-211, owner decision).** When a capped
+  scenario has costs in another currency (`outside_cap` non-empty), `GET /api/scenarios/{pid}/evaluate` and
+  `GET /api/scenarios/compare` now report `feasible: false`, and **`POST /api/scenarios/{pid}/commit` refuses it with
+  `422`** naming those currencies.
 - **Economic viability counts same-period recovery as paid back (AU-108).** `viability::payback_of` sums discounted
   flows per period (so slice order never affects the fraction) and reports `{ periods: 0, fraction_bp: 0 }` when the
   cumulative total is non-negative at the period of the last outflow, closing the open `viability.rs` mutation survivor.

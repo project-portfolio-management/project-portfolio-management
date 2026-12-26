@@ -1112,8 +1112,9 @@ async fn a_scenario_is_evaluated_with_the_same_number_of_queries_for_one_member_
     .await;
 }
 
-/// AU-211: a cost in another currency than the cap's is no violation, and the answer says that the cap was not compared
-/// with it: evaluated, compared and committed.
+/// AU-211: a cost in another currency than the cap's makes the scenario infeasible (`outside_cap` names it) on
+/// evaluate and compare, and committing it is refused (`422`). A capped scenario priced only in the cap's currency
+/// commits with an empty `outside_cap`.
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main requests:: -- --ignored`"]
@@ -1135,18 +1136,28 @@ async fn a_scenario_names_the_currencies_its_cap_was_not_compared_with() {
         let said = json!(["EUR", "USD"]);
         let read: Value = request.get(&format!("/api/scenarios/{scenario}/evaluate")).await.json();
         assert_eq!(read["evaluation"]["outside_cap"], said, "{read}");
-        assert_eq!(read["feasible"], true, "{read}");
+        assert_eq!(read["feasible"], false, "{read}");
         let both: Value = request.get(&format!("/api/scenarios/compare?a={scenario}&b={scenario}")).await.json();
         assert_eq!(both["b"]["evaluation"]["outside_cap"], said, "{both}");
-        request.post(&format!("/api/scenarios/{scenario}/commit")).await.assert_status_ok();
+        assert_eq!(both["b"]["feasible"], false, "{both}");
+        let refused = request.post(&format!("/api/scenarios/{scenario}/commit")).await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(refused.text().contains("EUR, USD"), "{}", refused.text());
+
+        let local = made("/api/plans", json!({ "kind": "Project", "name": "Local" })).await;
+        let gbp = json!({ "category": "capex", "description": "Room", "currency": "GBP", "planned_minor": 100 });
+        made(&format!("/api/plans/{local}/budget-lines"), gbp).await;
+        let ok_body = json!({ "name": "Local capped", "plan_pids": [local], "budget_cap_minor": 100, "currency": "GBP" });
+        let ok_scenario = made("/api/scenarios", ok_body).await;
+        request.post(&format!("/api/scenarios/{ok_scenario}/commit")).await.assert_status_ok();
         let recorded: Value = sqlx::query_scalar(
             "SELECT snapshot FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'scenario_committed'",
         )
-        .bind(&scenario)
+        .bind(&ok_scenario)
         .fetch_one(project_portfolio_management::db::pool(&ctx))
         .await
         .expect("an audit row");
-        assert_eq!(recorded["outside_cap"], said, "{recorded}");
+        assert_eq!(recorded["outside_cap"], json!([]), "{recorded}");
     })
     .await;
 }

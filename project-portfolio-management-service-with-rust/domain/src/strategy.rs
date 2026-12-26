@@ -86,8 +86,16 @@ pub struct Evaluation {
     pub total_alignment: i32,
     /// Members that were deleted: they are in no total, and each is a violation (AU-139).
     pub missing_members: Vec<Uuid>,
-    /// Human-readable constraint violations (empty ⇒ feasible).
+    /// Human-readable constraint violations (must be empty, along with `outside_cap`, to be feasible).
     pub violations: Vec<String>,
+}
+
+impl Evaluation {
+    /// Whether the scenario satisfies every constraint and has no costs in currencies outside the cap's.
+    #[must_use]
+    pub fn is_feasible(&self) -> bool {
+        self.violations.is_empty() && self.outside_cap.is_empty()
+    }
 }
 
 /// `pids` in their order, each once: a scenario saved before AU-202 may name a member twice, and it counts once; so does a plan that a generated one
@@ -832,5 +840,38 @@ mod tests {
         assert!(!points[0].dominated);
         assert!(points[1].dominated, "ten times the money, the same value");
         assert_eq!(points[0].value, points[1].value);
+    }
+
+    #[test]
+    fn a_cost_outside_the_cap_currency_is_not_feasible() {
+        let member = MemberFact {
+            pid: pid(1),
+            planned_by_currency: vec![("EUR".into(), 100)],
+            open_exposure: 0,
+            alignment_weight: 0,
+        };
+        let capped = Constraints {
+            budget_cap_minor: Some(0),
+            currency: Some("GBP".into()),
+            ..Constraints::default()
+        };
+        let e = evaluate_scenario(&[member], &capped);
+        assert_eq!(e.outside_cap, ["EUR"]);
+        assert!(e.violations.is_empty());
+        assert!(!e.is_feasible());
+
+        let gbp = MemberFact {
+            pid: pid(2),
+            planned_by_currency: vec![("GBP".into(), 0)],
+            open_exposure: 0,
+            alignment_weight: 0,
+        };
+        let ok = evaluate_scenario(&[gbp], &capped);
+        assert!(ok.outside_cap.is_empty());
+        assert!(ok.is_feasible());
+
+        let mut broken = ok;
+        broken.violations.push("over".into());
+        assert!(!broken.is_feasible());
     }
 }

@@ -594,7 +594,7 @@ test("an answer of a service that does not say which costs are whole is shown (A
   await expect(page.getByTestId("frontier-left-out")).toHaveCount(0);
 });
 
-test("beside feasible, a scenario names the currencies its cap was not compared with (AU-211)", async ({
+test("a scenario with costs outside its cap currency is not feasible and names those currencies (AU-211)", async ({
   page,
 }) => {
   await stub(page);
@@ -602,7 +602,7 @@ test("beside feasible, a scenario names the currencies its cap was not compared 
     pid,
     name: pid === "s1" ? "Roomy" : "Chosen",
     status: "draft",
-    feasible: true,
+    feasible: outside_cap.length === 0,
     evaluation: {
       planned_by_currency: [["GBP", 80000]],
       outside_cap,
@@ -633,15 +633,22 @@ test("beside feasible, a scenario names the currencies its cap was not compared 
   const outside = page.getByTestId("outside-cap");
   await page.getByRole("button", { name: "Evaluate" }).first().click();
   await expect(outside).toHaveText(said);
-  // Nothing is said of a scenario whose whole cost is in the cap's currency.
+  await expect(page.getByText("feasible", { exact: true })).toHaveCount(0);
+  // Only the scenario whose whole cost is in the cap's currency is feasible.
   await page.getByRole("button", { name: "Evaluate" }).last().click();
-  await expect(page.getByText("feasible", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("feasible", { exact: true })).toHaveCount(1);
   await expect(outside).toHaveCount(1);
   await page.locator("form.compare select").first().selectOption("s1");
   await page.locator("form.compare select").last().selectOption("s2");
   await page.getByRole("button", { name: "Compare" }).click();
+  const compare = page.getByTestId("scenario-compare");
   await expect(
-    page.getByTestId("scenario-compare").getByRole("row", {
+    compare.getByRole("row", {
+      name: /^Feasible\s*no\s*yes\s*—$/,
+    }),
+  ).toBeVisible();
+  await expect(
+    compare.getByRole("row", {
       name: /^Costs not compared with the cap\s*EUR, USD\s*—\s*—$/,
     }),
   ).toBeVisible();

@@ -130,7 +130,7 @@ pub(crate) struct ModulesPayload {
 }
 
 /// Persist (or clear) a plan's set and audit the change.
-pub(crate) async fn set_modules(
+async fn set_modules(
     ctx: &AppContext,
     plan_pid: Uuid,
     new: Option<BTreeSet<String>>,
@@ -138,6 +138,19 @@ pub(crate) async fn set_modules(
 ) -> Result<()> {
     let before = explicit_modules(ctx, plan_pid).await?;
     let mut tx = crate::db::begin(ctx).await?;
+    set_modules_in_tx(&mut tx, plan_pid, before, new, actor).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Creation has no prior selection. The preset and its audit belong to the plan's transaction.
+pub(super) async fn set_modules_in_tx(
+    tx: &mut crate::db::Tx,
+    plan_pid: Uuid,
+    before: Option<BTreeSet<String>>,
+    new: Option<BTreeSet<String>>,
+    actor: Option<&str>,
+) -> Result<()> {
     match &new {
         Some(set) => {
             let value = serde_json::json!(set);
@@ -183,7 +196,6 @@ pub(crate) async fn set_modules(
     )
     .await
     .map_err(super::audit_failed)?;
-    tx.commit().await?;
     Ok(())
 }
 

@@ -457,11 +457,14 @@ async fn create(
             ));
         }
     };
-    let model = streaming::create_and_emit(&ctx, &wi, caller.actor()).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let model = streaming::create_in_tx(&mut tx, &wi, caller.actor()).await?;
     if modules.is_some() {
-        super::modules::set_modules(&ctx, model.pid, modules, caller.actor()).await?;
+        super::modules::set_modules_in_tx(&mut tx, model.pid, None, modules, caller.actor())
+            .await?;
     }
-    // Audit is written inside `create_and_emit` (see `streaming`).
+    tx.commit().await?;
+    streaming::after_create_commit(&model, &wi, caller.actor()).await;
     Metrics::with(|m| m.plan_created_total.inc());
     format::json(PlanRef::of(&model))
 }

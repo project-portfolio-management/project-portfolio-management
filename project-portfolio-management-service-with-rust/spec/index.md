@@ -150,6 +150,8 @@ is expressed by `parent_ref`, never by a collection boundary.
    enforced on update. Real-time duplicate detection on create returns
    `409 Conflict` with candidate matches (kind-agnostic) when duplicates
    are found. Rules in [`domain/src/validation.rs`](../domain/src/validation.rs).
+   With `?modules_preset=personal`, the plan, module selection, audits and any outbox row commit together.
+   Only then may the service publish creation and index the plan (AU-247).
 2. `GET /api/plans` — list active (cap 100), `{pid, name}`. `GET
    /api/plans?parent={pid}` — roll up a plan's **direct children** (by
    denormalized `parent_pid`). `GET /api/plans/search?q=` —

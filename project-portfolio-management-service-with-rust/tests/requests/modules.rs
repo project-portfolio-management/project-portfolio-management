@@ -226,3 +226,40 @@ async fn the_deployment_default_applies_until_a_plan_chooses() {
     })
     .await;
 }
+
+/// A failed second audit must also undo creation and prevent publication (AU-247).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn a_refused_preset_audit_leaves_no_plan_or_event() {
+    use project_portfolio_management::search::{SearchMode, engine};
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let name = format!("Refused{}", uuid::Uuid::new_v4().simple());
+        let counts = async || {
+            sqlx::query_as::<_, (i64, i64, i64, i64)>(
+                "SELECT (SELECT count(*) FROM plans), (SELECT count(*) FROM plan_modules),
+                        (SELECT count(*) FROM audit_logs), (SELECT count(*) FROM axa_outbox_events)",
+            )
+            .fetch_one(db)
+            .await
+            .unwrap()
+        };
+        let before = counts().await;
+        sqlx::query("ALTER TABLE audit_logs ADD CONSTRAINT refuse_preset CHECK (action <> 'plan_modules_changed') NOT VALID")
+            .execute(db).await.unwrap();
+        let response = request.post("/api/plans?modules_preset=personal")
+            .json(&json!({"name":name})).await;
+        sqlx::query("ALTER TABLE audit_logs DROP CONSTRAINT refuse_preset")
+            .execute(db).await.unwrap();
+        assert_eq!(response.status_code(), 500);
+        assert_eq!(response.json::<Value>()["code"], "audit_unavailable");
+        assert_eq!(counts().await, before);
+        let events = request.get("/api/plans/events/recent").await;
+        events.assert_status_ok();
+        assert!(!events.text().contains(&name));
+        let (_, hits) = engine().expect("test index").search_page(&name, SearchMode::Exact, None, 10, 0).unwrap();
+        assert_eq!(hits, 0);
+    }).await;
+}

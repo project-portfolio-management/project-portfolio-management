@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 27 December
 
+- **Commit personal presets and plan creation together (AU-247).** A failed module audit rolls back the plan, audit rows and outbox before search and event publication. A refusal test checks all four. No external broker was exercised.
 - **Share request ordering across the operator UI (AU-235).** A shared tracker replaces per-component counters. Links and the start queue use resource(). The guard now rejects trackers recreated inside a load. Browser cases cover selected pages only.
 - **Bind what-if commits to the reviewed edits (AU-216).** Staging or removing edits invalidates a pending preview. The form checks passed and a browser regression covers both edits. This does not update the mobile clients.
 - **Parse currency amounts without rounding (AU-215).** The ledger rejects excess precision and unsafe minor units. Locale grouping, exact decimal input and safe-integer boundaries passed unit tests. This does not extend the API’s integer range.

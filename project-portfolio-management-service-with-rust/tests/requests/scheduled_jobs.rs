@@ -16,6 +16,13 @@ use serial_test::serial;
 async fn two_schedulers_run_a_job_once_and_a_disabled_scheduler_runs_nothing() {
     super::isolate_search_index();
     request::<App, _, _>(|_request, ctx| async move {
+        // Coverage runs the request suites in one process. Earlier jobs can already have counted.
+        let metrics = project_portfolio_management::metrics::Metrics::global().unwrap();
+        let before = metrics
+            .scheduled_job_runs_total
+            .with_label_values(&["exception_breaches", "ok"])
+            .get();
+
         // Nothing is enabled in the environment, so the ticker's pass runs nothing.
         run_enabled(&ctx).await;
         assert_eq!(
@@ -65,15 +72,13 @@ async fn two_schedulers_run_a_job_once_and_a_disabled_scheduler_runs_nothing() {
             assert_eq!(n, 1, "{action}");
         }
 
-        // It is counted.
-        let text = project_portfolio_management::metrics::Metrics::global()
-            .unwrap()
-            .render()
-            .unwrap();
-        assert!(
-            text.contains(r#"scheduled_job_runs_total{job="exception_breaches",outcome="ok"} 1"#),
-            "{text}"
+        // Exactly one success must reach the exported series, including in a shared process.
+        let text = metrics.render().unwrap();
+        let expected = format!(
+            r#"scheduled_job_runs_total{{job="exception_breaches",outcome="ok"}} {}"#,
+            before + 1
         );
+        assert!(text.lines().any(|line| line == expected), "{text}");
 
         // Within its interval it does not run again; a different job is not held back by it.
         assert_eq!(
@@ -101,7 +106,6 @@ async fn two_schedulers_run_a_job_once_and_a_disabled_scheduler_runs_nothing() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
-// Keep this after the exact metrics assertion above: metrics are process-global.
 // Exercise every opt-in maintenance job against an empty throwaway estate.
 async fn z_every_scheduled_job_runs_once_and_an_empty_estate_refreshes_flow_metrics() {
     super::isolate_search_index();

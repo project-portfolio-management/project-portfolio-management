@@ -2172,7 +2172,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   that took over. A pack that is finished after the month was given up on, whatever the last attempt said, is kept,
   unless the month has a pack by then. That a sweep closed the month is read from the schedule's `last_run_on`, not from its text. A pack that fails is logged. A scheduled job that
   fails (the weekly digest among them) runs again within its interval after the same waits, five runs in all; one still
-  `running` after 6 hours counts as failed. The digest is written for each recipient by itself, under a lock
+  `running` after 6 hours counts as failed. Every claim checks for active runs across all six hours, even for
+  five-minute and hourly jobs. Completed runs count only within their own interval (AU-234). The digest is written for each recipient by itself, under a lock
   for that recipient from the look for this week's to the write, and a run that is tried again keeps the week of its first run
   (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. Tests:
   `tests/weekly_digest.rs`,

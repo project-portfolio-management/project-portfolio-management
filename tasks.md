@@ -5563,7 +5563,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 
 Commit credits indicate collaboration. The review found the following maintenance costs and gaps in verification.
 
-- [ ] **AU-234 (service, high) — Protect running jobs across short intervals.** The test in `2b4771c0` passes a row the query drops. Exercise real claims at minutes 5, 60 and 360 and enforce the six-hour rule independently of completed runs.
+- [x] **AU-234 (service, high) — Protect running jobs across short intervals.** The test in `2b4771c0` passes a row the query drops. Exercise real claims at minutes 5, 60 and 360 and enforce the six-hour rule independently of completed runs.
 - [x] **AU-235 (web, high) — Consolidate stale response handling.** `20bb1a0c` added 154 counters in 109 components. Reuse `resource()` where it fits, share the remaining common logic and verify out-of-order successes, failures and loading state in the browser.
 - [ ] **AU-236 (tests) — Reduce coupling to Rust source layout.** Supplement the 1,300-line `fixed_limits.rs` census from `db841f9e` with behavioral tests at and beyond each limit. Preserve coverage while reducing dependence on names and spelling.
 - [ ] **AU-237 (service) — Measure contention on schedule writes.** Benchmark unrelated plans under the global lock from `9c4a0da0`. Bound graph reads and contention while retaining simultaneous mixed-link cycle rejection.

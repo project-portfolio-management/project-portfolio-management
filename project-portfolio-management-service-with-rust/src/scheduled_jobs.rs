@@ -187,6 +187,25 @@ async fn claim(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Option<(Uui
     else {
         return Ok(None);
     };
+    // A short job's lease can span many intervals. Check it independently of the retry history.
+    if job.interval_minutes() < ABANDONED_AFTER_MINUTES {
+        let Some(active_since) =
+            now.checked_sub_signed(crate::datetime::Duration::minutes(ABANDONED_AFTER_MINUTES))
+        else {
+            return Ok(None);
+        };
+        let active: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM scheduled_job_runs
+             WHERE job = $1 AND outcome = 'running' AND started_at > $2)",
+        )
+        .bind(job.name())
+        .bind(active_since)
+        .fetch_one(txn.conn())
+        .await?;
+        if active {
+            return Ok(None);
+        }
+    }
     // At most `MAX_ATTEMPTS` runs start in one interval, and those of the one before may still be here: ten at most.
     let recent: Vec<Run> = sqlx::query_as(
         "SELECT started_at, first_started_at, outcome FROM scheduled_job_runs WHERE job = $1 AND started_at > $2

@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 27 December
 
+- **Keep active job claims for six hours (AU-234).** Claims check live runs separately from retry history. The database test exercises the five-minute and hourly jobs through the six-hour boundary. It does not wait six real hours.
 - **Lock scenario inputs through the commitment audit (AU-249).** The commit evaluates the locked draft and member data. Budget, risk and alignment inserts coordinate on their plan. Tests hold a plan and change an existing cost. No multi-node load test was run.
 - **Deliver each eligible exception notice once (AU-248).** Sweep workers recheck locked exceptions and commit the inbox row, delivery queue and marker together. The test exercises contention, refusals and opt-outs. It does not exercise an external webhook.
 - **Commit personal presets and plan creation together (AU-247).** A failed module audit rolls back the plan, audit rows and outbox before search and event publication. A refusal test checks all four. No external broker was exercised.

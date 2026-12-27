@@ -306,3 +306,38 @@ async fn a_threshold_too_large_to_simulate_does_not_stop_the_sweep() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn short_jobs_keep_a_running_claim_for_six_hours() {
+    use project_portfolio_management::datetime::{Duration, Timestamp};
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let start = Timestamp::now();
+        let at = |minutes| {
+            start
+                .checked_add_signed(Duration::minutes(minutes))
+                .unwrap()
+        };
+        for job in [Job::ExceptionBreaches, Job::ThresholdSweep] {
+            sqlx::query(
+                "INSERT INTO scheduled_job_runs (pid, job, started_at, outcome)
+                         VALUES (gen_random_uuid(), $1, $2, 'running')",
+            )
+            .bind(job.name())
+            .bind(start)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+            for minute in [job.interval_minutes(), 359] {
+                assert_eq!(run_job(&ctx, job, at(minute)).await.unwrap(), Ran::Skipped);
+            }
+            assert!(matches!(
+                run_job(&ctx, job, at(360)).await.unwrap(),
+                Ran::Ok(_)
+            ));
+        }
+    })
+    .await;
+}

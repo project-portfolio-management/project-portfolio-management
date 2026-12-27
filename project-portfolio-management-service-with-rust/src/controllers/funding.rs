@@ -167,8 +167,17 @@ async fn find_source(ctx: &AppContext, pid: Uuid) -> Result<Option<funding_sourc
 ///
 /// A 422 when it does not.
 pub(crate) async fn check_source(ctx: &AppContext, pid: Uuid) -> Result<()> {
-    let ok = find_source(ctx, pid).await?.is_some_and(|s| s.active);
-    if ok {
+    check_source_on(&mut crate::db::pool(ctx), pid).await
+}
+
+/// Keep the selected source active until the line and its audit are written.
+async fn check_source_on(db: &mut impl crate::db::Session, pid: Uuid) -> Result<()> {
+    let active: Option<bool> =
+        sqlx::query_scalar("SELECT active FROM funding_sources WHERE pid = $1 FOR SHARE")
+            .bind(pid)
+            .fetch_optional(db.ex())
+            .await?;
+    if active == Some(true) {
         Ok(())
     } else {
         Err(unprocessable(
@@ -186,19 +195,6 @@ async fn set_line_source(
     Json(b): Json<LineSourceBody>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    // The line before the source: a line that is not there is `404`, whatever source is asked for.
-    sqlx::query(
-        "SELECT 1 FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL",
-    )
-    .bind(line)
-    .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
-    .await?
-    .ok_or(Error::NotFound)?;
-    if let Some(s) = b.funding_source_pid {
-        check_source(&ctx, s).await?;
-    }
-    // The update and its audit row in one transaction (before SQ-1 batch 3 they were two statements on the pool).
     let mut tx = crate::db::begin(&ctx).await?;
     // Locked, so that an attachment made at the same moment is seen here, or sees the new source.
     let row: budget_lines::Model = sqlx::query_as(
@@ -209,6 +205,9 @@ async fn set_line_source(
     .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
+    if let Some(source) = b.funding_source_pid {
+        check_source_on(&mut tx, source).await?;
+    }
     // An allocation is money of one source, so a line that moves to another source leaves it (AU-170).
     let kept: Option<Uuid> = sqlx::query_scalar(
         "UPDATE budget_lines SET funding_source_pid = $1,

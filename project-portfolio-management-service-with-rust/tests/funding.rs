@@ -206,11 +206,19 @@ async fn money_by_funding_source_keeps_its_promises() {
 
         // ── set and clear a line's source ──
         let bad = json!({ "funding_source_pid": uuid::Uuid::new_v4() });
-        for (line, status) in [(uuid::Uuid::new_v4().to_string(), 404), (e["pid"].as_str().unwrap().to_string(), 422)] {
-            let url = format!("/api/plans/{project}/budget-lines/{line}/funding-source");
-            assert_eq!(with!(request.put(&url), writer).json(&bad).await.status_code(), status, "a line that is not there is 404, whatever the source");
+        let line_id = e["pid"].as_str().unwrap();
+        let absent = uuid::Uuid::new_v4().to_string();
+        let valid = json!({ "funding_source_pid": loan_pid });
+        let mut counts = Vec::new();
+        for (id, body, status) in [(absent.as_str(), &bad, 404), (line_id, &bad, 422), (line_id, &valid, 200)] {
+            let url = format!("/api/plans/{project}/budget-lines/{id}/funding-source");
+            let response = with!(request.put(&url), writer).json(body).await;
+            assert_eq!(response.status_code(), status, "check the line before the source");
+            counts.push(response.maybe_header(project_portfolio_management::db::STATEMENT_COUNT_HEADER)
+                .and_then(|value| value.to_str().ok()?.parse::<u64>().ok()).expect("statement count"));
         }
-        with!(request.put(&format!("/api/plans/{project}/budget-lines/{}/funding-source", e["pid"].as_str().unwrap())), writer).json(&json!({ "funding_source_pid": loan_pid })).await.assert_status_ok();
+        assert_eq!(counts[1], counts[0] + 1, "only the source lookup follows the line lookup");
+        assert_eq!(counts[2], counts[1] + 2, "only the update and audit follow source validation");
         let after: Value = with!(request.get("/api/portfolio-money?fy=2026"), writer).await.json();
         assert_eq!(after["data_quality"]["lines_with_no_funding_source"], 0);
 

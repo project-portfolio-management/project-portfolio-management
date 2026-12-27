@@ -5567,7 +5567,7 @@ Commit credits indicate collaboration. The review found the following maintenanc
 - [x] **AU-235 (web, high) — Consolidate stale response handling.** `20bb1a0c` added 154 counters in 109 components. Reuse `resource()` where it fits, share the remaining common logic and verify out-of-order successes, failures and loading state in the browser.
 - [ ] **AU-236 (tests) — Reduce coupling to Rust source layout.** Supplement the 1,300-line `fixed_limits.rs` census from `db841f9e` with behavioral tests at and beyond each limit. Preserve coverage while reducing dependence on names and spelling.
 - [ ] **AU-237 (service) — Measure contention on schedule writes.** Benchmark unrelated plans under the global lock from `9c4a0da0`. Bound graph reads and contention while retaining simultaneous mixed-link cycle rejection.
-- [ ] **AU-238 (service) — Remove the redundant budget-line read.** Validate the source on the locked transaction and preserve missing-line precedence. Verify statement counts and error responses.
+- [x] **AU-238 (service) — Remove the redundant budget-line read.** Validate the source on the locked transaction and preserve missing-line precedence. Verify statement counts and error responses.
 - [x] **AU-239 (CI) — Distinguish mutation timeouts from demonstrated catches.** Exercise slow runners and mixed outcomes against `8cbc30d5`. Require evidence before accepting a timeout and always fail on survivors.
 - [x] **AU-240 (delivery) — Independently review CI, restore and repository tooling.** Record a second review and regression evidence before pushing. Verify the intended commit and diff again after any failed push.
 

@@ -2143,6 +2143,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
 - **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
   takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
   one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:
+- **Funding source changes (AU-238).** Lock the live budget line once, then check the new source in the same
+  transaction. A missing line returns 404 even for a missing or inactive source. An existing line with an
+  invalid source returns 422 and retains its allocation.
   `a_line_that_changes_its_source_leaves_the_old_allocation`.
 - **A decision is made once.** A threshold decision closes its exception only while that is open, and a programme's status
   is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:

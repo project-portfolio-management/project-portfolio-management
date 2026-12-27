@@ -34,7 +34,8 @@ enum Says {
     NotCut(&'static str),
 }
 
-/// A file under `src` (or `domain/src`, written so), a function (or a constant with SQL) in it, how many places in it cut rows, and what is said.
+/// For the lists walked by the request tests, identify the handler by its documented HTTP route.
+/// Other entries use a file under `src` (or `domain/src`, written so), a function (or a constant with SQL) in it, how many places in it cut rows, and what is said.
 const CUTS: &[(&str, &str, usize, Says)] = &[
     (
         "controllers/announcements.rs",
@@ -132,18 +133,8 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         1,
         Says::Word("narrow the filter"),
     ),
-    (
-        "controllers/bulk.rs",
-        "list_jobs",
-        2,
-        Says::Word("say_cut("),
-    ),
-    (
-        "controllers/bulk.rs",
-        "list_queue",
-        2,
-        Says::Word("say_cut("),
-    ),
+    ("GET /api/plans/bulk-jobs", "", 2, Says::Word("say_cut(")),
+    ("GET /api/plans/review-queue", "", 2, Says::Word("say_cut(")),
     (
         "controllers/bulk.rs",
         "run_sweep",
@@ -271,8 +262,8 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Word("\"truncated\""),
     ),
     (
-        "controllers/effort.rs",
-        "list_entries",
+        "GET /api/plans/{pid}/time-entries",
+        "",
         2,
         Says::Word("say_cut("),
     ),
@@ -324,12 +315,7 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         1,
         Says::Caller("controllers/funding.rs", "money_section", "\"truncated\""),
     ),
-    (
-        "controllers/governance.rs",
-        "list_proposals",
-        1,
-        Says::Word("say_cut("),
-    ),
+    ("GET /api/proposals", "", 1, Says::Word("say_cut(")),
     (
         "controllers/governance.rs",
         "proposal_duplicates",
@@ -553,12 +539,7 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         2,
         Says::Word("say_cut("),
     ),
-    (
-        "controllers/strategy.rs",
-        "list_ideas",
-        1,
-        Says::Word("say_cut("),
-    ),
+    ("GET /api/ideas", "", 1, Says::Word("say_cut(")),
     (
         "controllers/subject_documents.rs",
         "export",
@@ -657,12 +638,7 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         2,
         Says::Word("\"truncated\""),
     ),
-    (
-        "controllers/visibility/dependencies.rs",
-        "list_dependencies",
-        1,
-        Says::Word("say_cut("),
-    ),
+    ("GET /api/dependencies", "", 1, Says::Word("say_cut(")),
     (
         "controllers/visibility/reports.rs",
         "execute_report",
@@ -1149,6 +1125,7 @@ fn every_limit_has_a_line_that_says_what_the_answer_says() {
     let mut files = Vec::new();
     sources(&service.join("src"), &mut files);
     sources(&service.join("domain/src"), &mut files);
+    let mut handlers = BTreeMap::new();
     let mut found: BTreeMap<(String, String), usize> = BTreeMap::new();
     let mut texts: BTreeMap<(String, String), String> = BTreeMap::new();
     for path in files {
@@ -1159,6 +1136,26 @@ fn every_limit_has_a_line_that_says_what_the_answer_says() {
             .to_string_lossy()
             .replace('\\', "/");
         let file = file.strip_prefix("src/").unwrap_or(&file).to_string();
+        // The handler can move or change name. The public route and the number of cuts must stay.
+        let mut route = None;
+        for line in source.lines() {
+            let code = line.trim();
+            if let Some(doc) = code.strip_prefix("/// `")
+                && let Some((path, _)) = doc.split_once('`')
+                && CUTS
+                    .iter()
+                    .any(|(key, _, _, _)| *key == path && key.starts_with("GET "))
+            {
+                route = Some(path);
+            } else if !code.starts_with("///")
+                && !code.starts_with("#[")
+                && let Some(path) = route.take()
+                && let Some(name) = item_name(line)
+            {
+                let previous = handlers.insert(path.to_owned(), (file.clone(), name));
+                assert!(previous.is_none(), "{path} has two handlers");
+            }
+        }
         let (cuts, functions) = cuts_of(&source);
         found.extend(cuts.into_iter().map(|(name, n)| ((file.clone(), name), n)));
         texts.extend(
@@ -1169,7 +1166,13 @@ fn every_limit_has_a_line_that_says_what_the_answer_says() {
     }
     let mut wrong = Vec::new();
     for (file, name, places, says) in CUTS {
-        let key = ((*file).to_string(), (*name).to_string());
+        let key = if file.starts_with("GET ") {
+            handlers
+                .remove(*file)
+                .unwrap_or_else(|| panic!("missing handler for {file}"))
+        } else {
+            ((*file).to_string(), (*name).to_string())
+        };
         match found.remove(&key) {
             None => wrong.push(format!("{file} {name}: cuts nothing now; take its line out")),
             Some(n) if n != *places => wrong.push(format!(

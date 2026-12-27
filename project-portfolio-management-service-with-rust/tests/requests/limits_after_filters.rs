@@ -449,21 +449,35 @@ async fn unfinished_and_finished_tasks_have_a_limit_each() {
     .await;
 }
 
-/// Get `path`, and whether the answer has the header that says it was cut.
-async fn listed(request: &axum_test::TestServer, path: &str) -> (usize, bool) {
-    let answer = request.get(path).await;
-    answer.assert_status_ok();
-    let said = answer
-        .headers()
-        .get("x-list-truncated")
-        .is_some_and(|v| v == "true");
-    let rows: Value = answer.json();
-    (
-        rows.as_array()
-            .unwrap_or_else(|| panic!("{path}: {rows}"))
-            .len(),
-        said,
-    )
+/// Walk the whole list. A 500-row page can hide an incorrect cap on a longer list.
+async fn assert_listed(request: &axum_test::TestServer, path: &str, expected: usize, cut: bool) {
+    let mut next = Some(path.to_owned());
+    let mut total = 0;
+    let mut entries = std::collections::HashSet::new();
+    while let Some(url) = next {
+        let answer = request.get(&url).await;
+        answer.assert_status_ok();
+        assert_eq!(
+            answer
+                .maybe_header("x-list-truncated")
+                .as_ref()
+                .map(|v| v.to_str().unwrap()),
+            cut.then_some("true"),
+            "{url}"
+        );
+        let rows = answer.json::<Vec<Value>>();
+        assert_eq!(rows.len(), (expected - total).min(500), "{url}");
+        if path.ends_with("/time-entries") {
+            for row in &rows {
+                let pid = row["pid"].as_str().unwrap();
+                assert!(entries.insert(pid.to_owned()), "repeated entry {pid}");
+            }
+        }
+        total += rows.len();
+        next = super::next_page(&answer);
+        assert_eq!(next.is_some(), total < expected, "{url}");
+    }
+    assert_eq!(total, expected, "{path}");
 }
 
 #[tokio::test]
@@ -496,7 +510,7 @@ async fn a_scheduled_action_sweep_that_left_nothing_out_is_not_capped() {
     .await;
 }
 
-/// Each list with a fixed limit, stored at the limit and then one past it. At the limit nothing was left out.
+/// Each list with a fixed limit, stored below, at and one past the limit. At the limit nothing was left out.
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
@@ -545,19 +559,14 @@ async fn a_bare_list_that_stopped_says_so_in_a_header() {
                  FROM generate_series(1, $2)",
             ),
         ] {
-            for (rows, cut) in [(limit, false), (1, true)] {
+            for (rows, expected, cut) in [(limit - 1, limit - 1, false), (1, limit, false), (1, limit, true)] {
                 sqlx::query(sql)
                     .bind(&plan)
                     .bind(rows)
                     .execute(db::pool(&ctx))
                     .await
                     .unwrap_or_else(|e| panic!("{path}: {e}"));
-                let page = limit.min(500);
-                assert_eq!(
-                    listed(&request, &path).await,
-                    (usize::try_from(page).unwrap(), cut),
-                    "{path}"
-                );
+                assert_listed(&request, &path, usize::try_from(expected).unwrap(), cut).await;
             }
         }
     })
@@ -628,7 +637,7 @@ async fn an_answer_that_stopped_says_so_in_a_field() {
             let stored: Value = request.get(&path).await.json();
             // What the making of the task itself stored.
             let first = stored["transitions"].as_array().map_or(0, Vec::len);
-            for (rows, cut) in [(limit - i32::try_from(first).unwrap(), false), (1, true)] {
+            for (rows, cut) in [(limit - 1 - i32::try_from(first).unwrap(), false), (1, false), (1, true)] {
                 sqlx::query(sql)
                     .bind(&plan)
                     .bind(&task)
@@ -886,4 +895,58 @@ async fn what_is_looked_up_says_when_it_was_cut() {
         }
     })
     .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn an_expiry_sweep_reports_only_files_left_for_the_next_sweep() {
+    use project_portfolio_management::controllers::bulk::run_sweep;
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        for (rows, deleted, cut) in [(1000, 1000, false), (1001, 1000, true), (0, 1, false)] {
+            // The keys represent files already absent. Their tombstones must still be recorded.
+            sqlx::query(
+                "INSERT INTO artifacts (pid, kind, filename, content_type, size_bytes, sha256, storage_key, expires_at)
+                 SELECT gen_random_uuid(), 'export', 'test', 'text/plain', 0, repeat('0',64),
+                        'ab/cd/' || gen_random_uuid(), now() - interval '1 day' FROM generate_series(1,$1)",
+            )
+            .bind(rows)
+            .execute(db::pool(&ctx))
+            .await.unwrap();
+            let result = run_sweep(&ctx).await.unwrap();
+            assert_eq!(result["artifacts_deleted"], deleted);
+            assert_eq!(result["artifacts_capped"], cut);
+        }
+    }).await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn unlink_counts_only_positive_figures_and_reports_withdrawals_left_out() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let pool = pid_of(&request.post("/api/skill-pools")
+            .json(&json!({"name":"Engineering","roles":["developer"],"skills":["rust"]})).await.json());
+        let path = format!("/api/skill-pools/{pool}/peer-link");
+        for (rows, cut) in [(2400, false), (2401, true)] {
+            let peer = uuid::Uuid::new_v4().to_string();
+            request.put(&path).json(&json!({"peer_pool_ref":peer})).await.assert_status_ok();
+            sqlx::query(
+                "INSERT INTO peer_demand_sends (pid, pool_pid, plan_pid, month, peer_pool_ref, fte_centi,
+                                              peer_event_id, version_at, outcome)
+                 SELECT gen_random_uuid(), $1::uuid, gen_random_uuid(), '2026-01-01', $2, n,
+                        gen_random_uuid()::text, now() - interval '1 day', 'sent' FROM generate_series(0,$3) n",
+            )
+            .bind(&pool).bind(&peer).bind(rows)
+            .execute(db::pool(&ctx)).await.unwrap();
+            // No caller token, so the fixture cannot contact a workforce service.
+            let answer = request.put(&path).json(&json!({"peer_pool_ref":null})).await;
+            answer.assert_status_ok();
+            let body: Value = answer.json();
+            assert_eq!(body["peer_demand_withdrawals"].as_array().unwrap().len(), 2400);
+            assert_eq!(body["peer_demand_withdrawals_truncated"], cut);
+        }
+    }).await;
 }

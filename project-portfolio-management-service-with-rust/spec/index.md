@@ -2475,3 +2475,12 @@ For each open breach, lock and recheck the exception, then write the inbox entry
 `breach_notified_at` together. A failed write leaves the notice eligible for retry. Count only new inbox entries.
 A missing recipient or a disabled in-app preference creates no entry or marker. A later sweep can notify an
 eligible recipient while the exception remains open. Sending to an external sink remains asynchronous.
+
+### Fixed list boundaries (AU-236)
+
+For ideas, proposals, bulk jobs, review queues, dependencies and time entries, the cap applies across pages.
+Every page carries `x-list-truncated: true` only when more matching rows exist beyond the cap.
+At the cap, clients can follow the next links to read every row without a truncation warning.
+
+The newest 50 buffer snapshots, the first 1,000 expired files in a sweep and the first 2,400 positive demand
+figures on unlink follow the same boundary rule for their respective truncation fields.

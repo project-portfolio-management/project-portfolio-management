@@ -5565,7 +5565,7 @@ Commit credits indicate collaboration. The review found the following maintenanc
 
 - [x] **AU-234 (service, high) — Protect running jobs across short intervals.** The test in `2b4771c0` passes a row the query drops. Exercise real claims at minutes 5, 60 and 360 and enforce the six-hour rule independently of completed runs.
 - [x] **AU-235 (web, high) — Consolidate stale response handling.** `20bb1a0c` added 154 counters in 109 components. Reuse `resource()` where it fits, share the remaining common logic and verify out-of-order successes, failures and loading state in the browser.
-- [ ] **AU-236 (tests) — Reduce coupling to Rust source layout.** Supplement the 1,300-line `fixed_limits.rs` census from `db841f9e` with behavioral tests at and beyond each limit. Preserve coverage while reducing dependence on names and spelling.
+- [x] **AU-236 (tests) — Reduce coupling to Rust source layout.** Supplement the 1,300-line `fixed_limits.rs` census from `db841f9e` with behavioral tests at and beyond each limit. Preserve coverage while reducing dependence on names and spelling.
 - [x] **AU-237 (service) — Measure contention on schedule writes.** Benchmark unrelated plans under the global lock from `9c4a0da0`. Bound graph reads and contention while retaining simultaneous mixed-link cycle rejection.
 - [x] **AU-238 (service) — Remove the redundant budget-line read.** Validate the source on the locked transaction and preserve missing-line precedence. Verify statement counts and error responses.
 - [x] **AU-239 (CI) — Distinguish mutation timeouts from demonstrated catches.** Exercise slow runners and mixed outcomes against `8cbc30d5`. Require evidence before accepting a timeout and always fail on survivors.
@@ -5576,7 +5576,7 @@ Commit credits indicate collaboration. The review found the following maintenanc
 - [x] **AU-241 — Forced restore could drop dependent objects outside public.** `cbda7da5` corrected by `e773cdb4` and `8220714f`. See the refusal cases in `scripts/test-restore-replace.sh`.
 - [x] **AU-242 — Missing budget line could return 422.** `7ca047f2` restored the 404 check before source validation changed in `cb3cc527`. See AU-238.
 - [x] **AU-243 — A weekly digest retry could send twice across midnight.** `2b4771c0` preserved the original week after `837968a2`. See the scheduled job and digest tests.
-- [x] **AU-244 — Calendar import retained expanded worked days without an aggregate cap.** `b6f8a372` bounded the collection introduced by `3fa3509b`. The cap test still needs the stronger assertion in audit finding 12.
+- [x] **AU-244 — Calendar import retained expanded worked days without an aggregate cap.** `b6f8a372` bounded the collection introduced by `3fa3509b`. AU-236 adds the missing case from audit finding 12.
 - [x] **AU-245 — A self-test pushed a deletion of 57 scripts.** The scripts match before `0a07ad92` and after `f4de77df`. Linked-worktree isolation and checks followed in `392dd500`, `661dbb10` and `deffb163`. The original hook has no Claude credit.
 
 ## P0 items from the [26 December code audit](docs/audits/2026-12-26.md)
@@ -5587,3 +5587,17 @@ Findings 02 and 03 are AU-216 and AU-215 above.
 - [x] **AU-247 (service, P0) — Create a plan and its module preset atomically.** A failed preset audit must leave no plan or publication.
 - [x] **AU-248 (service, P0) — Deliver a breach notice once.** Race sweeps, retry a failed marker and count only inbox rows actually created.
 - [x] **AU-249 (service, P0) — Freeze a feasible scenario under concurrent changes.** Recheck inputs under transaction protection and reject an obsolete evaluation without a commit audit.
+
+### Verification on 27 December
+
+Codex (GPT-6) implemented the changes. Separate Codex reviewers checked the UI, Rust, database and tooling
+diffs. The UI review caught a stale-response test that accepted a tracker created inside the request, and
+checked lowercase currency codes and the largest safe minor unit. The database review identified a count
+assertion that missed the redundant read and an inherited test path. The Rust review found a race with
+new budget lines and unnecessary work for completed exceptions. All were addressed. The tests keep the
+original timeouts and census checks.
+
+The first delivery exposed a missing workflow step for the new Podman test. All four hosted PostgreSQL
+startup steps passed. The original mutation shard missed a change to the worked-day allowance. The added
+calendar case passed on the original subtraction and failed on the same addition in an isolated copy.
+The graph measurement in the changelog covers a small connected set. It does not establish production latency.

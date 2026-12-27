@@ -2036,6 +2036,25 @@ async fn buffer_management_reads_consumption_names_the_red_chain_and_records_rec
         assert_eq!(r["snapshots"].as_array().unwrap().len(), 1);
         assert_eq!(r["snapshots"][0]["zones"][key.as_str()], "red");
 
+        // Keep the newest 50, marking the history only when an older snapshot was omitted.
+        let first = r["snapshots"][0]["pid"].clone();
+        for (extra, cut) in [(49, false), (1, true)] {
+            sqlx::query(
+                "INSERT INTO buffer_snapshots (pid, plan_pid, buffer_plan_pid, taken_on, document)
+                 SELECT gen_random_uuid(), plan_pid, buffer_plan_pid, taken_on, document
+                 FROM buffer_snapshots, generate_series(1, $2) WHERE pid = $1::uuid",
+            )
+            .bind(first.as_str().unwrap())
+            .bind(extra)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await.unwrap();
+            let history: Value = request.get(&manage).await.json();
+            let rows = history["snapshots"].as_array().unwrap();
+            assert_eq!(rows.len(), 50);
+            assert_eq!(history["snapshots_truncated"], cut);
+            assert_eq!(rows.iter().any(|s| s["pid"] == first), !cut);
+        }
+
         // Recovery actions: recorded, validated, closed once.
         let acts = format!("/api/plans/{p}/buffer-recovery-actions");
         for bad in [json!({ "buffer_key": "nope", "action": "Add a second tester", "owner_ref": "person:x" }),

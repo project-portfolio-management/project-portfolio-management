@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 27 December
 
+- **Verify list boundaries across pages and imports (AU-236).** The census follows six public routes across handler renames. Request tests cover whole lists, snapshot history, expiry sweeps and unlinked demand. A calendar range crossing the cap must warn even without another exception. The funding paragraph was moved next to its related rule. Other census entries still depend on source layout.
 - **Scope schedule writes to reachable links (AU-237).** Writers order locks by bucket and recheck the reachable graph. With 10,000 unrelated edges and two connected edges, 20 local PostgreSQL 19 samples gave median server times of 1.31 ms for the old count and 0.035 ms for both scoped counts together. With one writer holding a shared gate and a separate bucket, 100 of 100 unrelated bucket probes succeeded and all 100 exclusive gate probes blocked. This excludes HTTP, data transfer and large connected graphs.
 - **Validate funding after locking the budget line (AU-238).** The update reads the line once and holds a share lock on the source through the audit. Regression assertions compare the SQL counts for a missing line, an invalid source and a successful write. No throughput test was run.
 - **Keep active job claims for six hours (AU-234).** Claims check live runs separately from retry history. The database test exercises the five-minute and hourly jobs through the six-hour boundary. It does not wait six real hours.

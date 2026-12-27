@@ -2418,6 +2418,12 @@ mod tests {
                     MAX_CALENDAR_DAYS
                 );
             }
+            // The final range crosses the cap. No later exception may mask a missed overflow.
+            let crossing = build_cal(working, "2031-01-01", "2031-01-04", false);
+            assert!(
+                has_cap_note(&crossing),
+                "crossing the limit for working={working}"
+            );
             let over = build_cal(working, "2031-01-01", "2031-01-04", true);
             assert!(has_cap_note(&over), "over limit for working={working}");
             if working == 0 {

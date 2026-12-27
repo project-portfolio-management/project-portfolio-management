@@ -5593,11 +5593,22 @@ Findings 02 and 03 are AU-216 and AU-215 above.
 Codex (GPT-6) implemented the changes. Separate Codex reviewers checked the UI, Rust, database and tooling
 diffs. The UI review caught a stale-response test that accepted a tracker created inside the request, and
 checked lowercase currency codes and the largest safe minor unit. The database review identified a count
-assertion that missed the redundant read and an inherited test path. The Rust review found a race with
-new budget lines and unnecessary work for completed exceptions. All were addressed. The tests keep the
+assertion that missed the redundant read and an inherited test path. The Rust review identified missing coverage for concurrent
+budget-line inserts and unnecessary work for completed exceptions. All were addressed. The tests keep the
 original timeouts and census checks.
 
-The first delivery exposed a missing workflow step for the new Podman test. All four hosted PostgreSQL
-startup steps passed. The original mutation shard missed a change to the worked-day allowance. The added
-calendar case passed on the original subtraction and failed on the same addition in an isolated copy.
+The first delivery exposed a missing workflow step for the new Podman test.
+[Run 52042573615](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52042573615)
+passed the script census, the new startup and cleanup test and all four PostgreSQL startup steps.
+The original mutation shard missed a change to the worked-day allowance. The added calendar case passed
+on the original subtraction and failed on the same addition in an isolated copy.
 The graph measurement in the changelog covers a small connected set. It does not establish production latency.
+
+Local checks passed for 1,835 library tests, 63 database-free integration tests and 625 PostgreSQL integration
+tests (90 focused and 535 remaining). Both graph refusals were also checked in a separate database. The UI
+passed lint, type checking, unit tests, the production build and 20 Chromium regressions. The other browser
+suites, the live load test, Redis integration and the optional timing probe were outside these runs.
+
+Editing the pre-push hook while a check was reading it interrupted one mirror. A connection also closed
+during checks and an authentication test timed out under load. The hook and outgoing changes were checked
+again. Retries passed without skipping gates or increasing the test timeout.

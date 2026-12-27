@@ -113,3 +113,9 @@ LC-D1 (proposed, 2026-11-04). Run CI locally first and record the result as an a
 **Agent guides (RE-25).** `scripts/check-agent-guides.py` fails a tracked `AGENTS.md` with no sibling `CLAUDE.md` that holds only
 `@AGENTS.md`, a root guide over 12 KB or another over 32 KB, or a backticked repository path that does not exist. It runs in the
 pre-push gate and CI's `pins` job; `--self-test` plants each fault. It does not judge whether a rule belongs in a guide.
+
+### Mutation test outcomes (AU-239)
+
+A timeout is inconclusive. Report the affected mutants and fail the job until a completed run shows that
+the tests catch them. A survivor also fails the job, including a run with both survivors and timeouts.
+Historical benchmark counts describe their original runs.

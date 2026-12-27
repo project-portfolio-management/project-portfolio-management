@@ -15,7 +15,7 @@ expect() { # expected exit, cargo's answer, what is tested
 : > mutants.out/missed.txt
 expect 0 0 "all caught"
 [ "$(cat args)" = "mutants --shard 0/6" ] || { echo "FAIL: the arguments are not passed on" >&2; exit 1; }
-expect 0 3 "hung, none missed"
+expect 3 3 "timeouts alone are inconclusive"
 grep -q "a.rs:1:1: hung" out || { echo "FAIL: the hung mutant is not named" >&2; exit 1; }
 expect 2 2 "missed"
 expect 4 4 "the tests fail without a mutant"

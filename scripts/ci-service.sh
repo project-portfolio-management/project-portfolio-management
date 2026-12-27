@@ -29,7 +29,7 @@ wait_pg() {
   db="$2"
   i=0
   while [ "$i" -lt 60 ]; do
-    if podman exec "$name" pg_isready -h /tmp -U postgres -d "$db" >/dev/null 2>&1; then
+    if podman exec "$name" pg_isready -h 127.0.0.1 -U postgres -d "$db" >/dev/null 2>&1; then
       return 0
     fi
     i=$((i + 1))
@@ -60,6 +60,7 @@ case "$cmd" in
   postgres-up)
     db="${1:-project_portfolio_management_test}"
     port="${2:-5432}"
+    if [ "$port" = 0 ]; then port=""; fi
     pw="${3:-postgres}"
     name="${CI_PG_CONTAINER:-ppm-ci-postgres}"
     ensure_base
@@ -68,14 +69,14 @@ case "$cmd" in
         -t project-portfolio-management-postgres:local \
         -f ci/postgres-tls/Containerfile .
     fi
-    podman rm -f "$name" >/dev/null 2>&1 || true
+    podman rm -fv "$name" >/dev/null 2>&1 || true
     podman run -d --name "$name" \
       --user 70:70 \
       --read-only \
       --cap-drop=ALL \
       --security-opt=no-new-privileges \
       --pids-limit=256 \
-      --tmpfs /var/lib/postgresql:rw,noexec,nosuid,nodev,uid=70,gid=70,size=1g \
+      -v /var/lib/postgresql \
       --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
       -e POSTGRES_USER=postgres \
       -e "POSTGRES_PASSWORD=$pw" \
@@ -88,7 +89,7 @@ case "$cmd" in
     ;;
   postgres-down)
     name="${1:-${CI_PG_CONTAINER:-ppm-ci-postgres}}"
-    podman rm -f "$name" >/dev/null 2>&1 || true
+    podman rm -fv "$name" >/dev/null 2>&1 || true
     ;;
   redis-up)
     port="${1:-6379}"
@@ -119,20 +120,21 @@ case "$cmd" in
     ;;
   plcheck-up)
     port="${1:-5433}"
+    if [ "$port" = 0 ]; then port=""; fi
     pw="${2:-postgres}"
     name="${CI_PLCHECK_CONTAINER:-ppm-ci-plcheck}"
     ensure_base
     podman build --format oci --build-arg "BASE_IMAGE=$BASE_TAG" \
       -t ppm-pg-plpgsql-check:local \
       -f ci/postgres-plpgsql-check/Containerfile .
-    podman rm -f "$name" >/dev/null 2>&1 || true
+    podman rm -fv "$name" >/dev/null 2>&1 || true
     podman run -d --name "$name" \
       --user 70:70 \
       --read-only \
       --cap-drop=ALL \
       --security-opt=no-new-privileges \
       --pids-limit=256 \
-      --tmpfs /var/lib/postgresql:rw,noexec,nosuid,nodev,uid=70,gid=70,size=512m \
+      -v /var/lib/postgresql \
       --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
       -e POSTGRES_USER=postgres \
       -e "POSTGRES_PASSWORD=$pw" \
@@ -144,7 +146,7 @@ case "$cmd" in
     ;;
   plcheck-down)
     name="${1:-${CI_PLCHECK_CONTAINER:-ppm-ci-plcheck}}"
-    podman rm -f "$name" >/dev/null 2>&1 || true
+    podman rm -fv "$name" >/dev/null 2>&1 || true
     ;;
   *)
     echo "Usage: $0 {postgres-up|postgres-down|redis-up|redis-down|plcheck-up|plcheck-down} ..." >&2

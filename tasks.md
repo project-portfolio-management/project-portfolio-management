@@ -5583,7 +5583,7 @@ Commit credits indicate collaboration. The review found the following maintenanc
 
 Findings 02 and 03 are AU-216 and AU-215 above.
 
-- [ ] **AU-246 (CI, P0) — Start both PostgreSQL helpers with disposable storage.** Verify readiness, UID 70, read-only root and cleanup without unsupported tmpfs options.
+- [x] **AU-246 (CI, P0) — Start both PostgreSQL helpers with disposable storage.** Verify readiness, UID 70, read-only root and cleanup without unsupported tmpfs options.
 - [ ] **AU-247 (service, P0) — Create a plan and its module preset atomically.** A failed preset audit must leave no plan or publication.
 - [ ] **AU-248 (service, P0) — Deliver a breach notice once.** Race sweeps, retry a failed marker and count only inbox rows actually created.
 - [ ] **AU-249 (service, P0) — Freeze a feasible scenario under concurrent changes.** Recheck inputs under transaction protection and reject an obsolete evaluation without a commit audit.

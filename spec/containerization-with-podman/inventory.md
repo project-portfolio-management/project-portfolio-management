@@ -107,3 +107,9 @@ Run `scripts/test-container-independence.sh` to repeat all four steps. Results r
 - **Not verified here:** `linux/amd64` native build/smoke (local host is `arm64`), GitHub Actions runner execution of
   the updated workflows, and a production maintainer-controlled signing key stored in CI secrets
   (`PPM_RELEASE_SIGNING_KEY`).
+
+### Disposable CI databases (AU-246)
+
+Both PostgreSQL helpers use a fresh anonymous volume at `/var/lib/postgresql` and remove it with the container.
+The root filesystem stays read-only, the process runs as 70:70 and readiness waits for the final TCP listener.
+Run `sh scripts/test-ci-service.sh` to check both databases and cleanup on a Podman host.

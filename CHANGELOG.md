@@ -16,6 +16,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 27 December
+
+- **Disposable CI databases (AU-246).** Both Podman helpers use anonymous volumes and wait for TCP. The local test verified writable databases, UID 70, read-only root and volume removal. Hosted CI was not verified here.
 ## 26 December (release 0.4.2)
 
 The service and web client move to 0.4.2 together, and the `domain` crate moves to 0.4.0. The `migration` (0.2.1),

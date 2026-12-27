@@ -484,7 +484,7 @@ pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Res
         .collect())
 }
 
-/// Every schedule link, dependencies and `precedes` relations together, while the lock on them is held.
+/// The reachable dependencies and `precedes` relations, held together for cycle checks.
 #[derive(Default)]
 pub(crate) struct ScheduleLinks(crate::visibility::LinkGraph);
 
@@ -493,18 +493,71 @@ pub(crate) async fn lock_schedule_links(tx: &mut crate::db::Tx) -> Result<()> {
     super::advisory_lock_on(tx, "schedule-links", "all").await
 }
 
-/// Read every schedule link under the lock on them, held until the transaction ends: two links added at the same moment
-/// cannot close a loop that neither sees (AU-134, AU-173). Every writer of either kind calls this after its other writes and
-/// locks, so that two of them never wait for each other, and before its first new link.
-pub(crate) async fn hold_schedule_links(tx: &mut crate::db::Tx) -> Result<ScheduleLinks> {
-    lock_schedule_links(tx).await?;
-    let links: Vec<(Uuid, Uuid)> = sqlx::query_as(
-        "SELECT predecessor_pid, successor_pid FROM plan_dependencies
-         UNION
-         SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = 'precedes'",
+/// A cycle created by a new link must follow a path from one of its ends. UNION visits each
+/// node once, even if an old cycle is present. Keep the lateral lookups parameterized (OFFSET 0)
+/// so both indexes on the first end can be used instead of scanning all links per generation.
+async fn downstream(tx: &mut crate::db::Tx, ends: &[Uuid]) -> Result<Vec<(Uuid, Uuid)>> {
+    Ok(sqlx::query_as(
+        "WITH RECURSIVE edges(a, b) AS NOT MATERIALIZED (
+            SELECT predecessor_pid, successor_pid FROM plan_dependencies
+            UNION ALL
+            SELECT from_task_pid, to_task_pid FROM task_relations
+             WHERE deleted_at IS NULL AND kind = 'precedes'
+         ), reached(pid) AS (
+            SELECT unnest($1::uuid[])
+            UNION
+            SELECT e.b FROM reached r
+            CROSS JOIN LATERAL (SELECT * FROM edges WHERE a = r.pid OFFSET 0) e
+         )
+         SELECT e.a, e.b FROM reached r
+            CROSS JOIN LATERAL (SELECT * FROM edges WHERE a = r.pid OFFSET 0) e",
     )
+    .bind(ends)
     .fetch_all(tx.conn())
+    .await?)
+}
+
+/// A bounded set of advisory lock keys also works for a large import. A collision only adds a wait.
+fn bucket(pid: Uuid) -> i32 {
+    let bytes = pid.as_bytes();
+    i32::from(u16::from_be_bytes([bytes[14], bytes[15]]) & 4095)
+}
+
+/// Every writer includes both ends of every proposed link. Lock downstream nodes too: two
+/// disjoint pairs can close a cycle through existing paths. Lock in one order and read again
+/// after waiting. A path into an unlocked bucket requires a fresh transaction (AU-237).
+pub(crate) async fn hold_schedule_links(
+    tx: &mut crate::db::Tx,
+    ends: &[Uuid],
+) -> Result<ScheduleLinks> {
+    sqlx::query("SELECT pg_advisory_xact_lock_shared(hashtext('schedule-links:all'))")
+        .execute(tx.conn())
+        .await?;
+    let mut keys: Vec<i32> = ends.iter().copied().map(bucket).collect();
+    keys.extend(
+        downstream(tx, ends)
+            .await?
+            .into_iter()
+            .map(|(_, b)| bucket(b)),
+    );
+    keys.sort_unstable();
+    keys.dedup();
+    sqlx::query(
+        "SELECT pg_advisory_xact_lock(hashtext('schedule-node'), k)
+         FROM unnest($1::int[]) WITH ORDINALITY AS slots(k, n) ORDER BY n",
+    )
+    .bind(&keys)
+    .execute(tx.conn())
     .await?;
+    let links = downstream(tx, ends).await?;
+    if links
+        .iter()
+        .any(|&(_, b)| keys.binary_search(&bucket(b)).is_err())
+    {
+        return Err(super::conflict(
+            "the schedule changed during the cycle check; try again",
+        ));
+    }
     Ok(ScheduleLinks(links.into_iter().collect()))
 }
 

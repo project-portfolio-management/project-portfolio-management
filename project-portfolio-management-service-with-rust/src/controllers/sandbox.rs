@@ -447,11 +447,23 @@ pub(crate) async fn commit(
         return Err(stale());
     }
     // New links come last. The preview looked for a loop before this transaction began, and one may now run through another
-    // plan: it is looked for again under the lock on every schedule link, which is taken after the task rows (AU-134).
+    // plan: it is looked for again under the graph locks, taken after the task rows (AU-134).
     let (added, others): (Vec<&Change>, Vec<&Change>) = e
         .changes
         .iter()
         .partition(|c| matches!(c, Change::LinkAdded { .. }));
+    let ends: Vec<Uuid> = added
+        .iter()
+        .filter_map(|change| match change {
+            Change::LinkAdded {
+                predecessor_pid,
+                successor_pid,
+                ..
+            } => Some([*predecessor_pid, *successor_pid]),
+            _ => None,
+        })
+        .flatten()
+        .collect();
     let mut links = None;
     let mut audit_entries = 0;
     for c in others.into_iter().chain(added) {
@@ -520,7 +532,7 @@ pub(crate) async fn commit(
             } => {
                 let links = match &mut links {
                     Some(links) => links,
-                    None => links.insert(super::cpm::hold_schedule_links(&mut tx).await?),
+                    None => links.insert(super::cpm::hold_schedule_links(&mut tx, &ends).await?),
                 };
                 if links
                     .closes_loop(&mut tx, *predecessor_pid, *successor_pid)

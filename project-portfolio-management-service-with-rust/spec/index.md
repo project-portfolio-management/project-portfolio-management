@@ -2094,7 +2094,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
      changes the first (`task_tree::hold_tasks`).
   3. The locks that count or compare across plans, after the rows: `programme-start` (after the plan), `availability` (after
      the booking), `task-relations`.
-  4. `schedule-links:all`, last: nothing is locked after it but rows the transaction makes.
+  4. `schedule-links:all` stays exclusive for due-date changes. Link writers take it shared and lock the
+     buckets of their endpoints and downstream nodes in ascending order (AU-237). They re-read the reachable graph
+     under those locks, refusing a changed scope with 409. Unrelated links can proceed concurrently. Bucket
+     collisions only serialize extra work. Only newly created rows may be locked after the graph.
 
   Test: `whatever_changes_several_tasks_takes_them_in_one_order` (`tests/decided_once.rs`).
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
@@ -2140,12 +2143,12 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   (`too_large`) and records the others, as neither a rate nor an entry can be corrected afterwards. A
   comparison (the budget's part of a colour) is made in 128 bits and needs no total (AU-205, AU-210). `tests/money_totals.rs` reads the Rust source and refuses `.sum()`, `.reduce(…)`, `+=` and `-=` in a
   statement that names an amount (`…_minor`) and does not count in an `i128`, and a SQL `SUM(…)` of one; what it does not see is written at its head. Tests: `tests/large_totals.rs`.
-- **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
-  takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
-  one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:
 - **Funding source changes (AU-238).** Lock the live budget line once, then check the new source in the same
   transaction. A missing line returns 404 even for a missing or inactive source. An existing line with an
   invalid source returns 422 and retains its allocation.
+- **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
+  takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
+  one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:
   `a_line_that_changes_its_source_leaves_the_old_allocation`.
 - **A decision is made once.** A threshold decision closes its exception only while that is open, and a programme's status
   is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:

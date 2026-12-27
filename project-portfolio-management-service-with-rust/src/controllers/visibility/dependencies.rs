@@ -108,7 +108,7 @@ pub(super) async fn create_dependency(
         return Err(Error::NotFound);
     }
     // Task `precedes` relations are schedule edges too: a cycle through them is a cycle. Read under the lock on the links.
-    let links = super::super::cpm::hold_schedule_links(&mut tx).await?;
+    let links = super::super::cpm::hold_schedule_links(&mut tx, &ends).await?;
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM plan_dependencies WHERE predecessor_pid = $1 AND successor_pid = $2)",
     )

@@ -959,3 +959,100 @@ async fn a_merge_is_refused_while_its_duplicate_holds_anothers_work() {
     })
     .await;
 }
+
+/// AU-237: a different graph can still accept a link while the first writer is in its transaction.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn unrelated_links_do_not_wait_for_one_global_writer() {
+    axa_test::own_process!();
+    // SAFETY: this test runs in its own process before the application reads its settings.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = new_plan(&request, "Independent").await;
+        let a = new_task(&request, &plan, "2026-11-10").await;
+        let b = new_task(&request, &plan, "2026-11-20").await;
+        let mut holder = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        sqlx::query("SELECT pg_advisory_xact_lock_shared(hashtext('schedule-links:all'))")
+            .execute(holder.conn())
+            .await
+            .unwrap();
+        let (response, waited) = release(holder, async {
+            request
+                .post("/api/dependencies")
+                .json(&json!({"predecessor_pid":a, "successor_pid":b}))
+                .await
+        })
+        .await;
+        response.assert_status_ok();
+        assert!(!waited, "unrelated graph writer stalled this request");
+    })
+    .await;
+}
+
+/// A → B must wait even when the other writer is at C, downstream of B.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn a_downstream_writer_can_close_a_mixed_loop() {
+    axa_test::own_process!();
+    // SAFETY: this test runs in its own process before the application reads its settings.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = new_plan(&request, "Downstream").await;
+        let a = new_task(&request, &plan, "2026-11-10").await;
+        let b = new_task(&request, &plan, "2026-11-20").await;
+        let c = new_task(&request, &plan, "2026-11-30").await;
+        request
+            .post(&format!("/api/plans/{plan}/tasks/{b}/relations"))
+            .json(&json!({"kind":"precedes","to_task_pid":c}))
+            .await
+            .assert_status_ok();
+        let bucket = |pid: &str| i32::from_str_radix(&pid[pid.len() - 3..], 16).unwrap();
+        // A new path into a bucket we did not lock must be retried. Choose a distinct bucket
+        // even when the generated task ids happen to collide.
+        let held = [bucket(&a), bucket(&b), bucket(&c)];
+        let d = loop {
+            let task = new_task(&request, &plan, "2026-12-10").await;
+            if !held.contains(&bucket(&task)) {
+                break task;
+            }
+        };
+        // C → D expands the scope. Once D is visible, C → A closes a loop inside that scope.
+        for (to, status) in [(&d, 409), (&a, 422)] {
+            let mut tx = project_portfolio_management::db::begin(&ctx).await.unwrap();
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtext('schedule-node'), $1)")
+                .bind(bucket(&c))
+                .execute(tx.conn())
+                .await
+                .unwrap();
+            sqlx::query(
+                "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
+                 VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 0, 'fs')",
+            )
+            .bind(&c)
+            .bind(to)
+            .execute(tx.conn())
+            .await
+            .unwrap();
+            let (answer, waited) = release(tx, async {
+                request
+                    .post("/api/dependencies")
+                    .json(&json!({"predecessor_pid":a, "successor_pid":b}))
+                    .await
+            })
+            .await;
+            assert!(waited, "the cycle check skipped the downstream writer");
+            assert_eq!(answer.status_code(), status, "{}", answer.text());
+            let saved: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT FROM plan_dependencies
+                 WHERE predecessor_pid = $1::uuid AND successor_pid = $2::uuid)",
+            )
+            .bind(&a)
+            .bind(&b)
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+            assert!(!saved);
+        }
+    })
+    .await;
+}

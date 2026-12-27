@@ -290,11 +290,23 @@ async fn run(
                 .execute(tx.conn())
                 .await?;
         }
-        // Every dependency and `precedes` relation, not only this plan's, under the lock on them (AU-134, AU-173).
+        // Follow dependencies and `precedes` relations across plans (AU-134, AU-173).
         let mut links = if parsed.items.iter().all(|it| it.blocks.is_empty()) {
             super::cpm::ScheduleLinks::default()
         } else {
-            super::cpm::hold_schedule_links(&mut tx).await?
+            let ends: Vec<Uuid> = parsed
+                .items
+                .iter()
+                .flat_map(|item| {
+                    item.blocks
+                        .iter()
+                        .filter_map(|blocked| {
+                            Some([*pid_of.get(&item.key)?, *pid_of.get(blocked)?])
+                        })
+                        .flatten()
+                })
+                .collect();
+            super::cpm::hold_schedule_links(&mut tx, &ends).await?
         };
         let mut made: HashSet<(Uuid, Uuid)> = HashSet::new();
         for it in &parsed.items {

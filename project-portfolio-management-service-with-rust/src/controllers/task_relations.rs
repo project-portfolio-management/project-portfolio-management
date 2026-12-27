@@ -300,15 +300,18 @@ async fn create_relation(
     // another kind its own.
     let schedule = if p.kind == "precedes" {
         ensure_dates_allow(&mut tx, from, p.to_task_pid).await?;
-        Some(super::cpm::hold_schedule_links(&mut tx).await?)
+        Some(super::cpm::hold_schedule_links(&mut tx, &ends).await?)
     } else {
         super::advisory_lock_on(&mut tx, "task-relations", &p.kind).await?;
         None
     };
     let same_kind: Vec<(Uuid, Uuid)> = sqlx::query_as(
-        "SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = $1",
+        "SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = $1
+         AND ($1 <> 'precedes' OR (from_task_pid = $2 AND to_task_pid = $3))",
     )
     .bind(&p.kind)
+    .bind(from)
+    .bind(p.to_task_pid)
     .fetch_all(tx.conn())
     .await?;
     let duplicate = same_kind.iter().any(|&(a, b)| {

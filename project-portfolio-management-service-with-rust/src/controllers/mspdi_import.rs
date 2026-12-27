@@ -440,11 +440,21 @@ pub(super) async fn run_parsed(
             }
         }
         // Edges: skip a duplicate pair, and refuse one that would close a cycle.
-        // Every dependency and `precedes` relation, not only of what is imported, under the lock on them (AU-134).
+        // Follow dependencies and `precedes` relations across plans (AU-134).
         let mut links = if usable_links.is_empty() {
             super::cpm::ScheduleLinks::default()
         } else {
-            super::cpm::hold_schedule_links(&mut tx).await?
+            let ends: Vec<Uuid> = usable_links
+                .iter()
+                .filter_map(|link| {
+                    Some([
+                        *pid_of.get(&link.predecessor)?,
+                        *pid_of.get(&link.successor)?,
+                    ])
+                })
+                .flatten()
+                .collect();
+            super::cpm::hold_schedule_links(&mut tx, &ends).await?
         };
         for l in usable_links {
             let (Some(&pred), Some(&succ)) = (pid_of.get(&l.predecessor), pid_of.get(&l.successor))

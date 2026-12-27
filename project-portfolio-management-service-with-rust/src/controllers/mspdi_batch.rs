@@ -319,11 +319,21 @@ async fn link_projects(
             }
         }
     }
-    // Every dependency and `precedes` relation, not only of what is imported, under the lock on them (AU-134).
+    // Follow dependencies and `precedes` relations across plans (AU-134).
     if resolved.is_empty() {
         return Ok((0, 0, Vec::new()));
     }
-    let mut links = super::cpm::hold_schedule_links(tx).await?;
+    let ends: Vec<Uuid> = resolved
+        .iter()
+        .filter_map(|l| {
+            Some([
+                *pids.get(&(l.predecessor_project, l.predecessor))?,
+                *pids.get(&(l.successor_project, l.successor))?,
+            ])
+        })
+        .flatten()
+        .collect();
+    let mut links = super::cpm::hold_schedule_links(tx, &ends).await?;
     let (mut created, mut present, mut skipped) = (0, 0, Vec::new());
     for l in resolved {
         let (Some(&pred), Some(&succ)) = (

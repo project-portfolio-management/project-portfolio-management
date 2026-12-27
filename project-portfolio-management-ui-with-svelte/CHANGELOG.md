@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-27
+
+Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in
+`release.yml`. Application code is unchanged from `0.4.3`.
+
+Non-English translations (including Lily widget-label packs) remain machine-written drafts pending speaker review.
+Focused browser checks in `0.4.3` covered Chromium only.
+
 ## [0.4.3] - 2026-12-27
 
 - The ledger checks currency precision and rejects unsafe minor-unit amounts.

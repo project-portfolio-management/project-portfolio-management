@@ -6,7 +6,7 @@ or Program; any plan may contain any other) with explainable duplicate
 matching, plus a project-management workspace (tasks, schedule, cost,
 resources, governance).
 
-**Version 0.4.3** checks that a what-if preview still matches the edits being saved and rejects amounts
+**Version 0.4.4** checks that a what-if preview still matches the edits being saved and rejects amounts
 that would lose precision. It also protects scenario commitments and funding changes during concurrent edits.
 Before upgrading, check for queued bulk jobs. The container starts a worker by default. Critical-chain
 schedules still have limitations for overlapping and part-time work (AU-213 and AU-214).

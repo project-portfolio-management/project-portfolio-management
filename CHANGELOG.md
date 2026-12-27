@@ -16,6 +16,20 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 27 December (release 0.4.4)
+
+Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at
+0.3.1). Mobile apps remain outside this release.
+
+- **Release workflow fix:** `release.yml` now writes a Docker-compatible `config.json` authfile from `podman login`
+  and cleans it up in `if: always()`, so `actions/attest-build-provenance` can push GHCR build provenance attestations.
+  Tag `v0.4.3` stays immutable at `40219b63`; its release run `52124882903` pushed the multi-arch image to GHCR and
+  stopped at the provenance step before creating the GitHub Release, so `v0.4.4` supersedes it.
+- **Upgrade notes and limitations:** as in `0.4.3`, inspect queued `bulk_jobs` before starting the image (worker runs
+  by default). Critical-chain levelling can still run away or schedule beyond part-time availability (AU-213 and
+  AU-214). Live mail delivery, production rollout, and signing key custody were not verified; non-English translations
+  remain machine-written drafts pending speaker review.
+
 ## 27 December (release 0.4.3)
 
 Service and web client 0.4.3, domain 0.4.1 and matcher 0.3.1. This includes changes since the

@@ -9,6 +9,27 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-27
+
+Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at
+`Attest build provenance (GHCR)` before creating the GitHub Release). Application code is unchanged from `0.4.3`;
+`domain` stays at `0.4.1`, `migration` at `0.2.1`, `datetime` at `0.2.0`, and `matcher` at `0.3.1`.
+
+**Before upgrading from v0.4.1**, inspect old queued rows in `bulk_jobs`. The service image runs the worker by default.
+Deployments with dedicated workers can run `start` for HTTP only. Scenarios with costs in currencies outside the cap
+are infeasible and a commit returns `422`.
+
+### Fixed — release workflow
+
+- `.github/workflows/release.yml` now runs `podman login --authfile` into a `0700` temp directory, installs a `0600`
+  copy at `$HOME/.docker/config.json`, exports `DOCKER_CONFIG`, and removes both files in an `if: always()` step so
+  `actions/attest-build-provenance` can authenticate to GHCR without Docker or third-party login actions.
+
+### Known limitations
+
+Critical-chain levelling can still run away or schedule beyond part-time availability (AU-213 and AU-214). Production
+deployment, live SMTP delivery and signing key custody were not verified.
+
 ## [0.4.3] - 2026-12-27
 
 **Before upgrading from v0.4.1**, inspect old queued rows in `bulk_jobs`. The service image now

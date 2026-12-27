@@ -3,6 +3,15 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 27 December 2026 — Version 0.4.4
+
+Service and web client 0.4.4 supersede `v0.4.3` with the release-workflow fix allowing Podman's registry login to
+supply credentials to GHCR build-provenance attestation. Application code is unchanged from `0.4.3`; `domain` stays at
+`0.4.1` and `matcher` at `0.3.1`.
+
+Check for old queued bulk jobs before upgrading from `v0.4.1` (the worker runs by default). Critical-chain scheduling
+for overlapping or part-time work still needs review (AU-213 and AU-214).
+
 ## 27 December 2026 — Version 0.4.3
 
 The web client now asks for a fresh preview after a what-if edit and rejects currency amounts that

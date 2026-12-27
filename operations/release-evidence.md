@@ -18,6 +18,19 @@ registry; a field nobody has checked says so.
 | Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
 | Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
 
+## v0.4.3
+
+| Field | Value |
+| --- | --- |
+| Version and commit | `v0.4.3`, commit `40219b63c40d84264b0f33b873d47b22d5fe2c56`; tagged 2026-12-27 |
+| Components | Service 0.4.3 (using domain 0.4.1 and matcher 0.3.1), web client 0.4.3, matcher 0.3.1. `domain 0.4.1` and `project-portfolio-management 0.4.3` were published to crates.io. Mobile apps remain outside the tag. |
+| Image | `ghcr.io/project-portfolio-management/project-portfolio-management:0.4.3` pushed by Release run `52124882903` at multi-arch digest `sha256:4d3145012189de10859863c6cddf62f680f661849838f49ced6293fe8c2000fd`. **No GitHub Release was created for `v0.4.3`.** Superseded by `v0.4.4`. |
+| Provenance | Build, smoke, scan, `cargo deny`, and CycloneDX SBOM jobs succeeded on both `linux/amd64` and `linux/arm64`. `Attest build provenance (GHCR)` failed because `podman login` did not write `$DOCKER_CONFIG/config.json` / `~/.docker/config.json`, halting the job before GitHub Release creation. |
+| CI | [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52108657696) succeeded on the tagged commit. [Release](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52124882903) failed at the attestation step (above). |
+| Intended use | As described under v0.2.2 below. |
+| Open risks | As described under v0.4.1 below; `AU-213` and `AU-214` remain open. |
+| Next review | The project owner has not set a date. |
+
 ## v0.4.2
 
 The repository recorded service and web client 0.4.2 and domain 0.4.0 at `bad74b59`.

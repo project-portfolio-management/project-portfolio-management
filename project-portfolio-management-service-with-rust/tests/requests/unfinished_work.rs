@@ -364,3 +364,47 @@ async fn a_weekly_digest_that_fails_is_tried_again_within_the_week_a_bounded_num
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn breach_notice_and_marker_commit_once_together() {
+    use project_portfolio_management::tasks::exception_breaches::run_once;
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let who = person_with_a_sink(&ctx).await;
+        let opted_out = Uuid::new_v4();
+        sqlx::query("INSERT INTO notification_prefs (pid, sub, kind, channel, enabled, digest)
+            VALUES (gen_random_uuid(), $1, 'delivery_exception_breach', 'in_app', false, 'instant')")
+            .bind(opted_out.to_string()).execute(db::pool(&ctx)).await.unwrap();
+        let seed = async |owner: Option<String>| {
+            sqlx::query("INSERT INTO delivery_exceptions
+                (pid, plan_pid, status, opened_at, opened_value, worst_value, worsened_count, owner_ref)
+                VALUES (gen_random_uuid(), gen_random_uuid(), 'open', now() - interval '49 hours', 'red', 'red', 0, $1)")
+                .bind(owner).execute(db::pool(&ctx)).await.unwrap();
+        };
+        seed(None).await;
+        seed(Some("person:unknown".to_string())).await;
+        seed(Some(format!("person:{opted_out}"))).await;
+        let now = Timestamp::now();
+        assert_eq!(run_once(&ctx, now).await.unwrap(), 0);
+        seed(Some(who)).await;
+        let rows = async || (
+            count(&ctx, "SELECT COUNT(*) FROM notifications WHERE kind = 'delivery_exception_breach'").await,
+            count(&ctx, "SELECT COUNT(*) FROM sink_deliveries").await,
+            count(&ctx, "SELECT COUNT(*) FROM delivery_exceptions WHERE breach_notified_at IS NOT NULL").await,
+        );
+        for (event, table) in [("INSERT", "sink_deliveries"), ("UPDATE", "delivery_exceptions")] {
+            refuse(&ctx, event, table, "true").await;
+            let failed = run_once(&ctx, now).await;
+            allow(&ctx, table).await;
+            assert!(failed.is_err());
+            assert_eq!(rows().await, (0,0,0));
+        }
+        let other = App::context(ctx.environment.clone(), (*ctx.config).clone()).await.unwrap();
+        let (a,b) = tokio::join!(run_once(&ctx, now), run_once(&other, now));
+        assert_eq!(a.unwrap() + b.unwrap(), 1);
+        assert_eq!(run_once(&ctx, now).await.unwrap(), 0);
+        assert_eq!(rows().await, (1,1,1));
+    }).await;
+}

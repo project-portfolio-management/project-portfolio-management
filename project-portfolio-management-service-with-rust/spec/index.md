@@ -2459,3 +2459,10 @@ another limit only when the work, on their days, lands before it: it starts befo
 the pin names is not what is compared (2026-12-23; `cpm::tests::a_pin_that_lands_after_a_later_start_limit_is_no_conflict`). A critical chain runs over a link when
 the link alone puts the successor where it is, so days off between the two tasks do not break it. Checked against a
 day-by-day search on random networks: `cpm::tests::every_placement_agrees_with_a_day_by_day_search`.
+
+### Delivery exception notices (AU-248)
+
+For each open breach, lock and recheck the exception, then write the inbox entry, all queued deliveries and
+`breach_notified_at` together. A failed write leaves the notice eligible for retry. Count only new inbox entries.
+A missing recipient or a disabled in-app preference creates no entry or marker. A later sweep can notify an
+eligible recipient while the exception remains open. Sending to an external sink remains asynchronous.

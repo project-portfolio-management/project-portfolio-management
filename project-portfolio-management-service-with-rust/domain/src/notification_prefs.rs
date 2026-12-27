@@ -29,6 +29,7 @@ pub const KINDS: &[&str] = &[
     "auto_watch",
     "automation",
     "comment",
+    "delivery_exception_breach",
     "escalation",
     "exceptions_digest",
     "reschedule_proposed",

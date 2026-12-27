@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 27 December
 
+- **Deliver each eligible exception notice once (AU-248).** Sweep workers recheck locked exceptions and commit the inbox row, delivery queue and marker together. The test exercises contention, refusals and opt-outs. It does not exercise an external webhook.
 - **Commit personal presets and plan creation together (AU-247).** A failed module audit rolls back the plan, audit rows and outbox before search and event publication. A refusal test checks all four. No external broker was exercised.
 - **Share request ordering across the operator UI (AU-235).** A shared tracker replaces per-component counters. Links and the start queue use resource(). The guard now rejects trackers recreated inside a load. Browser cases cover selected pages only.
 - **Bind what-if commits to the reviewed edits (AU-216).** Staging or removing edits invalidates a pending preview. The form checks passed and a browser regression covers both edits. This does not update the mobile clients.

@@ -26,16 +26,35 @@ pub struct ExceptionBreaches;
 /// When a database statement fails.
 pub async fn run_once(ctx: &AppContext, now: crate::datetime::Timestamp) -> Result<usize> {
     let window = rules::window_hours();
-    let open: Vec<exceptions::Model> = sqlx::query_as(
-        "SELECT * FROM delivery_exceptions
-         WHERE status = 'open' AND breach_notified_at IS NULL
-         ORDER BY opened_at",
+    let Some(cutoff) = crate::datetime::Duration::try_hours(window)
+        .and_then(|duration| now.checked_sub_signed(duration))
+    else {
+        return Ok(0);
+    };
+    let candidates: Vec<i64> = sqlx::query_scalar(
+        "SELECT id FROM delivery_exceptions
+         WHERE status = 'open' AND breach_notified_at IS NULL AND opened_at < $1
+         AND (completed_at IS NULL OR completed_at - opened_at > $2::bigint * interval '1 hour')
+         AND (owner_ref IS NOT NULL OR opened_by IS NOT NULL) ORDER BY opened_at, id",
     )
+    .bind(cutoff)
+    .bind(window)
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .await?;
     let mut told = 0;
-    for e in open {
+    for id in candidates {
+        let mut tx = crate::db::begin(ctx).await?;
+        // A concurrent sweep owns a locked row. Recheck eligibility on the version we lock.
+        let Some(e): Option<exceptions::Model> = sqlx::query_as(
+            "SELECT * FROM delivery_exceptions WHERE id = $1 AND status = 'open'
+             AND breach_notified_at IS NULL FOR UPDATE SKIP LOCKED",
+        )
+        .bind(id)
+        .fetch_optional(tx.conn())
+        .await?
+        else {
+            continue;
+        };
         if !rules::breached(
             e.opened_at.into(),
             e.completed_at.map(Into::into),
@@ -44,34 +63,36 @@ pub async fn run_once(ctx: &AppContext, now: crate::datetime::Timestamp) -> Resu
         ) {
             continue;
         }
-        let recipient = e
+        let Some(recipient) = e
             .owner_ref
-            .clone()
-            .or_else(|| e.opened_by.as_ref().map(|s| format!("person:{s}")));
-        if let Some(r) = recipient {
-            // A person who switched the notice off, or a reference that is not a person, is simply not
-            // told; the breach still stands and still shows.
-            let _ = crate::models::capabilities::notify_on(
-                &mut crate::db::pool(ctx),
-                &r,
-                "plan",
-                e.plan_pid,
-                "delivery_exception_breach",
-                &format!(
-                    "A delivery exception has not been completed within {window} hours: it needs a cause, the decision needed, a named owner and a decide-by date."
-                ),
-            )
-            .await?;
+            .or_else(|| e.opened_by.map(|s| format!("person:{s}")))
+        else {
+            continue;
+        };
+        let Some(sub) = crate::notification_prefs::recipient_sub(&recipient) else {
+            continue;
+        };
+        let kind = if recipient.starts_with("worker:") {
+            "worker"
+        } else {
+            "person"
+        };
+        let recipient = format!("{kind}:{sub}");
+        let notice = crate::models::capabilities::notify_whole(
+            &mut tx, &recipient, "plan", e.plan_pid, "delivery_exception_breach",
+            &format!("A delivery exception has not been completed within {window} hours: it needs a cause, the decision needed, a named owner and a decide-by date."),
+        ).await?;
+        if notice.is_none() {
+            continue;
         }
-        // `fetch_one`: an update that finds no row is an error, as before SQ-1.
         sqlx::query_scalar::<_, i64>(
             "UPDATE delivery_exceptions SET breach_notified_at = $1 WHERE id = $2 RETURNING id",
         )
         .bind(crate::datetime::OffsetDateTime::from(now))
-        .bind(e.id)
-        .fetch_one(crate::db::pool(ctx))
-        .await
-        .map_err(|e| Error::string(&e.to_string()))?;
+        .bind(id)
+        .fetch_one(tx.conn())
+        .await?;
+        tx.commit().await?;
         told += 1;
     }
     Ok(told)

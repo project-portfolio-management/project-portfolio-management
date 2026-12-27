@@ -640,6 +640,7 @@ async fn set_primary(
         ));
     }
     let mut tx = crate::db::begin(&ctx).await?;
+    super::strategy::hold_input_plan(&mut tx, plan.pid).await?;
     sqlx::query("UPDATE objective_links SET is_primary = FALSE WHERE plan_pid = $1")
         .bind(plan.pid)
         .execute(tx.conn())

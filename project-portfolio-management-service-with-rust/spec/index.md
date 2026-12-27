@@ -2065,7 +2065,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   `tests/decided_once.rs`. So:
   - a sprint note and a control action convert once, an idea is converted or dismissed once, and every vote counts;
   - a scenario is committed only as a draft and with the members that were evaluated, each still there, and rolled back
-    only as committed; a scheduled action that fired is not
+    only as committed. The commit locks the draft, member plans and proposals, and the budget, risk and alignment
+    rows used in the evaluation through its audit. Inserts take `FOR KEY SHARE` on their plan, compatible with other inserts
+    and blocked by the commit’s `FOR UPDATE` (AU-249). A scheduled action that fired is not
     cancelled; a source (a risk, a blocked task) has one open issue;
   - a programme takes its place in delivery (the limit, EX-8) in the transaction that moves its phase, one start at a time.
     When the last place went to another programme since the check, or the programme is in another phase than the one that was

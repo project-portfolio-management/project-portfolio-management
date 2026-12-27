@@ -493,6 +493,7 @@ async fn promote_item(
             {
                 return Err(unprocessable("reason is at most 500 characters"));
             }
+            super::strategy::hold_input_plan(&mut tx, plan_pid).await?;
             // The score history trigger reads who and why from the transaction (OF-3).
             sqlx::query(
                 "SELECT set_config('ppm.actor', $1, true), set_config('ppm.reason', $2, true)",

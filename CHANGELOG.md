@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 27 December
 
+- **Lock scenario inputs through the commitment audit (AU-249).** The commit evaluates the locked draft and member data. Budget, risk and alignment inserts coordinate on their plan. Tests hold a plan and change an existing cost. No multi-node load test was run.
 - **Deliver each eligible exception notice once (AU-248).** Sweep workers recheck locked exceptions and commit the inbox row, delivery queue and marker together. The test exercises contention, refusals and opt-outs. It does not exercise an external webhook.
 - **Commit personal presets and plan creation together (AU-247).** A failed module audit rolls back the plan, audit rows and outbox before search and event publication. A refusal test checks all four. No external broker was exercised.
 - **Share request ordering across the operator UI (AU-235).** A shared tracker replaces per-component counters. Links and the start queue use resource(). The guard now rejects trackers recreated inside a load. Browser cases cover selected pages only.

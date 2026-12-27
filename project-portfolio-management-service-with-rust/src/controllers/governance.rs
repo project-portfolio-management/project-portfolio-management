@@ -989,6 +989,7 @@ async fn create_risk(
     }
     let item = find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
+    super::strategy::hold_input_plan(&mut tx, item.pid).await?;
     // The score history trigger reads who and why from the transaction (OF-3).
     sqlx::query("SELECT set_config('ppm.actor', $1, true), set_config('ppm.reason', $2, true)")
         .bind(caller.actor().unwrap_or_default())
@@ -1309,6 +1310,7 @@ async fn create_budget_line(
         super::funding::check_source(&ctx, s).await?;
     }
     let mut tx = crate::db::begin(&ctx).await?;
+    super::strategy::hold_input_plan(&mut tx, item.pid).await?;
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO budget_lines
              (pid, plan_pid, category, description, currency, planned_minor, actual_minor, period_start, period_end,

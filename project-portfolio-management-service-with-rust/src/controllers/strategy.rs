@@ -435,7 +435,7 @@ async fn list_scenarios(State(ctx): State<AppContext>, caller: MaybeAuthUser) ->
             .fetch_all(crate::db::pool(&ctx))
             .await?;
     // A scenario's member list names plans: the ones the caller may not see are not in it.
-    let hidden = hidden_members(&ctx, &fence, &rows).await?;
+    let hidden = hidden_members(&mut crate::db::pool(&ctx), &fence, &rows).await?;
     let out: Vec<scenarios::Model> = rows
         .into_iter()
         .map(|mut s| {
@@ -449,7 +449,7 @@ async fn list_scenarios(State(ctx): State<AppContext>, caller: MaybeAuthUser) ->
 
 /// The plans and proposals named by `scenarios` that the caller may not see.
 async fn hidden_members(
-    ctx: &AppContext,
+    db: &mut impl crate::db::Session,
     fence: &super::plan_access::HiddenScope,
     scenarios: &[scenarios::Model],
 ) -> Result<HashSet<Uuid>> {
@@ -471,7 +471,7 @@ async fn hidden_members(
         "SELECT pid, promoted_plan_pid FROM proposals WHERE pid = ANY($1)",
     )
     .bind(proposals_named)
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_all(db.ex())
     .await?
     {
         if promoted.is_some_and(|plan| fence.plan(&plan)) {
@@ -521,8 +521,6 @@ pub(crate) struct EvaluationResult {
     pub as_of: crate::datetime::Timestamp,
     /// Each live row the evaluation read, with its `updated_at`, as provenance.
     pub inputs_read: Vec<rules::InputRead>,
-    /// The members that were evaluated: those the caller may see, and not deleted.
-    pub members: Vec<Uuid>,
 }
 
 /// What the live members of a scenario bring to it, and the rows that say so.
@@ -590,44 +588,57 @@ fn plan_member_fact(
 
 /// Read what every live member brings, one statement for each kind of row, however many members there are (AU-206).
 async fn member_facts(
-    ctx: &AppContext,
+    db: &mut impl crate::db::Session,
+    commit: bool,
     plan_pids: &[Uuid],
     proposal_pids: &[Uuid],
 ) -> Result<MemberFacts> {
-    let pool = crate::db::pool(ctx);
+    // Keep the read-only paths lock-free. On commit, hold exactly the rows the calculation uses.
+    macro_rules! input {
+        ($sql:literal, $lock:literal) => {
+            if commit { concat!($sql, $lock) } else { $sql }
+        };
+    }
     // The rows of a deleted plan are still there; they count for nothing (AU-139).
-    let live: HashSet<Uuid> =
-        sqlx::query_scalar("SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL")
-            .bind(plan_pids)
-            .fetch_all(pool)
-            .await?
-            .into_iter()
-            .collect();
+    let live: HashSet<Uuid> = sqlx::query_scalar(input!(
+        "SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id",
+        " FOR UPDATE"
+    ))
+    .bind(plan_pids)
+    .fetch_all(db.ex())
+    .await?
+    .into_iter()
+    .collect();
     let plans: Vec<Uuid> = live.iter().copied().collect();
-    let budgets: Vec<budget_lines::Model> = sqlx::query_as(
+    let budgets: Vec<budget_lines::Model> = sqlx::query_as(input!(
         "SELECT * FROM budget_lines WHERE plan_pid = ANY($1) AND deleted_at IS NULL ORDER BY id",
-    )
+        " FOR SHARE"
+    ))
     .bind(&plans)
-    .fetch_all(pool)
+    .fetch_all(db.ex())
     .await?;
-    let risk_rows: Vec<risks::Model> = sqlx::query_as(
+    let risk_rows: Vec<risks::Model> = sqlx::query_as(input!(
         "SELECT * FROM risks WHERE plan_pid = ANY($1) AND deleted_at IS NULL ORDER BY id",
-    )
+        " FOR SHARE"
+    ))
     .bind(&plans)
-    .fetch_all(pool)
+    .fetch_all(db.ex())
     .await?;
-    let link_rows: Vec<objective_links::Model> = sqlx::query_as(
+    let link_rows: Vec<objective_links::Model> = sqlx::query_as(input!(
         "SELECT l.* FROM objective_links l JOIN objectives o ON o.pid = l.objective_pid
           WHERE l.plan_pid = ANY($1) AND o.deleted_at IS NULL ORDER BY l.id",
-    )
+        " FOR SHARE"
+    ))
     .bind(&plans)
-    .fetch_all(pool)
+    .fetch_all(db.ex())
     .await?;
-    let proposal_rows: Vec<proposals::Model> =
-        sqlx::query_as("SELECT * FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL")
-            .bind(proposal_pids)
-            .fetch_all(pool)
-            .await?;
+    let proposal_rows: Vec<proposals::Model> = sqlx::query_as(input!(
+        "SELECT * FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id",
+        " FOR SHARE"
+    ))
+    .bind(proposal_pids)
+    .fetch_all(db.ex())
+    .await?;
     let budgets = by_plan(budgets, |r| r.plan_pid);
     let risk_rows = by_plan(risk_rows, |r| r.plan_pid);
     let link_rows = by_plan(link_rows, |r| r.plan_pid);
@@ -682,6 +693,15 @@ pub(crate) async fn evaluate(
     scenario: &scenarios::Model,
     fence: &super::plan_access::HiddenScope,
 ) -> Result<EvaluationResult> {
+    evaluate_on(&mut crate::db::pool(ctx), scenario, fence, false).await
+}
+
+async fn evaluate_on(
+    db: &mut impl crate::db::Session,
+    scenario: &scenarios::Model,
+    fence: &super::plan_access::HiddenScope,
+    commit: bool,
+) -> Result<EvaluationResult> {
     let as_of = crate::datetime::Timestamp::now();
     let plan_pids: Vec<Uuid> = scenario
         .members
@@ -694,7 +714,7 @@ pub(crate) async fn evaluate(
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
     // Members the caller may not see are not evaluated: as if they were not in the scenario.
-    let hidden = hidden_members(ctx, fence, std::slice::from_ref(scenario)).await?;
+    let hidden = hidden_members(db, fence, std::slice::from_ref(scenario)).await?;
     let plan_pids: Vec<Uuid> = rules::each_once(plan_pids)
         .into_iter()
         .filter(|p| !hidden.contains(p))
@@ -707,7 +727,7 @@ pub(crate) async fn evaluate(
         members,
         deleted,
         inputs_read,
-    } = member_facts(ctx, &plan_pids, &proposal_pids).await?;
+    } = member_facts(db, commit, &plan_pids, &proposal_pids).await?;
     let must_include: Vec<Uuid> =
         rules::each_once(serde_json::from_value(scenario.must_include.clone()).unwrap_or_default())
             .into_iter()
@@ -729,7 +749,6 @@ pub(crate) async fn evaluate(
         evaluation,
         as_of,
         inputs_read,
-        members: members.iter().map(|m| m.pid).collect(),
     })
 }
 
@@ -844,25 +863,15 @@ async fn evaluate_scenario(
     }))
 }
 
-/// Hold the plans and proposals that were evaluated until the transaction ends; `false` when one of them has been deleted
-/// since (AU-139).
-async fn hold_members(tx: &mut crate::db::Tx, members: &[Uuid]) -> Result<bool> {
-    let mut held: HashSet<Uuid> = sqlx::query_scalar(
-        "SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR SHARE",
-    )
-    .bind(members)
-    .fetch_all(tx.conn())
-    .await?
-    .into_iter()
-    .collect();
-    let proposals: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT pid FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR SHARE",
-    )
-    .bind(members)
-    .fetch_all(tx.conn())
-    .await?;
-    held.extend(proposals);
-    Ok(members.iter().all(|m| held.contains(m)))
+/// Coordinate new rows with scenario commits without blocking unrelated plans. Existing input
+/// rows are locked directly, but an insert has no row to lock yet.
+pub(super) async fn hold_input_plan(tx: &mut crate::db::Tx, plan: Uuid) -> Result<()> {
+    sqlx::query("SELECT id FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR KEY SHARE")
+        .bind(plan)
+        .fetch_optional(tx.conn())
+        .await?
+        .ok_or(Error::NotFound)?;
+    Ok(())
 }
 
 /// `POST /api/scenarios/{pid}/commit` — freeze the choice: a feasible
@@ -875,11 +884,17 @@ async fn commit_scenario(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let fence = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
-    let scenario = find_scenario(&ctx, &pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let scenario: scenarios::Model =
+        sqlx::query_as("SELECT * FROM scenarios WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(super::parse_pid(&pid)?)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     if scenario.status != "draft" {
         return Err(unprocessable(&format!("scenario is {}", scenario.status)));
     }
-    let result = evaluate(&ctx, &scenario, &fence).await?;
+    let result = evaluate_on(&mut tx, &scenario, &fence, true).await?;
     if !result.evaluation.is_feasible() {
         let mut reasons = result.evaluation.violations.clone();
         if !result.evaluation.outside_cap.is_empty() {
@@ -895,12 +910,6 @@ async fn commit_scenario(
     }
     let row_pid = scenario.pid;
     let committed_at: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
-    let mut tx = crate::db::begin(&ctx).await?;
-    if !hold_members(&mut tx, &result.members).await? {
-        return Err(unprocessable(
-            "a member of the scenario was just deleted; evaluate the scenario again",
-        ));
-    }
     let row: scenarios::Model = sqlx::query_as(
         "UPDATE scenarios SET status = 'committed', committed_at = $1
          WHERE id = $2 AND status = 'draft' AND deleted_at IS NULL
@@ -1373,6 +1382,7 @@ async fn link_objective(
     .fetch_optional(crate::db::pool(&ctx))
     .await?;
     let mut tx = crate::db::begin(&ctx).await?;
+    super::strategy::hold_input_plan(&mut tx, item.pid).await?;
     // The update names the one column it did before SQ-1, by id (no row back is an error, as before); the insert the
     // columns its insert set (`is_primary` is the table's default).
     let (row_pid, row_weight): (Uuid, i32) = if let Some(id) = existing {

@@ -1161,3 +1161,43 @@ async fn a_scenario_names_the_currencies_its_cap_was_not_compared_with() {
     })
     .await;
 }
+
+/// Hold a new cost uncommitted until the scenario tries to read it (AU-249).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn a_commit_waits_for_a_budget_change_and_refuses_the_new_cost() {
+    use project_portfolio_management::db;
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan: Value = request.post("/api/plans").json(&json!({"name":"Changing costs"})).await.json();
+        let plan = plan["pid"].as_str().unwrap();
+        let writer = App::context(ctx.environment.clone(), (*ctx.config).clone()).await.unwrap();
+        let mut tx = db::begin(&writer).await.unwrap();
+        sqlx::query("SELECT id FROM plans WHERE pid = $1::uuid FOR UPDATE")
+            .bind(plan).fetch_one(tx.conn()).await.unwrap();
+        let (created, waited) = crate::reparent_lock::release(tx, async {
+            request.post(&format!("/api/plans/{plan}/budget-lines"))
+                .json(&json!({"category":"capex","description":"Materials","currency":"GBP","planned_minor":90}))
+                .await
+        }).await;
+        assert!(waited, "new lines must wait for a scenario's plan lock");
+        created.assert_status_ok();
+        let scenario: Value = request.post("/api/scenarios")
+            .json(&json!({"name":"Near limit","plan_pids":[plan],"currency":"GBP","budget_cap_minor":100}))
+            .await.json();
+        let pid = scenario["pid"].as_str().unwrap();
+        let url = format!("/api/scenarios/{pid}/commit");
+        let mut tx = db::begin(&writer).await.unwrap();
+        sqlx::query("UPDATE budget_lines SET planned_minor = 110 WHERE plan_pid = $1::uuid")
+            .bind(plan).execute(tx.conn()).await.unwrap();
+        let (answer, waited) = crate::reparent_lock::release(tx, async { request.post(&url).await }).await;
+        assert!(waited, "scenario commit must wait for the budget writer");
+        assert_eq!(answer.status_code(), 422, "{}", answer.text());
+        let state: (String, i64) = sqlx::query_as(
+            "SELECT status, (SELECT count(*) FROM audit_logs WHERE entity_pid = scenarios.pid
+             AND action = 'scenario_committed') FROM scenarios WHERE pid = $1::uuid",
+        ).bind(pid).fetch_one(db::pool(&ctx)).await.unwrap();
+        assert_eq!(state, ("draft".to_string(), 0));
+    }).await;
+}

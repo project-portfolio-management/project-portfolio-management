@@ -96,7 +96,10 @@ not**, naming both, rather than silently falling back to a default database, env
 (2 MB unless set) binds every request body, read by an extractor or not; the attachment upload and the plan, MS Project
 and tracker imports raise it to their own caps with axa's `middleware::body_limit`, and a census test keeps Axum's
 `DefaultBodyLimit`, which since axa 0.11 raises only the extractors' limit, out of the controllers. There is no request timeout
-unless `REQUEST_TIMEOUT_SECONDS` is set, because a timeout would cut the live event streams. A `GET` whose `ETag` matches
+unless `REQUEST_TIMEOUT_SECONDS` is set. The limit applies until the handler returns a response. It does not
+limit the lifetime of an established stream. A timeout returns
+`408` for GET, HEAD, OPTIONS and TRACE and `504` for other methods (axa 0.29). Both carry `request_timeout`.
+A timed-out write may have taken effect. Check the result before retrying. A `GET` whose `ETag` matches
 `If-None-Match` answers `304`, whichever handler set it. `/_health/ready` answers `503` when the database or the cache does not. One list of trusted proxies, `TRUSTED_PROXIES`, which axa
 reads, decides both whose `X-Forwarded-For` gives the client address and whose `X-Forwarded-Proto` is believed for HSTS.
 `PROJECT_PORTFOLIO_MANAGEMENT_TRUSTED_PROXIES`, the old name, still works alone with a warning; set to a different list, the

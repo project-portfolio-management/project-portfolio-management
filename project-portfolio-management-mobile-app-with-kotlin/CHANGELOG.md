@@ -2,6 +2,9 @@
 
 ## 0.1.0 (unreleased)
 
+Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
+The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
+
 Fixed (AU-193, 2026-12-24): each plan that was opened stayed in memory, with its tasks, until the person signed out or the activity ended, against
 MA-8.8. It goes now when the person leaves it, and is loaded again when it is opened, so the plan is no longer shown at once from
 the last time. A plan under a child plan stays. The moves are kept apart, and of a task only what is said. A refusal is said also when the plan

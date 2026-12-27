@@ -189,7 +189,7 @@ These are the web framework's (axa's) and take no prefix. Leave them alone unles
 |---|---|---|
 | `KEEP_ALIVE_TIMEOUT_SECONDS` | 75 | how long an idle connection is kept; keep it above your load balancer's own idle time. `0`: for ever |
 | `SEND_STALL_TIMEOUT_SECONDS` | 60 | how long a client that has stopped reading may hold up a response. `0`: for ever |
-| `REQUEST_TIMEOUT_SECONDS` | 0 (none) | the most a request may take. Any limit also cuts the live event streams |
+| `REQUEST_TIMEOUT_SECONDS` | 0 (none) | Time allowed for the handler to return a response. An established stream can continue. A timed-out write returns 504 and may have taken effect. Check before retrying |
 | `MAX_CONNECTIONS` | 10000 | the connections open at once; more wait |
 | `HTTP_COMPRESSION` | on in production | compresses responses; turn it off if your proxy does it |
 | `LOG_LEVEL` | `info` in production | `off`, `error`, `warn`, `info`, `debug` or `trace`, for the service and its framework |

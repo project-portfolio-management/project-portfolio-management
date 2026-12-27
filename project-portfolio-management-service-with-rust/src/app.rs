@@ -77,8 +77,8 @@ fn defaults() -> Defaults {
         production_port: None,
         body_limit: 2 * MB,
         max_connections: 1,
-        // No request time limit unless `REQUEST_TIMEOUT_SECONDS` asks for one: a limit would cut the live event
-        // streams. axa's own default is 60 seconds in production (axa 0.23, CFG-32).
+        // Only limit the wait for a response when REQUEST_TIMEOUT_SECONDS is set.
+        // axa defaults to 60 seconds in production.
         request_timeout_seconds: Some(0),
         ..Defaults::default()
     }
@@ -102,7 +102,7 @@ fn service_config(environment: &Environment) -> Result<ServiceConfig> {
 
 /// The configuration `read` gives, with the four things axa would do differently from this service's own middleware
 /// turned off: CORS, HSTS, the content security policy and the permissions policy are `http_security`'s. (The fifth, a
-/// request timeout that would cut the live event streams, is off in [`defaults`] unless asked for.) axa's content
+/// request timeout, is off in [`defaults`] unless asked for.) axa's content
 /// security policy is production-only and runs first, so left on it would silently replace ours and blank `/swagger-ui`,
 /// and no test on the `test` profile would see it. Its permissions policy (new in axa 0.11, set by
 /// `HTTP_PERMISSIONS_POLICY`) would likewise replace ours, so one list, ours, is the policy whatever the environment
@@ -1007,6 +1007,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn configured_timeouts_distinguish_writes_from_reads() {
+        use axum::{body::Body, http::StatusCode, routing::get};
+        use tower::ServiceExt;
+
+        async fn stalled() -> &'static str {
+            std::future::pending().await
+        }
+
+        let environment = Environment::Test;
+        let mut config = ServiceConfig::from_env(&environment, &defaults()).unwrap();
+        config.http.timeout_seconds = 1;
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let ctx = AppContext::new(environment, pool, config);
+        let routes = axa::routes::Routes::new().add("/slow", get(stalled).post(stalled));
+        let app = AppRoutes::empty().add_route(routes).into_app(ctx).unwrap();
+        for (method, expected) in [
+            ("GET", StatusCode::REQUEST_TIMEOUT),
+            ("POST", StatusCode::GATEWAY_TIMEOUT),
+        ] {
+            let request = axum::http::Request::builder()
+                .method(method)
+                .uri("/slow")
+                .body(Body::empty())
+                .unwrap();
+            let response = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                app.clone().oneshot(request),
+            )
+            .await
+            .expect("the configured timeout should finish the request")
+            .unwrap();
+            assert_eq!(response.status(), expected);
+            let body = axum::body::to_bytes(response.into_body(), 4096)
+                .await
+                .unwrap();
+            let problem: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(problem["code"], "request_timeout");
+        }
+    }
+
+    #[tokio::test]
     async fn version_defaults_tls_and_route_registration_are_available_without_io() {
         assert!(App::app_version().starts_with(env!("CARGO_PKG_VERSION")));
         let defaults = defaults();
@@ -1024,7 +1067,7 @@ mod tests {
         if std::env::var_os("REQUEST_TIMEOUT_SECONDS").is_none() {
             assert_eq!(
                 config.http.timeout_seconds, 0,
-                "the live event streams are not cut"
+                "request timeouts are opt-in"
             );
         }
         let pool = sqlx::postgres::PgPoolOptions::new()

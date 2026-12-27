@@ -3932,6 +3932,8 @@ A page shows, and acts on, what the reader is looking at.
   - A change of many tasks on the board and a task made a hammock empty their form only when the service did it. A task that was refused, or could
     not be deleted, stays chosen. An edit staged on
     `/plans/[pid]/what-if` while others are being committed stays staged.
+  Adding or removing an edit invalidates even a pending preview (AU-216). Only a response for the current
+  list can enable commit, which sends that list together with the returned plan tag.
   - What was chosen is still dropped where it was about something gone: other files, another meeting, a new proposal, new conflicts. The
     list, with a reason for each, is in the test.
   - **Not done:** in a form that adds a new record, what was typed meanwhile stays and the next press adds another record.

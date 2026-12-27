@@ -47,7 +47,9 @@
   let nodes = $state<CpmNode[]>([]);
   let edges = $state<CpmEdge[]>([]);
   let edits = $state<SandboxEdit[]>([]);
-  let preview = $state<SandboxPreview | null>(null);
+  // Each change replaces the array. A response can authorize only the list sent with it.
+  let reviewed = $state.raw<{ edits: SandboxEdit[]; result: SandboxPreview } | null>(null);
+  const preview = $derived(reviewed?.edits === edits ? reviewed.result : null);
   let error = $state<string | null>(null);
   let status = $state("");
   let reason = $state("");
@@ -88,45 +90,47 @@
       return;
     }
     edits = [...edits, edit];
-    preview = null; // a preview describes the edits it was made from
     status = t("p.plans.pid.what_if.edit_staged_preview_to_see");
   }
   function unstage(i: number) {
     edits = edits.filter((_, j) => j !== i);
-    preview = null;
   }
   function discard() {
     edits = [];
-    preview = null;
+    reviewed = null;
     status = t("p.plans.pid.what_if.discarded_nothing_was_changed");
   }
   async function run() {
+    const sent = edits;
     busy = true;
     try {
-      preview = await ppm.sandboxPreview(pid, edits);
+      const result = await ppm.sandboxPreview(pid, sent);
+      if (sent !== edits) return;
+      reviewed = { edits: sent, result };
       status = "";
     } catch (err) {
-      preview = null;
+      if (sent !== edits) return;
+      reviewed = null;
       status = errorText(err, "p.plans.pid.what_if.could_not_preview");
     } finally {
       busy = false;
     }
   }
   async function commit() {
-    if (!preview) return;
-    const sent = { edits, reason };
+    if (!reviewed || !preview) return;
+    const sent = { edits: reviewed.edits, reason };
     busy = true;
     try {
-      const r = await ppm.sandboxCommit(pid, sent.edits, preview.plan_etag, reason);
+      const r = await ppm.sandboxCommit(pid, sent.edits, preview.plan_etag, sent.reason);
       status = tn("p.plans.pid.what_if.committed", r.audit_entries, { count: r.audit_entries });
       // An edit staged meanwhile was not part of this: it stays.
       edits = edits.filter((x) => !sent.edits.includes(x));
-      preview = null;
+      reviewed = null;
       reason = rebased(sent.reason, reason, "");
       await load();
     } catch (err) {
       if (err instanceof ApiError && isStale(err.status)) {
-        preview = null;
+        reviewed = null;
         status = t("p.plans.pid.what_if.the_plan_changed_since_this");
         await load();
       } else status = errorText(err, "p.plans.pid.what_if.could_not_commit");
@@ -237,7 +241,7 @@
   </div>
 {/if}
 
-{#if preview}
+{#if reviewed && preview}
   <section class="surface stack" aria-labelledby="pv-h" data-testid="preview">
     <h2 id="pv-h">{t("p.plans.pid.what_if.preview")}</h2>
     <p>{finishText(preview)}</p>

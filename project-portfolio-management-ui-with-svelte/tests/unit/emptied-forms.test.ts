@@ -303,9 +303,9 @@ const KEPT_OR_GONE: Record<string, string> = {
     "a new list of changes was read",
   "src/routes/plans/[pid]/template/+page.svelte apply: load(): overwrite = {}":
     "a new list of changes was read",
-  "src/routes/plans/[pid]/what-if/+page.svelte run: preview = null":
+  "src/routes/plans/[pid]/what-if/+page.svelte run: reviewed = null":
     "the preview was used, or is of edits staged before; the reason and the edits stay",
-  "src/routes/plans/[pid]/what-if/+page.svelte commit: preview = null":
+  "src/routes/plans/[pid]/what-if/+page.svelte commit: reviewed = null":
     "the preview was used, or is of edits staged before; the reason and the edits stay",
   "src/routes/scenarios/+page.svelte commit: forgetEvaluation(): comparison = null":
     "an answer on show, of a scenario that is another one now; nothing is typed there",

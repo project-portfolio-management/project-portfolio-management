@@ -293,3 +293,36 @@ test("a bad edit is stopped in the form with a sentence", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Choose a task.");
   await audit(page);
 });
+
+test("a late preview cannot authorize a changed list (AU-216)", async ({
+  page,
+}) => {
+  await stub(page, (r) => r.abort());
+  await page.goto(`/en-001/plans/${PID}/what-if`);
+  await stageDuration(page);
+  const preview = page.getByRole("button", { name: "Preview" });
+  for (const change of ["add", "remove"]) {
+    const pending = Promise.withResolvers<import("@playwright/test").Route>();
+    await page.route(
+      `**/api/plans/${PID}/sandbox/preview`,
+      (route) => pending.resolve(route),
+      { times: 1 },
+    );
+    await preview.click();
+    const route = await pending.promise;
+    if (change === "add") {
+      await page.getByRole("combobox", { name: /^Task/ }).selectOption("t2");
+      await page.getByRole("button", { name: "Stage edit" }).click();
+    } else {
+      await page.getByRole("button", { name: "Remove edit 2" }).click();
+    }
+    await route.fulfill({ json: PREVIEW });
+    await expect(preview).toBeEnabled();
+    await expect(page.getByTestId("preview")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Commit these changes" }),
+    ).toHaveCount(0);
+  }
+  await preview.click();
+  await expect(page.getByTestId("preview")).toBeVisible();
+});

@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 27 December
 
+- **Bind what-if commits to the reviewed edits (AU-216).** Staging or removing edits invalidates a pending preview. The form checks passed and a browser regression covers both edits. This does not update the mobile clients.
 - **Parse currency amounts without rounding (AU-215).** The ledger rejects excess precision and unsafe minor units. Locale grouping, exact decimal input and safe-integer boundaries passed unit tests. This does not extend the API’s integer range.
 - **Refuse a pre-push pass after HEAD changes (AU-240).** The gate checks the checkout before recording a pass. The review checklist now covers hook isolation and failed pushes. The fixture uses temporary Git repositories and does not simulate hosting failures.
 - **Fail mutation checks on inconclusive timeouts (AU-239).** The wrapper keeps timeout-only runs inconclusive and fails mixed runs with survivors. The runner fixture passed. Historical mutation scores were not recalculated.

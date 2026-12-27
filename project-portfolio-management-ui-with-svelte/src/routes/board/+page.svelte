@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
@@ -29,28 +30,27 @@
   let trends = $state<TrendSeries | null>(null);
   let error = $state<string | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.boardPack();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       pack = answer;
       const answer2 = await ppm.boardInvestments();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       investments = answer2.investments;
       await loadTrends();
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }
-  let loadTrendsTurn = 0;
+  const loadTrendsTurn = latestRequest();
   async function loadTrends() {
-    const mine = ++loadTrendsTurn;
+    const mine = loadTrendsTurn.begin();
     const answer = await ppm.boardTrends();
-    if (mine === loadTrendsTurn) trends = answer;
+    if (mine()) trends = answer;
   }
   onMount(load);
 

@@ -5,6 +5,7 @@
   download. English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { actionChoices, actionWords } from "#lib/audit-view.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -27,19 +28,18 @@
   let actorFilter = $state("");
   let actionFilter = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTrailTurn = 0;
+  const loadTrailTurn = latestRequest();
   async function loadTrail() {
-    const mine = ++loadTrailTurn;
+    const mine = loadTrailTurn.begin();
     try {
       const answer = await ppm.auditorTrail({
         actor: actorFilter.trim() || undefined,
         action: actionFilter || undefined,
       });
-      if (mine !== loadTrailTurn) return;
+      if (!mine()) return;
       trail = answer;
     } catch (err) {
-      if (mine !== loadTrailTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }

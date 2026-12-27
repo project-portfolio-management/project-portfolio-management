@@ -15,6 +15,7 @@
   `src/lib/product-roadmap-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { beforeNavigate } from "$app/navigation";
   import { isSessionEnded } from "#lib/unsaved.js";
@@ -267,11 +268,10 @@
     sentTranslations = {};
     form = { ...formRead, ...inForm };
   }
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   /** Read the roadmap again; `wrote` when a write has just succeeded, so a failed read does not look like a failed write. */
   async function load(wrote = false) {
-    const turn = ++loadTurn;
+    const turn = loadTurn.begin();
     try {
       const [r, plan, cats, orgs] = await Promise.all([
         ppm.productRoadmap(pid),
@@ -281,7 +281,7 @@
         // The organizations only fill the picker and name an item's; without them the roadmap still reads.
         ppm.organizations().then((r) => r.organizations, () => [] as Organization[]),
       ]);
-      if (turn !== loadTurn) return;
+      if (!turn()) return;
       categories = cats;
       organizations = orgs;
       isProduct = plan.kind === "Product";
@@ -291,7 +291,7 @@
       loadError = null;
       unread = false;
     } catch (err) {
-      if (turn !== loadTurn) return;
+      if (!turn()) return;
       unread = wrote;
       loadError = wrote ? t("p.product_roadmap.not_reread") : errorText(err, "p.product_roadmap.could_not_load");
     }

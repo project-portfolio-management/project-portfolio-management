@@ -12,7 +12,7 @@
 <script lang="ts">
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
-  import { resource } from "#lib/resource.svelte.js";
+  import { latestRequest, resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import ListStops from "#lib/components/ListStops.svelte";
   import { CUT_AT, issuesStopAt, stopsAt } from "#lib/list-stops.js";
@@ -138,21 +138,20 @@
     filled = now;
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadLinkablesTurn = 0;
+  const loadLinkablesTurn = latestRequest();
   let issuesCut = $state<number | null>(null);
   /** The plan's issues and risks, for the links. A failure leaves the links' form disabled. */
   async function loadLinkables() {
-    const mine = ++loadLinkablesTurn;
+    const mine = loadLinkablesTurn.begin();
     try {
       const [issues, risks] = await Promise.all([ppm.planIssues(pid), ppm.listRisks(pid)]);
-      if (mine !== loadLinkablesTurn) return;
+      if (!mine()) return;
       planIssueRows = issues.issues;
       issuesCut = issuesStopAt(issues);
       planRisks = risks;
       linkablesLoaded = true;
     } catch {
-      if (mine !== loadLinkablesTurn) return;
+      if (!mine()) return;
       linkablesLoaded = false;
     }
   }
@@ -279,25 +278,25 @@
     }, "p.plan_change_requests.links_saved");
   }
 
-  let showForecastTurn = 0;
+  const showForecastTurn = latestRequest();
   async function showForecast() {
     if (!chosen) return;
     actionError = null;
     notice = "";
     saving = true;
     const about = chosen.pid;
-    const mine = ++showForecastTurn;
+    const mine = showForecastTurn.begin();
     try {
       const answer = await ppm.changeRequestPreview(pid, about);
-      if (mine !== showForecastTurn) return;
+      if (!mine()) return;
       if (chosenPid === about) forecast = forecastView(answer);
     } catch (err) {
-      if (mine !== showForecastTurn) return;
+      if (!mine()) return;
       if (chosenPid !== about) return;
       forecast = null;
       await refused(err, "preview", about);
     } finally {
-      if (mine === showForecastTurn) saving = false;
+      if (mine()) saving = false;
     }
   }
 

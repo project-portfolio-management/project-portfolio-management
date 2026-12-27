@@ -5,6 +5,7 @@
   nothing is paused, reset or stopped automatically. Every rule the service checks is said first.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic, tn } from "#lib/i18n.svelte.js";
@@ -58,13 +59,12 @@
 
   const current = (kind: ThresholdKind) => thresholds.find((x) => x.kind === kind);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const [tr, th] = await Promise.all([ppm.triage(pid), ppm.thresholds(pid)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       triage = tr.triage;
       history = tr.history;
       thresholds = th.thresholds;
@@ -84,7 +84,7 @@
       loadError = null;
       loaded = true;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.thresholds.could_not_load");
     }
   }

@@ -21,6 +21,7 @@
   so the history row is read back from `/api/plans/merges/recent`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorReason } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -77,16 +78,15 @@
     }
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadRecentTurn = 0;
+  const loadRecentTurn = latestRequest();
   async function loadRecent() {
-    const turn = ++loadRecentTurn;
+    const turn = loadRecentTurn.begin();
     try {
       const answer = await repo.recentMerges();
-      if (turn !== loadRecentTurn) return;
+      if (!turn()) return;
       recent = answer;
     } catch (err) {
-      if (turn !== loadRecentTurn) return;
+      if (!turn()) return;
       error = describe(err, "ppm.common.loadFailed");
     }
   }

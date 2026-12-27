@@ -8,6 +8,7 @@
   catalogue's sentence, never the service's own text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -85,43 +86,42 @@
     return key ? t(key) : errorText(err, fallback);
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadInboxTurn = 0;
+  const loadInboxTurn = latestRequest();
   async function loadInbox() {
-    const mine = ++loadInboxTurn;
+    const mine = loadInboxTurn.begin();
     try {
       const answer = await ppm.myInbox(tz, unreadOnly);
-      if (mine !== loadInboxTurn) return;
+      if (!mine()) return;
       inbox = answer;
       inboxError = null;
     } catch (err) {
-      if (mine !== loadInboxTurn) return;
+      if (!mine()) return;
       inboxError = why(err, "inbox", "p.notifications.could_not_load_inbox");
     }
   }
-  let loadPrefsTurn = 0;
+  const loadPrefsTurn = latestRequest();
   async function loadPrefs() {
-    const mine = ++loadPrefsTurn;
+    const mine = loadPrefsTurn.begin();
     try {
       const answer = await ppm.myNotificationPrefs();
-      if (mine !== loadPrefsTurn) return;
+      if (!mine()) return;
       prefs = answer;
       prefsError = null;
     } catch (err) {
-      if (mine !== loadPrefsTurn) return;
+      if (!mine()) return;
       prefsError = why(err, "prefs", "p.notifications.could_not_load_prefs");
     }
   }
-  let loadSinksTurn = 0;
+  const loadSinksTurn = latestRequest();
   async function loadSinks() {
-    const mine = ++loadSinksTurn;
+    const mine = loadSinksTurn.begin();
     try {
       const answer = await ppm.myNotificationSinks();
-      if (mine !== loadSinksTurn) return;
+      if (!mine()) return;
       sinks = answer;
       sinksError = null;
     } catch (err) {
-      if (mine !== loadSinksTurn) return;
+      if (!mine()) return;
       sinksError = why(err, "sinks", "p.notifications.could_not_load_sinks");
     }
   }
@@ -251,7 +251,7 @@
       t("p.notifications.sink_removed"),
       async () => {
         if (logFor?.pid === sink.pid) {
-          openLogTurn += 1;
+          openLogTurn.cancel();
           logFor = null;
           deliveries = null;
         }
@@ -261,18 +261,18 @@
     );
   }
 
-  let openLogTurn = 0;
+  const openLogTurn = latestRequest();
   async function openLog(sink: NotificationSink) {
     actionError = null;
     logFor = sink;
     deliveries = null;
-    const mine = ++openLogTurn;
+    const mine = openLogTurn.begin();
     try {
       const answer = await ppm.sinkDeliveries(sink.pid);
-      if (mine !== openLogTurn) return;
+      if (!mine()) return;
       deliveries = answer;
     } catch (err) {
-      if (mine !== openLogTurn) return;
+      if (!mine()) return;
       actionError = why(err, "deliveries", "p.notifications.could_not_load_deliveries");
       logFor = null;
       if (err instanceof ApiError && err.status === 404) await loadSinks();

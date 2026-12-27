@@ -7,6 +7,7 @@
   `src/lib/ccpm-estimate-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
@@ -41,17 +42,16 @@
   let notice = $state("");
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.ccpmEstimates(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       data = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.ccpm.could_not_load");
     }
   }

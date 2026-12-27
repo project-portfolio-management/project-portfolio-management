@@ -10,7 +10,7 @@
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
-  import { resource } from "#lib/resource.svelte.js";
+  import { latestRequest, resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, tn } from "#lib/i18n.svelte.js";
@@ -39,8 +39,7 @@
   let rollup = $state<ForecastRollup | null>(null);
   let rollError = $state<string | null>(null);
   let rolling = $state(false);
-  // Only the latest of overlapping reads may show (AU-181).
-  let showRollupTurn = 0;
+  const showRollupTurn = latestRequest();
   async function showRollup(e: SubmitEvent) {
     e.preventDefault();
     rollError = null;
@@ -48,18 +47,18 @@
     const problem = depthProblem(depth);
     if (problem) return void (rollError = t(problem, { max: DEPTH_MAX }));
     rolling = true;
-    const mine = ++showRollupTurn;
+    const mine = showRollupTurn.begin();
     try {
       const answer = await ppm.forecastRollup(rollPlan, depth ?? undefined);
-      if (mine !== showRollupTurn) return;
+      if (!mine()) return;
       rollup = answer;
     } catch (err) {
-      if (mine !== showRollupTurn) return;
+      if (!mine()) return;
       rollup = null;
       const k = rollupRefusalKey(err);
       rollError = k ? t(k) : errorText(err, "p.forecast.could_not_read_rollup");
     } finally {
-      if (mine === showRollupTurn) rolling = false;
+      if (mine()) rolling = false;
     }
   }
   const rollColumns: DataGridColumn[] = $derived([

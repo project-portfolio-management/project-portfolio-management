@@ -7,6 +7,7 @@
   rule is said and checked first, from what the critical path says of each task. Rules in `src/lib/hammock-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { onMount } from "svelte";
@@ -32,19 +33,18 @@
   let linkHammock = $state("");
   let linkMember = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const [h, ts] = await Promise.all([ppm.hammocks(pid), ppm.listTasks(pid)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       hammocks = h.hammocks;
       tasks = ts.tasks;
       tasksCut = tasksStopAt(ts);
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.hammock.could_not_load");
     }
   }

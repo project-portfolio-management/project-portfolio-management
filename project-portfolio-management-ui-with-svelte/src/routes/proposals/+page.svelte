@@ -19,6 +19,7 @@
   from. Rules in `src/lib/intake-view.ts`, said first; the service's notes and reason are never shown.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -104,30 +105,29 @@
   let draftNotice = $state("");
   const drafts = new Openings<ProposalEditForm>();
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let openDraftTurn = 0;
+  const openDraftTurn = latestRequest();
   async function openDraft(p: Proposal) {
     draftPid = p.pid;
     draft = null;
     draftProblem = null;
     draftNotice = "";
-    const mine = ++openDraftTurn;
+    const mine = openDraftTurn.begin();
     try {
       const read = await ppm.getProposal(p.pid);
-      if (mine !== openDraftTurn) return;
+      if (!mine()) return;
       if (draftPid !== p.pid) return;
       draft = read;
       draftForm = proposalEditFormOf(read, (m, c) => minorToInput(m, c));
       drafts.open(read.pid, draftForm);
     } catch (err) {
-      if (mine !== openDraftTurn) return;
+      if (!mine()) return;
       const k = proposalEditRefusalKey(err);
       draftProblem = k ? t(k) : errorText(err, "p.intake.could_not_read_draft");
     }
   }
 
   function closeDraft() {
-    openDraftTurn += 1;
+    openDraftTurn.cancel();
     draftPid = null;
     draft = null;
   }
@@ -176,7 +176,7 @@
   let forecast = $state<IntakeForecast | null>(null);
   let fcProblem = $state<string | null>(null);
 
-  let runForecastTurn = 0;
+  const runForecastTurn = latestRequest();
   async function runForecast(event: SubmitEvent) {
     event.preventDefault();
     const r = forecastQuery(fcForm);
@@ -185,29 +185,29 @@
       return;
     }
     fcProblem = null;
-    const mine = ++runForecastTurn;
+    const mine = runForecastTurn.begin();
     try {
       const answer = await ppm.intakeForecast(r.query);
-      if (mine !== runForecastTurn) return;
+      if (!mine()) return;
       forecast = answer;
     } catch (err) {
-      if (mine !== runForecastTurn) return;
+      if (!mine()) return;
       const k = forecastRefusalKey(err);
       fcProblem = k ? t(k) : errorText(err, "p.intake.could_not_forecast");
     }
   }
 
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const answer = await ppm.listProposals(statusFilter || undefined);
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       proposals = answer;
       error = null;
       if (editing) editing = proposals.find((p) => p.pid === editing?.pid) ?? null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }

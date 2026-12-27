@@ -5,6 +5,7 @@
   Finance data: someone without access sees a plain note.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -22,17 +23,16 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.costRateTables();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       tables = answer.tables;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       const m = errorReason(err);
       if (err instanceof ApiError && err.status === 404) denied = true;
       else error = m || t("p.cost_rates.could_not_load_the_rate");

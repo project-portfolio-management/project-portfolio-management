@@ -7,6 +7,7 @@
   English-first, like the other recent views.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -20,17 +21,16 @@
   let error = $state<string | null>(null);
   let status = $state<KpiStatus | "">("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const answer = await ppm.kpis(status ? { status } : {});
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       list = answer;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.kpis.could_not_load_the_kpis");
     }
   }

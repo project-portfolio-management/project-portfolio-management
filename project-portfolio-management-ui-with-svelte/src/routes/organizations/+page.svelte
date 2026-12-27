@@ -4,6 +4,7 @@
   the one national organization, and its names in other languages, only what changed sent.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { i18n, t, tDynamic } from "#lib/i18n.svelte.js";
   import { ApiError } from "#lib/api/client.js";
@@ -28,17 +29,16 @@
   let problems = $state<string[]>([]);
   let notice = $state<string | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.organizations();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       orgs = answer.organizations;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.organizations.could_not_load");
     }
   }

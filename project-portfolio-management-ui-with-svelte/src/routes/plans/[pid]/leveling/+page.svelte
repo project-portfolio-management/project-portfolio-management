@@ -7,6 +7,7 @@
   then the finish cost is stated.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
@@ -33,19 +34,18 @@
   let reason = $state("");
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let proposeTurn = 0;
+  const proposeTurn = latestRequest();
   async function propose() {
-    const mine = ++proposeTurn;
+    const mine = proposeTurn.begin();
     try {
       const answer = await ppm.levelingProposal(pid, { allowCritical, loadPercent: numberOrLeftOut(loadPercent) });
-      if (mine !== proposeTurn) return;
+      if (!mine()) return;
       proposal = answer;
       picked = Object.fromEntries(proposal.moves.map((m) => [m.pid, true]));
       confirmed = false;
       error = null;
     } catch (err) {
-      if (mine !== proposeTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.leveling.could_not_propose_a_leveling");
     }
   }

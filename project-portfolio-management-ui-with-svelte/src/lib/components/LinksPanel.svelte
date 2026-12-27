@@ -4,7 +4,8 @@
   in a new tab.
 -->
 <script lang="ts">
-  import { errorReason, errorText } from "#lib/error-text.js";
+  import { resource } from "#lib/resource.svelte.js";
+  import { errorReason } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
   import { PpmClient, type PlanLink } from "#lib/api/ppm.js";
@@ -13,27 +14,13 @@
 
   let { pid, taskPid }: { pid: string; taskPid?: string } = $props();
   const ppm = PpmClient.withFetch();
-  let links = $state<PlanLink[] | null>(null);
-  let error = $state<string | null>(null);
+  const loaded = resource(() => ppm.planLinks(pid, taskPid), "p.links.could_not_load");
+  const links = $derived(loaded.data);
   let notice = $state("");
   let problems = $state<string[]>([]);
   let form = $state<LinkForm>({ kind: "docs", url: "", label: "", system: "", external_id: "" });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
-  async function load() {
-    const mine = ++loadTurn;
-    try {
-      const answer = await ppm.planLinks(pid, taskPid);
-      if (mine !== loadTurn) return;
-      links = answer;
-      error = null;
-    } catch (err) {
-      if (mine !== loadTurn) return;
-      error = errorText(err, "p.links.could_not_load");
-    }
-  }
-  onMount(load);
+  onMount(() => void loaded.reload());
 
   const message = (err: unknown) => t("p.links.could_not", { reason: errorReason(err) });
 
@@ -46,7 +33,7 @@
       await ppm.addPlanLink(pid, linkBody(sent), taskPid);
       notice = t("p.links.added", { label: sent.label.trim() });
       form = rebasedForm(sent, form, { kind: "docs", url: "", label: "", system: "", external_id: "" });
-      await load();
+      await loaded.reload();
     } catch (err) {
       notice = message(err);
     }
@@ -56,20 +43,20 @@
     try {
       await ppm.removePlanLink(pid, l.pid, taskPid);
       notice = t("p.links.removed", { label: l.label });
-      await load();
+      await loaded.reload();
     } catch (err) {
       notice = message(err);
     }
   }
 </script>
 
-{#if error}<p class="banner" role="alert">{error}</p>{/if}
+{#if loaded.error}<p class="banner" role="alert">{loaded.error}</p>{/if}
 <p class="small" role="status">{notice}</p>
 
 <section aria-labelledby="list-h">
   <h2 id="list-h">{t("p.links.links")}</h2>
   {#if links === null}
-    <p class="muted">{t("p.links.loading")}</p>
+    {#if loaded.loading}<p class="muted">{t("p.links.loading")}</p>{/if}
   {:else if links.length === 0}
     <p>{t("p.links.none")}</p>
   {:else}

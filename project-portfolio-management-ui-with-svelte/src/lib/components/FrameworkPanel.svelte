@@ -4,6 +4,7 @@
   this plan and edit it, with every list on it (ceremonies, escalation path, decision rights, forums).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
@@ -61,17 +62,16 @@
   const sharedWith = $derived(record && about?.pid === record.pid ? Math.max(0, record.plans_using - (inForce?.source === "own" ? 1 : 0)) : 0);
   let confirmShared = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await Promise.all([ppm.frameworkInForce(family, pid), ppm.frameworks(family)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       [inForce, all] = answer;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.frameworks.could_not_load");
     }
   }
@@ -107,18 +107,18 @@
     }
   }
 
-  let showVersionsTurn = 0;
+  const showVersionsTurn = latestRequest();
   /** Every version of the record in force, newest first. */
   async function showVersions() {
     if (!record) return;
-    const mine = ++showVersionsTurn;
+    const mine = showVersionsTurn.begin();
     try {
       const answer = await ppm.frameworkVersions(family, record.pid);
-      if (mine !== showVersionsTurn) return;
+      if (!mine()) return;
       versions = answer;
       versionsError = null;
     } catch (err) {
-      if (mine !== showVersionsTurn) return;
+      if (!mine()) return;
       versionsError = errorText(err, "p.frameworks.could_not_load_versions");
     }
   }
@@ -136,18 +136,18 @@
     }
   }
 
-  let loadPreviewTurn = 0;
+  const loadPreviewTurn = latestRequest();
   /** The text of the record chosen to follow, read before following it. */
   async function loadPreview() {
-    const mine = ++loadPreviewTurn;
+    const mine = loadPreviewTurn.begin();
     preview = null;
     if (!chosen) return;
     try {
       const answer = await ppm.framework(family, chosen);
-      if (mine !== loadPreviewTurn) return;
+      if (!mine()) return;
       preview = answer;
     } catch {
-      if (mine !== loadPreviewTurn) return;
+      if (!mine()) return;
       preview = null; // the list already names it; its text is a help, not a need
     }
   }

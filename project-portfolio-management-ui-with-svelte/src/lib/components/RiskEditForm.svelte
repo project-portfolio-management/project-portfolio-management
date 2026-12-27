@@ -5,6 +5,7 @@
   catalogue's sentences, never the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { tick, untrack } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
@@ -81,8 +82,7 @@
   $effect(() => {
     void loadHistory();
   });
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadOlderTurn = 0;
+  const loadOlderTurn = latestRequest();
   async function loadOlder() {
     if (older === null || olderBusy) return;
     const seq = historySeq;
@@ -90,10 +90,10 @@
     olderError = null;
     // Said again for every page, so that a screen reader hears each.
     notice = "";
-    const mine = ++loadOlderTurn;
+    const mine = loadOlderTurn.begin();
     try {
       const res = await ppm.riskScores(pid, riskPid, older);
-      if (mine !== loadOlderTurn) return;
+      if (!mine()) return;
       // A save has read the history again meanwhile: these rows belong to the one before it.
       if (seq !== historySeq) return;
       history = [...res.scores, ...history];
@@ -103,10 +103,10 @@
       await tick();
       if (older === null && document.activeElement === document.body) historyHeading?.focus();
     } catch (err) {
-      if (mine !== loadOlderTurn) return;
+      if (!mine()) return;
       if (seq === historySeq) olderError = errorText(err, "p.risk_edit.could_not_load_older");
     } finally {
-      if (mine === loadOlderTurn) olderBusy = false;
+      if (mine()) olderBusy = false;
     }
   }
 

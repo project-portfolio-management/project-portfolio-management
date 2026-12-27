@@ -7,6 +7,7 @@
   Rules in `src/lib/roadmap-category-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { errorText } from "#lib/error-text.js";
@@ -37,17 +38,16 @@
   let editName = $state("");
   let editTranslations = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.roadmapCategories();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       list = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.roadmap_categories.could_not_load");
     }
   }

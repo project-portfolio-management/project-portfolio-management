@@ -14,6 +14,7 @@
   Rules in `src/lib/scoring-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -44,37 +45,36 @@
   let detail = $state<PlanSmartScore | null>(null);
   let estimating = $state<{ pid: string; name: string } | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
   let saves = $state(0);
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       if (model === "smart") {
         const answer = await api.prioritization({ band: band || undefined });
-        if (mine !== refreshTurn) return;
+        if (!mine()) return;
         view = answer;
         ranking = null;
       } else {
         const answer2 = await ppm.rankByModel(model);
-        if (mine !== refreshTurn) return;
+        if (!mine()) return;
         ranking = answer2;
         view = null;
-        toggleTurn += 1;
+        toggleTurn.cancel();
         expanded = null;
         detail = null;
       }
       shown = model;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.prioritization.could_not_load_the_queue");
     }
   }
 
-  let toggleTurn = 0;
+  const toggleTurn = latestRequest();
   async function toggle(pid: string) {
-    const mine = ++toggleTurn;
+    const mine = toggleTurn.begin();
     if (expanded === pid) {
       expanded = null;
       detail = null;
@@ -84,10 +84,10 @@
     detail = null;
     try {
       const answer = await api.smartScore(pid);
-      if (mine !== toggleTurn) return;
+      if (!mine()) return;
       detail = answer;
     } catch (err) {
-      if (mine !== toggleTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.prioritization.could_not_load_the_score");
     }
   }

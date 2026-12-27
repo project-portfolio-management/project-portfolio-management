@@ -10,6 +10,7 @@
   exception is named from its `threshold_kind` in the catalogue's words (NC-1 slice 12 part a).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { deploymentToday } from "#lib/deployment-day.js";
   import { errorText } from "#lib/error-text.js";
@@ -107,22 +108,21 @@
   const mark = (v: string) => CONFIDENCE_MARK[v as keyof typeof CONFIDENCE_MARK] ?? CONFIDENCE_MARK.not_assessed;
   const planName = (pid: string) => names[pid] ?? t("p.exceptions.a_plan");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
     loadError = null;
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const r = await ppm.deliveryExceptions({
         ...(status ? { status } : {}),
         ...(breachedOnly ? { breached: true } : {}),
       });
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       list = r.exceptions;
       matching = r.truncated ? (r.matching ?? null) : null;
       windowHours = r.window_hours;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.exceptions.could_not_load");
     }
   }

@@ -4,6 +4,7 @@
   and proposed use of the drum are two labelled bars, and a table gives the same dates with the reason.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
@@ -21,21 +22,20 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.portfolioPipeline();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       pipe = answer;
       const answer2 = await ppm.skillPools();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       pools = answer2.skill_pools.filter((p) => p.active);
       if (!pick && pools[0]) pick = pools[0].pid;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.critical_chain.could_not_load_pipeline");
     }
   }

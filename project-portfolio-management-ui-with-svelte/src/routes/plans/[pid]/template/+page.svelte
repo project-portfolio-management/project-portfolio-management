@@ -7,6 +7,7 @@
   `src/lib/template-sync-view.ts`; the service's English reasons are never shown.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
@@ -31,19 +32,18 @@
   let accepted = $state<Record<string, boolean>>({});
   let overwrite = $state<Record<string, boolean>>({});
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.templateDiff(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       diff = answer;
       none = false;
       accepted = {};
       overwrite = {};
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       if (err instanceof ApiError && err.status === 404) {
         none = true;
         diff = null;

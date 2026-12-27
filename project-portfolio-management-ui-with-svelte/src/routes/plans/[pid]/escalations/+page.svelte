@@ -10,6 +10,7 @@
   resolution is asked about before it is recorded; each refusal is the catalogue's sentence, never the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
@@ -99,17 +100,16 @@
   let response = $state<Record<string, string>>({});
   let resolveProblemsOf = $state<Record<string, string[]>>({});
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.planEscalations(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       list = answer.escalations;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.escalations.could_not_load");
     }
   }
@@ -118,24 +118,24 @@
     void loadRisks();
   });
 
-  let loadRisksTurn = 0;
+  const loadRisksTurn = latestRequest();
   /** The risks one can be chosen from, read once, when the reason is first a risk. */
   async function loadRisks() {
     if (reason !== "risk" || risks !== null || risksBusy) return;
     risksBusy = true;
-    const mine = ++loadRisksTurn;
+    const mine = loadRisksTurn.begin();
     try {
       const answer = await ppm.listRisks(pid);
-      if (mine !== loadRisksTurn) return;
+      if (!mine()) return;
       risks = answer;
       risksError = null;
       risksOff = false;
     } catch (err) {
-      if (mine !== loadRisksTurn) return;
+      if (!mine()) return;
       risksOff = err instanceof ApiError && (err.body as { code?: unknown } | undefined)?.code === "module_disabled";
       risksError = errorText(err, "p.escalations.could_not_load_risks");
     } finally {
-      if (mine === loadRisksTurn) risksBusy = false;
+      if (mine()) risksBusy = false;
     }
   }
 

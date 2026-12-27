@@ -8,6 +8,7 @@
   The words are in `src/lib/capacity-commitments-view.ts`; this page only draws them.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { deploymentToday } from "#lib/deployment-day.js";
@@ -58,17 +59,16 @@
   const poolName = (pid: string) => pools.find((p) => p.pid === pid)?.name ?? pid;
   const planName = (pid: string) => plans.find((p) => p.pid === pid)?.name ?? pid;
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadSendsTurn = 0;
+  const loadSendsTurn = latestRequest();
   async function loadSends() {
-    const mine = ++loadSendsTurn;
+    const mine = loadSendsTurn.begin();
     try {
       const answer = await ppm.capacityCommitments();
-      if (mine !== loadSendsTurn) return;
+      if (!mine()) return;
       commitments = answer.commitments;
       commitmentsCut = answer.truncated === true;
     } catch (err) {
-      if (mine !== loadSendsTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.commitments.could_not_load");
     }
   }

@@ -6,6 +6,7 @@
   change them; a refusal is the catalogue's sentence.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -54,15 +55,14 @@
   const packColumns = (names: string[]): DataGridColumn[] =>
     names.map((n, i) => ({ id: `c${i}`, header: n, rowHeader: i === 0, accessor: (row) => cellOf(row, i).text, ...(i === 0 ? {} : { cell: packCell }) }));
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadSourcesTurn = 0;
+  const loadSourcesTurn = latestRequest();
   async function loadSources() {
-    const mine = ++loadSourcesTurn;
+    const mine = loadSourcesTurn.begin();
     const answer = await ppm.fundingSources();
-    if (mine !== loadSourcesTurn) return;
+    if (!mine()) return;
     sources = answer.funding_sources;
   }
-  let loadMoneyTurn = 0;
+  const loadMoneyTurn = latestRequest();
   async function loadMoney() {
     moneyError = null;
     const problem = fyProblem(fy);
@@ -70,13 +70,13 @@
       moneyError = t(problem);
       return;
     }
-    const mine = ++loadMoneyTurn;
+    const mine = loadMoneyTurn.begin();
     try {
       const answer = await ppm.portfolioMoney(fy.trim() ? Number(fy) : undefined, combine);
-      if (mine !== loadMoneyTurn) return;
+      if (!mine()) return;
       moneyBody = answer;
     } catch (err) {
-      if (mine !== loadMoneyTurn) return;
+      if (!mine()) return;
       moneyError = errorText(err, "p.funding.could_not_load_money");
     }
   }
@@ -128,10 +128,10 @@
     }
   }
 
-  let loadLinesTurn = 0;
+  const loadLinesTurn = latestRequest();
   /** Choosing another plan starts afresh; reloading after a change keeps what was said about it. */
   async function loadLines(fresh = true) {
-    const mine = ++loadLinesTurn;
+    const mine = loadLinesTurn.begin();
     if (fresh) {
       linesError = null;
       lineNotice = "";
@@ -140,10 +140,10 @@
     if (!planPid) return;
     try {
       const answer = await ppm.budget(planPid);
-      if (mine !== loadLinesTurn) return;
+      if (!mine()) return;
       lines = answer.lines;
     } catch (err) {
-      if (mine !== loadLinesTurn) return;
+      if (!mine()) return;
       linesError = errorText(err, "p.funding.could_not_load_lines");
     }
   }

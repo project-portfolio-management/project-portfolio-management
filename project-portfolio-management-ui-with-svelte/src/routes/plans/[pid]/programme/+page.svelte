@@ -7,6 +7,7 @@
   phase, and a programme's start check and start (`PlanPhase.svelte`, EX-8).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { errorText } from "#lib/error-text.js";
@@ -85,13 +86,12 @@
   let profileNotice = $state("");
   // What the two forms were last filled with: saving one keeps what is chosen in the other (AU-180).
   let filledProfile: { model: string; owner: string; method: "evm" | "product" } = { model: "", owner: "", method: "evm" };
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadProfileTurn = 0;
+  const loadProfileTurn = latestRequest();
   async function loadProfile() {
-    const mine = ++loadProfileTurn;
+    const mine = loadProfileTurn.begin();
     try {
       const answer = await ppm.deliveryProfile(pid);
-      if (mine !== loadProfileTurn) return;
+      if (!mine()) return;
       profile = answer;
       const stored = {
         model: profile.delivery_model ?? "",
@@ -103,7 +103,7 @@
       method = rebased(filledProfile.method, method, stored.method);
       filledProfile = stored;
     } catch {
-      if (mine !== loadProfileTurn) return;
+      if (!mine()) return;
       profile = null;
       profileError = t("p.programme.could_not_load_profile");
     }
@@ -171,15 +171,15 @@
   const packColumns = (names: string[]): DataGridColumn[] =>
     names.map((n, i) => ({ id: `c${i}`, header: n, rowHeader: i === 0, accessor: (row) => cellOf(row, i).text, ...(i === 0 ? {} : { cell: packCell }) }));
 
-  let loadBufferTurn = 0;
+  const loadBufferTurn = latestRequest();
   async function loadBuffer() {
-    const mine = ++loadBufferTurn;
+    const mine = loadBufferTurn.begin();
     try {
       const answer = await ppm.projectBuffer(pid);
-      if (mine !== loadBufferTurn) return;
+      if (!mine()) return;
       buffer = answer;
     } catch {
-      if (mine !== loadBufferTurn) return;
+      if (!mine()) return;
       buffer = null; // the rest of the page still works; the buffer section then says it could not be read
       bufferError = t("p.programme.could_not_load_buffer");
     }
@@ -209,11 +209,11 @@
     }
   }
 
-  let loadGatesTurn = 0;
+  const loadGatesTurn = latestRequest();
   async function loadGates() {
-    const mine = ++loadGatesTurn;
+    const mine = loadGatesTurn.begin();
     const answer = await ppm.plannedGates(pid);
-    if (mine !== loadGatesTurn) return;
+    if (!mine()) return;
     gates = answer;
     const stored: Record<string, string> = Object.fromEntries(
       PLAN_GATES.map((g) => [g, gates?.planned_gates.find((x) => x.gate === g)?.planned_on ?? ""]),
@@ -221,11 +221,11 @@
     dates = rebasedForm(filledDates, $state.snapshot(dates), stored);
     filledDates = stored;
   }
-  let loadStatusTurn = 0;
+  const loadStatusTurn = latestRequest();
   async function loadStatus() {
-    const mine = ++loadStatusTurn;
+    const mine = loadStatusTurn.begin();
     const answer = await ppm.programmeStatus(pid);
-    if (mine !== loadStatusTurn) return;
+    if (!mine()) return;
     status = answer;
   }
   async function load() {

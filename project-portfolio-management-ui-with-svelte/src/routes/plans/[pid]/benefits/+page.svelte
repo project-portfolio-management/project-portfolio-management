@@ -8,6 +8,7 @@
   part j: how many people use what the plan delivered, recorded (`AdoptionForm.svelte`).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { errorText } from "#lib/error-text.js";
@@ -50,17 +51,16 @@
   let pointForm = $state<ValuePointForm>({ value: "", currency: "", method: "measured", first: false, evidence: "" });
   let pointProblem = $state<string | null>(null);
   let pointNotice = $state("");
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadValueTurn = 0;
+  const loadValueTurn = latestRequest();
   async function loadValue() {
-    const mine = ++loadValueTurn;
+    const mine = loadValueTurn.begin();
     try {
       const answer = await ppm.valueRealization(pid);
-      if (mine !== loadValueTurn) return;
+      if (!mine()) return;
       value = answer;
       valueError = null;
     } catch (err) {
-      if (mine !== loadValueTurn) return;
+      if (!mine()) return;
       valueError = errorText(err, "p.value.could_not_read");
     }
   }
@@ -102,11 +102,11 @@
   let notices = $state<Record<string, string>>({});
   let busy = $state(false);
 
-  let loadBenefitsTurn = 0;
+  const loadBenefitsTurn = latestRequest();
   async function loadBenefits() {
-    const mine = ++loadBenefitsTurn;
+    const mine = loadBenefitsTurn.begin();
     const answer = await ppm.benefits(pid);
-    if (mine !== loadBenefitsTurn) return;
+    if (!mine()) return;
     benefits = answer.benefits;
     const stored = Object.fromEntries(benefits.map((b) => [b.pid, formOf(b)]));
     forms = rebasedForms(filled, $state.snapshot(forms), stored);

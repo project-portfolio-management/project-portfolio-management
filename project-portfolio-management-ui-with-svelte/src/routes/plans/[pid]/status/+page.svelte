@@ -9,6 +9,7 @@
   in `src/lib/status-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { loadPlanRecords, type PlanRecords } from "#lib/plan-records.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -49,12 +50,11 @@
 
   const callWord = (c: StatusUpdate["status"]) => t(CALL_MARK[c].key);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadStatusTurn = 0;
+  const loadStatusTurn = latestRequest();
   async function loadStatus() {
-    const mine = ++loadStatusTurn;
+    const mine = loadStatusTurn.begin();
     const answer = await ppm.planStatus(pid);
-    if (mine !== loadStatusTurn) return;
+    if (!mine()) return;
     status = answer;
   }
   async function loadCadence() {
@@ -68,11 +68,11 @@
     cadenceValue = cadence?.cadence_days ?? "";
     cadenceLoaded = true;
   }
-  let loadUpdatesTurn = 0;
+  const loadUpdatesTurn = latestRequest();
   async function loadUpdates() {
-    const mine = ++loadUpdatesTurn;
+    const mine = loadUpdatesTurn.begin();
     const answer = await ppm.statusUpdates(pid);
-    if (mine !== loadUpdatesTurn) return;
+    if (!mine()) return;
     updates = answer;
   }
   /** The plan's records a claim may cite; a kind that cannot be read is simply not offered. */

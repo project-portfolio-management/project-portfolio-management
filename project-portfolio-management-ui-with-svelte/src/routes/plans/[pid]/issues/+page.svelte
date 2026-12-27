@@ -9,7 +9,7 @@
 <script lang="ts">
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
-  import { resource } from "#lib/resource.svelte.js";
+  import { latestRequest, resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import ListStops from "#lib/components/ListStops.svelte";
   import { CUT_AT, issuesStopAt, stopsAt } from "#lib/list-stops.js";
@@ -123,18 +123,17 @@
         : t("p.plan_issues.problem_due_before_raised");
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let startEditTurn = 0;
+  const startEditTurn = latestRequest();
   const openings = new Openings<ReturnType<typeof emptyIssueForm>>();
   /** Edit an issue from what is stored now, not the row the list showed: the save replaces every field. */
   async function startEdit(row: Issue) {
     notice = "";
     actionError = null;
     saving = true;
-    const mine = ++startEditTurn;
+    const mine = startEditTurn.begin();
     try {
       const issue = await ppm.issue(pid, row.pid);
-      if (mine !== startEditTurn) return;
+      if (!mine()) return;
       editing = issue.pid;
       editingIssue = issue;
       startedAt = issue.status;
@@ -142,10 +141,10 @@
       form = formFromIssue(issue);
       openings.open(issue.pid, form);
     } catch (err) {
-      if (mine !== startEditTurn) return;
+      if (!mine()) return;
       await refused(err, "read", row.pid);
     } finally {
-      if (mine === startEditTurn) saving = false;
+      if (mine()) saving = false;
     }
   }
   function reset() {

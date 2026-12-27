@@ -5,6 +5,7 @@
   and no total. When WPM was not asked or did not answer, the reason is shown and no figure.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { PpmClient } from "#lib/api/ppm.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorText } from "#lib/error-text.js";
@@ -18,22 +19,21 @@
   let asking = $state(false);
   let failed = $state<string | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let askTurn = 0;
+  const askTurn = latestRequest();
   async function ask() {
     asking = true;
     failed = null;
-    const mine = ++askTurn;
+    const mine = askTurn.begin();
     try {
       const answer = await PpmClient.withFetch().planPeopleImpact(pid);
-      if (mine !== askTurn) return;
+      if (!mine()) return;
       impact = answer;
     } catch (err) {
-      if (mine !== askTurn) return;
+      if (!mine()) return;
       impact = null;
       failed = errorText(err, "p.people_impact.failed");
     } finally {
-      if (mine === askTurn) asking = false;
+      if (mine()) asking = false;
     }
   }
 

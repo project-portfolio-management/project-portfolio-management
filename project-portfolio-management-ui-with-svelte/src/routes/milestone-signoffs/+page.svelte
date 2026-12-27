@@ -3,6 +3,7 @@
   organizations have signed them off. Delivered and met are different things, and the gap is shown.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
@@ -20,20 +21,19 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.milestoneSignoffs();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       data = answer;
       const answer2 = await ppm.organizations();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       orgs = answer2.organizations.filter((o) => o.active);
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.signoffs.could_not_load");
     }
   }

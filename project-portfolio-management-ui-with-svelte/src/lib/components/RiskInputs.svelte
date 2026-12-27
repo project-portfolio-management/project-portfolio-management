@@ -6,6 +6,7 @@
   leave it out; what the form would send is decided by `planRiskCalls`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
@@ -53,18 +54,17 @@
     filled = stored;
   });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let openTurn = 0;
+  const openTurn = latestRequest();
   async function open(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || tasks !== null) return;
-    const mine = ++openTurn;
+    const mine = openTurn.begin();
     try {
       const answer = await ppm.listTasks(pid);
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       tasks = answer.tasks;
       tasksCut = tasksStopAt(answer);
     } catch (err) {
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       onerror(errorText(err, "c.RiskInputs.could_not_load_the_plan"));
     }
   }

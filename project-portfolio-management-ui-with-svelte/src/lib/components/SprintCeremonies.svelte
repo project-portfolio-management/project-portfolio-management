@@ -7,6 +7,7 @@
   disabled until the sprint is read. Rules in `src/lib/sprint-ceremony-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatDateTime, formatInteger } from "#lib/locale-format.js";
@@ -37,19 +38,18 @@
   let notice = $state("");
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load(sprint: string) {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const [c, m] = await Promise.all([ppm.sprintCeremonies(sprint), ppm.sprintCommitment(sprint)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       if (sprint !== sprintPid) return;
       ceremonies = c;
       commitment = m;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.ceremony.could_not_load");
     }
   }

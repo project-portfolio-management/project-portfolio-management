@@ -7,6 +7,7 @@
   drop out of the matrix. Export to a spreadsheet from the link.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -28,19 +29,18 @@
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.planRaci(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       matrix = answer;
       // A person added as an empty column stays until they hold a letter or the page reloads.
       extra = extra.filter((p) => !matrix?.people.includes(p));
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.raci.could_not_load_who_does");
     }
   }

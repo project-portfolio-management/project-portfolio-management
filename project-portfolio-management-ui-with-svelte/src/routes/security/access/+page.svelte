@@ -14,6 +14,7 @@
   catalogue's sentence, never the service's own text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref, type StringKey } from "#lib/i18n.svelte.js";
@@ -119,18 +120,17 @@
     await readReview(reviewQuery(reviewPlan, reviewDays));
     reviewBusy = false;
   }
-  // Only the latest of overlapping reads may show (AU-181).
-  let readReviewTurn = 0;
+  const readReviewTurn = latestRequest();
   async function readReview(q: AccessReviewQuery) {
-    const mine = ++readReviewTurn;
+    const mine = readReviewTurn.begin();
     try {
       const answer = await ppm.accessReview(q);
-      if (mine !== readReviewTurn) return;
+      if (!mine()) return;
       review = answer;
       reviewAsked = q;
       void namePlans(review.grants.map((g) => g.plan_pid));
     } catch (err) {
-      if (mine !== readReviewTurn) return;
+      if (!mine()) return;
       review = null;
       reviewError = why(err, "review", "p.access.could_not_load_review");
     }
@@ -162,17 +162,17 @@
     if (at === null || at === document.body || at === button) confirmSaid?.focus();
   }
 
-  let loadGrantsTurn = 0;
+  const loadGrantsTurn = latestRequest();
   async function loadGrants() {
-    const mine = ++loadGrantsTurn;
+    const mine = loadGrantsTurn.begin();
     try {
       const list = await ppm.breakGlassGrants();
-      if (mine !== loadGrantsTurn) return;
+      if (!mine()) return;
       grants = list.grants;
       listError = null;
       void namePlans(list.grants.map((g) => g.plan_pid));
     } catch (err) {
-      if (mine !== loadGrantsTurn) return;
+      if (!mine()) return;
       grants = null;
       listError = why(err, "list", "p.access.could_not_load_grants");
     }

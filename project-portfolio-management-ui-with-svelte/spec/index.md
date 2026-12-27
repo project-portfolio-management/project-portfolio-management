@@ -3954,9 +3954,10 @@ save, or another action reads it at the same moment, a record opened from its ro
 
 ## Every load drops a late answer (AU-140, AU-181)
 
-A component that reads from the service either uses `resource()` (`src/lib/resource.svelte.ts`) or counts its reads: it takes a number
-before the wait and leaves if a newer read has begun since. The failure and the "loading" word belong to the answer, so
-they are asked about too. Two functions that fill the same thing share one count, or one of them calls the other.
+A single loaded value uses `resource()` where possible. Multi-step loads and `resource()` share `latestRequest()`
+(AU-235). Start a read before waiting and apply its data, failure or loading state only while it remains current.
+Two functions that fill the same thing share a request tracker. Closing a form can invalidate its pending read.
+Independent rows may track reads separately.
 
 - **A load that runs once,** as the page opens, and shares nothing with another load needs no guard: nothing newer can exist. The
   layout makes a new page when the plan or the task in the address changes.

@@ -7,6 +7,7 @@
   shown. Rules in `src/lib/resource-actions-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatBasisPoints, formatNumber, formatInteger } from "#lib/locale-format.js";
@@ -36,22 +37,21 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let openedTurn = 0;
+  const openedTurn = latestRequest();
   async function opened(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || plans !== null) return;
-    const mine = ++openedTurn;
+    const mine = openedTurn.begin();
     try {
       const answer = await planRepo.list();
-      if (mine !== openedTurn) return;
+      if (!mine()) return;
       plans = answer;
     } catch {
-      if (mine !== openedTurn) return;
+      if (!mine()) return;
       plans = [];
     }
   }
 
-  let readTurn = 0;
+  const readTurn = latestRequest();
   async function read(e: SubmitEvent) {
     e.preventDefault();
     const r = utilizationQuery(by, windowDays, plan);
@@ -61,18 +61,18 @@
     }
     problem = null;
     busy = true;
-    const mine = ++readTurn;
+    const mine = readTurn.begin();
     try {
       const answer = await ppm.utilization(r.query);
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = answer;
     } catch (err) {
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = null;
       const key = utilizationRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.util.could_not");
     } finally {
-      if (mine === readTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

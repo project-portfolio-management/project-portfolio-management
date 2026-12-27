@@ -6,6 +6,7 @@
   an approval again. The service decides who may do what; a refusal is shown as a message.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
@@ -74,13 +75,12 @@
       ? t("p.processes.not_yours")
       : t("p.processes.could_not", { reason: errorReason(err) });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let startEditTurn = 0;
+  const startEditTurn = latestRequest();
   async function startEdit(p: ProcessDefinition) {
-    const mine = ++startEditTurn;
+    const mine = startEditTurn.begin();
     try {
       const answer = await ppm.processDetail(p.pid);
-      if (mine !== startEditTurn) return;
+      if (!mine()) return;
       editing = answer;
       editName = editing.name;
       editSteps = draftsOf(editing.steps);
@@ -88,7 +88,7 @@
       editProblems = [];
       startFor = null;
     } catch (err) {
-      if (mine !== startEditTurn) return;
+      if (!mine()) return;
       notice = t("p.processes.could_not", { reason: errorReason(err) });
     }
   }
@@ -106,7 +106,7 @@
       return;
     }
     const opening = edits.sent({ editName, editSteps });
-    startEditTurn += 1; // a process still being read does not fill the form that is being saved
+    startEditTurn.cancel(); // a process still being read does not fill the form that is being saved
     savingEdit = true;
     try {
       const stored = await ppm.updateProcess(was.pid, body);
@@ -135,16 +135,16 @@
     await load();
   }
 
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await Promise.all([ppm.listProcesses(), ppm.listProcessRuns()]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       [processes, runs] = answer;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.processes.could_not_load");
     }
   }

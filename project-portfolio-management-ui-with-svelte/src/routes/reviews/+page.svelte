@@ -10,6 +10,7 @@
   outsider is a disclosure decision, not an inference.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -54,20 +55,19 @@
   // The panel does not name its subject, so it shows only while the form does.
   const shownConsensus = $derived(isSame(consensusFor, inForm) ? consensus : null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const page = await api.listReviewsPage({
         status: statusFilter || undefined,
       });
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       reviews = page.items;
       reviewsMore = page.more;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.reviews.could_not_load_reviews");
     }
   }
@@ -126,18 +126,18 @@
     }
   }
 
-  let showConsensusTurn = 0;
+  const showConsensusTurn = latestRequest();
   async function showConsensus(about: Subject) {
     // Another subject's figures go at once; the same subject's stay until they have been read again.
     if (!isSame(consensusFor, about)) consensus = null;
     consensusFor = about;
-    const mine = ++showConsensusTurn;
+    const mine = showConsensusTurn.begin();
     try {
       const answer = await api.consensus(about.kind, about.pid);
-      if (mine !== showConsensusTurn) return;
+      if (!mine()) return;
       consensus = answer;
     } catch (err) {
-      if (mine !== showConsensusTurn) return;
+      if (!mine()) return;
       consensus = null;
       error = errorText(err, "p.reviews.could_not_load_consensus");
     }

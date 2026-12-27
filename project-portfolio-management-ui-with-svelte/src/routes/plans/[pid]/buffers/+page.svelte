@@ -6,6 +6,7 @@
   person decides.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic, localeHref } from "#lib/i18n.svelte.js";
@@ -28,18 +29,17 @@
   let confirmFreeze = $state(false);
   let form = $state({ buffer_key: "", action: "", owner_ref: "", due_date: "" });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.bufferManagement(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       data = answer;
       error = null;
       if (!form.buffer_key && data.readings?.[0]) form.buffer_key = data.readings[0].key;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.critical_chain.could_not_load_buffers");
     }
   }

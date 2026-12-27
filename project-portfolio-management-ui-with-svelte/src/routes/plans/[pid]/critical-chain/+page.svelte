@@ -7,6 +7,7 @@
   estimates (`CcpmEstimates.svelte`, CC-2) and the frozen buffer plan (`FrozenBufferPlan.svelte`, CC-3).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { arrow } from "#lib/locale-format.js";
   import { errorText } from "#lib/error-text.js";
   import { rowOf } from "#lib/row-of.js";
@@ -35,14 +36,13 @@
     loaded = true;
   });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadBuffersTurn = 0;
+  const loadBuffersTurn = latestRequest();
   /** The buffers are sized from the estimates, so a saved estimate reads them again. */
   async function loadBuffers() {
-    const mine = ++loadBuffersTurn;
+    const mine = loadBuffersTurn.begin();
     try {
       const answer = await ppm.chainBuffers(pid);
-      if (mine !== loadBuffersTurn) return;
+      if (!mine()) return;
       buffers = answer;
     } catch {
       // The buffers already shown stay; the next load reads them.

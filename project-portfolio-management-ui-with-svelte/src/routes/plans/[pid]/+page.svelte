@@ -6,6 +6,7 @@
   people impact from the workforce service, asked on request (FB-4).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/error-text.js";
@@ -144,21 +145,20 @@
     await goto(localeHref(`/plans`));
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let handleCheckDuplicatesTurn = 0;
+  const handleCheckDuplicatesTurn = latestRequest();
   async function handleCheckDuplicates() {
     if (!record) return;
     checking = true;
-    const mine = ++handleCheckDuplicatesTurn;
+    const mine = handleCheckDuplicatesTurn.begin();
     try {
       const hits = await repo.checkDuplicates(record);
-      if (mine !== handleCheckDuplicatesTurn) return;
+      if (!mine()) return;
       duplicates = hits.filter((h: ScoredRef) => h.pid !== pid);
     } catch (err) {
-      if (mine !== handleCheckDuplicatesTurn) return;
+      if (!mine()) return;
       error = errorText(err, "detail.checkFailed");
     } finally {
-      if (mine === handleCheckDuplicatesTurn) checking = false;
+      if (mine()) checking = false;
     }
   }
 </script>

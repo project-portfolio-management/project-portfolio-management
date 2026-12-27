@@ -8,6 +8,7 @@
   Rules in `src/lib/cross-plan-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { onMount } from "svelte";
@@ -51,18 +52,17 @@
   // Names of tasks chosen here, kept so a link just made is named.
   let chosenNames = $state<Record<string, { title: string; plan: string }>>({});
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadLinksTurn = 0;
+  const loadLinksTurn = latestRequest();
   async function loadLinks() {
-    const mine = ++loadLinksTurn;
+    const mine = loadLinksTurn.begin();
     try {
       const r = splitRows(await ppm.dependencies(taskPid));
-      if (mine !== loadLinksTurn) return;
+      if (!mine()) return;
       links = r.links;
       restricted = r.restricted;
       loadError = null;
     } catch (err) {
-      if (mine !== loadLinksTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.crossplan.could_not_load");
     }
   }
@@ -87,21 +87,21 @@
     void loadPlans();
   });
 
-  let choosePlanTurn = 0;
+  const choosePlanTurn = latestRequest();
   async function choosePlan(planPid: string) {
-    const mine = ++choosePlanTurn;
+    const mine = choosePlanTurn.begin();
     otherTasks = otherCut = null;
     otherFor = planPid;
     form.otherPid = "";
     if (!planPid) return;
     try {
       const answer = await ppm.listTasks(planPid);
-      if (mine !== choosePlanTurn) return;
+      if (!mine()) return;
       if (otherFor !== planPid) return;
       otherTasks = answer.tasks.filter((x) => !x.is_hammock);
       otherCut = tasksStopAt(answer);
     } catch (err) {
-      if (mine !== choosePlanTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.crossplan.could_not_load_tasks");
     }
   }

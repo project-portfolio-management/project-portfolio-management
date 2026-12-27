@@ -8,6 +8,7 @@
   issues and change requests over a window of days (`live-pack-view.ts`).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -106,8 +107,7 @@
       ...(i === 0 ? {} : { cell: packCell }),
     }));
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadMapTurn = 0;
+  const loadMapTurn = latestRequest();
   async function loadMap() {
     loadError = null;
     const problem = mapPeriodProblem(period);
@@ -115,13 +115,13 @@
       loadError = t(problem);
       return;
     }
-    const mine = ++loadMapTurn;
+    const mine = loadMapTurn.begin();
     try {
       const answer = await ppm.portfolioMap(period || undefined);
-      if (mine !== loadMapTurn) return;
+      if (!mine()) return;
       map = answer;
     } catch (err) {
-      if (mine !== loadMapTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.aims.could_not_load");
     }
   }

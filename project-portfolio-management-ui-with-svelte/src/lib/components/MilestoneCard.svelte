@@ -6,6 +6,7 @@
   says so; it is never called "on track" by default.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -92,21 +93,20 @@
   let saved: { on: MilestoneView; links: Links } | null = null;
   const links = (): Links => ({ picked: Object.entries(chosen).filter(([, on]) => on).map(([pid]) => pid), mode });
   const shown = (now: Links) => ({ chosen: Object.fromEntries(now.picked.map((pid) => [pid, true])), mode: now.mode });
-  // Only the latest of overlapping reads may show (AU-181).
-  let openLinksTurn = 0;
+  const openLinksTurn = latestRequest();
   async function openLinks(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open) return;
-    const mine = ++openLinksTurn;
+    const mine = openLinksTurn.begin();
     try {
       const answer = await ppm.listTasks(item.plan_pid);
-      if (mine !== openLinksTurn) return;
+      if (!mine()) return;
       planTasks = answer.tasks;
       tasksCut = tasksStopAt(answer);
       const now = saved?.on === item ? saved.links : { picked: item.links.map((l) => l.task_pid), mode: item.completion_mode };
       ({ chosen, mode } = shown(now));
       openings.open(item.pid, now);
     } catch (err) {
-      if (mine !== openLinksTurn) return;
+      if (!mine()) return;
       onerror(errorText(err, "c.MilestoneCard.could_not_load_the_plan"));
     }
   }
@@ -124,16 +124,16 @@
   };
 
   let history = $state<NonNullable<MilestoneView["history"]> | null>(null);
-  let openHistoryTurn = 0;
+  const openHistoryTurn = latestRequest();
   async function openHistory(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open) return;
-    const mine = ++openHistoryTurn;
+    const mine = openHistoryTurn.begin();
     try {
       const answer = await ppm.milestone(item.pid);
-      if (mine !== openHistoryTurn) return;
+      if (!mine()) return;
       history = answer.history ?? [];
     } catch (err) {
-      if (mine !== openHistoryTurn) return;
+      if (!mine()) return;
       onerror(errorText(err, "c.MilestoneCard.could_not_load_the_history"));
     }
   }

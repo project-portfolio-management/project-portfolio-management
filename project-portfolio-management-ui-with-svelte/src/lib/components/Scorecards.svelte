@@ -8,6 +8,7 @@
   (NC-1 slice 12 part a).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -69,17 +70,16 @@
   const unitWord = (unit: string) =>
     unit === "percent" ? t("p.deescalation.unit_percent") : unit === "count" ? t("p.deescalation.unit_count") : unit;
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.scorecards();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       scorecards = answer.scorecards;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.deescalation.could_not_load_scorecards");
     }
   }
@@ -89,12 +89,12 @@
   // each stays disabled until its answer has come, so a late answer cannot overwrite the reader's choice.
   const membersReady = $derived(view !== null && allKpis !== null && view.scorecard.pid === chosen);
 
-  let loadViewTurn = 0;
+  const loadViewTurn = latestRequest();
   async function loadView(pid: string) {
-    const mine = ++loadViewTurn;
+    const mine = loadViewTurn.begin();
     try {
       const v = await ppm.scorecard(pid);
-      if (mine !== loadViewTurn) return;
+      if (!mine()) return;
       if (pid !== chosen) return;
       view = v;
       const now = v.kpis.map((k) => k.kpi_pid);
@@ -102,33 +102,33 @@
       filled = now;
       viewError = null;
     } catch (err) {
-      if (mine !== loadViewTurn) return;
+      if (!mine()) return;
       viewError = errorText(err, "p.deescalation.could_not_load_scorecard");
     }
   }
-  let loadKpisTurn = 0;
+  const loadKpisTurn = latestRequest();
   async function loadKpis() {
-    const mine = ++loadKpisTurn;
+    const mine = loadKpisTurn.begin();
     try {
       const answer = await ppm.kpis();
-      if (mine !== loadKpisTurn) return;
+      if (!mine()) return;
       allKpis = answer.kpis.map((k) => ({ pid: k.kpi.pid, name: nameOf(k.kpi) }));
     } catch (err) {
-      if (mine !== loadKpisTurn) return;
+      if (!mine()) return;
       viewError = errorText(err, "p.deescalation.could_not_load_scorecard");
     }
   }
-  let loadTemplateTurn = 0;
+  const loadTemplateTurn = latestRequest();
   async function loadTemplate() {
     if (measures) return;
-    const mine = ++loadTemplateTurn;
+    const mine = loadTemplateTurn.begin();
     try {
       const m = (await ppm.scorecardTemplate()).measures;
-      if (mine !== loadTemplateTurn) return;
+      if (!mine()) return;
       picks = Object.fromEntries(m.map((x) => [x.key, { key: x.key, chosen: false, target: "", red: "" }]));
       measures = m;
     } catch (err) {
-      if (mine !== loadTemplateTurn) return;
+      if (!mine()) return;
       templateError = errorText(err, "p.deescalation.could_not_load_template");
     }
   }

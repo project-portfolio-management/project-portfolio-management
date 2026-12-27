@@ -9,6 +9,7 @@
   Every rule the service checks is said first; a refusal is the catalogue's sentence.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { deploymentToday } from "#lib/deployment-day.js";
@@ -66,13 +67,12 @@
   let evError = $state<string | null>(null);
   let evNotice = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let reloadTurn = 0;
+  const reloadTurn = latestRequest();
   export async function reload() {
-    const mine = ++reloadTurn;
+    const mine = reloadTurn.begin();
     try {
       const tr = await ppm.deescalation();
-      if (mine !== reloadTurn) return;
+      if (!mine()) return;
       tracker = tr;
       if (!loaded) {
         evCriterion = tr.criteria[0]?.pid ?? "";
@@ -83,7 +83,7 @@
       loadError = null;
       loaded = true;
     } catch (err) {
-      if (mine !== reloadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.deescalation.could_not_load");
     }
   }

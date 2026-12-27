@@ -9,6 +9,7 @@
   promised business-case target (after a question). Rules in `forecast-view.ts` and `value-view.ts`, said first.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { moduleOff } from "#lib/absent.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorReason, errorText } from "#lib/error-text.js";
@@ -61,50 +62,49 @@
   const latest = $derived(baselines?.[0] ?? null);
   const gated = $derived((lines ?? []).filter((l) => l.gate));
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadForecastTurn = 0;
+  const loadForecastTurn = latestRequest();
   async function loadForecast() {
-    const mine = ++loadForecastTurn;
+    const mine = loadForecastTurn.begin();
     try {
       const answer = await ppm.planForecast(pid);
-      if (mine !== loadForecastTurn) return;
+      if (!mine()) return;
       forecast = answer;
       forecastError = null;
     } catch (err) {
-      if (mine !== loadForecastTurn) return;
+      if (!mine()) return;
       forecastError = errorText(err, "p.forecast.could_not_read");
     }
   }
-  let loadBaselinesTurn = 0;
+  const loadBaselinesTurn = latestRequest();
   /**
    * Read the versions, and start the form again from the latest, but for what was typed since it held `was`. After a refusal
    * nothing in it changes (`null`).
    */
   async function loadBaselines(was: BaselineForm | null) {
-    const mine = ++loadBaselinesTurn;
+    const mine = loadBaselinesTurn.begin();
     try {
       const answer = await ppm.budgetBaselines(pid);
-      if (mine !== loadBaselinesTurn) return;
+      if (!mine()) return;
       baselines = answer;
       baselineError = null;
       // An amount goes with its currency.
       if (was) baseForm = rebasedForm(was, $state.snapshot(baseForm), baselineFormOf(baselines[0] ?? null, (m, c) => minorToInput(m, c)), [["currency", "periods"]]);
     } catch (err) {
-      if (mine !== loadBaselinesTurn) return;
+      if (!mine()) return;
       baselineError = errorText(err, "p.forecast.could_not_read_baselines");
     }
   }
-  let loadLinesTurn = 0;
+  const loadLinesTurn = latestRequest();
   async function loadLines() {
-    const mine = ++loadLinesTurn;
+    const mine = loadLinesTurn.begin();
     try {
       const [board, gov] = await Promise.all([ppm.budget(pid), ppm.governance(pid)]);
-      if (mine !== loadLinesTurn) return;
+      if (!mine()) return;
       lines = board.lines;
       stage = gov.stage;
       linesError = null;
     } catch (err) {
-      if (mine !== loadLinesTurn) return;
+      if (!mine()) return;
       linesError = errorText(err, "p.forecast.could_not_read_lines");
     }
   }
@@ -198,26 +198,26 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.planCpm(pid).catch((err: unknown) => {
         if (moduleOff(err)) return null;
         throw err;
       });
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       tasksOff = answer === null;
       nodes = answer?.nodes ?? [];
       const answer2 = await ppm.costPlan(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       plan = answer2;
       const answer3 = await ppm.labourCosts(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       actuals = answer3;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       const m = errorReason(err);
       // A 404 is how finance data hides from someone without access.
       if (err instanceof ApiError && err.status === 404) denied = true;

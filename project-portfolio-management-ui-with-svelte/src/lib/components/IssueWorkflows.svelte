@@ -4,6 +4,7 @@
   does for the rest of the page. The service decides who may do this.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { t } from "#lib/i18n.svelte.js";
   import {
     PpmClient,
@@ -50,9 +51,9 @@
   const stateKeys = $derived(draft.states.map((s) => s.key.trim()).filter((k) => k !== ""));
 
   // Only the latest workflow asked for may fill the form (AU-181).
-  let editTurn = 0;
+  const editTurn = latestRequest();
   function reset() {
-    editTurn += 1;
+    editTurn.cancel();
     editing = null;
     draft = emptyWorkflowDraft();
     openings.open(null, draft);
@@ -60,9 +61,9 @@
 
   async function startEdit(w: WorkflowSummary) {
     await act(async () => {
-      const mine = ++editTurn;
+      const mine = editTurn.begin();
       const detail = await ppm.workflowDetail(w.pid);
-      if (mine !== editTurn) return;
+      if (!mine()) return;
       draft = draftFromWorkflow(detail);
       openings.open(w.pid, draft);
       editing = w;

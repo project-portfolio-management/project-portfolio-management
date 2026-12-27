@@ -14,7 +14,7 @@
 <script lang="ts">
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
-  import { resource } from "#lib/resource.svelte.js";
+  import { latestRequest, resource } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -59,16 +59,15 @@
   // button is offered and the service decides.
   let planIssues = $state<Issue[] | null>(null);
   let issuesLoaded = $state(false);
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadIssuesTurn = 0;
+  const loadIssuesTurn = latestRequest();
   async function loadIssues() {
-    const mine = ++loadIssuesTurn;
+    const mine = loadIssuesTurn.begin();
     try {
       const answer = await ppm.planIssues(pid);
-      if (mine !== loadIssuesTurn) return;
+      if (!mine()) return;
       planIssues = answer.issues;
     } catch {
-      if (mine !== loadIssuesTurn) return;
+      if (!mine()) return;
       planIssues = null;
     }
     issuesLoaded = true;

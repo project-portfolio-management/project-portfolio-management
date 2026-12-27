@@ -6,6 +6,7 @@
   critical path honestly, instead of someone promising dates they cannot keep.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -30,12 +31,11 @@
   let year = $state(today.getFullYear());
   let month = $state(today.getMonth() + 1);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadRangesTurn = 0;
+  const loadRangesTurn = latestRequest();
   async function loadRanges() {
-    const mine = ++loadRangesTurn;
+    const mine = loadRangesTurn.begin();
     const answer = await ppm.availability();
-    if (mine === loadRangesTurn) ranges = answer;
+    if (mine()) ranges = answer;
   }
 
   onMount(async () => {

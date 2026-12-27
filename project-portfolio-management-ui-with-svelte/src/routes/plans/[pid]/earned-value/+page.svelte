@@ -8,6 +8,7 @@
   English-first, like the other recent views.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { rowOf } from "#lib/row-of.js";
   import { Openings } from "#lib/openings.js";
@@ -64,16 +65,15 @@
   // The next save waits until the figures were read again: until then a task opened again holds what was stored before (AU-180).
   let saving = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.earnedValue(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       ev = answer;
       const list = await ppm.listTasks(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       tasks = list.tasks;
       namesTruncated = list.truncated === true;
       const answer2 = await Promise.all([
@@ -81,11 +81,11 @@
         ppm.earnedValueSeries(pid),
         ppm.earnedValueRollup(pid),
       ]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       [forecast, series, rollup] = answer2;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.earned_value.could_not_load_earned_value");
     }
   }

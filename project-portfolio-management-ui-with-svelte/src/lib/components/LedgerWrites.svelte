@@ -5,6 +5,7 @@
   makes is said first; a refusal is the catalogue's sentence, never the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { rebased } from "#lib/rebase.js";
@@ -73,16 +74,15 @@
     `${a.funding_source} · ${money(a.amount_minor, a.currency)} · ${formatDate(a.allocated_on)}${a.reference ? ` · ${a.reference}` : ""}`;
   const lineName = (pid: string) => lines?.find((l) => l.pid === pid)?.description ?? t("p.ledger.a_line");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadCodesTurn = 0;
+  const loadCodesTurn = latestRequest();
   async function loadCodes() {
-    const mine = ++loadCodesTurn;
+    const mine = loadCodesTurn.begin();
     try {
       const answer = await ppm.costCodes();
-      if (mine !== loadCodesTurn) return;
+      if (!mine()) return;
       codes = answer.cost_codes;
     } catch {
-      if (mine !== loadCodesTurn) return;
+      if (!mine()) return;
       codes = [];
     }
   }
@@ -118,9 +118,9 @@
     }
   }
 
-  let loadLinesTurn = 0;
+  const loadLinesTurn = latestRequest();
   async function loadLines(fresh = true) {
-    const mine = ++loadLinesTurn;
+    const mine = loadLinesTurn.begin();
     if (fresh) {
       lineError = null;
       lineNotice = "";
@@ -130,10 +130,10 @@
     if (!planPid) return;
     try {
       const answer = await ppm.budget(planPid);
-      if (mine !== loadLinesTurn) return;
+      if (!mine()) return;
       lines = answer.lines;
     } catch (err) {
-      if (mine !== loadLinesTurn) return;
+      if (!mine()) return;
       lineError = errorText(err, "p.ledger.could_not_load_lines");
     }
   }

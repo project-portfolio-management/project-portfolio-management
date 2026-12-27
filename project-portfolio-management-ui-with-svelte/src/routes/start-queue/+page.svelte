@@ -3,42 +3,31 @@
   (the work-in-progress limit, or a constraint pool short of supply). The order never changes.
 -->
 <script lang="ts">
+  import { resource } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
-  import { PpmClient, type StartQueue, type StartRefusal } from "#lib/api/ppm.js";
+  import { PpmClient, type StartRefusal } from "#lib/api/ppm.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
 
   const ppm = PpmClient.withFetch();
-  let queue = $state<StartQueue | null>(null);
-  let error = $state<string | null>(null);
+  const loaded = resource(() => ppm.startQueue(), "p.start_queue.could_not_load");
+  const queue = $derived(loaded.data);
+  let writeError = $state<string | null>(null);
+  const error = $derived(writeError ?? loaded.error);
   let busy = $state(false);
-
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
-  async function load() {
-    const mine = ++loadTurn;
-    try {
-      const answer = await ppm.startQueue();
-      if (mine !== loadTurn) return;
-      queue = answer;
-      error = null;
-    } catch (err) {
-      if (mine !== loadTurn) return;
-      error = errorText(err, "p.start_queue.could_not_load");
-    }
-  }
-  onMount(() => void load());
+  onMount(() => void loaded.reload());
 
   async function withdraw(planPid: string) {
     busy = true;
     try {
       await ppm.withdrawFromStartQueue(planPid);
-      await load();
+      writeError = null;
+      await loaded.reload();
     } catch (err) {
-      error = errorText(err, "p.start_queue.could_not_withdraw");
+      writeError = errorText(err, "p.start_queue.could_not_withdraw");
     } finally {
       busy = false;
     }

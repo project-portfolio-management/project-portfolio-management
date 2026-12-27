@@ -9,6 +9,7 @@
   per-run cap.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { runDetail } from "#lib/automation-run-view.js";
   import { rowOf } from "#lib/row-of.js";
@@ -81,17 +82,16 @@
     }
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const [automationsPage, runsPage, scheduledPage] = await Promise.all([
         api.listAutomationsPage(),
         api.runsPage(),
         api.listScheduledPage({ status: "pending" }),
       ]);
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       automations = automationsPage.items;
       automationsMore = automationsPage.more;
       runs = runsPage.items;
@@ -100,7 +100,7 @@
       scheduledMore = scheduledPage.more;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.automations.could_not_load_automations");
     }
   }

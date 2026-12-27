@@ -7,6 +7,7 @@
   anything is sent. Rules in `src/lib/goal-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
@@ -47,17 +48,16 @@
   const openings = new Openings<GoalForm>();
   let draft = $state<GoalForm>({ ...EMPTY_FORM });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.goals(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       list = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.goals.could_not_load");
     }
   }

@@ -8,6 +8,7 @@
   link to its Template changes page; a saved template is revised from a plan tree after a question.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -43,17 +44,16 @@
   const starter = $derived(tpl?.created_by === "system:starter");
   const rootName = $derived(rows[0]?.name ?? "");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
     loadError = null;
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.planTemplate(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       tpl = answer;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.plan_templates.could_not_load");
     }
   }
@@ -67,16 +67,16 @@
   // The plans made from it, and revising it from a plan tree (NC-12).
   let madeFrom = $state<TemplatePlan[] | null>(null);
   let madeError = $state<string | null>(null);
-  let loadMadeTurn = 0;
+  const loadMadeTurn = latestRequest();
   async function loadMade() {
-    const mine = ++loadMadeTurn;
+    const mine = loadMadeTurn.begin();
     try {
       const answer = await ppm.templatePlans(pid);
-      if (mine !== loadMadeTurn) return;
+      if (!mine()) return;
       madeFrom = answer;
       madeError = null;
     } catch (err) {
-      if (mine !== loadMadeTurn) return;
+      if (!mine()) return;
       madeError = errorText(err, "p.template_sync.could_not_load_plans");
     }
   }

@@ -8,6 +8,7 @@
   is said first. Rules in `src/lib/plan-access-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
@@ -47,13 +48,12 @@
   let guestAccess = $state<string>("read");
   let expires = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const [a, g] = await Promise.all([ppm.planAccess(pid), ppm.planGuests(pid)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       access = a;
       const stored = { isPrivate: a.private, members: membersText(a.members) };
       isPrivate = rebased(filled.isPrivate, isPrivate, stored.isPrivate);
@@ -62,7 +62,7 @@
       grants = g;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.plan_access.could_not_load");
     }
   }

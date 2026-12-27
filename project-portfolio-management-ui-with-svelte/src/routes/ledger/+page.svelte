@@ -11,7 +11,7 @@
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
-  import { resource } from "#lib/resource.svelte.js";
+  import { latestRequest, resource } from "#lib/resource.svelte.js";
   import { PpmClient, money, type FundingAllocation, type AllocationTrace } from "#lib/api/ppm.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import LedgerWrites from "#lib/components/LedgerWrites.svelte";
@@ -27,17 +27,16 @@
 
   onMount(() => void loaded.reload());
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let openTurn = 0;
+  const openTurn = latestRequest();
   async function open(a: FundingAllocation) {
-    const mine = ++openTurn;
+    const mine = openTurn.begin();
     try {
       const answer = await ppm.traceAllocation(a.pid);
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       trace = answer;
       traceError = null;
     } catch (err) {
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       traceError = errorText(err, "p.ledger.could_not_trace");
     }
   }

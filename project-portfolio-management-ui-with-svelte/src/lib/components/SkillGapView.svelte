@@ -5,6 +5,7 @@
   shown). A placeholder has no person and is left out. Rules in `src/lib/resource-actions-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { keepPlan } from "#lib/api/plans.js";
   import { errorText } from "#lib/error-text.js";
   import type { PlanList } from "#lib/api/plans.js";
@@ -25,8 +26,7 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let readTurn = 0;
+  const readTurn = latestRequest();
   async function read(e: SubmitEvent) {
     e.preventDefault();
     if (!plan) {
@@ -35,17 +35,17 @@
     }
     problem = null;
     busy = true;
-    const mine = ++readTurn;
+    const mine = readTurn.begin();
     try {
       const answer = await ppm.skillGap(plan);
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = answer;
     } catch (err) {
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = null;
       problem = errorText(err, "p.skillgap.could_not");
     } finally {
-      if (mine === readTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

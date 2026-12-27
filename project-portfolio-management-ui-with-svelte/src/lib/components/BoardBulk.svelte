@@ -7,6 +7,7 @@
   the page's words (the tasks refused named, the service's reasons not shown). Rules in `src/lib/board-bulk-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatInteger } from "#lib/locale-format.js";
@@ -54,17 +55,16 @@
   const titleOf = (p: string) => tasks.find((x) => x.pid === p)?.title;
   const planName = (p: string) => plans?.find((x) => x.pid === p)?.name ?? p.slice(0, 8);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let openedTurn = 0;
+  const openedTurn = latestRequest();
   async function opened(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || plans !== null) return;
-    const mine = ++openedTurn;
+    const mine = openedTurn.begin();
     try {
       const answer = await planRepo.list();
-      if (mine !== openedTurn) return;
+      if (!mine()) return;
       plans = answer;
     } catch (err) {
-      if (mine !== openedTurn) return;
+      if (!mine()) return;
       problem = errorText(err, "p.bulk.could_not_load_plans");
     }
   }

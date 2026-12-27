@@ -6,6 +6,7 @@
   endpoints; the Gantt is a derived visualization, not a second editor.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorReason } from "#lib/error-text.js";
   import { isAbsent } from "#lib/absent.js";
   import { onMount } from "svelte";
@@ -30,36 +31,35 @@
   /** The calendar read failed for a reason other than "none", so the chart is not shaded. */
   let calendarFailed = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadScheduleTurn = 0;
+  const loadScheduleTurn = latestRequest();
   async function loadSchedule(pid: string) {
     if (!pid) return;
     loading = true;
     error = null;
     calendarFailed = false;
-    const mine = ++loadScheduleTurn;
+    const mine = loadScheduleTurn.begin();
     try {
       const answer = await client.schedule(pid);
-      if (mine !== loadScheduleTurn) return;
+      if (!mine()) return;
       schedule = answer;
       // The plan's own working days shade the chart; without a calendar nothing is shaded.
       try {
         const cal = await client.planCalendar(pid);
-        if (mine !== loadScheduleTurn) return;
+        if (!mine()) return;
         mask = cal.weekdays;
         holidays = cal.holidays;
       } catch (err) {
-        if (mine !== loadScheduleTurn) return;
+        if (!mine()) return;
         mask = "";
         holidays = [];
         calendarFailed = !isAbsent(err);
       }
     } catch (err) {
-      if (mine !== loadScheduleTurn) return;
+      if (!mine()) return;
       error = errorReason(err);
       schedule = null;
     } finally {
-      if (mine === loadScheduleTurn) loading = false;
+      if (mine()) loading = false;
     }
   }
 

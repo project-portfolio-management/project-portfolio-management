@@ -5,6 +5,7 @@
   rule said and checked first. The service's `note` is English and is not shown. Rules in `src/lib/my-work-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { formatDateRange } from "#lib/locale-format.js";
@@ -21,8 +22,7 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let showTurn = 0;
+  const showTurn = latestRequest();
   async function show(e: SubmitEvent) {
     e.preventDefault();
     const r = workProfileQuery(form);
@@ -32,18 +32,18 @@
     }
     problem = null;
     busy = true;
-    const mine = ++showTurn;
+    const mine = showTurn.begin();
     try {
       const answer = await ppm.portfolioWorkProfile(r.query);
-      if (mine !== showTurn) return;
+      if (!mine()) return;
       profile = answer;
     } catch (err) {
-      if (mine !== showTurn) return;
+      if (!mine()) return;
       profile = null;
       const key = meRefusalKey("work_profile", err);
       problem = key ? t(key) : errorText(err, "p.workprofile.could_not_load");
     } finally {
-      if (mine === showTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

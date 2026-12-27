@@ -5,6 +5,7 @@
   shown in the reader's language when it is one the page knows ("drafted" or "skipped"), never as the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t } from "#lib/i18n.svelte.js";
@@ -35,20 +36,19 @@
 
   /** What the boxes of the days were last filled with. */
   let filled: Record<string, number | null | undefined> = {};
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
     loadError = null;
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.packSchedules();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       schedules = answer.schedules;
       const now = Object.fromEntries(schedules.map((s) => [s.pid, s.day_of_month]));
       days = Object.fromEntries(Object.entries(now).map(([id, d]) => [id, id in filled ? rebased(filled[id], days[id], d) : d]));
       filled = now;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = rhythmRefusalKey("schedule", err) ? t("p.director_pack.refused_edit") : errorText(err, "p.director_pack.could_not_load_schedules");
     }
   }

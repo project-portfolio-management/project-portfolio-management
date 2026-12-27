@@ -6,6 +6,7 @@
   add-form. Every action maps 1:1 to a service endpoint.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import MilestoneSignoffRequired from "#lib/components/MilestoneSignoffRequired.svelte";
   import RiskEditForm from "#lib/components/RiskEditForm.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -76,10 +77,9 @@
   let allocPercent = $state(50);
   let allocProposed = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const answer = await Promise.all([
           ppm.governance(pid),
@@ -92,12 +92,12 @@
           ppm.allocations(pid),
           ppm.listObjectives(),
         ]);
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       [summary, journey, risks, budget, benefits, mappings, milestones, allocations, objectives] =
         answer;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }

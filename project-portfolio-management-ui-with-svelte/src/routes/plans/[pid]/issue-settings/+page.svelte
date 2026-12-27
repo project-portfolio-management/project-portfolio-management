@@ -4,6 +4,7 @@
   service enforces that. Failures say the catalogue's sentence, never the service's own text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import IssueWorkflows from "#lib/components/IssueWorkflows.svelte";
@@ -43,10 +44,9 @@
     workflows.filter((w) => w.applies_to === "issue" && w.plan_pid === pid),
   );
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const [members, allRoles, allTypes, chosen, allWorkflows] = await Promise.all([
         ppm.planRoleMembers(pid),
@@ -55,7 +55,7 @@
         ppm.planIssueTypes(pid),
         ppm.workflows(),
       ]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       roster = members;
       roles = allRoles;
       types = allTypes;
@@ -63,7 +63,7 @@
       filledTypes = chosen.types;
       workflows = allWorkflows;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.issue_settings.could_not_load");
     }
   }

@@ -12,6 +12,7 @@
   frontier's `value`, a comparison's `note`) never shown, a violation said in our words (`src/lib/scenario-view.ts`). Rules in `src/lib/frontier-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { memberList, violationWords } from "#lib/scenario-view.js";
   import { rowOf } from "#lib/row-of.js";
@@ -84,21 +85,20 @@
   let choice = $state<{ title: string; rows: ScenarioChoice[]; currency: string | null } | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let runCompareTurn = 0;
+  const runCompareTurn = latestRequest();
   /** The two scenarios last compared, whose answer shows or is still to come. */
   let compared: string[] = [];
   async function runCompare() {
     error = null;
     comparison = null;
-    const mine = ++runCompareTurn;
+    const mine = runCompareTurn.begin();
     compared = [compareA, compareB];
     try {
       const answer = await ppm.compareScenarios(compareA, compareB);
-      if (mine !== runCompareTurn) return;
+      if (!mine()) return;
       comparison = answer;
     } catch (err) {
-      if (mine !== runCompareTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.actionFailed");
     }
   }
@@ -110,16 +110,16 @@
   let cap = $state("");
   let currency = $state("");
 
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const answer = await ppm.listScenarios();
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       scenarios = answer;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }
@@ -185,7 +185,7 @@
     evaluations = others;
     if (compared.includes(pid)) {
       comparison = null;
-      runCompareTurn += 1;
+      runCompareTurn.cancel();
     }
   }
 
@@ -232,7 +232,7 @@
   const listProblems = (keys: string[]) =>
     keys.map((k) => t(k as Parameters<typeof t>[0], { min: STEPS_MIN, max: STEPS_MAX, list: LIST_MAX, bytes: NAME_MAX_BYTES })).join(" ");
 
-  let runFrontierTurn = 0;
+  const runFrontierTurn = latestRequest();
   async function runFrontier(e: SubmitEvent) {
     e.preventDefault();
     fNotice = "";
@@ -243,19 +243,19 @@
     }
     fProblem = null;
     busy = true;
-    const mine = ++runFrontierTurn;
+    const mine = runFrontierTurn.begin();
     try {
       const answer = await ppm.scenarioFrontier(r.query);
-      if (mine !== runFrontierTurn) return;
+      if (!mine()) return;
       frontier = answer;
       frontierAsked = { currency: r.query.currency, mustInclude: r.query.mustInclude ?? [] };
       choice = null;
     } catch (err) {
-      if (mine !== runFrontierTurn) return;
+      if (!mine()) return;
       const k = frontierRefusalKey("frontier", err);
       fProblem = k ? t(k) : errorText(err, "p.frontier.could_not_read");
     } finally {
-      if (mine === runFrontierTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

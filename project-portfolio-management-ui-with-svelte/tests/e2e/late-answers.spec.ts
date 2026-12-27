@@ -65,9 +65,7 @@ test("the board shows the chosen sprint's notes, not those of the one left", asy
   await expect(notes.getByText("Note of s1")).toHaveCount(0);
 });
 
-test("the Gantt draws the chosen plan's schedule under its name", async ({
-  page,
-}) => {
+async function stubSchedules(page: Page) {
   await stub(page, (path) => {
     const of = /^\/api\/plans\/(a|b)\/schedule$/.exec(path)?.[1];
     if (of)
@@ -90,6 +88,39 @@ test("the Gantt draws the chosen plan's schedule under its name", async ({
         undated: [],
       };
   });
+}
+
+test("a superseded schedule failure leaves the current request loading", async ({
+  page,
+}) => {
+  await stubSchedules(page);
+  const first = /plans\/a\/schedule$/;
+  const second = /plans\/b\/schedule$/;
+  await page.route(first, (route) =>
+    route.fulfill({ status: 422, json: { error: "old plan" } }),
+  );
+  const old = await holdFirst(page, first);
+  const current = await holdFirst(page, second);
+  const started = page.waitForRequest(first);
+  await page.goto("/en-001/gantt");
+  await started;
+  const changed = page.waitForRequest(second);
+  await page.locator("main select").first().selectOption("b");
+  await changed;
+  await old.release();
+  await expect(page.getByText("Loading…", { exact: true })).toBeVisible();
+  await expect(page.locator("main [role=alert]")).toHaveCount(0);
+  await current.release();
+  await expect(
+    page.getByTestId("ppm-gantt").getByRole("rowheader", { name: "Work of b" }),
+  ).toBeVisible();
+  await expect(page.locator("main [role=alert]")).toHaveCount(0);
+});
+
+test("the Gantt draws the chosen plan's schedule under its name", async ({
+  page,
+}) => {
+  await stubSchedules(page);
   const late = await holdFirst(page, /plans\/a\/schedule$/);
   await page.goto("/en-001/gantt");
   await page.locator("main select").first().selectOption("b");

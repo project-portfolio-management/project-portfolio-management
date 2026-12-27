@@ -7,6 +7,7 @@
   sends nothing). Rules in `src/lib/planner-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
@@ -45,17 +46,16 @@
     return key ? t(key, { max: formatInteger(SLOTS_MAX) }) : errorText(err, fallback);
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.myDayPlan(day, tz);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       plan = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       plan = null;
       loadError = why("read", err, "p.planner.could_not_load");
     }

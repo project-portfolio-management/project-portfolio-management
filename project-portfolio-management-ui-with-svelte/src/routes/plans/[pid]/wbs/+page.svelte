@@ -6,6 +6,7 @@
   table alone. A task under a parent you may not see sits under "Restricted item".
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { isAbsent } from "#lib/absent.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -26,12 +27,11 @@
   let linkCounts = $state<Record<string, number>>({});
   let linkCountsFailed = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTasksTurn = 0;
+  const loadTasksTurn = latestRequest();
   async function loadTasks() {
-    const mine = ++loadTasksTurn;
+    const mine = loadTasksTurn.begin();
     const r = await ppm.listTasks(pid);
-    if (mine !== loadTasksTurn) return;
+    if (!mine()) return;
     tasks = r.tasks;
     shown = r.truncated ? { total: r.total ?? r.tasks.length } : null;
   }

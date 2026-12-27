@@ -3,6 +3,7 @@
   the contingent workers. Resource managers only (the API answers 404 to anyone else).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { ApiError } from "#lib/api/client.js";
   import BridgeLink from "#lib/components/BridgeLink.svelte";
@@ -24,17 +25,16 @@
   let note = $state("");
   let contingentRef = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.keyPersons();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       data = answer;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = err instanceof ApiError && err.status === 404
         ? t("p.key_persons.not_allowed")
         : errorText(err, "p.key_persons.could_not_load");

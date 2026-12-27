@@ -6,6 +6,7 @@
   queue for held rows has no screen yet, and the page says so.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
@@ -34,17 +35,16 @@
       ? tDynamic(refusalKey(action, statusOf(err)))
       : errorText(err, `p.jobs.could_not_${action}` as Parameters<typeof errorText>[1]);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.bulkJobs({ kind: kind || undefined, status: status || undefined });
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       jobs = orderJobs(answer);
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = say("load", err);
     }
   }
@@ -57,16 +57,16 @@
   let held = $state<ReviewQueueItem[] | null>(null);
   let heldError = $state<string | null>(null);
   let heldJob = $state<string | null>(null);
-  let loadHeldTurn = 0;
+  const loadHeldTurn = latestRequest();
   async function loadHeld() {
-    const mine = ++loadHeldTurn;
+    const mine = loadHeldTurn.begin();
     try {
       const answer = await ppm.reviewQueue(heldJob ?? undefined);
-      if (mine !== loadHeldTurn) return;
+      if (!mine()) return;
       held = answer;
       heldError = null;
     } catch (err) {
-      if (mine !== loadHeldTurn) return;
+      if (!mine()) return;
       heldError = errorText(err, "p.jobs.could_not_load_review");
     }
   }

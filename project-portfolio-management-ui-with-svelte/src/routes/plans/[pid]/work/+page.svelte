@@ -7,6 +7,7 @@
   be placed is listed, never dropped.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -60,13 +61,12 @@
     custom: "",
   });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.planCpm(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       nodes = answer.nodes;
       const stored = Object.fromEntries(nodes.map((n) => [n.pid, formOf(n)]));
       form = rebasedForms(filled, $state.snapshot(form), stored);
@@ -74,19 +74,19 @@
       await loadProfile();
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.work.could_not_load_the_plan");
     }
   }
-  let loadProfileTurn = 0;
+  const loadProfileTurn = latestRequest();
   async function loadProfile() {
-    const mine = ++loadProfileTurn;
+    const mine = loadProfileTurn.begin();
     try {
       const answer = await ppm.workProfile(pid, { period: grain });
-      if (mine !== loadProfileTurn) return;
+      if (!mine()) return;
       profile = answer;
     } catch (err) {
-      if (mine !== loadProfileTurn) return;
+      if (!mine()) return;
       profile = null;
       error = errorText(err, "p.plans.pid.work.could_not_load_the_work");
     }

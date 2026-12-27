@@ -7,6 +7,7 @@
   English, which the page says. A case already started keeps its items. Rules in `src/lib/onboarding-template-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { errorText } from "#lib/error-text.js";
@@ -38,17 +39,16 @@
   let rows = $state<SeedRow[]>([]);
   let problems = $state<TemplateProblem[]>([]);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.onboardingTemplates();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       list = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.onboarding_templates.could_not_load");
     }
   }

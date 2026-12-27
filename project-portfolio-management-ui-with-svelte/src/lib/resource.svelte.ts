@@ -8,6 +8,21 @@
 import { errorText } from "./error-text.js";
 import type { StringKey } from "./i18n.svelte.js";
 
+/** One per result displayed. Calling begin again or cancelling makes older checks return false. */
+export function latestRequest() {
+  let latest: symbol | undefined;
+  return {
+    begin() {
+      const token = Symbol();
+      latest = token;
+      return () => token === latest;
+    },
+    cancel() {
+      latest = undefined;
+    },
+  };
+}
+
 export interface Resource<T> {
   /** The last value loaded, `null` before the first success. */
   readonly data: T | null;
@@ -27,19 +42,19 @@ export function resource<T>(
   let data = $state<T | null>(null);
   let error = $state<string | null>(null);
   let loading = $state(false);
-  let latest = 0;
+  const request = latestRequest();
 
   async function reload(): Promise<void> {
-    const call = ++latest;
+    const current = request.begin();
     loading = true;
     error = null;
     try {
       const value = await load();
-      if (call === latest) data = value;
+      if (current()) data = value;
     } catch (err) {
-      if (call === latest) error = errorText(err, failKey);
+      if (current()) error = errorText(err, failKey);
     } finally {
-      if (call === latest) loading = false;
+      if (current()) loading = false;
     }
   }
 

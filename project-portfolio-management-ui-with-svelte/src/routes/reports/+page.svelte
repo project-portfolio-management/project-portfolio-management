@@ -4,6 +4,7 @@
   table, and the CSV download. Below, the time report (`TimeReport.svelte`, RM-10; NC-1 slice 12 part h).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -28,17 +29,16 @@
   let nameLike = $state("");
   let fields = $state("name,stage,status,target_date");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       const answer = await ppm.listReports();
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       reports = answer;
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }

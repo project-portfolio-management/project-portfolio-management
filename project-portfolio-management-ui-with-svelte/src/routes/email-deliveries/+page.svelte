@@ -3,6 +3,7 @@
   Administrators only (the API answers 404 to anyone else).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
@@ -18,17 +19,16 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.emailDeliveries(CUT_AT.emails, status || undefined);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       data = answer;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = err instanceof ApiError && err.status === 404
         ? t("p.email_deliveries.not_allowed")
         : errorText(err, "p.email_deliveries.could_not_load");

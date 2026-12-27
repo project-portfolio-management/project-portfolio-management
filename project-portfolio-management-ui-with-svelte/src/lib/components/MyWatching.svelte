@@ -5,6 +5,7 @@
   (`POST /api/watchers/unwatch`; Cancel sends nothing). Rules in `src/lib/my-work-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref } from "#lib/i18n.svelte.js";
@@ -38,18 +39,17 @@
     if (named.length > 0) planNames = { ...planNames, ...Object.fromEntries(named) };
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.myWatching();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       watching = answer;
       loadError = null;
       void namePlans(watching);
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       watching = null;
       loadError = errorText(err, "p.watching.could_not_load");
     }

@@ -8,6 +8,7 @@
   `src/lib/meeting-view.ts`; refusals are the catalogue's sentences, never the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { API_BASE_URL } from "#lib/config.js";
@@ -66,17 +67,16 @@
   const words = (ps: LineProblem[], line: (n: number) => string): string[] =>
     ps.map((p) => (p.line === 0 ? t(p.key, limits) : t("p.meetings.problem_on_line", { line: line(p.line), problem: t(p.key, limits) })));
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.meetings(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       meetings = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.meetings.could_not_load");
     }
   }
@@ -97,15 +97,15 @@
   }
 
   // Opening a meeting and reading the open one again both fill `open`: one count for both.
-  let openTurn = 0;
+  const openTurn = latestRequest();
   async function reopen(mid: string) {
-    const mine = ++openTurn;
+    const mine = openTurn.begin();
     try {
       const answer = await ppm.meeting(pid, mid);
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       open = answer;
     } catch {
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       open = null;
     }
   }
@@ -137,7 +137,7 @@
   }
 
   async function toggle(m: MeetingSummary) {
-    const mine = ++openTurn;
+    const mine = openTurn.begin();
     if (open?.pid === m.pid) {
       open = null;
       return;
@@ -145,14 +145,14 @@
     refusal = "";
     try {
       const answer = await ppm.meeting(pid, m.pid);
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       open = answer;
       minutes = "";
       heldOn = "";
       outcomes = [];
       heldProblems = [];
     } catch (err) {
-      if (mine !== openTurn) return;
+      if (!mine()) return;
       await refused("held", err, "p.meetings.could_not_load");
     }
   }

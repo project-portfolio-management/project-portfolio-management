@@ -7,6 +7,7 @@
   may manage people.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -61,18 +62,17 @@
 
   const name = (p: string) => nodes.find((n) => n.pid === p)?.title ?? p.slice(0, 8);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const c = await ppm.planCpm(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       nodes = c.nodes;
       edges = c.edges;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.what_if.could_not_load_the_plan");
     }
   }

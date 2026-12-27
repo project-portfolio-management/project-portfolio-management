@@ -4,6 +4,7 @@
   not slippage. A draft's criteria can be changed until it is published (NC-1 slice 11); the rules are said first.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
@@ -77,17 +78,16 @@
     }
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.cutoverDecisions(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       decisions = answer.decisions;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.cutover.could_not_load");
     }
   }

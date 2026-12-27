@@ -1,6 +1,6 @@
 // AU-181, AU-140: an answer that comes late may not replace a newer one. A component that puts what the service answered on
 // the page by hand, in a function that can run again, asks after the wait whether it is still the one that counts (`if
-// (mine !== latest) return`), or leaves it to `resource()`. The failure and the "loading" word are part of the answer.
+// (!mine()) return`), or leaves it to `resource()`. The failure and the "loading" word are part of the answer.
 // Read from every component's syntax tree. A load that runs once, as the page opens, and shares nothing with another load
 // has no newer answer to replace, and is let be: the layout makes a new page for another plan or task.
 // What it does not see: the answer to a write; a read made inside a function handed to a helper (`act(() => …)`); a value
@@ -64,9 +64,16 @@ function asks(
   operator: "===" | "!==",
   states: Set<string>,
   flags: Set<string>,
+  checks: Set<string>,
 ): boolean {
   // `if (live)` and `if (!live)`, for a flag taken down when the thing asked about has gone.
   const flag = operator === "===" ? test : (test.argument as Node | undefined);
+  if (
+    flag?.type === "CallExpression" &&
+    (operator === "===" || test.operator === "!") &&
+    checks.has(String((flag.callee as Node).name))
+  )
+    return true;
   if (
     flag?.type === "Identifier" &&
     (operator === "===" || test.operator === "!") &&
@@ -98,6 +105,13 @@ function late(source: string, root = tree(source)): string[] {
   const states = new Set<string>();
   const flags = new Set<string>();
   const functions = new Map<Node, string>();
+  const trackers = new Set<string>();
+  for (const n of here(root)) {
+    if (n.type !== "VariableDeclarator") continue;
+    const init = n.init as Node | null;
+    if (init && isCallOf(init, "latestRequest"))
+      trackers.add(String((n.id as Node).name));
+  }
   for (const n of walk(root)) {
     if (n.type === "VariableDeclarator") {
       const init = n.init as Node | null;
@@ -167,6 +181,7 @@ function late(source: string, root = tree(source)): string[] {
   /** Where `fn` changes the page after waiting for a read without asking; and all the state it changes after one. */
   function run(fn: Node, start: boolean) {
     const found: Node[] = [];
+    const checks = new Set<string>();
     const changed = new Set<string>();
     const said = new Set<Node>();
     let files = false;
@@ -175,6 +190,21 @@ function late(source: string, root = tree(source)): string[] {
     const go = (n: Node, late: boolean): boolean => {
       if (isFunction(n)) return late;
       switch (n.type) {
+        case "VariableDeclarator": {
+          const init = n.init as Node | null;
+          if (init?.type === "CallExpression") {
+            const callee = init.callee as Node;
+            if (
+              !late &&
+              callee.type === "MemberExpression" &&
+              (callee.property as Node).name === "begin" &&
+              trackers.has(String((callee.object as Node).name))
+            ) {
+              checks.add(String((n.id as Node).name));
+            }
+          }
+          return init ? go(init, late) : late;
+        }
         case "AwaitExpression":
           late = go(n.argument as Node, late);
           if (reads(n)) return (waited = true);
@@ -195,9 +225,13 @@ function late(source: string, root = tree(source)): string[] {
           late = go(n.test as Node, late);
           const test = n.test as Node;
           const then = n.consequent as Node;
-          const after = go(then, late && !asks(test, "===", states, flags));
+          const after = go(
+            then,
+            late && !asks(test, "===", states, flags, checks),
+          );
           const other = n.alternate ? go(n.alternate as Node, late) : late;
-          if (leaves(then)) return other && !asks(test, "!==", states, flags);
+          if (leaves(then))
+            return other && !asks(test, "!==", states, flags, checks);
           return after || other;
         }
         case "TryStatement": {
@@ -313,6 +347,16 @@ describe("late answers", () => {
     `async function load(id) { const mine = ++latest; ${body} }`;
 
   it.each([
+    [
+      "a shared request check",
+      "const reads = latestRequest(); async function load(id) { const current = reads.begin(); const a = await ppm.goals(id); if (!current()) return; x = a; }",
+      0,
+    ],
+    [
+      "an unrelated predicate",
+      "async function load(id) { const a = await ppm.goals(id); if (!current()) return; x = a; }",
+      1,
+    ],
     ["a plain load", "async function load(id) { x = await ppm.goals(id); }", 1],
     [
       "a load through a list of reads",
@@ -353,6 +397,11 @@ describe("late answers", () => {
       guarded(
         "try { const a = await ppm.goals(id); if (mine !== latest) return; x = a; } catch { error = 1; }",
       ),
+      1,
+    ],
+    [
+      "a tracker recreated on every load",
+      "async function load(id) { const reads = latestRequest(); const current = reads.begin(); const a = await ppm.goals(id); if (!current()) return; x = a; }",
       1,
     ],
     [

@@ -6,6 +6,7 @@
   that day replaced marked "replaced" in words.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -60,17 +61,16 @@
   };
 
   let history = $state<KpiReadingRow[] | null>(null);
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadHistoryTurn = 0;
+  const loadHistoryTurn = latestRequest();
   async function loadHistory(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open) return;
-    const mine = ++loadHistoryTurn;
+    const mine = loadHistoryTurn.begin();
     try {
       const answer = await ppm.kpiReadings(k.pid);
-      if (mine !== loadHistoryTurn) return;
+      if (!mine()) return;
       history = answer.readings;
     } catch (err) {
-      if (mine !== loadHistoryTurn) return;
+      if (!mine()) return;
       onerror(errorText(err, "c.KpiCard.could_not_load_the_history"));
     }
   }

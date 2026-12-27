@@ -7,6 +7,7 @@
   about a person needs the permission to manage people; without it the page says so.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
@@ -45,52 +46,51 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const r = await ppm.onboardingCases(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       cases = r.cases;
       hidden = r.hidden_people_cases;
       const answer = await ppm.closeout(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       closeout = answer;
       try {
         const answer2 = await ppm.accessRecords(pid);
-        if (mine !== loadTurn) return;
+        if (!mine()) return;
         access = answer2;
         accessDenied = false;
       } catch (e) {
-        if (mine !== loadTurn) return;
+        if (!mine()) return;
         if (e instanceof ApiError && e.status === 403) accessDenied = true;
         else throw e;
       }
       const at = open?.pid;
       if (at) {
         const answer3 = await ppm.onboardingCase(at);
-        if (mine !== loadTurn) return;
+        if (!mine()) return;
         // Another checklist may have been opened meanwhile.
         if (open?.pid === at) open = answer3;
       }
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.onboarding.could_not_load");
     }
   }
   onMount(load);
 
-  let showTurn = 0;
+  const showTurn = latestRequest();
   async function show(c: OnboardingCaseSummary) {
-    const mine = ++showTurn;
+    const mine = showTurn.begin();
     try {
       const answer = await ppm.onboardingCase(c.pid);
-      if (mine !== showTurn) return;
+      if (!mine()) return;
       open = answer;
     } catch (err) {
-      if (mine !== showTurn) return;
+      if (!mine()) return;
       status = errorText(err, "p.plans.pid.onboarding.could_not_open_the_checklist");
     }
   }

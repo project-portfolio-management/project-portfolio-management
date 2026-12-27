@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ApiError } from "../../src/lib/api/client";
-import { resource } from "../../src/lib/resource.svelte";
+import { latestRequest, resource } from "../../src/lib/resource.svelte";
 import { t } from "../../src/lib/i18n.svelte";
 
 /** A promise settled by hand, so a test chooses the order in which loads finish. */
@@ -85,5 +85,22 @@ describe("resource (CQ-20)", () => {
     await a;
     expect(r.error).toBeNull();
     expect(r.data).toBe("fresh");
+  });
+});
+
+describe("requests sharing a result (AU-235)", () => {
+  it("invalidates previous reads and cancels only its own result", () => {
+    const read = latestRequest();
+    const other = latestRequest().begin();
+    const first = read.begin();
+    expect(first()).toBe(true);
+    const second = read.begin();
+    expect(first()).toBe(false);
+    expect(second()).toBe(true);
+    read.cancel();
+    expect(second()).toBe(false);
+    expect(other()).toBe(true);
+    expect(read.begin()()).toBe(true);
+    expect(first()).toBe(false);
   });
 });

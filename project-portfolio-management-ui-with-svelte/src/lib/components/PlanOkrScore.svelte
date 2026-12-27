@@ -7,6 +7,7 @@
   `src/lib/okr-reads-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
@@ -36,8 +37,7 @@
     }
   });
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let readTurn = 0;
+  const readTurn = latestRequest();
   async function read(e: SubmitEvent) {
     e.preventDefault();
     if (!plan) {
@@ -47,18 +47,18 @@
     problem = null;
     busy = true;
     keyResults = {};
-    const mine = ++readTurn;
+    const mine = readTurn.begin();
     try {
       const answer = await ppm.planOkr(plan);
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = answer;
     } catch (err) {
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = null;
       const key = okrReadRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.planokr.could_not");
     } finally {
-      if (mine === readTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

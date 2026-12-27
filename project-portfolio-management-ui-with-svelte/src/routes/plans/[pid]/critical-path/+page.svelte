@@ -10,6 +10,7 @@
   English-first, like the other recent views.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorText } from "#lib/error-text.js";
   import { numberIn, numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
@@ -72,20 +73,19 @@
   let deadline = $state("");
   let reason = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadBaselinesTurn = 0;
+  const loadBaselinesTurn = latestRequest();
   async function loadBaselines() {
-    const mine = ++loadBaselinesTurn;
+    const mine = loadBaselinesTurn.begin();
     try {
       const answer = await ppm.scheduleBaselines(pid);
-      if (mine !== loadBaselinesTurn) return;
+      if (!mine()) return;
       baselines = answer;
       const answer2 = await ppm.scheduleVariance(pid, chosen ?? undefined);
-      if (mine !== loadBaselinesTurn) return;
+      if (!mine()) return;
       variance = answer2;
       chosen = variance.baseline?.version ?? null;
     } catch (err) {
-      if (mine !== loadBaselinesTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.plans.pid.critical_path.could_not_load_the_baselines");
     }
   }
@@ -104,18 +104,18 @@
     }
   }
 
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.planCpm(pid, numberOrLeftOut(near), onlyCritical ? "critical" : undefined);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       cpm = answer;
       error = null;
       tooLarge = false;
       await loadBaselines();
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       if (err instanceof ApiError && err.status === 413 && !onlyCritical) {
         tooLarge = true;
         error = null;

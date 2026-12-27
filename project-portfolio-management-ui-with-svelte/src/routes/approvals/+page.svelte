@@ -7,6 +7,7 @@
   (409) or not the reader's to decide or withdraw (403) is said in the page's words. Rules in `src/lib/approvals-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { onMount } from "svelte";
@@ -31,20 +32,19 @@
   let form = $state({ subject_kind: "plan", subject_pid: "", approver_ref: "", message: "" });
   let problems = $state<string[]>([]);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const turn = ++loadTurn;
+    const turn = loadTurn.begin();
     try {
       const answer = await Promise.all([
         ppm.approvalRequests("approver", "pending"),
         ppm.approvalRequests("requester"),
       ]);
-      if (turn !== loadTurn) return;
+      if (!turn()) return;
       [waiting, asked] = answer;
       loadError = null;
     } catch (err) {
-      if (turn !== loadTurn) return;
+      if (!turn()) return;
       loadError = errorText(err, "p.approvals.could_not_load");
     }
   }

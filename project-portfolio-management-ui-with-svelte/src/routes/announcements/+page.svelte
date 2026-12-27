@@ -7,6 +7,7 @@
   nothing changed; rules in `announcement-view.ts`).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { isAbsent } from "#lib/absent.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
@@ -30,29 +31,28 @@
   let manage = $state(false);
   const now = new Date();
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let refreshTurn = 0;
+  const refreshTurn = latestRequest();
   async function refresh() {
-    const mine = ++refreshTurn;
+    const mine = refreshTurn.begin();
     try {
       // A publisher also sees scheduled and expired ones; anyone else gets the live feed.
       try {
         const answer = await ppm.announcements({ include: "all" });
-        if (mine !== refreshTurn) return;
+        if (!mine()) return;
         items = answer.announcements;
         manage = true;
       } catch (err) {
         // Only "you may not see those" falls back to the live feed; a fault is shown (CQ-19).
-        if (mine !== refreshTurn) return;
+        if (!mine()) return;
         if (!isAbsent(err)) throw err;
         const live = await ppm.announcements();
-        if (mine !== refreshTurn) return;
+        if (!mine()) return;
         items = live.announcements;
         manage = false;
       }
       error = null;
     } catch (err) {
-      if (mine !== refreshTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.announcements.could_not_load_the_announcements");
     }
   }

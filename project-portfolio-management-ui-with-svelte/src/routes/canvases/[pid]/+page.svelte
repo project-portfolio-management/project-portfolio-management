@@ -6,6 +6,7 @@
   refuse is said before anything is sent; a refusal is the catalogue's sentence, never the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -61,17 +62,16 @@
     return localeHref(`/plans/${canvas?.plan_pid ?? ""}/governance`);
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
     loadError = null;
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.canvas(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       view = answer;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.canvas.could_not_load");
     }
   }

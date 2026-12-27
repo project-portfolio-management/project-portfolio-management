@@ -5,6 +5,7 @@
   never the service's own text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
@@ -54,17 +55,16 @@
     workflows.filter((w) => w.applies_to === "issue" && w.plan_pid === null),
   );
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await Promise.all([
         ppm.issueTypes(true),
         ppm.organizationRoles(true),
         ppm.workflows(),
       ]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       [types, roles, workflows] = answer;
       const stored: typeof filled = {
         typeWords: Object.fromEntries(types.map((x) => [x.key, labelsText(x.labels)])),
@@ -76,7 +76,7 @@
       held = rebasedForm(filled.held, $state.snapshot(held), stored.held);
       filled = stored;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.issue_settings.could_not_load");
     }
   }

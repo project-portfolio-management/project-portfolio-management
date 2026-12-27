@@ -6,6 +6,7 @@
   and checked before anything is sent; refusals are the catalogue's sentences. Rules in `src/lib/component-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
@@ -33,17 +34,16 @@
   let name = $state("");
   let lead = $state("");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await Promise.all([ppm.components(pid), ppm.componentSummary(pid)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       [list, summary] = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.components.could_not_load");
     }
   }

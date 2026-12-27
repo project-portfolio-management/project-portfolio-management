@@ -6,6 +6,7 @@
   short. The service's note is not shown. Rules in `src/lib/resource-actions-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatDate, formatNumber, formatInteger } from "#lib/locale-format.js";
@@ -26,8 +27,7 @@
 
   const hours = (m: number | null | undefined) => (m === null || m === undefined ? t("p.hours.nothing_recorded") : t("p.hours.h", { h: formatNumber(hoursOf(m), { maximumFractionDigits: 1 }) }));
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let readTurn = 0;
+  const readTurn = latestRequest();
   async function read(e: SubmitEvent) {
     e.preventDefault();
     const r = hoursQuery(from, to);
@@ -37,17 +37,17 @@
     }
     problem = null;
     busy = true;
-    const mine = ++readTurn;
+    const mine = readTurn.begin();
     try {
       const answer = await ppm.plannedHours(r.query);
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = answer;
     } catch (err) {
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       const key = hoursRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.hours.could_not");
     } finally {
-      if (mine === readTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

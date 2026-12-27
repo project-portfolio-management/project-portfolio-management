@@ -8,6 +8,7 @@
   those the reader may see. Rules in `src/lib/custom-field-view.ts`. Values on one plan or task are not edited here.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { errorText } from "#lib/error-text.js";
@@ -45,17 +46,16 @@
   let sError = $state<string | null>(null);
   let found = $state<{ applies: string; result: CustomFieldSearch } | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.customFields();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       defs = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.custom_fields.could_not_load");
     }
   }
@@ -108,7 +108,7 @@
     }
   }
 
-  let searchTurn = 0;
+  const searchTurn = latestRequest();
   async function search(e: SubmitEvent) {
     e.preventDefault();
     found = null;
@@ -122,13 +122,13 @@
       return;
     }
     sError = null;
-    const mine = ++searchTurn;
+    const mine = searchTurn.begin();
     try {
       const answer = await ppm.searchCustomFields(sApplies, sDef.key, v.value);
-      if (mine !== searchTurn) return;
+      if (!mine()) return;
       found = { applies: sApplies, result: answer };
     } catch (err) {
-      if (mine !== searchTurn) return;
+      if (!mine()) return;
       sError = errorText(err, "p.custom_fields.could_not_search");
     }
   }

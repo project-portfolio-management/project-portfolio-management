@@ -3,6 +3,7 @@
   other tasks and, for a reader with finance access, its labour cost, and the approver's decision. Nothing moves until it is approved.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { labourUnknown, leftOutTexts } from "#lib/whatif-view.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
@@ -28,23 +29,22 @@
   let form = $state({ task_pid: "", new_start: "", reason: "", approver_ref: "" });
   let why = $state<Record<string, string>>({});
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.deploymentMoves(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       data = answer;
       // Finished is what the plan's own states say it is; without them, the built-in ones.
       const [answer2, workflow] = await Promise.all([ppm.listTasks(pid), ppm.planWorkflow(pid).catch(() => null)]);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       tasks = answer2.tasks.filter((x) => !isFinished(workflow, x.status));
       tasksCut = tasksStopAt(answer2);
       if (!form.task_pid && tasks[0]) form.task_pid = tasks[0].pid;
       error = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       error = errorText(err, "p.moves.could_not_load");
     }
   }

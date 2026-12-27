@@ -8,6 +8,7 @@
   `src/lib/time-entry-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
@@ -71,22 +72,21 @@
     return key ? t(key) : errorText(err, fallback);
   }
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let openFormTurn = 0;
+  const openFormTurn = latestRequest();
   async function openForm() {
     open = true;
     form = emptyEntryForm(today);
     problem = null;
     notice = "";
     if (plans) return;
-    const mine = ++openFormTurn;
+    const mine = openFormTurn.begin();
     try {
       const answer = await planRepo.list();
-      if (mine !== openFormTurn) return;
+      if (!mine()) return;
       plans = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== openFormTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.timeentry.could_not_load_plans");
     }
   }
@@ -94,9 +94,9 @@
   const planName = (pid: string) => plans?.find((p) => p.pid === pid)?.name ?? "";
   const taskName = (pid: string | null) => (pid ? tasks?.find((x) => x.pid === pid)?.title ?? t("p.timeentry.task_unnamed") : t("p.timeentry.no_task"));
 
-  let loadPlanTurn = 0;
+  const loadPlanTurn = latestRequest();
   async function loadPlan(pid: string) {
-    const mine = ++loadPlanTurn;
+    const mine = loadPlanTurn.begin();
     tasks = tasksCut = null;
     entries = null;
     entriesFor = pid;
@@ -104,7 +104,7 @@
     if (!pid) return;
     try {
       const [ts, es, flow] = await Promise.all([ppm.listTasks(pid), ppm.timeEntries(pid), ppm.planWorkflow(pid).catch(() => null)]);
-      if (mine !== loadPlanTurn) return;
+      if (!mine()) return;
       if (entriesFor !== pid) return;
       tasks = ts.tasks;
       workflow = flow;
@@ -112,7 +112,7 @@
       entries = me ? ownEntries(es, me) : [];
       loadError = null;
     } catch (err) {
-      if (mine !== loadPlanTurn) return;
+      if (!mine()) return;
       loadError = why("entries", err, "p.timeentry.could_not_load_plan");
     }
   }

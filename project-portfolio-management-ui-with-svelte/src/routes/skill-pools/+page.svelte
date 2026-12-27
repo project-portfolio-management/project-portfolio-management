@@ -8,6 +8,7 @@
   adding a pool and changing its roles, skills and state (`SkillPoolWrites.svelte`, DP-10, NC-1 slice 11).
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -31,17 +32,16 @@
   let failure = $state<string | null>(null);
   let done = $state<string | null>(null);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.skillPools();
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       pools = answer.skill_pools;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.skill_pools.could_not_load");
     }
   }

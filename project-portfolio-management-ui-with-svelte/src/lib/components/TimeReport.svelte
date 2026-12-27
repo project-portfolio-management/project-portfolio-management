@@ -6,6 +6,7 @@
   named from it). Every rule is said and checked first. Rules in `src/lib/time-entry-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
@@ -46,8 +47,7 @@
 
   const planNames = $derived(Object.fromEntries((plans ?? []).map((p) => [p.pid, p.name])));
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let showTurn = 0;
+  const showTurn = latestRequest();
   async function show(e: SubmitEvent) {
     e.preventDefault();
     const r = timeReportQuery(form);
@@ -57,20 +57,20 @@
     }
     problem = null;
     busy = true;
-    const mine = ++showTurn;
+    const mine = showTurn.begin();
     try {
       const answer = await ppm.timeReport(r.query);
-      if (mine !== showTurn) return;
+      if (!mine()) return;
       report = answer;
       asked = r.query;
     } catch (err) {
-      if (mine !== showTurn) return;
+      if (!mine()) return;
       report = null;
       asked = null;
       const key = timeRefusalKey("report", err);
       problem = key ? t(key) : errorText(err, "p.timereport.could_not_load");
     } finally {
-      if (mine === showTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 

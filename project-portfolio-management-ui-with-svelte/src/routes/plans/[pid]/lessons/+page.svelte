@@ -7,6 +7,7 @@
   refusals are the catalogue's sentences, never the service's text.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
@@ -57,17 +58,16 @@
   const categoryWord = (c: LessonCategory) => (CATEGORY_MARK[c] ? t(CATEGORY_MARK[c].key) : t("p.lessons.category_other"));
   const fill = { max: SUMMARY_MAX, bytes: DETAIL_MAX_BYTES };
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadTurn = 0;
+  const loadTurn = latestRequest();
   async function load() {
-    const mine = ++loadTurn;
+    const mine = loadTurn.begin();
     try {
       const answer = await ppm.lessons(pid);
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       lessons = answer;
       loadError = null;
     } catch (err) {
-      if (mine !== loadTurn) return;
+      if (!mine()) return;
       loadError = errorText(err, "p.lessons.could_not_load");
     }
   }
@@ -128,10 +128,10 @@
     }
   }
 
-  let lookUpTurn = 0;
+  const lookUpTurn = latestRequest();
   async function lookUp(e: SubmitEvent) {
     e.preventDefault();
-    const mine = ++lookUpTurn;
+    const mine = lookUpTurn.begin();
     refsError = "";
     const chosen = linkOf(target);
     if (!chosen) {
@@ -141,10 +141,10 @@
     }
     try {
       const answer = await ppm.references(pid, chosen.kind, chosen.pid);
-      if (mine !== lookUpTurn) return;
+      if (!mine()) return;
       refs = answer;
     } catch (err) {
-      if (mine !== lookUpTurn) return;
+      if (!mine()) return;
       refs = null;
       const k = lessonRefusalKey("references", err);
       refsError = k ? t(k) : errorText(err, "p.lessons.could_not_read_refs");

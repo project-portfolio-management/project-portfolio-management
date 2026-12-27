@@ -6,6 +6,7 @@
   `src/lib/resource-actions-view.ts`.
 -->
 <script lang="ts">
+  import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -21,8 +22,7 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let readTurn = 0;
+  const readTurn = latestRequest();
   async function read(e: SubmitEvent) {
     e.preventDefault();
     const r = rateQuery(person, date, table);
@@ -32,18 +32,18 @@
     }
     problem = null;
     busy = true;
-    const mine = ++readTurn;
+    const mine = readTurn.begin();
     try {
       const answer = await ppm.rateLookup(r.query);
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = answer;
     } catch (err) {
-      if (mine !== readTurn) return;
+      if (!mine()) return;
       data = null;
       const key = rateRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.rate.could_not");
     } finally {
-      if (mine === readTurn) busy = false;
+      if (mine()) busy = false;
     }
   }
 </script>

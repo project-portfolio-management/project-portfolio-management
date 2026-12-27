@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { resource } from "#lib/resource.svelte.js";
+  import { latestRequest, resource } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDateTime, formatNumber } from "#lib/locale-format.js";
@@ -110,18 +110,17 @@
   }
   const who = (sub: string | null): string => sub ?? t("p.discussion.no_author");
 
-  // Only the latest of overlapping reads may show (AU-181).
-  let loadWatchTurn = 0;
+  const loadWatchTurn = latestRequest();
   async function loadWatch() {
     watchError = null;
-    const turn = ++loadWatchTurn;
+    const turn = loadWatchTurn.begin();
     try {
       const answer = await ppm.watchStatus(subjectKind, subjectPid);
-      if (turn !== loadWatchTurn) return;
+      if (!turn()) return;
       watch = answer;
       watchSignedOut = false;
     } catch (err) {
-      if (turn !== loadWatchTurn) return;
+      if (!turn()) return;
       if (err instanceof ApiError && err.status === 401) watchSignedOut = true;
       else watchError = errorText(err, "p.discussion.could_not_load_watch");
     }

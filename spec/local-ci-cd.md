@@ -119,3 +119,8 @@ pre-push gate and CI's `pins` job; `--self-test` plants each fault. It does not 
 A timeout is inconclusive. Report the affected mutants and fail the job until a completed run shows that
 the tests catch them. A survivor also fails the job, including a run with both survivors and timeouts.
 Historical benchmark counts describe their original runs.
+
+### Push retries (AU-240)
+
+The gate refuses to stamp a pass when the checked-out commit changes during checks. A failed push requires
+the commit and diff review in the [review checklist](../agents/review-checklist.md) before retrying.

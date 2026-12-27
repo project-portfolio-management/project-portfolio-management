@@ -74,9 +74,14 @@ git init --quiet -b main dedup && cd dedup
 git config user.email test@example.invalid && git config user.name test
 mkdir -p scripts project-portfolio-management-ui-with-svelte/src docs
 cp "$here/pre-push.sh" "$here/ci-changes.sh" scripts/
+export PPM_TEST_REPO=$PWD
+unset PPM_TEST_ADVANCE
 cat > scripts/ci-local.sh <<'EOF'
 #!/bin/sh
 set -eu
+if [ "${PPM_TEST_ADVANCE:-}" = 1 ]; then
+  git -C "$PPM_TEST_REPO" commit --allow-empty --quiet -m unexpected
+fi
 mode="smoke"
 for arg in "$@"; do
   case "$arg" in
@@ -122,6 +127,13 @@ if printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_TEST_FAIL=
   fail "failing stub passed"
 fi
 [ ! -e "$stamp" ] || fail "failure wrote stamp"
+
+# A check that moves the real branch cannot earn a pass for a different HEAD (AU-240).
+if out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_TEST_ADVANCE=1 scripts/pre-push.sh 2>&1)"; then
+  fail "HEAD changed during a successful check"
+fi
+grep -q "HEAD changed during checks" <<< "$out" || fail "missed the changed HEAD: $out"
+[ ! -e "$stamp" ] || fail "a changed HEAD wrote a stamp"
 
 # 4-mirror deduplication on c1..c2 (docs-only push -> selects docs only, not service/ui).
 : > "$PPM_TEST_RUN_LOG"

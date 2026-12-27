@@ -175,6 +175,7 @@ if [ -z "$needed_targets" ]; then
   exit 0
 fi
 
+starting_head="$(git rev-parse HEAD)"
 commit_key="$(printf '%s\n' "${commits[@]}" | sort -u | paste -sd ',' -)"
 worktree_sig="$({ git status --porcelain=v1 --untracked-files=normal 2>/dev/null || true; git diff HEAD 2>/dev/null || true; } | git hash-object --stdin)"
 # An export is checked otherwise, so its pass counts for that remote and that main only.
@@ -304,6 +305,11 @@ fi
 if [ "${#failed[@]}" -gt 0 ]; then
   echo "pre-push: ${#failed[@]} check(s) failed: ${failed[*]}" >&2
   echo "pre-push: fix them, or push anyway with PPM_SKIP_PRE_PUSH=\"<why>\" (recorded in $common_dir/pre-push-skips.log)" >&2
+  exit 1
+fi
+
+if [ "$(git rev-parse HEAD)" != "$starting_head" ]; then
+  echo "pre-push: HEAD changed during checks. Inspect the outgoing diff and hook before retrying." >&2
   exit 1
 fi
 

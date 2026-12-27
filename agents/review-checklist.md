@@ -58,3 +58,10 @@ look at.
    anchor misses (a formatter reflowed the text after it was read) changes nothing and fails silently; the author checks
    each edit landed before describing it. (11 December 2026: three commits described edits that never reached the file,
    one of them a privacy gate that did nothing)
+
+## CI, restore and repository tooling (AU-240)
+
+A second reviewer checks these changes before push. Record the review and regression test results with the
+delivery. Exercise failing inputs and confirm that unrelated files, databases and worktrees are unchanged.
+After a failed push, compare the intended commit with `git rev-parse HEAD`, inspect the outgoing diff and
+verify the hook is still installed. Retry using the reviewed commit ID only after resolving any discrepancy.

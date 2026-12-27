@@ -5569,7 +5569,7 @@ Commit credits indicate collaboration. The review found the following maintenanc
 - [ ] **AU-237 (service) — Measure contention on schedule writes.** Benchmark unrelated plans under the global lock from `9c4a0da0`. Bound graph reads and contention while retaining simultaneous mixed-link cycle rejection.
 - [ ] **AU-238 (service) — Remove the redundant budget-line read.** Validate the source on the locked transaction and preserve missing-line precedence. Verify statement counts and error responses.
 - [x] **AU-239 (CI) — Distinguish mutation timeouts from demonstrated catches.** Exercise slow runners and mixed outcomes against `8cbc30d5`. Require evidence before accepting a timeout and always fail on survivors.
-- [ ] **AU-240 (delivery) — Independently review CI, restore and repository tooling.** Record a second review and regression evidence before pushing. Verify the intended commit and diff again after any failed push.
+- [x] **AU-240 (delivery) — Independently review CI, restore and repository tooling.** Record a second review and regression evidence before pushing. Verify the intended commit and diff again after any failed push.
 
 ### Earlier repairs
 

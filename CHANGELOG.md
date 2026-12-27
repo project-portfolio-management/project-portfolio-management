@@ -23,7 +23,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Parse currency amounts without rounding (AU-215).** The ledger rejects excess precision and unsafe minor units. Locale grouping, exact decimal input and safe-integer boundaries passed unit tests. This does not extend the API’s integer range.
 - **Refuse a pre-push pass after HEAD changes (AU-240).** The gate checks the checkout before recording a pass. The review checklist now covers hook isolation and failed pushes. The fixture uses temporary Git repositories and does not simulate hosting failures.
 - **Fail mutation checks on inconclusive timeouts (AU-239).** The wrapper keeps timeout-only runs inconclusive and fails mixed runs with survivors. The runner fixture passed. Historical mutation scores were not recalculated.
-- **Disposable CI databases (AU-246).** Both Podman helpers use anonymous volumes and wait for TCP. The local test verified writable databases, UID 70, read-only root and volume removal. Hosted CI was not verified here.
+- **Disposable CI databases (AU-246).** Both Podman helpers use anonymous volumes and wait for TCP. The local test verified writable databases, UID 70, read-only root and volume removal. The first hosted run flagged an unregistered test. The database workflow now runs it once on the PL/pgSQL runner. The revised workflow has not been verified on GitHub.
 
 ## 26 December (release 0.4.2)
 

@@ -16,7 +16,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
-## 27 December
+## 27 December (release 0.4.3)
+
+Service and web client 0.4.3, domain 0.4.1 and matcher 0.3.1. This includes changes since the
+last published tag, v0.4.1. There was no v0.4.2 tag. Review queued bulk jobs before starting
+the new image. The worker runs by default. Mobile apps remain outside this release.
+
+- Updated axa and axa-test together, plus lettre, redis and curve25519-dalek. The optional mail profile
+  uses Stalwart v1.3. A timeout on a write now returns 504 when a timeout is configured.
+- The scheduler regression test checks one additional success even when earlier tests have run jobs.
+- Live mail delivery, production rollout and critical-chain fixes AU-213 and AU-214 were outside these checks.
+  RustSec still flags the 4.1.4 backport. See AR-7 in the [risk register](governance/accepted-risks.md).
 
 - **Verify list boundaries across pages and imports (AU-236).** The census follows six public routes across handler renames. Request tests cover whole lists, snapshot history, expiry sweeps and unlinked demand. A calendar range crossing the cap must warn even without another exception. The funding paragraph was moved next to its related rule. Other census entries still depend on source layout.
 - **Scope schedule writes to reachable links (AU-237).** Writers order locks by bucket and recheck the reachable graph. With 10,000 unrelated edges and two connected edges, 20 local PostgreSQL 19 samples gave median server times of 1.31 ms for the old count and 0.035 ms for both scoped counts together. With one writer holding a shared gate and a separate bucket, 100 of 100 unrelated bucket probes succeeded and all 100 exclusive gate probes blocked. This excludes HTTP, data transfer and large connected graphs.

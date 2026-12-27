@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-27
+
+- The ledger checks currency precision and rejects unsafe minor-unit amounts.
+- Changing a what-if edit invalidates the previous preview before a commit can be made.
+- The shared request tracker keeps stale replies from replacing newer results.
+
+The operator UI and docs site stay on TypeScript 6.0.3. The trial with TypeScript 7.1.2 failed
+the UI type check and fell outside the supported ESLint peer range. The focused browser checks
+covered Chromium only.
+
 ## [0.4.2] - 2026-12-26
 
 Released together with the service `0.4.2` (`domain` `0.4.0`).

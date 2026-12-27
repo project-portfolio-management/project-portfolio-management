@@ -6,10 +6,11 @@ or Program; any plan may contain any other) with explainable duplicate
 matching, plus a project-management workspace (tasks, schedule, cost,
 resources, governance).
 
-**Version 0.4.2** adds rootless Podman `FROM scratch` OCI containers with the background job worker enabled by default
-(AU-212), marks scenarios with costs outside the cap currency infeasible (AU-211), enforces per-crate Rust line
-coverage floors in CI (OQ-28), and updates dependencies. Known open issues: do not rely on critical-chain schedules
-where a person has overlapping or part-time work (AU-213, AU-214). See the [release notes](CHANGELOG.md) for details.
+**Version 0.4.3** checks that a what-if preview still matches the edits being saved and rejects amounts
+that would lose precision. It also protects scenario commitments and funding changes during concurrent edits.
+Before upgrading, check for queued bulk jobs. The container starts a worker by default. Critical-chain
+schedules still have limitations for overlapping and part-time work (AU-213 and AU-214).
+See the [release notes](CHANGELOG.md) for details.
 
 | Subproject | What it is | Run | Test |
 |---|---|---|---|

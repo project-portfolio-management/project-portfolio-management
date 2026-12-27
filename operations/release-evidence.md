@@ -18,6 +18,25 @@ registry; a field nobody has checked says so.
 | Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
 | Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
 
+## v0.4.2
+
+The repository recorded service and web client 0.4.2 and domain 0.4.0 at `bad74b59`.
+There was no corresponding tag or GitHub release. The 0.4.3 notes carry forward the worker
+startup and currency checks that matter when upgrading from v0.4.1.
+
+## v0.4.1
+
+| Field | Value |
+| --- | --- |
+| Version and commit | `v0.4.1`, commit `acda4419c310a63a25525b7ab492d8e6d7340c6b`, published 2026-12-25 |
+| Components | Service 0.4.1 (using matcher 0.3.0), web client 0.4.1 and matcher 0.3.1. Mobile apps remain outside the tag. |
+| Image | The [release notes](https://github.com/project-portfolio-management/project-portfolio-management/releases/tag/v0.4.1) report `ghcr.io/project-portfolio-management/project-portfolio-management:0.4.1` at `sha256:49f1d1f13b519eb5feae94d8fc4e919799dc1ef3403ae7a93e07a510eb4370ae`. Local registry authentication failed, so the digest was not independently verified. |
+| Provenance | The release includes three CycloneDX bills of materials. Attestation verification was not performed for this entry. |
+| CI | [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/51824714149) and [Release](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/51830621103) succeeded on the tagged commit. |
+| Intended use | As described under v0.2.2 below. |
+| Open risks | See [accepted risks](../governance/accepted-risks.md) and the [26 December audit](../docs/audits/2026-12-26.md). |
+| Next review | The project owner has not set a date. |
+
 ## v0.3.1
 
 | Field | Value |

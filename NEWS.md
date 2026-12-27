@@ -3,6 +3,15 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 27 December 2026 — Version 0.4.3
+
+The web client now asks for a fresh preview after a what-if edit and rejects currency amounts that
+would require rounding. Concurrent changes to funding and scenario costs are checked before saving.
+The service also guards against duplicate exception notices and overlapping scheduled jobs.
+
+The container starts a worker by default. Check for old queued bulk jobs before upgrading.
+Critical-chain scheduling for overlapping or part-time work still needs review (AU-213 and AU-214).
+
 ## 26 December 2026 — Version 0.4.2
 
 The service and web client move to 0.4.2 (with `domain` 0.4.0) with rootless Podman `FROM scratch` OCI images,

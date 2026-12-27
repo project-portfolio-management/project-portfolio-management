@@ -5555,7 +5555,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-228 (S, web, low) — S-curve tooltips display raw minor units instead of formatted currency.**
 - [ ] **AU-229 (S, matcher, low) — `Uri` identifiers match case-insensitively unlike `same_as` (AU-97).**
 - [ ] **AU-230 (S, iOS, low) — Server settings screen has no back action, and saving unchanged settings signs the user out.**
-- [ ] **AU-231 (S, operations, low) — `load-test.mjs run --slo-p95-ms` passes with 0 requests; add `0.4.1`/`0.4.2` entries to `operations/release-evidence.md`.**
+- [ ] **AU-231 (S, operations, low) — `load-test.mjs run --slo-p95-ms` passes with 0 requests.** Release evidence for v0.4.1 and the untagged 0.4.2 was added on 27 December. The zero-request check remains open.
 - [ ] **AU-232 (M, containerization) — Optional Fluvio broker source `Containerfile`.** Build from source if a deployment requires a self-hosted Fluvio broker image inside the Podman stack.
 - [ ] **AU-233 (S, operations, owner/maintainer) — Configure `PPM_RELEASE_SIGNING_KEY` secret in GitHub Actions.** Required for maintainer-signed release artifacts.
 
@@ -5612,3 +5612,31 @@ suites, the live load test, Redis integration and the optional timing probe were
 Editing the pre-push hook while a check was reading it interrupted one mirror. A connection also closed
 during checks and an authentication test timed out under load. The hook and outgoing changes were checked
 again. Retries passed without skipping gates or increasing the test timeout.
+
+## Handoff, 27 December 2026
+
+- [ ] **REL-1 — Release environment.** Identify the target service environment, the deployment procedure and the
+  person responsible for rollback. Verify backups and review queued bulk jobs before rolling out the
+  image. Check readiness, a signed-in read and the worker after deployment. Publishing the public docs
+  and distributing an image do not verify a live service deployment.
+- [ ] **REL-2 — Dependency visibility.** GitHub reported Dependabot alerts disabled and returned 403 on dependency
+  review for PR #91. Have a repository administrator check the dependency graph, alerts and workflow access,
+  then check for any open advisories. The Stalwart v1.3 update itself merged in `7a5f866a`.
+- [ ] **REL-3 — AR-7.** Recheck RUSTSEC-2026-0620 against the service and fuzz lockfiles by 1 March 2027.
+  Both use the 4.1.4 backport via rusty_paseto. Cargo audit still reports that version. Remove the existing
+  exception when the advisory clears or the upstream dependency moves to a patched major version.
+- [ ] **REL-4 — TypeScript 7.** Upgrade the site and UI together when typescript-eslint supports the compiler.
+  A trial with TypeScript 7.1.2 and the Svelte content mapper yielded 16 UI errors and 193 warnings.
+  The site alone passed after two declaration updates. Keep the shared version check in place.
+- [ ] **REL-5 — Coordinated upgrades.** Recheck axa and axa-test together when the minimum Rust version moves
+  beyond 1.98. Update the Android Compose BOM with the pinned Lily checkout. Move jsonwebtoken only
+  with the Keycloak and OIDC verification tests.
+- [ ] **REL-6 — Branch ownership.** Check the remaining non-ancestor branches for unique work before removing
+  them. Codefloe uses `mobile-apps` as its default branch. Confirm whether that mirror should default
+  to `main` before retiring it.
+
+The scheduler coverage failure came from counting all earlier runs in a shared test process.
+Commit `c8de9a02` verifies the exact increase. All six scheduler tests passed in one process.
+The AndroidX upgrade passed a debug build, lint and 141 unit tests. No emulator or device tests ran.
+The independent Rust review found the axa settings census still pinned to the previous version and
+the timeout test missing an outer deadline. Both were corrected in `6c739c7a` and rechecked.

@@ -2526,7 +2526,7 @@ dependencies = [
 
 [[package]]
 name = "project-portfolio-management"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -2578,7 +2578,7 @@ dependencies = [
 
 [[package]]
 name = "project-portfolio-management-domain"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "project-portfolio-management-datetime",
  "project-portfolio-management-matcher",

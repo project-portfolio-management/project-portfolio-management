@@ -9,6 +9,35 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-27
+
+**Before upgrading from v0.4.1**, inspect old queued rows in `bulk_jobs`. The service image now
+runs the worker by default. Deployments with dedicated workers can run `start` for HTTP only.
+Scenarios with costs in currencies outside the cap are infeasible and a commit returns 422.
+This release includes the changes recorded for 0.4.2, which did not have a release tag.
+
+### Fixed
+
+- Scenario commitment holds its inputs through the audit. Funding validation locks the budget line
+  and checks the source in the same transaction.
+- Creating a plan and applying a personal preset succeed or roll back together.
+- Concurrent sweeps coordinate on each exception. Domain 0.4.1 recognises the delivery exception
+  notification preference. Active scheduled jobs retain their claim for six hours.
+- Schedule changes check the reachable links. The web client checks currency precision and requires
+  a fresh preview after what-if edits.
+
+### Dependencies
+
+- axa 0.29 and axa-test 0.20. When a request timeout is configured, a timed-out write now returns
+  504. Check whether it took effect before retrying. There is still no request timeout by default.
+- Updated lettre, redis, curve25519-dalek and the optional Stalwart mail profile. RustSec still flags
+  the transitive 4.1.4 backport (AR-7). The matcher stays at 0.3.1.
+
+### Known limitations
+
+Critical-chain levelling can still run away or schedule beyond part-time availability (AU-213 and
+AU-214). Production deployment, live SMTP delivery and signing key custody were not verified.
+
 ## [0.4.2] - 2026-12-26
 
 Released together with web client `0.4.2` and `project-portfolio-management-domain` `0.4.0`. The `migration` (`0.2.1`),

@@ -59,7 +59,7 @@ export function exponentOf(
   currency: string,
   locale: string = currentLocale(),
 ): number {
-  const iso = MINOR_UNITS[currency];
+  const iso = MINOR_UNITS[currency.toUpperCase()];
   if (iso !== undefined) return iso;
   try {
     return (
@@ -71,6 +71,19 @@ export function exponentOf(
   } catch {
     return 2;
   }
+}
+
+/** Give Intl the exact decimal value, including the last cent of a large safe integer. */
+function majorUnits(
+  minor: number,
+  e: number,
+): number | Intl.StringNumericLiteral {
+  if (!Number.isSafeInteger(minor) || !e) return minor / 10 ** e;
+  const digits = String(Math.abs(minor)).padStart(e + 1, "0");
+  return ((minor < 0 ? "-" : "") +
+    digits.slice(0, -e) +
+    "." +
+    digits.slice(-e)) as Intl.StringNumericLiteral;
 }
 
 /** `minor` units of `currency` in the reader's own number format. Always names the currency. */
@@ -87,7 +100,7 @@ export function money(
       currency,
       minimumFractionDigits: e,
       maximumFractionDigits: e,
-    }).format(minor / 10 ** e);
+    }).format(majorUnits(minor, e));
   } catch {
     return `${currency} ${minor}`;
   }
@@ -115,9 +128,9 @@ export function minorToInput(
       minimumFractionDigits: e,
       maximumFractionDigits: e,
       useGrouping: false,
-    }).format(minor / 10 ** e);
+    }).format(majorUnits(minor, e));
   } catch {
-    return String(minor / 10 ** e);
+    return String(majorUnits(minor, e));
   }
 }
 
@@ -181,6 +194,14 @@ export function parseAmount(
   text: string,
   locale: string = currentLocale(),
 ): number | null {
+  const amount = decimalDigits(text, locale);
+  if (amount === null) return null;
+  const n = Number(amount);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Retain the typed precision until the currency is known. */
+function decimalDigits(text: string, locale: string): string | null {
   const { decimal, group, minus, digits } = symbols(locale);
   let s = text.replace(BIDI_MARKS, "").trim();
   if (s === "") return null;
@@ -198,11 +219,12 @@ export function parseAmount(
     .join("");
   const [typed = "", ...rest] = s.split(decimal);
   const whole = ungrouped(typed, group);
-  if (whole === null || rest.length > 1) return null;
-  s = [whole, ...rest].join(".");
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null;
-  const n = negative ? -Number(s) : Number(s);
-  return Number.isFinite(n) ? n : null;
+  if (whole === null || !/^\d*$/.test(whole) || rest.length > 1) return null;
+  const fraction = rest[0] ?? "";
+  if (!/^\d*$/.test(fraction) || (!whole && !fraction)) return null;
+  return (
+    (negative ? "-" : "") + (whole || "0") + (fraction ? "." + fraction : "")
+  );
 }
 
 /** How an amount is written in `locale`, for a message about one that cannot be read: "1,234.50", "1.234,50". */
@@ -219,12 +241,13 @@ export function toMinor(
   currency: string,
   locale: string = currentLocale(),
 ): number | null {
-  const n = parseAmount(text, locale);
-  if (n === null) return null;
+  const amount = decimalDigits(text, locale);
+  if (amount === null) return null;
+  const [whole, fraction = ""] = amount.split(".");
   const e = exponentOf(currency, locale);
-  // "1.005e2" is exactly 100.5, where 1.005 * 100 is 100.49999…
-  const scaled = Number(`${n}e${e}`);
-  return Number.isFinite(scaled) ? Math.round(scaled) : null;
+  if (fraction.length > e) return null;
+  const minor = Number(whole + fraction.padEnd(e, "0"));
+  return Number.isSafeInteger(minor) ? minor : null;
 }
 
 /** A currency code as typed: three letters, upper-cased; `null` when it is not three letters. */

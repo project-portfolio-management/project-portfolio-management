@@ -51,6 +51,23 @@ describe("recording an allocation", () => {
     );
     expect("body" in r && r.body.amount_minor).toBe(123450);
   });
+  it("never sends an ambiguous, overprecise or unsafe amount (AU-215)", () => {
+    for (const [amount, locale] of [
+      ["12.34", "fr-FR"],
+      ["1.500", "fr-FR"],
+      ["1.500", "en-001"],
+      ["1.005", "en-001"],
+      ["90071992547409.93", "en-001"],
+    ] as const) {
+      expect(
+        allocationBody(
+          { ...form, amount, currency: "EUR" },
+          "2026-11-17",
+          locale,
+        ),
+      ).toEqual({ problems: ["p.ledger.problem_amount"] });
+    }
+  });
   it("says every problem at once", () => {
     expect(
       allocationBody(

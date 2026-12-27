@@ -380,6 +380,10 @@ last three as in India, with one mark throughout and no zero first. Anything els
 is likely a decimal typed in another locale's format, and leaving the mark out would make it a hundred times as much (AU-201). The message shows
 an amount as the locale writes it (`amountExample`). "1,234" stays 1234 in an English locale: it cannot be told from a decimal with three places ("0,500" can, and is refused).
 
+For a currency input (AU-215), reject any fraction longer than the ISO exponent, including extra zeros.
+Thus EUR `1.005` and `1.500` in English require correction. Convert the validated digits directly to minor
+units and reject integers outside the inclusive range ±9,007,199,254,740,991. Never round a submitted amount.
+
 A string that fills a count is a plural group (`<base>_one`, `<base>_other`, and `_zero`, `_two`, `_few`, `_many` where
 a language uses them) chosen by `tn(base, count, values)` with `Intl.PluralRules` in the page's locale, as WPM's `tn`;
 code never picks `_one` with `n === 1`. A locale with no text for a group reads English by English's rules, as for any

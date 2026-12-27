@@ -202,8 +202,18 @@ describe("parseAmount and toMinor", () => {
   });
   it("scales by the exponent without float error", () => {
     expect(toMinor("1500", "JPY", "en-GB")).toBe(1500);
+    expect(toMinor("1.25", "huf", "en-GB")).toBe(125);
     expect(toMinor("1.234", "KWD", "en-GB")).toBe(1234);
-    expect(toMinor("1.005", "EUR", "en-GB")).toBe(101);
+    expect(toMinor("1.005", "EUR", "en-GB")).toBeNull();
+    expect(toMinor("1.0", "JPY", "en-GB")).toBeNull();
+    expect(toMinor("1.005", "KWD", "en-GB")).toBe(1005);
+    expect(toMinor("90071992547409.90", "EUR", "en-GB")).toBe(9007199254740990);
+    expect(toMinor("-90071992547409.91", "EUR", "en-GB")).toBe(
+      Number.MIN_SAFE_INTEGER,
+    );
+    expect(toMinor("-90071992547409.92", "EUR", "en-GB")).toBeNull();
+    expect(parseAmount("12.34", "fr-FR")).toBeNull();
+    expect(parseAmount("12,.34", "fr-FR")).toBeNull();
     expect(toMinor("0,5", "EUR", "de-DE")).toBe(50);
     expect(toMinor("1.2345", "CLF", "en-GB")).toBe(12345);
   });
@@ -213,6 +223,8 @@ describe("minorToInput", () => {
   it("is what the same locale reads back", () => {
     for (const [minor, cur, loc] of [
       [150_050, "EUR", "de-DE"],
+      [Number.MAX_SAFE_INTEGER, "EUR", "fr-FR"],
+      [Number.MIN_SAFE_INTEGER, "EUR", "en-GB"],
       [1500, "JPY", "en-GB"],
       [1_234_567, "KWD", "fr-FR"],
     ] as const) {

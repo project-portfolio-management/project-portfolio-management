@@ -82,8 +82,8 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 24 | 7 |
-| REL | 0 | 6 |
-| **Total** | **576** | **153** |
+| REL | 0 | 8 |
+| **Total** | **576** | **155** |
 
 <!-- generated:end -->
 

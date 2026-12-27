@@ -5640,3 +5640,20 @@ Commit `c8de9a02` verifies the exact increase. All six scheduler tests passed in
 The AndroidX upgrade passed a debug build, lint and 141 unit tests. No emulator or device tests ran.
 The independent Rust review found the axa settings census still pinned to the previous version and
 the timeout test missing an outer deadline. Both were corrected in `6c739c7a` and rechecked.
+
+### Publication status at handoff
+
+The 0.4.3 candidate `c5886c33` reached all three main branches. [Mobile CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52105668637)
+passed on the dependency update. [Pages deployment](https://github.com/project-portfolio-management/project-portfolio-management.github.io/actions/runs/52106478070)
+succeeded at `1a0ac851`. Its tree matched the candidate's site directory and the live homepage reported 0.4.3.
+No Homebrew or WinGet package was found. The release tag, GitHub release, OCI images, crate uploads and
+production rollout are still pending.
+
+- [ ] **REL-7 — Finish 0.4.3 publication.** [Candidate CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52106322694)
+  was running at handoff. This documentation push may supersede it. Require a successful main push run
+  for the exact commit to tag using `scripts/check-release-ci.py`. Verify the service and UI versions
+  and release notes, then push a new annotated `v0.4.3` tag to all mirrors. Check the Release workflow,
+  GitHub assets, registry digest, provenance and signing status. Add the results to `operations/release-evidence.md`.
+- [ ] **REL-8 — Publish the crates.** The packaging dry run passed. From the service workspace publish
+  `project-portfolio-management-domain` 0.4.1 then `project-portfolio-management` 0.4.3 with locked
+  dependencies. Verify both on crates.io. Matcher 0.3.1, datetime 0.2.0 and migration 0.2.1 were already published.

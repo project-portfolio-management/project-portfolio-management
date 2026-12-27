@@ -5539,8 +5539,8 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [x] **AU-212 (S, operations, high) — Bulk jobs never ran on the shipped image and Compose stack.** Fixed 2026-12-26 (`7fae24d7`): the service image runs `start --all`, and `scripts/container-smoke.sh full` imports a row and waits for `completed`.
 - [ ] **AU-213 (S, service, high) — Levelling runs away when critical tasks may move.** Rank delayed tasks by pre-levelling float and start, return `truncated` from critical-chain and buffer routes, and add a property test for one full-time person.
 - [ ] **AU-214 (M, service, high) — A part-time person's task slides past declared availability.** Do not slide a task requesting more capacity than the person has on a working day; report it with its own reason. Owner decision needed on whether to stretch the task instead.
-- [ ] **AU-215 (S, web, high) — An amount in another locale format (e.g. `1.500` EUR in `en-001`) is rounded as a thousandth.** Refuse decimals beyond the currency's minor units and dots in decimal-comma locales (owner decision on rounding `1.005`).
-- [ ] **AU-216 (S, web) — What-if page can commit an edit that was not previewed.** Drop preview answers older than the current staged list.
+- [ ] **AU-215 (S, web, P0) — An amount in another locale format (e.g. `1.500` EUR in `en-001`) is rounded as a thousandth.** Refuse excess precision, foreign decimal marks and unsafe minor units. Preserve valid locale grouping.
+- [ ] **AU-216 (S, web, P0) — What-if page can commit an edit that was not previewed.** Drop preview answers older than the current staged list.
 - [ ] **AU-217 (S–M, service) — "Within float" levelling can increase overload.** Keep only moves that reduce overloaded days, with a property test.
 - [ ] **AU-218 (M, service) — Cross-plan critical path omits `precedes` relations outside the viewed plan.** Read both dependency and `precedes` links in `load_network_cross`.
 - [ ] **AU-219 (S–M, service) — Moving a task to another plan leaves critical-chain estimates, RACI rows, and milestone links behind.** Move or remove them in the same transaction and add a census of tables holding both task and plan.
@@ -5558,3 +5558,32 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-231 (S, operations, low) — `load-test.mjs run --slo-p95-ms` passes with 0 requests; add `0.4.1`/`0.4.2` entries to `operations/release-evidence.md`.**
 - [ ] **AU-232 (M, containerization) — Optional Fluvio broker source `Containerfile`.** Build from source if a deployment requires a self-hosted Fluvio broker image inside the Podman stack.
 - [ ] **AU-233 (S, operations, owner/maintainer) — Configure `PPM_RELEASE_SIGNING_KEY` secret in GitHub Actions.** Required for maintainer-signed release artifacts.
+
+## Review of Claude-assisted changes, 12–26 December 2026
+
+Commit credits indicate collaboration. The review found the following maintenance costs and gaps in verification.
+
+- [ ] **AU-234 (service, high) — Protect running jobs across short intervals.** The test in `2b4771c0` passes a row the query drops. Exercise real claims at minutes 5, 60 and 360 and enforce the six-hour rule independently of completed runs.
+- [ ] **AU-235 (web, high) — Consolidate stale response handling.** `20bb1a0c` added 154 counters in 109 components. Reuse `resource()` where it fits, share the remaining common logic and verify out-of-order successes, failures and loading state in the browser.
+- [ ] **AU-236 (tests) — Reduce coupling to Rust source layout.** Supplement the 1,300-line `fixed_limits.rs` census from `db841f9e` with behavioral tests at and beyond each limit. Preserve coverage while reducing dependence on names and spelling.
+- [ ] **AU-237 (service) — Measure contention on schedule writes.** Benchmark unrelated plans under the global lock from `9c4a0da0`. Bound graph reads and contention while retaining simultaneous mixed-link cycle rejection.
+- [ ] **AU-238 (service) — Remove the redundant budget-line read.** Validate the source on the locked transaction and preserve missing-line precedence. Verify statement counts and error responses.
+- [ ] **AU-239 (CI) — Distinguish mutation timeouts from demonstrated catches.** Exercise slow runners and mixed outcomes against `8cbc30d5`. Require evidence before accepting a timeout and always fail on survivors.
+- [ ] **AU-240 (delivery) — Independently review CI, restore and repository tooling.** Record a second review and regression evidence before pushing. Verify the intended commit and diff again after any failed push.
+
+### Earlier repairs
+
+- [x] **AU-241 — Forced restore could drop dependent objects outside public.** `cbda7da5` corrected by `e773cdb4` and `8220714f`. See the refusal cases in `scripts/test-restore-replace.sh`.
+- [x] **AU-242 — Missing budget line could return 422.** `7ca047f2` restored the 404 check before source validation changed in `cb3cc527`. See AU-238.
+- [x] **AU-243 — A weekly digest retry could send twice across midnight.** `2b4771c0` preserved the original week after `837968a2`. See the scheduled job and digest tests.
+- [x] **AU-244 — Calendar import retained expanded worked days without an aggregate cap.** `b6f8a372` bounded the collection introduced by `3fa3509b`. The cap test still needs the stronger assertion in audit finding 12.
+- [x] **AU-245 — A self-test pushed a deletion of 57 scripts.** The scripts match before `0a07ad92` and after `f4de77df`. Linked-worktree isolation and checks followed in `392dd500`, `661dbb10` and `deffb163`. The original hook has no Claude credit.
+
+## P0 items from the [26 December code audit](docs/audits/2026-12-26.md)
+
+Findings 02 and 03 are AU-216 and AU-215 above.
+
+- [ ] **AU-246 (CI, P0) — Start both PostgreSQL helpers with disposable storage.** Verify readiness, UID 70, read-only root and cleanup without unsupported tmpfs options.
+- [ ] **AU-247 (service, P0) — Create a plan and its module preset atomically.** A failed preset audit must leave no plan or publication.
+- [ ] **AU-248 (service, P0) — Deliver a breach notice once.** Race sweeps, retry a failed marker and count only inbox rows actually created.
+- [ ] **AU-249 (service, P0) — Freeze a feasible scenario under concurrent changes.** Recheck inputs under transaction protection and reject an obsolete evaluation without a commit audit.

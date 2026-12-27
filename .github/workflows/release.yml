@@ -260,7 +260,12 @@ jobs:
             loaded="$(podman load -i "$archive" | sed -n 's/^Loaded image: //p' | tail -1)"
             podman manifest add "$list_ref" "$loaded"
           done
-          printf '%s' "$REG_TOKEN" | podman login "$REGISTRY" --username "$ACTOR" --password-stdin
+          auth_dir="$RUNNER_TEMP/registry-auth"
+          install -d -m 0700 "$auth_dir" "$HOME/.docker"
+          export REGISTRY_AUTH_FILE="$auth_dir/config.json"
+          printf '%s' "$REG_TOKEN" | podman login --authfile "$REGISTRY_AUTH_FILE" "$REGISTRY" --username "$ACTOR" --password-stdin
+          install -m 0600 "$REGISTRY_AUTH_FILE" "$HOME/.docker/config.json"
+          echo "DOCKER_CONFIG=$auth_dir" >> "$GITHUB_ENV"
           podman manifest push --all --digestfile "$RUNNER_TEMP/manifest.digest" "$list_ref" "docker://${target_base}:${VERSION}"
           podman manifest push --all "$list_ref" "docker://${target_base}:${MAJOR_MINOR}"
           podman manifest push --all "$list_ref" "docker://${target_base}:sha-${COMMIT_SHA}"
@@ -303,3 +308,6 @@ jobs:
           } >> release-notes.md
           gh release create "$TAG_NAME" release-assets/* \
             --title "$TAG_NAME" --notes-file release-notes.md --verify-tag
+      - name: Remove temporary registry credentials
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/registry-auth" "$HOME/.docker/config.json"

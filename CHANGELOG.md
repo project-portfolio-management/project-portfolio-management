@@ -16,6 +16,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 28 December (documentation site)
+
+- Localised canonical links and the JSON-LD page address keep the URL pathname encoded once (AU-225).
+  No publication or live-site verification.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

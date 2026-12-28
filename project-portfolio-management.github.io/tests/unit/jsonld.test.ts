@@ -49,3 +49,18 @@ test("siteJsonLd emits FAQPage when FAQ items are provided", () => {
   assert.equal(entities[0]!["@type"], "Question");
   assert.equal(entities[0]!.name, "What is a plan?");
 });
+
+test("the Chinese tutorial keeps its URL pathname encoded once", () => {
+  const url = new URL("https://example.org/zh-cn/教程/?ref=home#start");
+  const ld = siteJsonLd({
+    siteUrl: url.origin,
+    repoUrl: "https://example.org/repo",
+    pathname: url.pathname,
+    title: "教程",
+    lang: "zh-CN",
+  }) as { "@graph": Record<string, unknown>[] };
+  const page = ld["@graph"].find((node) => node["@type"] === "WebPage");
+  const expected = "https://example.org/zh-cn/%E6%95%99%E7%A8%8B/";
+  assert.equal(page?.url, expected);
+  assert.equal(page?.["@id"], expected);
+});

@@ -22,6 +22,7 @@ import {
   formatPercentValue,
   formatSigned,
   formatTime,
+  formatShortWeekday,
   formatWeekdayDate,
   numberToInput,
   parseNumber,
@@ -281,6 +282,29 @@ describe("catalogue strings with a percent sign after a placeholder", () => {
 });
 
 describe("a day of the week with its date (NC-1 slice 6)", () => {
+  it("distinguishes weekdays with a shared prefix, starting with Sunday", () => {
+    const week = (locale: string) =>
+      Array.from({ length: 7 }, (_, day) => formatShortWeekday(day, locale));
+    expect(week("cy-001")).toEqual([
+      "Sul",
+      "Llun",
+      "Maw",
+      "Mer",
+      "Iau",
+      "Gwe",
+      "Sad",
+    ]);
+    expect(week("vi-001")).toEqual([
+      "CN",
+      "Thứ 2",
+      "Thứ 3",
+      "Thứ 4",
+      "Thứ 5",
+      "Thứ 6",
+      "Thứ 7",
+    ]);
+  });
+
   it("names the weekday of a civil date the same day everywhere, in the page's locale", () => {
     expect(formatWeekdayDate("2026-11-09", "en-001")).toBe("Mon, 9 Nov");
     expect(formatWeekdayDate("2026-11-15", "de-001")).toContain("So");

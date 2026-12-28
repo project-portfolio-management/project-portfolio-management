@@ -5547,7 +5547,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-220 (S, operations) — Stopping the demo profile stops the normal Compose stack.** Replace `podman compose --profile demo down` with `rm -sf` targeting demo services by name.
 - [ ] **AU-221 (S, web) — Number columns sort as text.** Return numbers from accessors and format for display in planned hours, utilization, time reports, plan readings, benefit targets, and grant end dates.
 - [ ] **AU-222 (S, web) — Network diagram, budget bars, and capacity bars break direction in Arabic (RTL).** Force left-to-right direction on those SVG/bar drawings.
-- [ ] **AU-223 (S, web) — Calendar weekday headings truncated to three characters collide in Welsh and Vietnamese.** Use the locale's `Intl` short weekday names.
+- [x] **AU-223 (S, web) — Calendar weekday headings truncated to three characters collide in Welsh and Vietnamese.** Both calendars use the locale's short weekday names from `Intl`. Browser tests match all seven headings to the dates below them.
 - [ ] **AU-224 (S, mobile) — Plans with the tasks module disabled show "may have been deleted" on iOS and Android.** Read the service error code (`module_disabled`) as the web app does.
 - [ ] **AU-225 (S, site) — Localised site canonical URLs are percent-encoded twice (844 of 1,458 pages).** Encode once in `+layout.svelte` and `src/lib/jsonld.ts`, and add a non-Latin URL test.
 - [ ] **AU-226 (S, site, owner decision) — Public evaluation page shows "TODO", offers paid hosting, and names AI models as security audits.** Owner to correct or remove `/en-001/evaluate/`.

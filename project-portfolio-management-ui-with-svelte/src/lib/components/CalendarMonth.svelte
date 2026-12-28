@@ -12,7 +12,7 @@
   import { t, i18n } from "#lib/i18n.svelte.js";
   import { display } from "#lib/preferences.svelte.js";
   import { calendarLocale } from "#lib/week-start.js";
-  import { formatDateRange } from "#lib/locale-format.js";
+  import { formatDateRange, formatShortWeekday } from "#lib/locale-format.js";
   import { lazyArray } from "#lib/lazy.js";
   import { WEEKDAY_NAMES, dayState } from "#lib/cpm-view.js";
 
@@ -90,7 +90,7 @@
     next: (v: Mode) => t("c.CalendarMonth.next", { view: viewName(v) }),
     today: t("c.CalendarMonth.today"),
     weekday: (wd: number) => WEEKDAY_NAMES[sundayFirst(wd)] ?? "",
-    weekdayAbbr: (wd: number) => (WEEKDAY_NAMES[sundayFirst(wd)] ?? "").slice(0, 3),
+    weekdayAbbr: formatShortWeekday,
     day: (date: string, wd: number) => describe(date, wd),
   });
 

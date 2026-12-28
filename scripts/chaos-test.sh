@@ -3,36 +3,32 @@
 #
 #   scripts/chaos-test.sh [--seconds 60] [--workers 8] [--seed N]
 #
-# Needs Node 22+, Rust, and Podman (or RUNTIME=docker). It starts the test database from compose.test.yaml on
-# TEST_DB_PORT (default 5439, to stay clear of a database another project holds on 5432), migrates it, runs the
-# chaos test against a freshly built service, and removes the container. Throwaway data only. Its Compose project and container have
-# names of their own (AU-187): a test database that you started from the same file stays as it is.
+# Needs Node 22+, Rust and Podman. Use a disposable CI database separate from any Compose project.
 set -eu
 cd "$(dirname "$0")/.."
-RUNTIME="${RUNTIME:-podman}"
 TEST_DB_PORT="${TEST_DB_PORT:-5439}"
-TEST_REDIS_PORT="${TEST_REDIS_PORT:-6380}"
 SVC=project-portfolio-management-service-with-rust
-PROJECT="ppm-chaos-$$"
-TEST_DB_CONTAINER="$PROJECT-db"
-export TEST_DB_PORT TEST_REDIS_PORT TEST_DB_CONTAINER
 export DB_URL="postgres://postgres:postgres@127.0.0.1:${TEST_DB_PORT}/project_portfolio_management_test"
 
 ( cd "$SVC" && cargo build --quiet )
 BIN="$PWD/$SVC/target/debug/project-portfolio-management"
 
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/ppm-chaos-XXXXXXXXXX")
+export CI_PG_CONTAINER="${scratch##*/}"
+export PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH="$scratch/search-index"
 cleanup() {
   status=$?
   trap - EXIT HUP INT TERM
-  $RUNTIME compose -p "$PROJECT" -f "$SVC/compose.test.yaml" down -v >/dev/null 2>&1 || true
+  podman rm --ignore -fv "$CI_PG_CONTAINER" >&2 || status=1
+  rm -rf "$scratch" || status=1
   exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-$RUNTIME compose -p "$PROJECT" -f "$SVC/compose.test.yaml" up -d --wait postgres
+scripts/ci-service.sh postgres-up project_portfolio_management_test "$TEST_DB_PORT" >&2
 
 ( cd "$SVC" && APP_ENV=container-dev "$BIN" db migrate >/dev/null )
-node scripts/chaos-test.mjs --service "$BIN" --service-dir "$SVC" --database-url "$DB_URL" --runtime "$RUNTIME" \
-  --db-container "$TEST_DB_CONTAINER" \
-  --report "${CHAOS_REPORT:-chaos-report.json}" "$@"
+# Fixed targets come last because the command parser uses the last value of each option.
+node scripts/chaos-test.mjs --report "${CHAOS_REPORT:-chaos-report.json}" "$@" \
+  --runtime podman --service "$BIN" --service-dir "$SVC" --database-url "$DB_URL" --db-container "$CI_PG_CONTAINER"
 

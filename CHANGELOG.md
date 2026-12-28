@@ -16,6 +16,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 28 December (unreleased)
+
+- The weekly chaos test uses an isolated Podman database and search index. It checks fault results,
+  distinguishes unreadable plans from missing ones and verifies the exact deletion in self-test mode.
+  The previous scheduled run stopped at an unsupported Compose option. Historical reports were not
+  reclassified and the revised weekly workflow has not run on GitHub.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

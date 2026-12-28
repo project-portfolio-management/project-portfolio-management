@@ -40,18 +40,12 @@ jobs:
           node-version: 26
       - name: Run the chaos test
         env:
-          RUNTIME: podman
-          PODMAN_COMPOSE_PROVIDER: podman-compose
           TEST_DB_PORT: "5432"
           CHAOS_REPORT: chaos-report.json
           SECONDS_TO_RUN: ${{ inputs.seconds || '120' }}
           SEED: ${{ inputs.seed }}
         run: |
           set -euo pipefail
-          if ! command -v podman-compose >/dev/null 2>&1; then
-            python3 -m pip install --user --break-system-packages podman-compose==1.3.0
-            export PATH="$HOME/.local/bin:$PATH"
-          fi
           seed_args=()
           if [ -n "$SEED" ]; then seed_args=(--seed "$SEED"); fi
           scripts/chaos-test.sh --seconds "$SECONDS_TO_RUN" "${seed_args[@]}" | tee "$GITHUB_STEP_SUMMARY"

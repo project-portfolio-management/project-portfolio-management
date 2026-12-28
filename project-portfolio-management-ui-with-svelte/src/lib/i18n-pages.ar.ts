@@ -3754,6 +3754,8 @@ export const PAGES_AR: Record<PageKey, string> &
     "إحدى المهام المعنية لها قيد صارم ولا يمكن نقلها.",
   "l.scheduling_view.the_schedule_would_not_let":
     "لن يسمح الجدول الزمني للمهمة بالبدء في وقت أبعد.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "في يوم عمل واحد على الأقل، ستتطلب إحدى المهام وقتًا أطول مما يتاح للشخص المكلّف بها.",
   "l.scheduling_view.the_search_stopped_at_its":
     "توقف البحث عند حده قبل حل هذا.",
   "l.scheduling_view.no_probability": "لا احتمال",

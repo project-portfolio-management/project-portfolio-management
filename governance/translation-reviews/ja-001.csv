@@ -3302,6 +3302,7 @@ l.scheduling_view.the_tasks_involved_are_critical,The tasks involved are critica
 l.scheduling_view.delaying_a_task_enough_would,Delaying a task enough would break the schedule (negative float or a later finish).,タスクを十分に遅らせると、スケジュールが成り立たなくなります（負のフロートまたは完了日の遅れ）。,,,
 l.scheduling_view.a_task_involved_has_a,A task involved has a hard constraint and cannot be moved.,関係するタスクにハード制約があり、動かせません。,,,
 l.scheduling_view.the_schedule_would_not_let,The schedule would not let the task start any later.,スケジュール上、そのタスクはこれ以上遅く開始できません。,,,
+l.scheduling_view.task_exceeds_capacity,A task would need more time than its assignee has on at least one working day.,少なくとも1営業日で、タスクに必要な時間が担当者の確保できる時間を超えます。,,,
 l.scheduling_view.the_search_stopped_at_its,The search stopped at its limit before resolving this.,探索が上限で停止したため、解決できませんでした。,,,
 l.scheduling_view.no_probability,no probability,確率なし,,,
 l.scheduling_view.no_task_named,no task named,タスクの指定なし,,,

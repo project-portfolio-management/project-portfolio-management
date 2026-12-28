@@ -3676,6 +3676,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "関係するタスクにハード制約があり、動かせません。",
   "l.scheduling_view.the_schedule_would_not_let":
     "スケジュール上、そのタスクはこれ以上遅く開始できません。",
+  "l.scheduling_view.task_exceeds_capacity":
+    "少なくとも1営業日で、タスクに必要な時間が担当者の確保できる時間を超えます。",
   "l.scheduling_view.the_search_stopped_at_its":
     "探索が上限で停止したため、解決できませんでした。",
   "l.scheduling_view.no_probability": "確率なし",

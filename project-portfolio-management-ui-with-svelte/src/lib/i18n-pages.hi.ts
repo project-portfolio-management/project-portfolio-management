@@ -3572,6 +3572,8 @@ export const PAGES_HI: Record<PageKey, string> = {
     "शामिल किसी कार्य पर कठोर बाध्यता है और उसे खिसकाया नहीं जा सकता।",
   "l.scheduling_view.the_schedule_would_not_let":
     "समय-सारणी कार्य को और देर से शुरू नहीं होने देगी।",
+  "l.scheduling_view.task_exceeds_capacity":
+    "कम से कम एक कार्यदिवस पर किसी कार्य के लिए ज़िम्मेदार व्यक्ति के पास उपलब्ध समय से अधिक समय लगेगा।",
   "l.scheduling_view.the_search_stopped_at_its":
     "इसे हल करने से पहले खोज अपनी सीमा पर रुक गई।",
   "l.scheduling_view.no_probability": "कोई संभावना नहीं",

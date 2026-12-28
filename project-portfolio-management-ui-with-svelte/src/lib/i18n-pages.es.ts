@@ -3767,6 +3767,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Una tarea implicada tiene una restricción estricta y no se puede mover.",
   "l.scheduling_view.the_schedule_would_not_let":
     "El cronograma no permitiría que la tarea empezara más tarde.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Al menos un día laborable, una tarea requeriría más tiempo del que dispone la persona asignada.",
   "l.scheduling_view.the_search_stopped_at_its":
     "La búsqueda se detuvo en su límite antes de resolver esto.",
   "l.scheduling_view.no_probability": "sin probabilidad",

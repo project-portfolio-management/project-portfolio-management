@@ -9,6 +9,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **AU-214.** Explain when a task needs more daily time than its assignee has available.
+  Non-English additions are machine-written drafts awaiting speaker review.
+
 - **AU-213.** Warn when the service reports incomplete levelling for the critical chain, buffer
   advice or buffer readings. Older services supply no warning. Browser checks cover Chromium only.
 

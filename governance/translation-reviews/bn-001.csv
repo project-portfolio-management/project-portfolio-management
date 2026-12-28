@@ -3302,6 +3302,7 @@ l.scheduling_view.the_tasks_involved_are_critical,The tasks involved are critica
 l.scheduling_view.delaying_a_task_enough_would,Delaying a task enough would break the schedule (negative float or a later finish).,যথেষ্ট পিছিয়ে দিলে একটি কাজ সময়সূচি ভেঙে দেবে (ঋণাত্মক ফ্লোট বা পরবর্তী সমাপ্তি)।,,,
 l.scheduling_view.a_task_involved_has_a,A task involved has a hard constraint and cannot be moved.,জড়িত একটি কাজে কঠোর সীমাবদ্ধতা আছে এবং তা সরানো যায় না।,,,
 l.scheduling_view.the_schedule_would_not_let,The schedule would not let the task start any later.,সময়সূচি কাজটিকে আর পরে শুরু হতে দেবে না।,,,
+l.scheduling_view.task_exceeds_capacity,A task would need more time than its assignee has on at least one working day.,অন্তত একটি কর্মদিবসে একটি কাজের জন্য দায়িত্বপ্রাপ্ত ব্যক্তির হাতে থাকা সময়ের চেয়ে বেশি সময় লাগবে।,,,
 l.scheduling_view.the_search_stopped_at_its,The search stopped at its limit before resolving this.,এটি সমাধান করার আগেই অনুসন্ধান তার সীমায় থেমে গেছে।,,,
 l.scheduling_view.no_probability,no probability,কোনো সম্ভাবনা নেই,,,
 l.scheduling_view.no_task_named,no task named,কোনো কাজের নাম নেই,,,

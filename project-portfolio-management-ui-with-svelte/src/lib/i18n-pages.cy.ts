@@ -3799,6 +3799,8 @@ export const PAGES_CY: Record<PageKey, string> &
     "Mae gan dasg dan sylw gyfyngiad caled ac ni ellir ei symud.",
   "l.scheduling_view.the_schedule_would_not_let":
     "Ni fyddai'r amserlen yn gadael i'r dasg ddechrau'n hwyrach.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Byddai tasg yn gofyn am fwy o amser nag sydd gan y sawl sy’n ei gwneud ar o leiaf un diwrnod gwaith.",
   "l.scheduling_view.the_search_stopped_at_its":
     "Stopiodd y chwiliad yn ei derfyn cyn datrys hyn.",
   "l.scheduling_view.no_probability": "dim tebygolrwydd",

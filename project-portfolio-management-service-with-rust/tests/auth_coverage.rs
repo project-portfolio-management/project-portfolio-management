@@ -1012,11 +1012,22 @@ async fn authenticated_controller_edge_branches() {
                 .await
                 .assert_status_ok();
         }
-        request
+        request.post("/api/availability")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({"person_ref":p_ref, "from":"2026-06-01", "to":"2026-06-05", "max_percent":80}))
+            .await.assert_status_success();
+        let response = request
             .get(&format!("/api/plans/{lp_pid}/leveling"))
             .add_header(read_only.0.clone(), read_only.1.clone())
-            .await
-            .assert_status_ok();
+            .await;
+        response.assert_status_ok();
+        let proposal: Value = response.json();
+        let conflict = &proposal["unresolved"][0];
+        assert_eq!(conflict["reason"], "task_exceeds_capacity", "{proposal}");
+        assert_eq!(conflict["masked"], true);
+        for field in ["person_ref", "capacity", "demand"] {
+            assert_eq!(conflict.get(field), Some(&Value::Null), "{field}");
+        }
         request
             .get(&format!("/api/plans/{lp_pid}/critical-chain"))
             .add_header(read_only.0.clone(), read_only.1.clone())

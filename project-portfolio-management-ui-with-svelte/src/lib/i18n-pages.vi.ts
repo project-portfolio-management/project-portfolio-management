@@ -3702,6 +3702,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Một nhiệm vụ liên quan có ràng buộc cứng và không thể dịch chuyển.",
   "l.scheduling_view.the_schedule_would_not_let":
     "Lịch trình không cho phép nhiệm vụ bắt đầu muộn hơn nữa.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Trong ít nhất một ngày làm việc, một công việc sẽ cần nhiều thời gian hơn thời gian mà người được giao có thể dành cho nó.",
   "l.scheduling_view.the_search_stopped_at_its":
     "Việc tìm kiếm đã dừng ở giới hạn trước khi giải quyết được vấn đề này.",
   "l.scheduling_view.no_probability": "không có xác suất",

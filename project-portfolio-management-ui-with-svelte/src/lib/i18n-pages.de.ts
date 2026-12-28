@@ -3778,6 +3778,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Eine beteiligte Aufgabe hat eine harte Einschränkung und kann nicht verschoben werden.",
   "l.scheduling_view.the_schedule_would_not_let":
     "Der Zeitplan lässt keinen späteren Start der Aufgabe zu.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "An mindestens einem Arbeitstag würde eine Aufgabe mehr Zeit erfordern, als der zuständigen Person zur Verfügung steht.",
   "l.scheduling_view.the_search_stopped_at_its":
     "Die Suche hat ihr Limit erreicht, bevor dies aufgelöst wurde.",
   "l.scheduling_view.no_probability": "keine Wahrscheinlichkeit",

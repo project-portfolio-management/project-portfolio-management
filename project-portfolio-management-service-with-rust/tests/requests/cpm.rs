@@ -1482,6 +1482,29 @@ async fn leveling_proposes_within_float_and_applies_only_when_confirmed() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn leveling_keeps_a_full_time_task_within_declared_part_time_availability() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request.post("/api/plans").json(&json!({"kind":"Project", "name":"Apollo"})).await.json();
+        let p = plan["pid"].as_str().unwrap();
+        let who = format!("person:{}", uuid::Uuid::new_v4());
+        request.post("/api/availability").json(&json!({"person_ref":who, "from":"2027-01-04", "to":"2027-12-31", "max_percent":80})).await.assert_status_success();
+        request.post(&format!("/api/plans/{p}/tasks")).json(&json!({"title":"Work", "start_date":"2027-01-04", "duration_days":5, "assignee_ref":who})).await.assert_status_success();
+        let url = format!("/api/plans/{p}/leveling?allow_critical=true");
+        let r: Value = request.get(&url).await.json();
+        assert_eq!(r["moves"], json!([]), "{r}");
+        assert_eq!(r["unresolved"][0]["reason"], "task_exceeds_capacity", "{r}");
+        let fit: Value = request.get(&format!("{url}&load_percent=80")).await.json();
+        assert_eq!(fit["unresolved"], json!([]), "{fit}");
+        let chain: Value = request.get(&format!("/api/plans/{p}/critical-chain")).await.json();
+        assert_eq!(chain["finish_delay_days"], 0, "{chain}");
+        assert_eq!(chain["over_allocated_after"], 1, "{chain}");
+    }).await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn the_critical_chain_crosses_paths_where_one_person_is_shared() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {

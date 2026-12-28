@@ -109,7 +109,7 @@ pub struct OverRun {
     /// The tasks active on those days.
     pub tasks: Vec<Uuid>,
     /// Why it remains (set on `unresolved` runs): `fixed_tasks`, `critical_task`,
-    /// `no_float`, `hard_constraint`, `did_not_move` or `limit`.
+    /// `no_float`, `hard_constraint`, `did_not_move`, `task_exceeds_capacity` or `limit`.
     pub reason: Option<&'static str>,
 }
 
@@ -205,9 +205,22 @@ fn run(input: &Input, overrides: &HashMap<Uuid, Date>) -> Result<CpmResult, CpmE
     )
 }
 
-/// Over-allocated days (earliest first), people with unknown load and whether the scan was cut short.
-fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>, bool) {
-    let mut limited = false;
+/// The load of one schedule. A task may be too large on a later day than the first clash.
+#[derive(Default)]
+struct Scan {
+    /// Over-allocated days, earliest first.
+    days: Vec<OverDay>,
+    /// People whose capacity was unknown on at least one working day.
+    unknown: Vec<String>,
+    /// Starts to preserve because the task alone exceeds positive capacity.
+    oversized: HashMap<Uuid, Date>,
+    /// Work beyond the scan window.
+    limited: bool,
+}
+
+/// Walk each person's calendar, counting only the days on which the task works.
+fn walk(input: &Input, res: &CpmResult) -> Scan {
+    let mut scan = Scan::default();
     let demand_of: HashMap<Uuid, &Demand> = input.demands.iter().map(|d| (d.pid, d)).collect();
     let calendar_of: HashMap<Uuid, &WorkCalendar> = input
         .nodes
@@ -237,8 +250,7 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>, bool) {
         }
     }
     let empty = Resource::default();
-    let mut out = Vec::new();
-    let mut unknown: Vec<&str> = Vec::new();
+
     for (person, idxs) in by_person {
         let res_of = input.resources.get(person).unwrap_or(&empty);
         let first = idxs.iter().map(|i| res.nodes[*i].early_start).min();
@@ -249,7 +261,7 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>, bool) {
         let until = first
             .plus_days(MAX_SPAN_DAYS)
             .map_or(last, |cap| last.min(cap));
-        limited |= until < last;
+        scan.limited |= until < last;
         let mut day = first;
         while day <= until {
             let active: Vec<usize> = idxs
@@ -275,11 +287,22 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>, bool) {
                     .sum();
                 let capacity = capacity_on(&res_of.ranges, day);
                 let verdict = day_verdict(tasks + background, capacity);
-                if verdict == DayVerdict::Unknown && unknown.last() != Some(&person) {
-                    unknown.push(person);
+                if verdict == DayVerdict::Unknown
+                    && scan.unknown.last().is_none_or(|last| last != person)
+                {
+                    scan.unknown.push(person.to_string());
                 }
                 if verdict == DayVerdict::Over {
-                    out.push(OverDay {
+                    // Zero is leave, and background bookings can be waited out.
+                    if let Some(cap) = capacity.filter(|&c| c > 0) {
+                        for &i in &active {
+                            let n = &res.nodes[i];
+                            if demand_of[&n.pid].percent > cap {
+                                scan.oversized.insert(n.pid, n.early_start);
+                            }
+                        }
+                    }
+                    scan.days.push(OverDay {
                         person: person.to_string(),
                         day,
                         demand: tasks + background,
@@ -294,12 +317,9 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>, bool) {
             };
         }
     }
-    out.sort_by(|a, b| a.day.cmp(&b.day).then_with(|| a.person.cmp(&b.person)));
-    (
-        out,
-        unknown.into_iter().map(str::to_string).collect(),
-        limited,
-    )
+    scan.days
+        .sort_by(|a, b| a.day.cmp(&b.day).then_with(|| a.person.cmp(&b.person)));
+    scan
 }
 
 /// Merge consecutive over-allocated days for the same person into runs. A run continues only while demand and capacity are unchanged and the day is the next calendar day. `reason` is set from the run's tasks when it is non-empty.
@@ -391,9 +411,9 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         .collect();
 
     let was: HashMap<Uuid, &NodeResult> = base.nodes.iter().map(|n| (n.pid, n)).collect();
-    let (initial, _, mut limited) = walk(input, &base);
-    let over_before = runs(&initial, &base, |_| "");
-    drop(initial);
+    let mut scan = walk(input, &base);
+    let mut limited = scan.limited;
+    let over_before = runs(&scan.days, &base, |_| "");
 
     let mut overrides: HashMap<Uuid, Date> = HashMap::new();
     let mut because: HashMap<Uuid, Date> = HashMap::new();
@@ -421,19 +441,16 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
     };
 
     let mut iterations = 0;
-    let (left, capacity_undeclared) = 'search: loop {
-        let (days, unknown, cut) = walk(input, &current);
-        limited |= cut;
-        let Some(d) = days
+    'search: while let Some(d) = scan.days.iter().find(|d| {
+        d.active
             .iter()
-            .find(|d| !skipped.contains(&(d.person.clone(), d.day)))
-        else {
-            break (days, unknown);
-        };
+            .any(|&i| !scan.oversized.contains_key(&current.nodes[i].pid))
+            && !skipped.contains(&(d.person.clone(), d.day))
+    }) {
         iterations += 1;
         if iterations > MAX_ITERATIONS {
             truncated = true;
-            break (days, unknown);
+            break;
         }
         let empty = Resource::default();
         let res_of = input.resources.get(&d.person).unwrap_or(&empty);
@@ -444,15 +461,19 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
             .map(|a| i64::from(a.percent))
             .sum();
 
+        let fixed = |n: &NodeResult| {
+            scan.oversized.contains_key(&n.pid)
+                || frozen.contains_key(&n.pid)
+                || blocked(n.pid, n).is_some()
+        };
         // Keep in priority order; what does not fit is displaced.
         let mut ranked: Vec<usize> = d.active.clone();
         ranked.sort_by_key(|&i| {
             let n = &current.nodes[i];
-            let fixed = blocked(n.pid, n).is_some() || frozen.contains_key(&n.pid);
             // Fixed first, then tasks not yet delayed, then tasks already
             // delayed: a delayed task keeps sliding rather than displacing
             // another (its float shrinks as it moves, which must not promote it).
-            let class = if fixed {
+            let class = if fixed(n) {
                 0
             } else if overrides.contains_key(&n.pid) {
                 2
@@ -473,8 +494,7 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         for &i in &ranked {
             let n = &current.nodes[i];
             let pct = i64::from(demand_of[&n.pid].percent);
-            let fixed = blocked(n.pid, n).is_some() || frozen.contains_key(&n.pid);
-            if fixed || used + pct <= i64::from(d.capacity.unwrap_or(MAX_PERCENT)) {
+            if fixed(n) || used + pct <= i64::from(d.capacity.unwrap_or(MAX_PERCENT)) {
                 used += pct;
             } else {
                 displaced.push(i);
@@ -512,14 +532,23 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         } else if !valid {
             frozen.insert(before.pid, "no_float");
         } else {
+            // A delay must neither create a shortage nor move work past one,
+            // including when the task in question is a successor.
+            let next = walk(input, &after);
+            if next.oversized != scan.oversized {
+                frozen.insert(before.pid, "task_exceeds_capacity");
+                continue 'search;
+            }
             overrides.insert(before.pid, target);
             because.entry(before.pid).or_insert(d.day);
             current = after;
+            scan = next;
+            limited |= scan.limited;
         }
-    };
+    }
 
     // What is left, with the reason a person can act on.
-    let unresolved = runs(&left, &current, |tasks| {
+    let unresolved = runs(&scan.days, &current, |tasks| {
         let reasons: Vec<&'static str> = tasks
             .iter()
             .filter_map(|t| {
@@ -527,7 +556,11 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
                 frozen.get(t).copied().or_else(|| blocked(*t, n))
             })
             .collect();
-        if truncated {
+        if tasks.iter().any(|t| scan.oversized.contains_key(t))
+            || reasons.contains(&"task_exceeds_capacity")
+        {
+            "task_exceeds_capacity"
+        } else if truncated {
             "limit"
         } else if reasons.contains(&"no_float") {
             "no_float"
@@ -582,7 +615,7 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         finish_after: current.project_finish,
         finish_delay_days,
         truncated: truncated || limited,
-        capacity_undeclared,
+        capacity_undeclared: scan.unknown,
     })
 }
 
@@ -765,6 +798,144 @@ mod tests {
     }
 
     #[test]
+    fn part_time_work_does_not_slide_into_undeclared_days() {
+        let start = d(2027, 1, 4);
+        let task = Node {
+            planned_start: Some(start),
+            ..node(1, 5)
+        };
+        let resources = HashMap::from([(
+            "x".to_string(),
+            Resource {
+                ranges: vec![Range {
+                    from: start,
+                    to: d(2027, 12, 31),
+                    max_percent: 80,
+                }],
+                background: vec![],
+            },
+        )]);
+        for allow_critical in [true, false] {
+            for percent in [100, 81, 80, 40] {
+                let p = go(
+                    std::slice::from_ref(&task),
+                    &[],
+                    &[share(1, percent, true)],
+                    &resources,
+                    Params { allow_critical },
+                );
+                assert!(p.moves.is_empty() && p.capacity_undeclared.is_empty());
+                assert_eq!(p.finish_after, Some(d(2027, 1, 8)));
+                assert!(!p.truncated);
+                if percent > 80 {
+                    assert_eq!(p.unresolved.len(), 1);
+                    assert_eq!(p.unresolved[0].reason, Some("task_exceeds_capacity"));
+                } else {
+                    assert!(p.unresolved.is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_later_part_time_day_protects_the_task_even_from_an_earlier_conflict() {
+        // The two tasks clash Monday. Only the longer one works the part-time Tuesday.
+        let resources = HashMap::from([(
+            "x".to_string(),
+            Resource {
+                ranges: vec![Range {
+                    from: d(2026, 10, 6),
+                    to: d(2026, 10, 6),
+                    max_percent: 80,
+                }],
+                background: vec![],
+            },
+        )]);
+        let p = go(
+            &[node(1, 1), node(2, 2)],
+            &[],
+            &[share(1, 50, true), share(2, 90, true)],
+            &resources,
+            Params {
+                allow_critical: true,
+            },
+        );
+        assert_eq!(p.moves.len(), 1);
+        assert_eq!(p.moves[0].pid, id(1));
+        assert_eq!(p.moves[0].scheduled_start, d(2026, 10, 7));
+        assert_eq!(p.unresolved[0].reason, Some("task_exceeds_capacity"));
+        // Delaying a predecessor would push the task past its only declared day.
+        let edge = Edge {
+            pid: id(100),
+            pred: id(1),
+            succ: id(2),
+            kind: Kind::Fs,
+            lag: 0,
+        };
+        let p = go(
+            &[node(1, 1), node(2, 1), node(3, 1)],
+            &[edge],
+            &[
+                demand(1, "y", true),
+                demand(2, "x", true),
+                demand(3, "y", false),
+            ],
+            &resources,
+            Params {
+                allow_critical: true,
+            },
+        );
+        assert!(p.moves.is_empty() && p.effects.is_empty());
+        assert_eq!(p.unresolved.len(), 2);
+        assert!(
+            p.unresolved
+                .iter()
+                .all(|r| r.reason == Some("task_exceeds_capacity"))
+        );
+    }
+
+    #[test]
+    fn a_delay_cannot_create_a_shortage_for_the_task_or_its_successor() {
+        // One task stays on Monday. Delaying the other would put it on Tuesday,
+        // or its successor on Wednesday, with only 80% of a day available.
+        let edges = [Edge {
+            pid: id(100),
+            pred: id(2),
+            succ: id(3),
+            kind: Kind::Fs,
+            lag: 0,
+        }];
+        for (person, day) in [("x", d(2026, 10, 6)), ("y", d(2026, 10, 7))] {
+            let resources = HashMap::from([(
+                person.to_string(),
+                Resource {
+                    ranges: vec![Range {
+                        from: day,
+                        to: day,
+                        max_percent: 80,
+                    }],
+                    background: vec![],
+                },
+            )]);
+            let p = go(
+                &[node(1, 1), node(2, 1), node(3, 1)],
+                &edges,
+                &[
+                    demand(1, "x", false),
+                    demand(2, "x", true),
+                    demand(3, "y", true),
+                ],
+                &resources,
+                Params {
+                    allow_critical: true,
+                },
+            );
+            assert!(p.moves.is_empty() && p.effects.is_empty(), "{person}");
+            assert_eq!(p.unresolved[0].reason, Some("task_exceeds_capacity"));
+        }
+    }
+
+    #[test]
     fn leave_is_capacity_zero_and_the_task_moves_past_it() {
         // A is 5 business days, B is 1 business day (float 4); the person is on leave on Monday.
         let nodes = [node(1, 5), node(2, 1)];
@@ -928,6 +1099,44 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_duration_does_not_extend_the_assignees_scan() {
+        let cal = WorkCalendar::mon_fri();
+        let own = WorkCalendar::new([true, true, true, true, false, false, false], []).unwrap();
+        let tasks = [
+            Node {
+                own_calendar: Some(0),
+                ..node(1, 3)
+            },
+            Node {
+                own_calendar: Some(0),
+                ..node(2, 2)
+            },
+            Node {
+                duration: None,
+                planned_start: monday().plus_days(MAX_SPAN_DAYS + 1),
+                ..node(3, 1)
+            },
+        ];
+        let demands = [1, 2, 3].map(|n| demand(n, "x", true));
+        let p = propose(
+            &Input {
+                nodes: &tasks,
+                edges: &[],
+                calendar: &cal,
+                own: &[own],
+                demands: &demands,
+                resources: &HashMap::new(),
+            },
+            Params {
+                allow_critical: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(p.finish_after, Some(d(2026, 10, 12))); // Fifth working day is Monday.
+        assert!(!p.truncated && p.unresolved.is_empty());
+    }
+
+    #[test]
     fn one_full_time_person_finishes_in_the_sum_of_the_working_days() {
         let cal = WorkCalendar::mon_fri();
         let start = d(2027, 1, 4);
@@ -978,44 +1187,6 @@ mod tests {
                 "{durations:?}"
             );
         }
-    }
-
-    #[test]
-    fn a_missing_duration_does_not_extend_the_assignees_scan() {
-        let cal = WorkCalendar::mon_fri();
-        let own = WorkCalendar::new([true, true, true, true, false, false, false], []).unwrap();
-        let tasks = [
-            Node {
-                own_calendar: Some(0),
-                ..node(1, 3)
-            },
-            Node {
-                own_calendar: Some(0),
-                ..node(2, 2)
-            },
-            Node {
-                duration: None,
-                planned_start: monday().plus_days(MAX_SPAN_DAYS + 1),
-                ..node(3, 1)
-            },
-        ];
-        let demands = [1, 2, 3].map(|n| demand(n, "x", true));
-        let p = propose(
-            &Input {
-                nodes: &tasks,
-                edges: &[],
-                calendar: &cal,
-                own: &[own],
-                demands: &demands,
-                resources: &HashMap::new(),
-            },
-            Params {
-                allow_critical: true,
-            },
-        )
-        .unwrap();
-        assert_eq!(p.finish_after, Some(d(2026, 10, 12))); // Fifth working day is Monday.
-        assert!(!p.truncated && p.unresolved.is_empty());
     }
 
     #[test]

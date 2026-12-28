@@ -3785,6 +3785,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "У задействованной задачи жёсткое ограничение, и её нельзя сдвинуть.",
   "l.scheduling_view.the_schedule_would_not_let":
     "Расписание не позволит задаче начаться позже.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Хотя бы в один из рабочих дней задача потребовала бы больше времени, чем есть у исполнителя.",
   "l.scheduling_view.the_search_stopped_at_its":
     "Поиск остановился на своём пределе, не разрешив этот вопрос.",
   "l.scheduling_view.no_probability": "нет вероятности",

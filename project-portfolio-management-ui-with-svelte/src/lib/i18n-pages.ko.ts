@@ -3615,6 +3615,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "관련된 작업에 강제 제약 조건이 있어 옮길 수 없습니다.",
   "l.scheduling_view.the_schedule_would_not_let":
     "일정상 이 작업의 시작을 더 늦출 수 없습니다.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "적어도 하루는 담당자가 할애할 수 있는 시간보다 더 많은 시간이 필요한 작업이 있습니다.",
   "l.scheduling_view.the_search_stopped_at_its":
     "검색이 이를 해결하기 전에 한도에서 멈췄습니다.",
   "l.scheduling_view.no_probability": "확률 없음",

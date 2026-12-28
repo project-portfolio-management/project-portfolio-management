@@ -290,6 +290,9 @@ describe("leveling words", () => {
     expect(runText({ ...run, to: run.from })).toContain("on 2026-10-05 and");
   });
   it("explains why something is left unresolved, and the finish effect", () => {
+    expect(levelingReason("task_exceeds_capacity")).toContain(
+      "at least one working day",
+    );
     expect(levelingReason("critical_task")).toContain("critical");
     expect(levelingReason("no_float")).toContain("negative float");
     expect(levelingReason(null)).toBe("Not resolved.");

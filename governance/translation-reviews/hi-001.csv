@@ -3302,6 +3302,7 @@ l.scheduling_view.the_tasks_involved_are_critical,The tasks involved are critica
 l.scheduling_view.delaying_a_task_enough_would,Delaying a task enough would break the schedule (negative float or a later finish).,किसी कार्य में पर्याप्त देरी समय-सारणी को तोड़ देगी (ऋणात्मक फ़्लोट या बाद की समाप्ति)।,,,
 l.scheduling_view.a_task_involved_has_a,A task involved has a hard constraint and cannot be moved.,शामिल किसी कार्य पर कठोर बाध्यता है और उसे खिसकाया नहीं जा सकता।,,,
 l.scheduling_view.the_schedule_would_not_let,The schedule would not let the task start any later.,समय-सारणी कार्य को और देर से शुरू नहीं होने देगी।,,,
+l.scheduling_view.task_exceeds_capacity,A task would need more time than its assignee has on at least one working day.,कम से कम एक कार्यदिवस पर किसी कार्य के लिए ज़िम्मेदार व्यक्ति के पास उपलब्ध समय से अधिक समय लगेगा।,,,
 l.scheduling_view.the_search_stopped_at_its,The search stopped at its limit before resolving this.,इसे हल करने से पहले खोज अपनी सीमा पर रुक गई।,,,
 l.scheduling_view.no_probability,no probability,कोई संभावना नहीं,,,
 l.scheduling_view.no_task_named,no task named,कोई कार्य नामित नहीं,,,

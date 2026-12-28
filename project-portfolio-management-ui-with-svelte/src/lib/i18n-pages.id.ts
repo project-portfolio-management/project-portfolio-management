@@ -3708,6 +3708,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Sebuah tugas yang terlibat memiliki batasan keras dan tidak dapat dipindahkan.",
   "l.scheduling_view.the_schedule_would_not_let":
     "Jadwal tidak mengizinkan tugas dimulai lebih lambat lagi.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Pada sedikitnya satu hari kerja, suatu tugas akan memerlukan lebih banyak waktu daripada yang tersedia bagi pelaksananya.",
   "l.scheduling_view.the_search_stopped_at_its":
     "Pencarian berhenti pada batasnya sebelum menyelesaikan ini.",
   "l.scheduling_view.no_probability": "tanpa probabilitas",

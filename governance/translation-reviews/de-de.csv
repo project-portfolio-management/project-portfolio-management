@@ -3302,6 +3302,7 @@ l.scheduling_view.the_tasks_involved_are_critical,The tasks involved are critica
 l.scheduling_view.delaying_a_task_enough_would,Delaying a task enough would break the schedule (negative float or a later finish).,Eine ausreichende Verzögerung einer Aufgabe würde den Zeitplan sprengen (negativer Puffer oder späteres Ende).,,,
 l.scheduling_view.a_task_involved_has_a,A task involved has a hard constraint and cannot be moved.,Eine beteiligte Aufgabe hat eine harte Einschränkung und kann nicht verschoben werden.,,,
 l.scheduling_view.the_schedule_would_not_let,The schedule would not let the task start any later.,Der Zeitplan lässt keinen späteren Start der Aufgabe zu.,,,
+l.scheduling_view.task_exceeds_capacity,A task would need more time than its assignee has on at least one working day.,"An mindestens einem Arbeitstag würde eine Aufgabe mehr Zeit erfordern, als der zuständigen Person zur Verfügung steht.",,,
 l.scheduling_view.the_search_stopped_at_its,The search stopped at its limit before resolving this.,"Die Suche hat ihr Limit erreicht, bevor dies aufgelöst wurde.",,,
 l.scheduling_view.no_probability,no probability,keine Wahrscheinlichkeit,,,
 l.scheduling_view.no_task_named,no task named,keine Aufgabe angegeben,,,

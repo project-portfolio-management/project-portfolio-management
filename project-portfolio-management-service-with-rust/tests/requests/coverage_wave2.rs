@@ -488,44 +488,33 @@ async fn leveling_covers_invalid_load_background_allocations_and_apply_refusals(
             }))
             .await
             .assert_status_ok();
-        let t1: Value = request
-            .post(&format!("/api/plans/{p1}/tasks"))
-            .json(&json!({
-                "title": "T1",
-                "start_date": "2026-11-02",
-                "duration_days": 4,
-                "assignee_ref": ada
-            }))
-            .await
-            .json();
-        let t1_pid = t1["pid"].as_str().unwrap().to_string();
-        let _t2: Value = request
-            .post(&format!("/api/plans/{p1}/tasks"))
-            .json(&json!({
-                "title": "T2",
-                "start_date": "2026-11-02",
-                "duration_days": 4,
-                "assignee_ref": ada
-            }))
-            .await
-            .json();
+        for title in ["T1", "T2"] {
+            request
+                .post(&format!("/api/plans/{p1}/tasks"))
+                .json(&json!({
+                    "title": title,
+                    "start_date": "2026-11-02",
+                    "duration_days": 4,
+                    "assignee_ref": ada
+                }))
+                .await
+                .assert_status_ok();
+        }
 
-        let proposal: Value = request
-            .get(&format!("/api/plans/{p1}/leveling?allow_critical=true"))
-            .await
-            .json();
-        let (mv_pid, mv_start) = proposal["moves"]
-            .as_array()
-            .and_then(|a| a.first())
-            .map_or_else(
-                || (t1_pid.clone(), "2026-11-09".to_string()),
-                |m| {
-                    (
-                        m["pid"].as_str().unwrap().to_string(),
-                        m["to_start"].as_str().unwrap().to_string(),
-                    )
-                },
-            );
+        // Full-time tasks cannot fit even without the other plan's booking.
+        let url = format!("/api/plans/{p1}/leveling?allow_critical=true");
+        let full: Value = request.get(&url).await.json();
+        assert_eq!(full["moves"], json!([]));
+        assert_eq!(full["unresolved"][0]["reason"], "task_exceeds_capacity");
+
+        // Half-time tasks can wait out the booking. Duplicate a real move so
+        // the first entry passes the stale-proposal check.
+        let proposal: Value = request.get(&format!("{url}&load_percent=50")).await.json();
+        let moves = proposal["moves"].as_array().unwrap();
+        assert_eq!(moves.len(), 2, "{proposal}");
+        let mv_pid = moves[0]["pid"].as_str().unwrap();
+        let mv_start = moves[0]["to_start"].as_str().unwrap();
+        assert!(mv_start > "2026-11-10");
 
         // Apply refusals: empty moves, long reason, duplicate task_pid.
         assert_eq!(
@@ -548,21 +537,20 @@ async fn leveling_covers_invalid_load_background_allocations_and_apply_refusals(
                 .status_code(),
             422
         );
-        assert_eq!(
-            request
-                .post(&format!("/api/plans/{p1}/leveling/apply"))
-                .json(&json!({
-                    "confirm": true,
-                    "allow_critical": true,
-                    "moves": [
-                        { "task_pid": mv_pid, "start_date": mv_start },
-                        { "task_pid": mv_pid, "start_date": mv_start }
-                    ]
-                }))
-                .await
-                .status_code(),
-            422
-        );
+        let duplicate = request
+            .post(&format!("/api/plans/{p1}/leveling/apply"))
+            .json(&json!({
+                "confirm": true,
+                "allow_critical": true,
+                "load_percent": 50,
+                "moves": [
+                    { "task_pid": mv_pid, "start_date": mv_start },
+                    { "task_pid": mv_pid, "start_date": mv_start }
+                ]
+            }))
+            .await;
+        assert_eq!(duplicate.status_code(), 422);
+        assert!(duplicate.text().contains("a task may appear once in moves"));
     })
     .await;
 }

@@ -3756,6 +3756,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Uma tarefa envolvida tem uma restrição rígida e não pode ser movida.",
   "l.scheduling_view.the_schedule_would_not_let":
     "O cronograma não deixaria a tarefa começar mais tarde.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Em pelo menos um dia útil, uma tarefa exigiria mais tempo do que a pessoa designada tem disponível.",
   "l.scheduling_view.the_search_stopped_at_its":
     "A busca parou em seu limite antes de resolver isto.",
   "l.scheduling_view.no_probability": "sem probabilidade",

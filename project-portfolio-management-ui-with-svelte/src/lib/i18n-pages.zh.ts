@@ -3422,6 +3422,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "l.scheduling_view.a_task_involved_has_a":
     "涉及的某个任务有硬约束，无法移动。",
   "l.scheduling_view.the_schedule_would_not_let": "进度不允许该任务再晚开始。",
+  "l.scheduling_view.task_exceeds_capacity":
+    "至少有一个工作日，某项任务所需的时间会超过负责人的可用时间。",
   "l.scheduling_view.the_search_stopped_at_its":
     "搜索在解决此问题前已达到上限而停止。",
   "l.scheduling_view.no_probability": "无概率",

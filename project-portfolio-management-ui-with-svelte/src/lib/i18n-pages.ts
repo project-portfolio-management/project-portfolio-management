@@ -3625,6 +3625,8 @@ export const PAGES_EN = {
     "A task involved has a hard constraint and cannot be moved.",
   "l.scheduling_view.the_schedule_would_not_let":
     "The schedule would not let the task start any later.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "A task would need more time than its assignee has on at least one working day.",
   "l.scheduling_view.the_search_stopped_at_its":
     "The search stopped at its limit before resolving this.",
   "l.scheduling_view.no_probability": "no probability",

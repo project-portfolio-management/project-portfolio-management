@@ -3302,6 +3302,7 @@ l.scheduling_view.the_tasks_involved_are_critical,The tasks involved are critica
 l.scheduling_view.delaying_a_task_enough_would,Delaying a task enough would break the schedule (negative float or a later finish).,Retrasar lo suficiente una tarea rompería el cronograma (holgura negativa o finalización más tardía).,,,
 l.scheduling_view.a_task_involved_has_a,A task involved has a hard constraint and cannot be moved.,Una tarea implicada tiene una restricción estricta y no se puede mover.,,,
 l.scheduling_view.the_schedule_would_not_let,The schedule would not let the task start any later.,El cronograma no permitiría que la tarea empezara más tarde.,,,
+l.scheduling_view.task_exceeds_capacity,A task would need more time than its assignee has on at least one working day.,"Al menos un día laborable, una tarea requeriría más tiempo del que dispone la persona asignada.",,,
 l.scheduling_view.the_search_stopped_at_its,The search stopped at its limit before resolving this.,La búsqueda se detuvo en su límite antes de resolver esto.,,,
 l.scheduling_view.no_probability,no probability,sin probabilidad,,,
 l.scheduling_view.no_task_named,no task named,sin tarea indicada,,,

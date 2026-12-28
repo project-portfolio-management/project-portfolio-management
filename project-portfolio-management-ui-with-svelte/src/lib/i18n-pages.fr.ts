@@ -3773,6 +3773,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Une tâche concernée a une contrainte stricte et ne peut pas être déplacée.",
   "l.scheduling_view.the_schedule_would_not_let":
     "Le calendrier ne permettrait pas à la tâche de commencer plus tard.",
+  "l.scheduling_view.task_exceeds_capacity":
+    "Sur au moins un jour ouvré, une tâche demanderait plus de temps que la personne affectée ne peut lui consacrer.",
   "l.scheduling_view.the_search_stopped_at_its":
     "La recherche s'est arrêtée à sa limite avant de résoudre ce point.",
   "l.scheduling_view.no_probability": "aucune probabilité",

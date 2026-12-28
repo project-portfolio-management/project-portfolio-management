@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **AU-214.** Keep a task in place when its demand alone exceeds positive capacity on any
+  working day. Report `task_exceeds_capacity`. Leave can still delay work. The service does
+  not stretch tasks or infer availability beyond the declared ranges.
+
 - **AU-213.** Rank delayed tasks by original float and start to prevent repeated displacement.
   Expose incomplete levelling on chain and buffer reads and retain the warning in new frozen plans
   and snapshots. Older documents cannot show whether their calculation was cut short. Part-time

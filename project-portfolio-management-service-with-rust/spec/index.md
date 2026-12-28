@@ -2339,6 +2339,15 @@ Buffer readings and critical-chain fever entries flag either a truncated baselin
 calculation. Existing documents without the field supply no recorded warning. Snapshot history
 pagination remains separate.
 
+## Part-time capacity in levelling (SC-6, AU-214)
+
+If one task alone needs more than the person's positive declared capacity on any of its working
+days, keep its scheduled start and report `task_exceeds_capacity` under `unresolved`. Do not
+move it indirectly by delaying a predecessor. Check the task's own calendar and requested share,
+excluding other tasks and bookings from that comparison. Reject a trial delay if it would create such a shortage for the task or a successor. Zero capacity
+is time off and can be waited out. Undeclared days still follow CF-7. Duration stays unchanged.
+The same rule applies when critical tasks may move, including chain and buffer calculations.
+
 ## Critical chain ordering (CC-1, AU-91, 2026-12-10)
 
 The critical chain (`domain/src/critical_chain.rs`) follows its dependency and resource links in a topological order of

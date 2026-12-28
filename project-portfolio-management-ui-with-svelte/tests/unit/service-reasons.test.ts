@@ -78,7 +78,7 @@ const REASONS: [string, string[], number, (code: string) => string][] = [
   [
     "a resource still over-allocated",
     all(LEVELING, /(?:Some\(|\.pid, |^\s+)"([a-z_]+)"\)?;?$/gm),
-    6,
+    7,
     levelingReason,
   ],
   [

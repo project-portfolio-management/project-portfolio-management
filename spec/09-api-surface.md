@@ -15,6 +15,10 @@ or calendar scan stopped early. Frozen buffer documents retain the flag. Buffer 
 snapshots and fever entries based on the critical chain include the warning from either the frozen
 or current schedule. It is independent of the number of snapshots returned.
 
+A levelling conflict with reason `task_exceeds_capacity` (AU-214) means a task alone needs more
+than a person's declared positive daily capacity, or a delay would create or shift such work.
+A zero-capacity absence can still delay work.
+
 ### 9.0 API versioning
 
 The API is versioned with a request header, never with the URL.

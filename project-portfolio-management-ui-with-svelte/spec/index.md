@@ -3350,6 +3350,8 @@ reasons and labels are never shown. Rules in `src/lib/hammock-view.ts`, `src/lib
   whole, the latest due date, the points added, progress weighted by the estimated ones only (a percentage), the time
   recorded; an absent figure says why (no sub-tasks, none dated, none estimated); the unestimated sub-tasks are counted
   and named, never counted as zero. A task that is a hammock says so, with a link to its span on the critical path.
+- **Part-time capacity (AU-214).** Explain the levelling reason `task_exceeds_capacity` in the
+  reader's language without adding personal details or inferring a new duration.
 - **Levelling limits (AU-213).** Show the localised search-limit warning separately for the critical chain,
   its buffer advice and buffer management when the corresponding answer has `truncated: true`.
   Keep the warning with the frozen plan, each marked snapshot and current or previous fever readings in a director pack.

@@ -3609,6 +3609,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "জড়িত একটি কাজে কঠোর সীমাবদ্ধতা আছে এবং তা সরানো যায় না।",
   "l.scheduling_view.the_schedule_would_not_let":
     "সময়সূচি কাজটিকে আর পরে শুরু হতে দেবে না।",
+  "l.scheduling_view.task_exceeds_capacity":
+    "অন্তত একটি কর্মদিবসে একটি কাজের জন্য দায়িত্বপ্রাপ্ত ব্যক্তির হাতে থাকা সময়ের চেয়ে বেশি সময় লাগবে।",
   "l.scheduling_view.the_search_stopped_at_its":
     "এটি সমাধান করার আগেই অনুসন্ধান তার সীমায় থেমে গেছে।",
   "l.scheduling_view.no_probability": "কোনো সম্ভাবনা নেই",

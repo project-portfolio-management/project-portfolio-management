@@ -183,6 +183,9 @@ const LEVELING_REASON: Record<string, string> = {
   get did_not_move() {
     return t("l.scheduling_view.the_schedule_would_not_let");
   },
+  get task_exceeds_capacity() {
+    return t("l.scheduling_view.task_exceeds_capacity");
+  },
   get limit() {
     return t("l.scheduling_view.the_search_stopped_at_its");
   },

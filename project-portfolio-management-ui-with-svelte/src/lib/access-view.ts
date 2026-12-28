@@ -113,6 +113,14 @@ export function openBody(f: {
   };
 }
 
+/** Sort the end shown to the reader by instant, including any UTC offset. */
+export function grantEndTime(
+  g: Pick<BreakGlassGrant, "expires_at" | "revoked_at">,
+): number | null {
+  const ms = Date.parse(g.revoked_at ?? g.expires_at);
+  return Number.isFinite(ms) ? ms : null;
+}
+
 /** Where a grant stands. */
 export type GrantState = "live" | "revoked" | "expired";
 

@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Hours, utilization, time reports, plan readings and benefit targets sort by
+  amount. Grant ends sort by when access ended or expires. The affected columns
+  keep their displayed text in exports (AU-221). No currency conversion, live
+  service check or full browser suite.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

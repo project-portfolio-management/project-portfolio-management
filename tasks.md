@@ -5545,7 +5545,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-218 (M, service) — Cross-plan critical path omits `precedes` relations outside the viewed plan.** Read both dependency and `precedes` links in `load_network_cross`.
 - [ ] **AU-219 (S–M, service) — Moving a task to another plan leaves critical-chain estimates, RACI rows, and milestone links behind.** Move or remove them in the same transaction and add a census of tables holding both task and plan.
 - [ ] **AU-220 (S, operations) — Stopping the demo profile stops the normal Compose stack.** Replace `podman compose --profile demo down` with `rm -sf` targeting demo services by name.
-- [ ] **AU-221 (S, web) — Number columns sort as text.** Return numbers from accessors and format for display in planned hours, utilization, time reports, plan readings, benefit targets, and grant end dates.
+- [x] **AU-221 (S, web) — Number columns sort as text.** Return numbers from accessors and format for display in planned hours, utilization, time reports, plan readings, benefit targets, and grant end dates.
 - [ ] **AU-222 (S, web) — Network diagram, budget bars, and capacity bars break direction in Arabic (RTL).** Force left-to-right direction on those SVG/bar drawings.
 - [ ] **AU-223 (S, web) — Calendar weekday headings truncated to three characters collide in Welsh and Vietnamese.** Use the locale's `Intl` short weekday names.
 - [ ] **AU-224 (S, mobile) — Plans with the tasks module disabled show "may have been deleted" on iOS and Android.** Read the service error code (`module_disabled`) as the web app does.

@@ -1445,6 +1445,13 @@ opens as the agenda.
 
 The Gantt (`/gantt`) has a **Columns** group for its optional Kind, Stage, Start and End columns (Start and End by default; the choice is remembered in the browser).
 
+Planned and recorded hours, utilization, time reports, plan readings and benefit
+targets sort by the underlying minutes, percentages, ratios or minor units before
+rounding. Grant ends sort by the instant of revocation when present, otherwise
+expiry. Missing readings and note-only targets come last in either direction.
+Columns that formerly supplied formatted text for sorting keep that same text
+for display, filtering and export (AU-221).
+
 A `DataTable` of five or more columns has a **Columns** control to hide and show columns (`hideable` overrides; `storageKey` remembers the choice). Shift+click on a second header adds a tie-break sort. Moving columns exists (`movable`) but only with `grid`, because the grid handles the keyboard move only in its grid model; no table uses `grid` yet.
 
 **Not built:** server-side export of rows the page has not loaded (the

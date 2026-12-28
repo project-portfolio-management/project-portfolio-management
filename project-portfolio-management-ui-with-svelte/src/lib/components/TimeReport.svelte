@@ -13,7 +13,7 @@
   import { formatDateRange, formatInteger } from "#lib/locale-format.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
-  import { rowOf } from "#lib/row-of.js";
+  import { numericValue, rowOf } from "#lib/row-of.js";
   import { PpmClient, type TimeReport, type TimeReportQuery } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
@@ -78,8 +78,8 @@
   const columns: DataGridColumn[] = $derived([
     { id: "key", header: report ? t(GROUP_BY_KEY[asked?.groupBy ?? "plan"]) : "", rowHeader: true, accessor: (r) => groupText(report?.group_by ?? "", rowOf<Group>(r).key, planNames) },
     { id: "entries", header: t("p.timereport.col_entries"), align: "end", format: (v) => formatInteger(Number(v)) },
-    { id: "billable", header: t("p.timereport.col_billable"), align: "end", accessor: (r) => durationText(rowOf<Group>(r).split.billable) },
-    { id: "non_billable", header: t("p.timereport.col_not_billable"), align: "end", accessor: (r) => durationText(rowOf<Group>(r).split.non_billable) },
+    { id: "billable", header: t("p.timereport.col_billable"), align: "end", ...numericValue<Group>((r) => r.split.billable, (r) => durationText(r.split.billable)) },
+    { id: "non_billable", header: t("p.timereport.col_not_billable"), align: "end", ...numericValue<Group>((r) => r.split.non_billable, (r) => durationText(r.split.non_billable)) },
     { id: "minutes", header: t("p.timereport.col_total"), align: "end", format: (v) => durationText(Number(v)) },
   ]);
 </script>

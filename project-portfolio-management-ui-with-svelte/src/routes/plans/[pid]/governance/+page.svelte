@@ -11,7 +11,7 @@
   import RiskEditForm from "#lib/components/RiskEditForm.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rebased } from "#lib/rebase.js";
-  import { rowOf } from "#lib/row-of.js";
+  import { numericValue, rowOf } from "#lib/row-of.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import ListStops from "#lib/components/ListStops.svelte";
@@ -166,7 +166,7 @@
   ]);
   const benefitColumns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.plans.pid.governance.benefit"), rowHeader: true, cell: benefitCell },
-    { id: "target", header: t("p.plans.pid.governance.target"), align: "end", accessor: (r) => { const b = rowOf<BenefitRow>(r); return b.target_minor !== null ? money(b.target_minor, b.currency ?? "") : (b.target_note ?? "—"); } },
+    { id: "target", header: t("p.plans.pid.governance.target"), align: "end", ...numericValue<BenefitRow>((b) => b.target_minor, (b) => b.target_minor !== null ? money(b.target_minor, b.currency ?? "") : (b.target_note ?? "—")) },
     { id: "realized_minor", header: t("p.plans.pid.governance.realized"), align: "end", format: (v, r) => (r.currency ? money(Number(v), String(r.currency)) : "—") },
     { id: "status", header: t("p.plans.pid.governance.status"), format: (v) => enumLabel("benefit_status", v), cell: chip },
     { id: "realize", header: "", sortable: false, accessor: () => "", cell: realizeCell },

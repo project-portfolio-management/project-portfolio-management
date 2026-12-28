@@ -10,6 +10,7 @@ import {
   MAX_REASON,
   MIN_REASON,
   accessRefusalKey,
+  grantEndTime,
   grantState,
   isPersonRef,
   isPlanId,
@@ -198,4 +199,15 @@ describe("refusals", () => {
     expect(accessRefusalKey("list", 403)).toBeNull();
     expect(accessRefusalKey("revoke", 403)).toBeNull();
   });
+});
+
+it("orders grant ends by revocation or expiry across UTC offsets", () => {
+  const expires_at = "2026-11-10T09:30:00Z";
+  expect(grantEndTime({ expires_at, revoked_at: null })).toBe(
+    Date.parse(expires_at),
+  );
+  expect(
+    grantEndTime({ expires_at, revoked_at: "2026-11-10T10:00:00+01:00" }),
+  ).toBe(Date.parse("2026-11-10T09:00:00Z"));
+  expect(grantEndTime({ expires_at: "", revoked_at: null })).toBeNull();
 });

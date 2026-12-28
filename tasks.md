@@ -5622,6 +5622,8 @@ again. Retries passed without skipping gates or increasing the test timeout.
 - [ ] **REL-2 — Dependency visibility.** GitHub reported Dependabot alerts disabled and returned 403 on dependency
   review for PR #91. Have a repository administrator check the dependency graph, alerts and workflow access,
   then check for any open advisories. The Stalwart v1.3 update itself merged in `7a5f866a`.
+  [Dependency review on PR #92](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52380893645/job/162020856228)
+  returned Forbidden again on 28 December.
 - [ ] **REL-3 — AR-7.** Recheck RUSTSEC-2026-0620 against the service and fuzz lockfiles by 1 March 2027.
   Both use the 4.1.4 backport via rusty_paseto. Cargo audit still reports that version. Remove the existing
   exception when the advisory clears or the upstream dependency moves to a patched major version.
@@ -5635,6 +5637,19 @@ again. Retries passed without skipping gates or increasing the test timeout.
   them. Codefloe uses `mobile-apps` as its default branch. Confirm whether that mirror should default
   to `main` before retiring it.
 
+  **Branch review, 28 December.** GitHub, GitLab and Codefloe all had `main` at `4807e918`.
+  GitHub and GitLab defaulted to `main`. Codefloe defaulted to `mobile-apps`, whose tip
+  `e9138b2d` is an ancestor of `main`. No branches were deleted or defaults changed.
+
+  | Branch or tip | Comparison with main |
+  | --- | --- |
+  | `docs/portfolio-user-faq` | The FAQ file at `cb55b6a2` matches the one in main byte for byte. |
+  | `relay-lock` | `3314c033` changes a SeaORM query. The relay switched to axa outbox claims in `93136d06`. |
+  | `router-order` | Keep for review. `fd624f22` has a distinct patch and two test files absent at their original paths. The middleware and rate limiter have since changed. Behavioural equivalence is unverified. |
+  | Stalwart v1.1 Dependabot branch | `3ce69951` changes only the Compose image. Main already pins v1.3. |
+  | Local audit branch | `6c49cd03` contains the 27 findings assessed in AU-1 to AU-27. Further findings arose during review. |
+  | Local worktree tips | `git cherry` matched all 16 patches through `a240904a` and 13 of 14 through `324d0eb6`. For the remaining patch (`ae52edea`), only the two subproject changelogs differed among the touched files at `9cbfde1d`. |
+
 The scheduler coverage failure came from counting all earlier runs in a shared test process.
 Commit `c8de9a02` verifies the exact increase. All six scheduler tests passed in one process.
 The AndroidX upgrade passed a debug build, lint and 141 unit tests. No emulator or device tests ran.
@@ -5646,8 +5661,8 @@ the timeout test missing an outer deadline. Both were corrected in `6c739c7a` an
 The 0.4.3 candidate `c5886c33` reached all three main branches. [Mobile CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52105668637)
 passed on the dependency update. [Pages deployment](https://github.com/project-portfolio-management/project-portfolio-management.github.io/actions/runs/52106478070)
 succeeded at `1a0ac851`. Its tree matched the candidate's site directory and the live homepage reported 0.4.3.
-No Homebrew or WinGet package was found. The release tag, GitHub release, OCI images, crate uploads and
-production rollout are still pending.
+No Homebrew or WinGet package was found. The subsequent publication results are recorded below and in
+[release evidence](operations/release-evidence.md). Production rollout remains unverified (REL-1).
 
 - [x] **REL-7 — Finish 0.4.3/0.4.4 publication.** `v0.4.3` (`40219b63`) passed [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52108657696)
   and pushed the multi-arch GHCR image, then failed at `Attest build provenance (GHCR)` (`52124882903`) because

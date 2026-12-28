@@ -15,6 +15,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
+## 28 December (load testing)
+
+- **AU-231.** The load gate fails on missing evidence and invalid limits, counts transport failures
+  in both the error and attempt totals and compares unrounded p95. The regression uses synthetic
+  oha reports. It does not measure service capacity or revise previous benchmark results.
+
 
 ## 27 December (release 0.4.4)
 

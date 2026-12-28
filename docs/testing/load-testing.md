@@ -41,7 +41,12 @@ mints one. `--public` adds the two public-reader scenarios, for a service with `
 "read one plan,at a glance"` keeps the scenarios whose name contains one of the fragments.
 
 `run --slo-p95-ms N --max-error-rate R` names every scenario over either limit and exits 1, so a run can gate a
-release. `ramp` doubles the connections from 1 on each scenario until errors appear, p95 passes `--slo-p95-ms`, or two
+release. Each gated scenario needs an HTTP response and a p95 limit requires a valid latency measurement.
+The JSON field `requests` counts responses. `attempts` includes transport failures too. The error share is
+`errors / attempts`, excluding requests interrupted by the benchmark deadline. N must be finite and at least
+zero, and R must be between 0 and 1 inclusive. The gate uses unrounded p95.
+
+`ramp` doubles the connections from 1 on each scenario until errors appear, p95 passes `--slo-p95-ms`, or two
 steps in a row fail to beat the best throughput by 10%, and reports the knee: the best step before that. It writes
 `ramp-results.json` (or `--out`).
 

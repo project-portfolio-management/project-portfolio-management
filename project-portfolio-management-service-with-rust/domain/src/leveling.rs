@@ -1043,6 +1043,52 @@ mod tests {
             )
             .unwrap();
             assert_eq!(p.truncated, offset > MAX_SPAN_DAYS);
+            assert_eq!(p.capacity_undeclared, ["x"]);
+        }
+
+        // A single day of leave moves either endpoint across the inclusive limit.
+        // The proposal must warn if either the original or the final scan omitted work.
+        let cal = WorkCalendar::seven_day();
+        for delay_first in [false, true] {
+            let offset = MAX_SPAN_DAYS + i64::from(delay_first);
+            let last = monday().plus_days(offset).unwrap();
+            let leave = if delay_first { monday() } else { last };
+            let nodes = [
+                node(1, 1),
+                Node {
+                    planned_start: Some(last),
+                    ..node(2, 1)
+                },
+            ];
+            let resources = HashMap::from([(
+                "x".to_string(),
+                Resource {
+                    ranges: vec![Range {
+                        from: leave,
+                        to: leave,
+                        max_percent: 0,
+                    }],
+                    background: vec![],
+                },
+            )]);
+            let p = propose(
+                &Input {
+                    nodes: &nodes,
+                    edges: &[],
+                    calendar: &cal,
+                    own: &[],
+                    demands: &demands,
+                    resources: &resources,
+                },
+                Params {
+                    allow_critical: true,
+                },
+            )
+            .unwrap();
+            assert_eq!(p.moves.len(), 1);
+            assert_eq!(p.moves[0].scheduled_start, leave.succ_opt().unwrap());
+            assert!(p.truncated, "delay first = {delay_first}");
+            assert!(p.unresolved.is_empty());
         }
     }
 

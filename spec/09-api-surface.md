@@ -19,6 +19,10 @@ A levelling conflict with reason `task_exceeds_capacity` (AU-214) means a task a
 than a person's declared positive daily capacity, or a delay would create or shift such work.
 A zero-capacity absence can still delay work.
 
+Without `allow_critical`, the complete levelling proposal must reduce overloaded person-days
+if it proposes any moves (AU-217). A delay that just transfers an overload is not sufficient.
+This guarantee does not cover a subset of proposed moves.
+
 ### 9.0 API versioning
 
 The API is versioned with a request header, never with the URL.

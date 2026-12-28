@@ -1482,6 +1482,33 @@ async fn leveling_proposes_within_float_and_applies_only_when_confirmed() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn leveling_does_not_offer_or_apply_a_delay_that_increases_overload() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request.post("/api/plans").json(&json!({"kind":"Project", "name":"Apollo"})).await.json();
+        let p = plan["pid"].as_str().unwrap();
+        let who = format!("person:{}", uuid::Uuid::new_v4());
+        let mut ids = Vec::new();
+        for (title,start,days) in [("A","2026-10-06",3),("B","2026-10-07",4)] {
+            let t: Value = request.post(&format!("/api/plans/{p}/tasks"))
+                .json(&json!({"title":title,"start_date":start,"duration_days":days,"assignee_ref":who})).await.json();
+            ids.push(t["pid"].as_str().unwrap().to_string());
+        }
+        let url = format!("/api/plans/{p}/leveling");
+        let proposal: Value = request.get(&url).await.json();
+        assert_eq!(proposal["moves"], json!([]), "{proposal}");
+        assert_eq!(proposal["effects"], json!([]));
+        assert_eq!(proposal["unresolved"][0]["from"], "2026-10-07");
+        assert_eq!(proposal["unresolved"][0]["to"], "2026-10-08");
+        request.post(&format!("{url}/apply")).json(&json!({
+            "moves":[{"task_pid":ids[0],"start_date":"2026-10-08"}],"confirm":true
+        })).await.assert_status(axum::http::StatusCode::CONFLICT);
+    }).await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn leveling_keeps_a_full_time_task_within_declared_part_time_availability() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {

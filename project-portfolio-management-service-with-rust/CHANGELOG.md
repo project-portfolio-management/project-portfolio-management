@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **AU-217.** Within float, propose a delay only when the whole plan has fewer overloaded
+  person-days, counting successors. Trials that do not help are discarded, including when
+  the search runs out of time slots. This does not guarantee improvement for an arbitrary
+  subset of the moves or when critical moves are allowed.
+
 - **AU-214.** Keep a task in place when its demand alone exceeds positive capacity on any
   working day. Report `task_exceeds_capacity`. Leave can still delay work. The service does
   not stretch tasks or infer availability beyond the declared ranges.

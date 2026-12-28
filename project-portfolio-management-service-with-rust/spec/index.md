@@ -2339,6 +2339,18 @@ Buffer readings and critical-chain fever entries flag either a truncated baselin
 calculation. Existing documents without the field supply no recorded warning. Snapshot history
 pagination remains separate.
 
+## Levelling within float (SC-6, AU-217)
+
+With `allow_critical=false`, accept a delay only when it reduces the number of overloaded
+person-days across the whole plan. Count each person once per overloaded date, independently
+of how those dates merge into runs. Include changes to successors. Try later dates within the
+available float when one day would merely move or increase the overload. Count each trial
+towards the same iteration limit. Never return an unhelpful trial when the limit or float is
+exhausted. An incomplete calendar scan cannot establish improvement. Mark it as truncated.
+
+The guarantee applies to the complete proposal. It does not assess arbitrary subsets selected
+for application. The opt-in search allowing critical moves retains its separate finish trade-off.
+
 ## Part-time capacity in levelling (SC-6, AU-214)
 
 If one task alone needs more than the person's positive declared capacity on any of its working

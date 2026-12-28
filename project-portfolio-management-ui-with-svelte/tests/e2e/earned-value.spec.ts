@@ -368,3 +368,21 @@ test("a task's percent opened again while the figures are read again waits with 
   await expect(percent).toHaveValue("40");
   await expect(save).toBeEnabled();
 });
+
+test("Arabic budget bars start on the same side as the budget scale", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/ar-001/plans/${PID}/earned-value`);
+  const bars = page.getByTestId("ev-bars");
+  await expect(bars).toHaveCSS("direction", "rtl");
+  const tracks = bars.locator(".track");
+  await expect(tracks).toHaveCount(3);
+  for (const track of await tracks.all()) {
+    const bounds = await track.boundingBox();
+    const fill = await track.locator(".fill").boundingBox();
+    const limit = await track.locator(".bac").boundingBox();
+    expect(fill!.x).toBeCloseTo(bounds!.x, 0);
+    expect(fill!.x + fill!.width).toBeLessThan(limit!.x);
+  }
+});

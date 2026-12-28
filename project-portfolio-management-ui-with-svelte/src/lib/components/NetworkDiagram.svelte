@@ -148,6 +148,7 @@
     overflow-x: auto;
   }
   svg {
+    direction: ltr;
     color: var(--mxi-color-fg, #333);
     max-width: none;
   }

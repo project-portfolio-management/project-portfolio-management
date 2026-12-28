@@ -9,6 +9,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **AU-222.** Align network labels and the budget and capacity bars with their left-to-right drawing coordinates
+  on Arabic pages. No translation changes or speaker review. Browser coverage is limited to Chromium.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

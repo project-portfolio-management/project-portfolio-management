@@ -1284,3 +1284,42 @@ test("a task that could not be deleted stays chosen, and so does one chosen mean
   await expect(box("Design")).toBeChecked();
   await expect(box("Build")).toBeChecked();
 });
+
+test("Arabic capacity bars measure bookings and the limit from the same side", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route("**/api/capacity*", (route) =>
+    route.fulfill({
+      json: {
+        from: "2026-11-01",
+        to: "2026-11-30",
+        people: [
+          {
+            person_ref: PERSON,
+            allocated_percent: 30,
+            allocations: 1,
+            capacity: { min_percent: 70 },
+            over_allocated: false,
+            over_capacity: [],
+            proposed: {
+              percent: 20,
+              allocations: 1,
+              would_exceed_capacity: false,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await open(page, "/capacity", "ar-001");
+  const meter = page.getByTestId("capacity-meter");
+  await expect(meter).toHaveCSS("direction", "rtl");
+  const track = await meter.locator(".meter").boundingBox();
+  const fill = await meter.locator(".fill").boundingBox();
+  const proposed = await meter.locator(".proposed").boundingBox();
+  const limit = await meter.locator(".cap").boundingBox();
+  expect(fill!.x).toBeCloseTo(track!.x, 0);
+  expect(fill!.x + fill!.width).toBeCloseTo(proposed!.x, 0);
+  expect(proposed!.x + proposed!.width).toBeLessThan(limit!.x);
+});

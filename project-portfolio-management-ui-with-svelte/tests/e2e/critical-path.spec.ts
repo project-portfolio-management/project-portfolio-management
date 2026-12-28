@@ -465,3 +465,28 @@ test("a task chosen again while the schedule is read again waits with both saves
   await expect(longest).toHaveValue("8");
   await expect(save).toBeEnabled();
 });
+
+test("Arabic network labels start inside their task boxes", async ({
+  page,
+}) => {
+  await stub(page, {
+    ...CPM,
+    nodes: [node("c1", "تصميم", {}), ...CPM.nodes.slice(1)],
+  });
+  await page.goto(`/ar-001/plans/${PID}/critical-path`);
+  await page.getByRole("button", { name: "الشبكة", exact: true }).click();
+  const diagram = page.getByTestId("network-diagram");
+  await expect(diagram).toHaveCSS("direction", "ltr");
+  await expect(diagram.locator("..").locator("details")).toHaveCSS(
+    "direction",
+    "rtl",
+  );
+  const labels = diagram.locator(".node text");
+  await expect(labels).toHaveCount(6);
+  for (const label of await labels.all()) {
+    const box = await label.locator("..").locator("rect").boundingBox();
+    const text = await label.boundingBox();
+    expect(text!.x).toBeGreaterThan(box!.x);
+    expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  }
+});

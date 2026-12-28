@@ -44,6 +44,7 @@
     align-items: center;
   }
   .track {
+    direction: ltr;
     position: relative;
     display: block;
     height: 1rem;

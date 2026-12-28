@@ -56,6 +56,7 @@ pub(crate) async fn build(
     let (est_rule, est_unusable) = crate::ccpm_estimates::configured_rule();
     let mut out = json!({
         "advisory": true,
+        "truncated": c.proposal.truncated,
         "calendar": net.cal_source,
         "buffer_rule": rule.name(), "buffer_rule_setting_unusable": rule_unusable,
         "estimate_rule": est_rule.name(), "estimate_rule_setting_unusable": est_unusable,
@@ -182,6 +183,7 @@ pub(crate) async fn build(
 
     let task = |p: &Uuid| json!({ "pid": p, "title": c.titles.get(p), "days": aggressive.get(p) });
     let doc = json!({
+        "truncated": c.proposal.truncated,
         "version": 1, "calendar": net.cal_source, "buffer_rule": rule.name(),
         "project": {
             "key": "project", "days": project_days,

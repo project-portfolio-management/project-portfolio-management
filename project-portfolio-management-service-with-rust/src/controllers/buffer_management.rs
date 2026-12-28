@@ -94,7 +94,11 @@ fn specs(doc: &Value) -> Vec<(Spec, Value)> {
 }
 
 /// Every buffer in the frozen plan, read against the live schedule.
-async fn readings(ctx: &AppContext, plan: Uuid, doc: &Value) -> Result<Vec<(Reading, Value)>> {
+async fn readings(
+    ctx: &AppContext,
+    plan: Uuid,
+    doc: &Value,
+) -> Result<(Vec<(Reading, Value)>, bool)> {
     let c = super::leveling::compute_with(ctx, plan, true, 100, true).await?;
     let (_, _, levelled) = super::critical_chain::schedules(&c)?;
     let workflow = super::workflow::in_force(ctx, plan, "task").await?;
@@ -111,7 +115,8 @@ async fn readings(ctx: &AppContext, plan: Uuid, doc: &Value) -> Result<Vec<(Read
         .map(|n| (n.pid, n.early_finish))
         .collect();
     let (lines, _) = fever::configured_lines();
-    Ok(specs(doc)
+    let truncated = c.proposal.truncated || doc["truncated"] == true;
+    let values = specs(doc)
         .into_iter()
         .map(|(spec, label)| {
             let forecast = spec.tasks.last().and_then(|(t, _)| finish.get(t)).copied();
@@ -120,7 +125,8 @@ async fn readings(ctx: &AppContext, plan: Uuid, doc: &Value) -> Result<Vec<(Read
                 label,
             )
         })
-        .collect())
+        .collect();
+    Ok((values, truncated))
 }
 
 /// JSON for one buffer reading, labelled project or feeding, with its chain and join points; when no consumption point could be computed the reason is given instead of a number.
@@ -159,16 +165,16 @@ fn alerts(rs: &[(Reading, Value)]) -> Vec<Value> {
 pub(crate) async fn project_reading(
     ctx: &AppContext,
     plan: Uuid,
-) -> Result<Option<(buffer_plans::Model, Reading)>> {
+) -> Result<Option<(buffer_plans::Model, Reading, bool)>> {
     let Some(row) = latest(ctx, plan).await? else {
         return Ok(None);
     };
-    let rs = readings(ctx, plan, &parse_doc(&row)?).await?;
+    let (rs, truncated) = readings(ctx, plan, &parse_doc(&row)?).await?;
     Ok(rs
         .into_iter()
         .map(|(r, _)| r)
         .find(|r| r.key == "project")
-        .map(|r| (row, r)))
+        .map(|r| (row, r, truncated)))
 }
 
 /// `POST /api/plans/{pid}/buffer-plan` — freeze the chain and buffers as they are now planned.
@@ -243,7 +249,7 @@ async fn manage(
         );
     };
     let doc = parse_doc(&row)?;
-    let rs = readings(&ctx, plan.pid, &doc).await?;
+    let (rs, truncated) = readings(&ctx, plan.pid, &doc).await?;
     let (lines, unusable) = fever::configured_lines();
     let acts: Vec<actions::Model> = sqlx::query_as(
         "SELECT * FROM buffer_recovery_actions WHERE plan_pid = $1 AND buffer_plan_pid = $2 ORDER BY id",
@@ -285,7 +291,7 @@ async fn manage(
                     )
                 })
                 .collect();
-            json!({ "pid": s.pid, "taken_on": s.taken_on, "zones": zones })
+            json!({ "pid": s.pid, "taken_on": s.taken_on, "zones": zones, "truncated": d["truncated"] })
         })
         .collect();
     let people: Vec<&str> = acts
@@ -300,7 +306,7 @@ async fn manage(
         .map(|(i, p)| (*p, format!("person-{}", i + 1)))
         .collect();
     format::json(json!({
-        "state": "readings",
+        "state": "readings", "truncated": truncated,
         "buffer_plan": { "pid": row.pid, "taken_on": row.taken_on },
         "lines": lines, "configured_lines_unusable_default_used": unusable,
         "readings": rs.iter().map(|(r, l)| reading_json(r, l)).collect::<Vec<_>>(),
@@ -328,8 +334,9 @@ async fn snapshot(
     let Some(row) = latest(&ctx, plan.pid).await? else {
         return Err(unprocessable("freeze a buffer plan first"));
     };
-    let rs = readings(&ctx, plan.pid, &parse_doc(&row)?).await?;
+    let (rs, truncated) = readings(&ctx, plan.pid, &parse_doc(&row)?).await?;
     let document = json!({
+        "truncated": truncated,
         "readings": rs.iter().map(|(r, l)| reading_json(r, l)).collect::<Vec<_>>(),
         "alerts": alerts(&rs),
     });

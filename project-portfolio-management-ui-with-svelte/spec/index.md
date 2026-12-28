@@ -3350,6 +3350,9 @@ reasons and labels are never shown. Rules in `src/lib/hammock-view.ts`, `src/lib
   whole, the latest due date, the points added, progress weighted by the estimated ones only (a percentage), the time
   recorded; an absent figure says why (no sub-tasks, none dated, none estimated); the unestimated sub-tasks are counted
   and named, never counted as zero. A task that is a hammock says so, with a link to its span on the critical path.
+- **Levelling limits (AU-213).** Show the localised search-limit warning separately for the critical chain,
+  its buffer advice and buffer management when the corresponding answer has `truncated: true`.
+  Keep the warning with the frozen plan, each marked snapshot and current or previous fever readings in a director pack.
 - **`/plans/[pid]/critical-chain`: aggressive and safe estimates (CC-2, `CcpmEstimates.svelte`).** `GET
   /api/plans/{pid}/ccpm-estimates?limit=1000` (a plan with more says how many are shown): the deployment's rule in
   words (and when its setting was unusable), how many tasks need their estimates ("▲" and words), and a table of each

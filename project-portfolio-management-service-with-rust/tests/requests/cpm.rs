@@ -1523,6 +1523,7 @@ async fn the_critical_chain_crosses_paths_where_one_person_is_shared() {
             .json();
         assert_eq!(r["advisory"], true);
         assert_eq!(r["state"], "chain", "{r}");
+        assert_eq!(r["truncated"], false);
         assert_eq!(
             r["crosses_paths"], true,
             "two tasks of one person ran one after the other: {r}"
@@ -1997,9 +1998,14 @@ async fn buffer_management_reads_consumption_names_the_red_chain_and_records_rec
         request.post(&format!("/api/plans/{p}/buffer-management/snapshots")).await.assert_status(axum::http::StatusCode::UNPROCESSABLE_ENTITY);
 
         // Freeze, and nothing has slipped yet.
-        request.post(&format!("/api/plans/{p}/buffer-plan")).await.assert_status_success();
+        let freeze = format!("/api/plans/{p}/buffer-plan");
+        let response = request.post(&freeze).await;
+        response.assert_status_success();
+        let frozen: Value = response.json();
+        assert_eq!(frozen["document"]["truncated"], false, "{frozen}");
         let r: Value = request.get(&manage).await.json();
         assert_eq!(r["state"], "readings", "{r}");
+        assert_eq!(r["truncated"], false);
         let by = |r: &Value, kind: &str| r["readings"].as_array().unwrap().iter().find(|x| x["kind"] == kind).cloned().unwrap();
         let project = by(&r, "project");
         assert_eq!(project["slip_days"], 0, "{r}");
@@ -2035,6 +2041,7 @@ async fn buffer_management_reads_consumption_names_the_red_chain_and_records_rec
         let r: Value = request.get(&manage).await.json();
         assert_eq!(r["snapshots"].as_array().unwrap().len(), 1);
         assert_eq!(r["snapshots"][0]["zones"][key.as_str()], "red");
+        assert_eq!(r["snapshots"][0]["truncated"], false);
 
         // Keep the newest 50, marking the history only when an older snapshot was omitted.
         let first = r["snapshots"][0]["pid"].clone();
@@ -2073,6 +2080,33 @@ async fn buffer_management_reads_consumption_names_the_red_chain_and_records_rec
         request.put(&status).json(&json!({ "status": "dropped" })).await.assert_status(axum::http::StatusCode::CONFLICT);
         let n = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM audit_logs WHERE action LIKE $1").bind("buffer_recovery_action_%").fetch_one(project_portfolio_management::db::pool(&ctx)).await.unwrap();
         assert_eq!(n, 2, "recorded and closed");
+
+        // A new assignment more than a scan window away makes the live schedule incomplete.
+        let far: Value = request.post(&format!("/api/plans/{p}/tasks"))
+            .json(&json!({"title":"Later", "duration_days":2, "start_date":"2038-01-04", "assignee_ref":p1}))
+            .await.json();
+        for route in ["leveling", "critical-chain", "critical-chain-buffers", "buffer-management"] {
+            let answer: Value = request.get(&format!("/api/plans/{p}/{route}")).await.json();
+            assert_eq!(answer["truncated"], true, "{route}: {answer}");
+        }
+        let now: Value = request.get(&format!("/api/plans/{p}/project-buffer")).await.json();
+        assert_eq!(now["now"]["truncated"], true, "{now}");
+        let snap: Value = request.post(&format!("{manage}/snapshots")).await.json();
+        assert_eq!(snap["document"]["truncated"], true, "{snap}");
+
+        // A baseline warning survives a later complete live schedule.
+        let id = far["pid"].as_str().unwrap();
+        request.put(&format!("/api/plans/{p}/tasks/{id}/ccpm-estimate"))
+            .json(&json!({"aggressive_days":1, "safe_days":3})).await.assert_status_success();
+        let response = request.post(&freeze).await;
+        response.assert_status_success();
+        let frozen: Value = response.json();
+        assert_eq!(frozen["document"]["truncated"], true, "{frozen}");
+        request.delete(&format!("/api/plans/{p}/tasks/{id}")).await.assert_status_success();
+        let live: Value = request.get(&format!("/api/plans/{p}/critical-chain-buffers")).await.json();
+        assert_eq!(live["truncated"], false, "{live}");
+        let r: Value = request.get(&manage).await.json();
+        assert_eq!(r["truncated"], true, "{r}");
 
         // The database does not rely on the service.
         for (what, sql) in [

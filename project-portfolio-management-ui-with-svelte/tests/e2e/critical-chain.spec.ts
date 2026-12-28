@@ -466,6 +466,63 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
     await expect(page.getByRole("cell", { name: /Personne 1/ })).toBeVisible();
   });
 
+  test("warns when levelling stops early (AU-213)", async ({ page }) => {
+    const message = "The search stopped at its limit before resolving this.";
+    const warning = page.getByText(message);
+    await page.route(`**/api/plans/${PID}/critical-chain`, (r) =>
+      r.fulfill({ json: { ...CHAIN, truncated: true } }),
+    );
+    await page.goto(`/en-001/plans/${PID}/critical-chain`);
+    await expect(
+      page.locator('[aria-labelledby="cc-chain"]').getByText(message),
+    ).toBeVisible();
+    await expect(warning).toHaveCount(1);
+    await page.route(`**/api/plans/${PID}/critical-chain`, (r) =>
+      r.fulfill({ json: { ...CHAIN, truncated: false } }),
+    );
+    await page.route(`**/api/plans/${PID}/critical-chain-buffers`, (r) =>
+      r.fulfill({ json: { ...BUFFERS, truncated: true } }),
+    );
+    await page.route(`**/api/plans/${PID}/buffer-plan`, (r) =>
+      r.fulfill({
+        json: {
+          state: "buffer_plan",
+          taken_on: "2026-10-08",
+          history: [],
+          document: {
+            truncated: true,
+            buffer_rule: "cut_and_paste",
+            project: { key: "project", tasks: [] },
+            feeding: [],
+          },
+        },
+      }),
+    );
+    await page.reload();
+    await expect(
+      page.locator('[aria-labelledby="cc-buffers"]').getByText(message),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("frozen-buffer-plan").getByText(message),
+    ).toBeVisible();
+    await expect(warning).toHaveCount(2);
+    await page.route(`**/api/plans/${PID}/buffer-management`, (r) =>
+      r.fulfill({
+        json: {
+          ...MANAGEMENT,
+          truncated: true,
+          snapshots: MANAGEMENT.snapshots.map((s) => ({
+            ...s,
+            truncated: true,
+          })),
+        },
+      }),
+    );
+    await page.goto(`/en-001/plans/${PID}/buffers`);
+    await expect(warning).toHaveCount(2);
+    await expect(page.getByRole("row").getByText(message)).toBeVisible();
+  });
+
   test("reads in Welsh", async ({ page }) => {
     await page.goto(`/cy-001/plans/${PID}/buffers`);
     await expect(

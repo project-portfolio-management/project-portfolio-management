@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **AU-213.** Rank delayed tasks by original float and start to prevent repeated displacement.
+  Expose incomplete levelling on chain and buffer reads and retain the warning in new frozen plans
+  and snapshots. Older documents cannot show whether their calculation was cut short. Part-time
+  capacity remains a separate issue (AU-214).
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

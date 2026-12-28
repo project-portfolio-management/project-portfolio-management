@@ -2324,6 +2324,21 @@ required**: no peer is refused for lacking it. No document says the project is q
 **Not built:** a metric of the group each connection agreed (guidance rule 9): neither sqlx, `redis`, `lettre` nor
 `reqwest` tells the service. Signatures (tokens, certificates, releases) are unchanged.
 
+## Resource levelling priority and limits (SC-6, AU-213)
+
+Keep immovable tasks first, then tasks without a proposed delay, then already delayed tasks.
+Within each group rank by least total float, earliest start and input order. Float and start for
+this priority come from the original schedule. Recheck eligibility and constraints on the current
+schedule. Independent full-time tasks with one available assignee and a common start fit in the
+sum of their working days, provided the search completes.
+
+`truncated` reports an unfinished search at the iteration limit or a person's schedule extending
+past the calendar scan. Return it on the levelling proposal, critical chain and buffer advice,
+including answers without a chain or buffers. Keep the flag with the frozen plan and snapshots.
+Buffer readings and critical-chain fever entries flag either a truncated baseline or a truncated live
+calculation. Existing documents without the field supply no recorded warning. Snapshot history
+pagination remains separate.
+
 ## Critical chain ordering (CC-1, AU-91, 2026-12-10)
 
 The critical chain (`domain/src/critical_chain.rs`) follows its dependency and resource links in a topological order of

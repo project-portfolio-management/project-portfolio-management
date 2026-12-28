@@ -460,12 +460,16 @@ export function buildPackView(
   const fev = obj(body.buffer_fever);
   const feverRows: Cell[][] = [];
   const feverLines: string[] = [];
+  const warning = (reading: Record<string, unknown>) =>
+    reading.truncated === true
+      ? ` — ${d.t("l.scheduling_view.the_search_stopped_at_its")}`
+      : "";
   for (const p of arr(fev.programmes)) {
     const pt = obj(p.point);
     if (p.point === null || p.point === undefined) {
       const code = str(obj(p.no_fever_chart_point).code);
       feverLines.push(
-        `${str(p.plan)}: ${d.t(`${K}fever_none_${code || "no_buffer"}`)}`,
+        `${str(p.plan)}: ${d.t(`${K}fever_none_${code || "no_buffer"}`)}${warning(p)}`,
       );
       continue;
     }
@@ -477,7 +481,7 @@ export function buildPackView(
           ? ` — ${d.t(`${K}edge_above`)}`
           : "";
     feverRows.push([
-      plain(str(p.plan)),
+      plain(str(p.plan) + warning(p)),
       plain(fixed(numOrNull(pt.chain_completed_pct), 1, d.locale)),
       plain(fixed(numOrNull(pt.buffer_consumed_pct), 1, d.locale) + edge),
       {
@@ -489,7 +493,8 @@ export function buildPackView(
       plain(String(numOrNull(pt.buffer_days) ?? dash)),
       plain(
         p.previous && obj(p.previous).zone
-          ? d.label("pk_zone", str(obj(p.previous).zone))
+          ? d.label("pk_zone", str(obj(p.previous).zone)) +
+              warning(obj(p.previous))
           : dash,
       ),
     ]);

@@ -20,8 +20,8 @@
 //! **keeping** tasks in priority order until the capacity is spent and
 //! **delaying** the lowest-priority task that is left over. Priority is:
 //! tasks that cannot move first (started, hard-constrained, critical unless
-//! `allow_critical`), then **least total float**, then earliest start, then
-//! input order. A delay is a new planned start (a lower bound), the network is
+//! `allow_critical`), then tasks without a delay, then delayed tasks. Break ties by
+//! original total float (least first), original start, then input order. A delay is a new planned start (a lower bound), the network is
 //! re-run, and the delay is **accepted only if** it creates no negative float
 //! and no hard-constraint conflict, leaves no task unscheduled that was
 //! scheduled, and — unless `allow_critical` — leaves the project finish where it
@@ -161,7 +161,7 @@ pub struct Proposal {
     pub finish_delay_days: i64,
     /// A critical task is among the moves.
     pub critical_moved: bool,
-    /// The iteration limit stopped the search early.
+    /// The search hit its iteration limit or a person's calendar exceeded the scan window.
     pub truncated: bool,
     /// People who, with the proposal applied, are asked for work on some day no availability range covers
     /// (and no more than [`MAX_PERCENT`]): neither over nor within capacity on those days, sorted.
@@ -205,13 +205,9 @@ fn run(input: &Input, overrides: &HashMap<Uuid, Date>) -> Result<CpmResult, CpmE
     )
 }
 
-/// Every over-allocated day with at least one task on it, earliest first.
-fn over_days(input: &Input, res: &CpmResult) -> Vec<OverDay> {
-    walk(input, res).0
-}
-
-/// Every over-allocated day (as [`over_days`]) and, sorted, the people with a day of unknown load.
-fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>) {
+/// Over-allocated days (earliest first), people with unknown load and whether the scan was cut short.
+fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>, bool) {
+    let mut limited = false;
     let demand_of: HashMap<Uuid, &Demand> = input.demands.iter().map(|d| (d.pid, d)).collect();
     let calendar_of: HashMap<Uuid, &WorkCalendar> = input
         .nodes
@@ -250,11 +246,12 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>) {
         let (Some(first), Some(last)) = (first, last) else {
             continue;
         };
-        let last = first
+        let until = first
             .plus_days(MAX_SPAN_DAYS)
             .map_or(last, |cap| last.min(cap));
+        limited |= until < last;
         let mut day = first;
-        while day <= last {
+        while day <= until {
             let active: Vec<usize> = idxs
                 .iter()
                 .copied()
@@ -298,7 +295,11 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>) {
         }
     }
     out.sort_by(|a, b| a.day.cmp(&b.day).then_with(|| a.person.cmp(&b.person)));
-    (out, unknown.into_iter().map(str::to_string).collect())
+    (
+        out,
+        unknown.into_iter().map(str::to_string).collect(),
+        limited,
+    )
 }
 
 /// Merge consecutive over-allocated days for the same person into runs. A run continues only while demand and capacity are unchanged and the day is the next calendar day. `reason` is set from the run's tasks when it is non-empty.
@@ -389,7 +390,10 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         .map(|(i, n)| (n.pid, i))
         .collect();
 
-    let over_before = runs(&over_days(input, &base), &base, |_| "");
+    let was: HashMap<Uuid, &NodeResult> = base.nodes.iter().map(|n| (n.pid, n)).collect();
+    let (initial, _, mut limited) = walk(input, &base);
+    let over_before = runs(&initial, &base, |_| "");
+    drop(initial);
 
     let mut overrides: HashMap<Uuid, Date> = HashMap::new();
     let mut because: HashMap<Uuid, Date> = HashMap::new();
@@ -417,18 +421,19 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
     };
 
     let mut iterations = 0;
-    'search: loop {
-        let days = over_days(input, &current);
+    let (left, capacity_undeclared) = 'search: loop {
+        let (days, unknown, cut) = walk(input, &current);
+        limited |= cut;
         let Some(d) = days
-            .into_iter()
+            .iter()
             .find(|d| !skipped.contains(&(d.person.clone(), d.day)))
         else {
-            break;
+            break (days, unknown);
         };
         iterations += 1;
         if iterations > MAX_ITERATIONS {
             truncated = true;
-            break;
+            break (days, unknown);
         }
         let empty = Resource::default();
         let res_of = input.resources.get(&d.person).unwrap_or(&empty);
@@ -454,10 +459,12 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
             } else {
                 1
             };
+            // Recomputed float can promote one delayed task over another on every pass.
+            let original = was.get(&n.pid).copied().unwrap_or(n);
             (
                 class,
-                n.total_float,
-                n.es_index,
+                original.total_float,
+                original.es_index,
                 order.get(&n.pid).copied().unwrap_or(usize::MAX),
             )
         });
@@ -509,10 +516,9 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
             because.entry(before.pid).or_insert(d.day);
             current = after;
         }
-    }
+    };
 
     // What is left, with the reason a person can act on.
-    let left = over_days(input, &current);
     let unresolved = runs(&left, &current, |tasks| {
         let reasons: Vec<&'static str> = tasks
             .iter()
@@ -536,7 +542,6 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         }
     });
 
-    let was: HashMap<Uuid, &NodeResult> = base.nodes.iter().map(|n| (n.pid, n)).collect();
     let now: HashMap<Uuid, &NodeResult> = current.nodes.iter().map(|n| (n.pid, n)).collect();
     let mut moves: Vec<Move> = overrides
         .iter()
@@ -576,8 +581,8 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         finish_before: base.project_finish,
         finish_after: current.project_finish,
         finish_delay_days,
-        truncated,
-        capacity_undeclared: walk(input, &current).1,
+        truncated: truncated || limited,
+        capacity_undeclared,
     })
 }
 
@@ -919,6 +924,125 @@ mod tests {
         }
         fn idx(&mut self, n: usize) -> usize {
             usize::try_from(self.next(u64::try_from(n).unwrap())).unwrap()
+        }
+    }
+
+    #[test]
+    fn one_full_time_person_finishes_in_the_sum_of_the_working_days() {
+        let cal = WorkCalendar::mon_fri();
+        let start = d(2027, 1, 4);
+        let mut rng = Lcg(crate::schedule_risk::Rng::new(213));
+        for case in 0..200 {
+            let durations = if case == 0 {
+                vec![3, 5, 2]
+            } else {
+                (0..2 + rng.idx(5)).map(|_| 1 + rng.int(8)).collect()
+            };
+            let nodes: Vec<_> = durations
+                .iter()
+                .enumerate()
+                .map(|(i, &days)| Node {
+                    planned_start: Some(start),
+                    ..node(i as u128 + 1, days)
+                })
+                .collect();
+            let demands: Vec<_> = (1..=nodes.len())
+                .map(|i| demand(i as u128, "x", true))
+                .collect();
+            let mut resources = HashMap::new();
+            resources.insert(
+                "x".to_string(),
+                Resource {
+                    ranges: vec![Range {
+                        from: start,
+                        to: d(2027, 12, 31),
+                        max_percent: 100,
+                    }],
+                    background: vec![],
+                },
+            );
+            let p = go(
+                &nodes,
+                &[],
+                &demands,
+                &resources,
+                Params {
+                    allow_critical: true,
+                },
+            );
+            let finish =
+                cal.date_of(cal.index_of(start).unwrap() + durations.iter().sum::<i64>() - 1);
+            assert_eq!(p.finish_after, Some(finish), "{durations:?}");
+            assert!(
+                !p.truncated && p.unresolved.is_empty() && p.capacity_undeclared.is_empty(),
+                "{durations:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_duration_does_not_extend_the_assignees_scan() {
+        let cal = WorkCalendar::mon_fri();
+        let own = WorkCalendar::new([true, true, true, true, false, false, false], []).unwrap();
+        let tasks = [
+            Node {
+                own_calendar: Some(0),
+                ..node(1, 3)
+            },
+            Node {
+                own_calendar: Some(0),
+                ..node(2, 2)
+            },
+            Node {
+                duration: None,
+                planned_start: monday().plus_days(MAX_SPAN_DAYS + 1),
+                ..node(3, 1)
+            },
+        ];
+        let demands = [1, 2, 3].map(|n| demand(n, "x", true));
+        let p = propose(
+            &Input {
+                nodes: &tasks,
+                edges: &[],
+                calendar: &cal,
+                own: &[own],
+                demands: &demands,
+                resources: &HashMap::new(),
+            },
+            Params {
+                allow_critical: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(p.finish_after, Some(d(2026, 10, 12))); // Fifth working day is Monday.
+        assert!(!p.truncated && p.unresolved.is_empty());
+    }
+
+    #[test]
+    fn the_scan_reports_work_beyond_its_last_day() {
+        let demands = [demand(1, "x", true), demand(2, "x", true)];
+        for offset in [MAX_SPAN_DAYS, MAX_SPAN_DAYS + 1] {
+            let nodes = [
+                node(1, 1),
+                Node {
+                    planned_start: monday().plus_days(offset),
+                    ..node(2, 1)
+                },
+            ];
+            let cal = WorkCalendar::seven_day();
+            let p = propose(
+                &Input {
+                    nodes: &nodes,
+                    edges: &[],
+                    calendar: &cal,
+                    own: &[],
+                    demands: &demands,
+                    resources: &HashMap::new(),
+                },
+                Params::default(),
+            )
+            .unwrap();
+            assert_eq!(p.truncated, offset > MAX_SPAN_DAYS);
         }
     }
 

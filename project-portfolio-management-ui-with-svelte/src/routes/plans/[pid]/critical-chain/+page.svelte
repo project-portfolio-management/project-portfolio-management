@@ -125,6 +125,9 @@
 {#if chain}
   <section aria-labelledby="cc-chain">
     <h2 id="cc-chain">{t("p.critical_chain.chain_h2")}</h2>
+    {#if chain.truncated}
+      <p class="banner" role="note">{t("l.scheduling_view.the_search_stopped_at_its")}</p>
+    {/if}
     {#if chain.state === "no_critical_chain"}
       <p>{t("p.critical_chain.no_chain", { reason: reasonText(chain.reason) })}</p>
     {:else}
@@ -168,6 +171,9 @@
 {#if buffers}
   <section aria-labelledby="cc-buffers">
     <h2 id="cc-buffers">{t("p.critical_chain.buffers_h2")}</h2>
+    {#if buffers.truncated}
+      <p class="banner" role="note">{t("l.scheduling_view.the_search_stopped_at_its")}</p>
+    {/if}
     {#if buffers.state === "no_buffers"}
       <p>{t("p.critical_chain.no_buffers", { reason: reasonText(buffers.reason) })}</p>
       {#if (buffers.chain_tasks_missing_estimates ?? []).length > 0}

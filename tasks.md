@@ -5541,7 +5541,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [x] **AU-214 (M, service, high) — A part-time person's task slides past declared availability.** Do not slide a task requesting more capacity than the person has on a working day; report it with its own reason. The owner decision on stretching tasks remains open.
 - [x] **AU-215 (S, web, P0) — An amount in another locale format (e.g. `1.500` EUR in `en-001`) is rounded as a thousandth.** Refuse excess precision, foreign decimal marks and unsafe minor units. Preserve valid locale grouping.
 - [x] **AU-216 (S, web, P0) — What-if page can commit an edit that was not previewed.** Drop preview answers older than the current staged list.
-- [ ] **AU-217 (S–M, service) — "Within float" levelling can increase overload.** Keep only moves that reduce overloaded days, with a property test.
+- [x] **AU-217 (S–M, service) — "Within float" levelling can increase overload.** Keep only moves that reduce overloaded days, with a property test.
 - [ ] **AU-218 (M, service) — Cross-plan critical path omits `precedes` relations outside the viewed plan.** Read both dependency and `precedes` links in `load_network_cross`.
 - [ ] **AU-219 (S–M, service) — Moving a task to another plan leaves critical-chain estimates, RACI rows, and milestone links behind.** Move or remove them in the same transaction and add a census of tables holding both task and plan.
 - [ ] **AU-220 (S, operations) — Stopping the demo profile stops the normal Compose stack.** Replace `podman compose --profile demo down` with `rm -sf` targeting demo services by name.

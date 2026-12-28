@@ -25,7 +25,9 @@
 //! re-run, and the delay is **accepted only if** it creates no negative float
 //! and no hard-constraint conflict, leaves no task unscheduled that was
 //! scheduled, and — unless `allow_critical` — leaves the project finish where it
-//! was (that is "within total float"). A delay that fails is not forced: the task
+//! was (that is "within total float") and reduces the number of overloaded
+//! person-days across the plan, including successors. Intermediate trials may
+//! move a clash before a later start clears it. A delay that fails is not forced: the task
 //! is frozen and the conflict is reported.
 //!
 //! The procedure is a pure function of its input: ties are broken by input
@@ -440,15 +442,14 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         None
     };
 
-    let mut iterations = 0;
+    let mut budget = 0..MAX_ITERATIONS;
     'search: while let Some(d) = scan.days.iter().find(|d| {
         d.active
             .iter()
             .any(|&i| !scan.oversized.contains_key(&current.nodes[i].pid))
             && !skipped.contains(&(d.person.clone(), d.day))
     }) {
-        iterations += 1;
-        if iterations > MAX_ITERATIONS {
+        if budget.next().is_none() || (!params.allow_critical && scan.limited) {
             truncated = true;
             break;
         }
@@ -506,44 +507,64 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
             continue 'search;
         };
         let before = current.nodes[c].clone();
-        let Some(idx) = input.calendar.index_of(d.day) else {
-            frozen.insert(before.pid, "did_not_move");
-            continue 'search;
-        };
-        let target = input.calendar.date_of(idx + 1);
+        let mut from = d.day;
         let mut trial = overrides.clone();
-        trial.insert(before.pid, target);
-        let Ok(after) = run(input, &trial) else {
-            frozen.insert(before.pid, "no_float");
-            continue 'search;
-        };
-        let moved = after
-            .nodes
-            .iter()
-            .find(|n| n.pid == before.pid)
-            // A later planned start can only move the task later, so a changed start is a later one.
-            .is_some_and(|n| n.es_index != before.es_index);
-        let valid = negative(&after).is_subset(&negative(&current))
-            && conflicted(&after).is_subset(&conflicted(&current))
-            && after.unscheduled.len() <= current.unscheduled.len()
-            && (params.allow_critical || after.finish_index() == current.finish_index());
-        if !moved {
-            frozen.insert(before.pid, "did_not_move");
-        } else if !valid {
-            frozen.insert(before.pid, "no_float");
-        } else {
+        loop {
+            // A non-working date maps to the next working day on the plan calendar.
+            let Some(idx) = from.succ_opt().and_then(|day| input.calendar.index_of(day)) else {
+                frozen.insert(before.pid, "did_not_move");
+                continue 'search;
+            };
+            let target = input.calendar.date_of(idx);
+            trial.insert(before.pid, target);
+            let Ok(after) = run(input, &trial) else {
+                frozen.insert(before.pid, "no_float");
+                continue 'search;
+            };
+            let Some(moved) = after
+                .nodes
+                .iter()
+                .find(|n| n.pid == before.pid)
+                .filter(|n| n.es_index != before.es_index)
+            else {
+                frozen.insert(before.pid, "did_not_move");
+                continue 'search;
+            };
+            let valid = negative(&after).is_subset(&negative(&current))
+                && conflicted(&after).is_subset(&conflicted(&current))
+                && after.unscheduled.len() <= current.unscheduled.len()
+                && (params.allow_critical || after.finish_index() == current.finish_index());
+            if !valid {
+                frozen.insert(before.pid, "no_float");
+                continue 'search;
+            }
             // A delay must neither create a shortage nor move work past one,
             // including when the task in question is a successor.
             let next = walk(input, &after);
+            if !params.allow_critical && next.limited {
+                truncated = true;
+                break 'search;
+            }
             if next.oversized != scan.oversized {
                 frozen.insert(before.pid, "task_exceeds_capacity");
                 continue 'search;
+            }
+            // One entry per person and date, before adjacent days are merged into runs.
+            if !params.allow_critical && next.days.len() >= scan.days.len() {
+                if budget.next().is_none() {
+                    truncated = true;
+                    break 'search;
+                }
+                // Probe the next working start without committing this trial or its effects.
+                from = target.max(moved.early_start);
+                continue;
             }
             overrides.insert(before.pid, target);
             because.entry(before.pid).or_insert(d.day);
             current = after;
             scan = next;
             limited |= scan.limited;
+            break;
         }
     }
 
@@ -1263,6 +1284,129 @@ mod tests {
         }
     }
 
+    /// Count dates across people, including both ends of each calendar run.
+    fn overloaded_days(runs: &[OverRun]) -> i64 {
+        runs.iter().map(|r| (r.to - r.from).num_days() + 1).sum()
+    }
+
+    #[test]
+    fn a_delay_within_float_must_reduce_overloaded_person_days() {
+        // Tuesday–Thursday overlaps Wednesday–Monday twice. Sliding the first
+        // task to Thursday would turn that into three overloaded working days.
+        let tasks = [
+            Node {
+                planned_start: Some(d(2026, 10, 6)),
+                ..node(1, 3)
+            },
+            Node {
+                planned_start: Some(d(2026, 10, 7)),
+                ..node(2, 4)
+            },
+        ];
+        let demands = [demand(1, "x", true), demand(2, "x", true)];
+        let p = go(&tasks, &[], &demands, &HashMap::new(), Params::default());
+        assert_eq!(overloaded_days(&p.over_before), 2);
+        assert!(p.moves.is_empty() && p.effects.is_empty());
+        assert_eq!(overloaded_days(&p.unresolved), 2);
+        assert_eq!(p.unresolved[0].reason, Some("no_float"));
+
+        // With a later finish on an independent task, keep trying until the
+        // overload falls. No intermediate delay is part of the advice.
+        let [a, b] = tasks;
+        let p = go(
+            &[a, b, node(3, 9)],
+            &[],
+            &demands,
+            &HashMap::new(),
+            Params::default(),
+        );
+        assert_eq!(p.moves.len(), 1);
+        assert_eq!(p.moves[0].scheduled_start, d(2026, 10, 13));
+        assert!(p.unresolved.is_empty());
+    }
+
+    #[test]
+    fn an_incomplete_scan_cannot_prove_an_improvement() {
+        let cal = WorkCalendar::seven_day();
+        for offset in [MAX_SPAN_DAYS, MAX_SPAN_DAYS + 1] {
+            let last = monday().plus_days(offset).unwrap();
+            let clash = if offset == MAX_SPAN_DAYS {
+                last
+            } else {
+                monday()
+            };
+            // A third unassigned task gives the conflicting work enough float to move.
+            let nodes = [
+                node(1, 1),
+                Node {
+                    planned_start: Some(last),
+                    ..node(2, 1)
+                },
+                Node {
+                    planned_start: last.succ_opt(),
+                    ..node(3, 1)
+                },
+            ];
+            let demands = [demand(1, "x", true), demand(2, "x", true)];
+            let resources = HashMap::from([(
+                "x".to_string(),
+                Resource {
+                    ranges: vec![Range {
+                        from: clash,
+                        to: clash,
+                        max_percent: 0,
+                    }],
+                    background: vec![],
+                },
+            )]);
+            let p = propose(
+                &Input {
+                    nodes: &nodes,
+                    edges: &[],
+                    calendar: &cal,
+                    own: &[],
+                    demands: &demands,
+                    resources: &resources,
+                },
+                Params::default(),
+            )
+            .unwrap();
+            assert!(p.truncated);
+            assert!(p.moves.is_empty() && p.effects.is_empty());
+            assert_eq!(p.unresolved[0].reason, Some("limit"));
+        }
+    }
+
+    #[test]
+    fn moving_a_conflict_to_another_person_is_not_an_improvement() {
+        let nodes = [
+            node(1, 1),
+            node(2, 1),
+            node(3, 1),
+            Node {
+                planned_start: Some(d(2026, 10, 7)),
+                ..node(4, 1)
+            },
+        ];
+        let edges = [Edge {
+            pid: id(10),
+            pred: id(2),
+            succ: id(3),
+            kind: Kind::Fs,
+            lag: 0,
+        }];
+        let demands = [
+            demand(1, "x", false),
+            demand(2, "x", true),
+            demand(3, "y", true),
+            demand(4, "y", true),
+        ];
+        let p = go(&nodes, &edges, &demands, &HashMap::new(), Params::default());
+        assert!(p.moves.is_empty() && p.effects.is_empty());
+        assert_eq!(p.unresolved[0].person, "x");
+        assert_eq!(overloaded_days(&p.unresolved), 1);
+    }
+
     #[test]
     fn a_proposal_never_breaks_a_dependency_or_the_finish() {
         let cal = WorkCalendar::mon_fri();
@@ -1313,6 +1457,17 @@ mod tests {
                 resources: &resources,
             };
             let p = propose(&input, Params::default()).unwrap();
+            let before = overloaded_days(&p.over_before);
+            let left = overloaded_days(&p.unresolved);
+            if p.moves.is_empty() {
+                assert_eq!(left, before);
+                assert!(p.effects.is_empty());
+            } else {
+                assert!(
+                    left < before,
+                    "{left} overloaded person-days after vs {before} before"
+                );
+            }
             assert!(!p.critical_moved);
             assert_eq!(p.finish_before, p.finish_after, "finish never moves");
             // Apply the moves and check the logic still holds.
@@ -1324,6 +1479,22 @@ mod tests {
                 assert!(demands.iter().find(|x| x.pid == m.pid).unwrap().movable);
             }
             let res = analyze_with(&applied, &edges, &cal, &[], Options::default()).unwrap();
+            // Independently recount full-time assignments on the reapplied schedule.
+            let mut loads = HashMap::new();
+            for scheduled in &res.nodes {
+                let person = &demands
+                    .iter()
+                    .find(|d| d.pid == scheduled.pid)
+                    .unwrap()
+                    .person;
+                for day in scheduled.es_index..scheduled.ef_index {
+                    *loads.entry((person, day)).or_insert(0_u32) += 1;
+                }
+            }
+            assert_eq!(
+                usize::try_from(left).unwrap(),
+                loads.values().filter(|&&count| count > 1).count()
+            );
             let at: HashMap<Uuid, &NodeResult> = res.nodes.iter().map(|n| (n.pid, n)).collect();
             for e in &edges {
                 let (a, b) = (at[&e.pred], at[&e.succ]);
@@ -1484,6 +1655,10 @@ mod tests {
         assert_eq!(p.moves[0].delay_days, limit);
         let p = slide_past(limit + 1);
         assert!(p.truncated);
+        assert!(
+            p.moves.is_empty(),
+            "the last trial still left the task overloaded"
+        );
         assert_eq!(p.unresolved[0].reason, Some("limit"));
     }
 
@@ -1521,7 +1696,22 @@ mod tests {
         // Two started tasks at 60% each leave no room: the movable 30% task gives way.
         let nodes = [node(1, 5), node(2, 1), node(3, 1), node(4, 1)];
         let demands = [share(2, 60, false), share(3, 60, false), share(4, 30, true)];
-        let p = go(&nodes, &[], &demands, &HashMap::new(), Params::default());
+        let within = go(&nodes, &[], &demands, &HashMap::new(), Params::default());
+        assert!(
+            within.moves.is_empty(),
+            "the two fixed tasks would still overload Monday"
+        );
+        assert_eq!(within.unresolved[0].demand, 150);
+        // With critical moves allowed, the fixed tasks still take priority.
+        let p = go(
+            &nodes,
+            &[],
+            &demands,
+            &HashMap::new(),
+            Params {
+                allow_critical: true,
+            },
+        );
         let moved: Vec<Uuid> = p.moves.iter().map(|m| m.pid).collect();
         assert_eq!(moved, vec![id(4)]);
         assert_eq!(p.unresolved[0].reason, Some("fixed_tasks"));

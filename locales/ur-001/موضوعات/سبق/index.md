@@ -50,11 +50,10 @@ POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-dem
 
 ## مرحلہ 8: مظاہرہ روکیں
 
-یہ کمانڈ تمام سروسز روک دیتی ہے اور مظاہرے کا ڈیٹا مٹا دیتی ہے:
+یہ کمانڈ صرف مظاہرہ روکتی ہے اور اس کا ڈیٹا محفوظ رکھتی ہے۔
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## اگلے اقدامات

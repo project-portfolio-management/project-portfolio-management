@@ -52,11 +52,10 @@ Abra **Capacity heatmap** para ver os recursos com excesso de alocação. Abra *
 
 ## Passo 8: encerrar a demonstração
 
-Este comando encerra todos os serviços e apaga os dados da demonstração:
+Este comando interrompe apenas a demonstração e mantém os dados da demonstração.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Próximos passos

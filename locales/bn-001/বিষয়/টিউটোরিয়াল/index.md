@@ -50,11 +50,10 @@ POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-dem
 
 ## ধাপ ৮: প্রদর্শনী বন্ধ করুন
 
-এই কমান্ড সব সেবা বন্ধ করে এবং প্রদর্শনীর ডেটা মুছে ফেলে:
+এই কমান্ড কেবল প্রদর্শনীটি বন্ধ করে এবং এর ডেটা রেখে দেয়।
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## পরবর্তী ধাপ

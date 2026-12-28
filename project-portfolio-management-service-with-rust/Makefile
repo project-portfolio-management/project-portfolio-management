@@ -2,7 +2,7 @@
 
 # The demonstration, as operations/demo.md runs it: the compose profile builds the API and UI, migrates, seeds the
 # fictitious portfolio with scripts/seed-demo.mjs and starts the UI on http://localhost:3000. There is no `seed` task.
-# Stop it, from the repository root, with: podman compose --profile demo down
+# Stop it, from the repository root, with bin/test-demo stop
 POSTGRES_PASSWORD ?= demo
 demo:
 	cd .. && POSTGRES_PASSWORD=$(POSTGRES_PASSWORD) podman compose --profile demo up -d --build --wait ui-demo

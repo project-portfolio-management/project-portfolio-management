@@ -50,11 +50,10 @@ Abra **Capacity heatmap** para ver los recursos con exceso de asignación. Abra 
 
 ## Paso 8: detener la demostración
 
-Este comando detiene todos los servicios y elimina los datos de la demostración:
+Este comando detiene solo la demostración y conserva sus datos.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Siguientes pasos

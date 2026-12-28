@@ -52,11 +52,10 @@ Mở **Capacity heatmap** để xem các nguồn lực bị đặt quá tải. M
 
 ## Bước 8: dừng bản trình diễn
 
-Lệnh này dừng mọi dịch vụ và xóa dữ liệu của bản trình diễn:
+Lệnh này chỉ dừng bản trình diễn và giữ lại dữ liệu của bản trình diễn.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Các bước tiếp theo

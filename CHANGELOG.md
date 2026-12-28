@@ -16,6 +16,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 28 December (demonstration shutdown)
+
+- **AU-220.** Stop only the six demonstration services, including on a failed smoke test.
+  The normal stack and all volumes are retained. This does not restore containers or data
+  removed by earlier commands. The full application stack was not rebuilt for this check.
+  The updated non-English tutorial text is machine-written and awaits speaker review.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

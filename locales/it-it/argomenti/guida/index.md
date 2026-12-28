@@ -50,11 +50,10 @@ Apri **Capacity heatmap** per vedere le risorse sovraccariche. Apri **Start queu
 
 ## Passaggio 8: fermare la dimostrazione
 
-Questo comando ferma tutti i servizi ed elimina i dati della dimostrazione:
+Questo comando arresta solo la dimostrazione e ne conserva i dati.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Prossimi passi

@@ -50,11 +50,10 @@ Den første side er **demonstrationsrundturen**, som viser alle funktioner i gru
 
 ## Trin 8: stop demonstrationen
 
-Kommandoen stopper alle tjenester og sletter demonstrationens data:
+Kommandoen stopper kun demonstrationen og bevarer dens data.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Næste skridt

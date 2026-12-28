@@ -50,11 +50,10 @@ POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-dem
 
 ## Шаг 8: остановите демонстрацию
 
-Эта команда останавливает все сервисы и удаляет данные демонстрации:
+Эта команда останавливает только демонстрацию и сохраняет её данные.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Дальнейшие шаги

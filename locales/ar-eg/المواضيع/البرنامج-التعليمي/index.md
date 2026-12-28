@@ -50,11 +50,10 @@ POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-dem
 
 ## الخطوة 8: إيقاف العرض التوضيحي
 
-يوقف هذا الأمر جميع الخدمات ويحذف بيانات العرض التوضيحي:
+يوقف هذا الأمر العرض التوضيحي فقط ويحتفظ ببياناته.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## الخطوات التالية

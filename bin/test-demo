@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke-test the demonstration stack (operations/demo.md).
 #
-# It starts the stack, checks the API from inside its container (the demonstration API publishes no host port),
+# It starts the stack, checks the API from inside the UI container (the demonstration API publishes no host port),
 # checks the UI on port 3000, and stops the stack. It is a smoke test of the running stack, not the Playwright suite:
 # the UI's `tests/e2e/demo.spec.ts` stubs the API and starts its own server, so it does not test this stack.
 #
@@ -20,7 +20,10 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-COMPOSE=(podman compose --profile demo)
+# Compose interpolates the whole file even for stop and exec. The demo uses its own database.
+demo_compose() {
+  POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-demo}" podman compose --profile demo "$@"
+}
 UI_BASE_URL="http://127.0.0.1:3000"
 
 GREEN='\033[0;32m'
@@ -33,23 +36,24 @@ fail() { echo -e "${RED}✗${NC} $1"; FAILED=$((FAILED + 1)); }
 
 # GET a path on the demonstration API from inside ui-demo (api-demo is FROM scratch and carries no curl); prints the HTTP status.
 api_status() {
-  "${COMPOSE[@]}" exec -T ui-demo /usr/local/bin/node -e \
+  demo_compose exec -T ui-demo /usr/local/bin/node -e \
     "fetch('http://api-demo:1241' + process.argv[1]).then(r=>{console.log(r.status)},()=>{console.log('000')})" "$1"
 }
 
 start_demo() {
   command -v podman > /dev/null || { echo "Podman is required" >&2; return 1; }
   # `--wait` returns when every started service is healthy (api-demo and ui-demo have health checks) and the
-  # one-shot seed job has completed. Compose asks for POSTGRES_PASSWORD, as it reads the whole file; the demonstration does not use it.
-  POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-demo}" "${COMPOSE[@]}" up -d --build --wait ui-demo
+  # one-shot seed job has completed.
+  demo_compose up -d --build --wait ui-demo
 }
 
 stop_demo() {
-  "${COMPOSE[@]}" down
+  # Profile-wide down would also stop every unprofiled service.
+  demo_compose rm -sf ui-demo seed-demo api-demo migrate-demo redis-demo postgres-demo
 }
 
 check_demo() {
-  echo "API (inside the api-demo container):"
+  echo "API (from the ui-demo container):"
   for path in /_health/live /_health/ready /_health/startup /api-docs/openapi.json; do
     status=$(api_status "$path")
     if [ "$status" = 200 ]; then pass "GET $path answers 200"; else fail "GET $path answers $status, not 200"; fi

@@ -50,11 +50,10 @@ Fungua **Capacity heatmap** ili kuona rasilimali zilizopangiwa kupita kiasi. Fun
 
 ## Hatua ya 8: simamisha onyesho
 
-Amri hii husimamisha huduma zote na kufuta data ya onyesho:
+Amri hii husimamisha onyesho pekee na kuhifadhi data yake.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Hatua zinazofuata

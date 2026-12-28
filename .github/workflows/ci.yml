@@ -643,6 +643,7 @@ jobs:
           bash scripts/test-ci-local.sh
           bash scripts/test-container-release-verify.sh
           bash scripts/test-container-independence.sh --self-test
+          sh scripts/test-demo-stop.sh
           python3 scripts/mutation-base.py --self-test
           bash scripts/test-run-mutants.sh
       - name: Every scripts/test-* runs in a workflow (AU-155)

@@ -50,11 +50,10 @@ Agorwch y map gwres capasiti i weld adnoddau sydd wedi'u gor-archebu. Agorwch y 
 
 ## Cam 8: stopio'r arddangosiad
 
-Mae'r gorchymyn hwn yn stopio pob gwasanaeth ac yn dileu data'r arddangosiad:
+Mae’r gorchymyn hwn yn stopio’r arddangosiad yn unig ac yn cadw ei ddata.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Camau nesaf

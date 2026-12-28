@@ -50,11 +50,10 @@ Buka **Capacity heatmap** untuk melihat sumber daya yang dipesan berlebih. Buka 
 
 ## Langkah 8: hentikan demonstrasi
 
-Perintah ini menghentikan semua layanan dan menghapus data demonstrasi:
+Perintah ini hanya menghentikan demonstrasi dan mempertahankan datanya.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
 ## Langkah berikutnya

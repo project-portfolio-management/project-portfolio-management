@@ -54,6 +54,13 @@ available locally and in continuous integration (CI).
   logs. Use secret mounts. Avoid privileged mode and host engine sockets.
 - Document and test any permissions the workload needs beyond these defaults.
 
+## Demonstration shutdown (AU-220)
+
+A Compose profile also includes services without a profile. Both `bin/test-demo stop` and the
+full smoke test's exit handler must target only the six services in the `demo` profile, even
+after a failed start or check. Keep the normal stack running and retain all volumes. An operator
+can delete the demonstration data separately using the [demonstration guide](../../operations/demo.md).
+
 ## Verify and publish
 
 - Test the final image on each supported architecture with the intended

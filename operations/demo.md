@@ -20,14 +20,22 @@ fills it with the fictitious portfolio (the one-shot `seed-demo` job), and start
 demonstration**. You land on the **demonstration tour**: every feature, grouped, each with what to look for and a
 link. A yellow banner on every page says the data is fictitious.
 
-Stop it and delete its data with:
+Stop and remove only the six demonstration containers. The following command retains their data.
 
 ```sh
-podman compose --profile demo down
-podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+bin/test-demo stop
 ```
 
-Do not use `down -v` beside a normal stack: it deletes that stack's database and files too.
+The script uses Compose `rm -sf` with the six service names below.
+Avoid `down` even with the demo profile selected. It also removes the normal stack's containers,
+and `down -v` can delete that stack's data.
+
+To permanently delete the demonstration data after stopping it, remove only these volumes
+(for the default Compose project name).
+
+```sh
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+```
 
 ### What starts
 

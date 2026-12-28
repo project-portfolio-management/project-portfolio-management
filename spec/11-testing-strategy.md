@@ -45,6 +45,14 @@ cargo test --features keycloak --test main keycloak_container:: -- --ignored
 Token fetch and verifier configuration must use the same origin
 (`http://localhost:<mapped port>`): Keycloak derives `iss` from the request host.
 
+### 11.2b Weekly chaos test
+
+The runner uses the CI PostgreSQL helper with a unique container and disposable volume. Wait for TCP
+before migrating and remove both on exit, including a failed start. Never stop the developer's Compose stack.
+Count only successful fault injections and record failures. A failed read or malformed response fails the
+run and cannot establish a missing plan. Only a 404 for the plan deliberately removed by a successful
+self-test deletion can satisfy that check. Label self-test reports and keep them separate from recovery evidence.
+
 ### 11.3 Gates
 
 The [root agent guide](../AGENTS.md) lists the workspace and matcher formatting, lint and test

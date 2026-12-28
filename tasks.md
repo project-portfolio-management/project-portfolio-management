@@ -5649,11 +5649,18 @@ succeeded at `1a0ac851`. Its tree matched the candidate's site directory and the
 No Homebrew or WinGet package was found. The release tag, GitHub release, OCI images, crate uploads and
 production rollout are still pending.
 
-- [ ] **REL-7 — Finish 0.4.3 publication.** [Candidate CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52106322694)
-  was running at handoff. This documentation push may supersede it. Require a successful main push run
-  for the exact commit to tag using `scripts/check-release-ci.py`. Verify the service and UI versions
-  and release notes, then push a new annotated `v0.4.3` tag to all mirrors. Check the Release workflow,
-  GitHub assets, registry digest, provenance and signing status. Add the results to `operations/release-evidence.md`.
-- [ ] **REL-8 — Publish the crates.** The packaging dry run passed. From the service workspace publish
-  `project-portfolio-management-domain` 0.4.1 then `project-portfolio-management` 0.4.3 with locked
-  dependencies. Verify both on crates.io. Matcher 0.3.1, datetime 0.2.0 and migration 0.2.1 were already published.
+- [x] **REL-7 — Finish 0.4.3/0.4.4 publication.** `v0.4.3` (`40219b63`) passed [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52108657696)
+  and pushed the multi-arch GHCR image, then failed at `Attest build provenance (GHCR)` (`52124882903`) because
+  `podman login` did not populate Docker's auth config. Fixed in `f584b1c7` and superseded by `v0.4.4`
+  (`38cd1aab`), which passed [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52154683429),
+  `scripts/check-release-ci.py`, and [Release](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52169752003)
+  (13 assets on [GitHub Release v0.4.4](https://github.com/project-portfolio-management/project-portfolio-management/releases/tag/v0.4.4),
+  multi-arch digest `sha256:db3910d4fc7f8858ebcfa5ab385eb7c0ec30c41a7ebaad1c698fe7bea63b6a45`, provenance uploaded
+  to [attestations/87574375](https://github.com/project-portfolio-management/project-portfolio-management/attestations/87574375)).
+  [Pages deployment](https://github.com/project-portfolio-management/project-portfolio-management.github.io/actions/runs/52154835630)
+  served HTTP 200 with `0.4.4`. Recorded in `operations/release-evidence.md` (noting unsigned bundles because
+  `PPM_RELEASE_SIGNING_KEY` is unset, the `artifact-metadata:write` storage-record warning, and unverified local
+  `gh attestation verify`).
+- [x] **REL-8 — Publish the crates.** Published and verified on crates.io: `project-portfolio-management-domain` 0.4.1,
+  `project-portfolio-management` 0.4.3, and `project-portfolio-management` 0.4.4 (with locked dependencies),
+  alongside `matcher` 0.3.1, `datetime` 0.2.0, and `migration` 0.2.1.

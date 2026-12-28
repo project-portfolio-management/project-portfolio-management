@@ -18,6 +18,19 @@ registry; a field nobody has checked says so.
 | Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
 | Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
 
+## v0.4.4
+
+| Field | Value |
+| --- | --- |
+| Version and commit | `v0.4.4`, commit `38cd1aab9d9bc41766b4a28888f08097da875a01`; published 2026-12-27 (supersedes `v0.4.3`) |
+| Components | Service 0.4.4 (using domain 0.4.1, migration 0.2.1, datetime 0.2.0, matcher 0.3.1), web client 0.4.4, matcher 0.3.1. Published and verified on crates.io: `project-portfolio-management 0.4.4`, `domain 0.4.1`, `migration 0.2.1`, `datetime 0.2.0`, `matcher 0.3.1`. Mobile apps remain outside the tag. |
+| Image | `ghcr.io/project-portfolio-management/project-portfolio-management:0.4.4` at multi-arch digest `sha256:db3910d4fc7f8858ebcfa5ab385eb7c0ec30c41a7ebaad1c698fe7bea63b6a45`. 13 assets uploaded to [GitHub Release v0.4.4](https://github.com/project-portfolio-management/project-portfolio-management/releases/tag/v0.4.4) (both portable `.oci.tar` archives, `SHA256SUMS`, `release-manifest-*.json`, `provenance-*.intoto.json`, and CycloneDX SBOMs). |
+| Provenance | Build provenance attestation succeeded and was uploaded to [GitHub attestations/87574375](https://github.com/project-portfolio-management/project-portfolio-management/attestations/87574375), Rekor transparency log ([logIndex 4603174110](https://search.sigstore.dev?logIndex=4603174110)), and GHCR referrer `sha256:f1f8dd899a209cd7c0e1de7ef5d3f1d4211afda845364b73ce0a36fd9a56cb0e`. Warnings: `PPM_RELEASE_SIGNING_KEY` is not configured (so OCI bundles are checksummed and carry provenance, but are unsigned), and GitHub's artifact-metadata storage record returned `no artifacts found` (check `artifact-metadata:write` permission). **Not verified locally:** `gh attestation verify` against the digest returned `remote registry authorization failed` without a local registry login. |
+| CI | [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52154683429) succeeded on the tagged commit. [Release](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52169752003) succeeded. [GitHub Pages](https://github.com/project-portfolio-management/project-portfolio-management.github.io/actions/runs/52154835630) deployed `aa8ef3a1`; live site returned HTTP 200 with `0.4.4`. |
+| Intended use | As described under v0.2.2 below. |
+| Open risks | As described under v0.4.1 below; `AU-213` and `AU-214` remain open. Production deployment, live SMTP delivery and signing key custody were not verified. |
+| Next review | The project owner has not set a date. |
+
 ## v0.4.3
 
 | Field | Value |

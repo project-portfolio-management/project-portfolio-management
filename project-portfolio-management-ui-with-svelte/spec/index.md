@@ -3301,7 +3301,7 @@ reasons and labels are never shown. Rules in `src/lib/hammock-view.ts`, `src/lib
   (`cross_plan` edges); they are drawn as bars on one timeline per plan (a dashed bar off the critical path, a solid
   bar and "◆" on it, so never colour alone; the plan's name links to its own critical path), with a table that gives
   the same dates, and each crossing link in words (both ends, the other plan named, the kind and a lag). The finish
-  across the network is said beside the plan's own; a network cut short (`external_truncated`) is said. Links to
+  across the network is said beside the plan's own; a network cut short (`external_truncated`) is said even if no linked task or edge fits (AU-218). Links to
   plans the reader cannot read stay counted, never named (as before).
 - **`/plans/[pid]/critical-path`: hammocks (PJ-7, `Hammocks.svelte`).** `GET /api/plans/{pid}/hammocks`, with the
   plan's tasks from `GET /api/plans/{pid}/tasks` (the lists disabled until read). Said first: a hammock's dates come

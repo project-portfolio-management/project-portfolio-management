@@ -138,6 +138,7 @@ const refused = (status: number, code = "unprocessable") => ({
 async function stub(
   page: Page,
   refuse: Partial<Record<string, number>> = {},
+  cpm = CPM,
 ): Promise<Sent[]> {
   const sent: Sent[] = [];
   let hammocks = [
@@ -238,7 +239,7 @@ async function stub(
             total: 2,
           },
         });
-      if (path === `${base}/cpm`) return route.fulfill({ json: CPM });
+      if (path === `${base}/cpm`) return route.fulfill({ json: cpm });
       if (path === `${base}/schedule-baselines`)
         return route.fulfill({ json: [] });
       if (path === `${base}/schedule-variance`)
@@ -694,6 +695,26 @@ async function answer(page: Page, ok: boolean) {
     .getByRole("button", { name: ok ? "OK" : "Cancel" })
     .click();
 }
+
+test("a cut-off network is reported even when no linked task fits", async ({
+  page,
+}) => {
+  await stub(
+    page,
+    {},
+    {
+      ...CPM,
+      nodes: CPM.nodes.filter((n) => !n.external),
+      edges: [],
+      network_finish: CPM.project_finish,
+    },
+  );
+  await open(page, "critical-path");
+  const ext = page.getByTestId("external-tasks");
+  await expect(ext).toContainText("Not every linked plan is shown");
+  await expect(ext.getByRole("figure")).toHaveCount(0);
+  await expect(ext).not.toContainText("With the linked plans");
+});
 
 test("the critical path draws the tasks of linked plans, with a table and the network's finish", async ({
   page,

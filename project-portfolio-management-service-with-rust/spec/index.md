@@ -2324,6 +2324,19 @@ required**: no peer is refused for lacking it. No document says the project is q
 **Not built:** a metric of the group each connection agreed (guidance rule 9): neither sqlx, `redis`, `lettre` nor
 `reqwest` tells the service. Signatures (tokens, certificates, releases) are unchanged.
 
+## Cross-plan critical path (FR-44, AU-218)
+
+The critical-path view follows both ends of explicit dependencies and live `precedes` relations.
+Within every plan and across plans, a dependency supplies the kind and lag when both links have
+the same direction and endpoints. Otherwise a `precedes` relation gives one finish-to-start edge
+with zero lag. Other relation kinds do not affect dates. The walk follows only readable plans,
+with at most eight other plans and 3000 tasks including the viewed plan's tasks. The viewed plan
+keeps all of its own tasks. A cut short walk sets `external_truncated`. A direct link into a hidden
+plan appears only in `restricted_edges`. It contributes no dates or onward links.
+Directly linked endpoints take priority over other tasks in the same discovery round.
+Deployment move requests refuse a truncated network with 422 before saving any effects.
+Saved effects name only tasks of plans that the current reader can read, including in a decision response.
+
 ## Critical chain ordering (CC-1, AU-91, 2026-12-10)
 
 The critical chain (`domain/src/critical_chain.rs`) follows its dependency and resource links in a topological order of

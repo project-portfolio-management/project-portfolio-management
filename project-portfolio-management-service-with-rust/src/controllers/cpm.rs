@@ -25,7 +25,7 @@ use uuid::Uuid;
 use super::unprocessable_entity as unprocessable;
 use crate::auth::MaybeAuthUser;
 use crate::cpm::{self, Edge, Kind, Node, Options, WorkCalendar};
-use crate::models::_entities::{plan_dependencies, task_relations, tasks};
+use crate::models::_entities::tasks;
 use crate::models::audit_logs::Model as AuditModel;
 
 /// A plan's task network, ready for [`cpm::analyze`].
@@ -115,23 +115,41 @@ fn node_of(t: &tasks::Model, own_calendar: Option<usize>) -> Node {
     }
 }
 
-/// The dependencies with at least one end among `ids`: the query is bounded by the plan(s)
-/// asked about, never the whole table.
-pub(crate) async fn deps_touching(
-    ctx: &AppContext,
-    ids: Vec<Uuid>,
-) -> Result<Vec<plan_dependencies::Model>> {
+/// The scheduling links touching these tasks, in either direction. Use the
+/// same precedence and ordering for the local view and every linked plan.
+async fn schedule_edges_touching(ctx: &AppContext, ids: Vec<Uuid>) -> Result<Vec<Edge>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(sqlx::query_as(
-        "SELECT * FROM plan_dependencies
-         WHERE predecessor_pid = ANY($1) OR successor_pid = ANY($1)
-         ORDER BY id",
+    let rows = sqlx::query_as::<_, (Uuid, Uuid, Uuid, String, i32)>(
+        "SELECT pid, predecessor_pid, successor_pid, kind, lag_days FROM (
+             SELECT pid, predecessor_pid, successor_pid, kind, lag_days, 0 AS source, id
+             FROM plan_dependencies
+             WHERE predecessor_pid = ANY($1) OR successor_pid = ANY($1)
+             UNION ALL
+             SELECT r.pid, r.from_task_pid, r.to_task_pid, 'fs', 0, 1, r.id
+             FROM task_relations r
+             WHERE r.deleted_at IS NULL AND r.kind = 'precedes'
+               AND (r.from_task_pid = ANY($1) OR r.to_task_pid = ANY($1))
+               AND NOT EXISTS (
+                   SELECT 1 FROM plan_dependencies d
+                   WHERE d.predecessor_pid = r.from_task_pid AND d.successor_pid = r.to_task_pid
+               )
+         ) links ORDER BY source, id",
     )
     .bind(ids)
     .fetch_all(crate::db::pool(ctx))
-    .await?)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(pid, pred, succ, kind, lag)| Edge {
+            pid,
+            pred,
+            succ,
+            kind: Kind::parse(&kind).unwrap_or(Kind::Fs),
+            lag: i64::from(lag),
+        })
+        .collect())
 }
 
 /// Load a plan's tasks and the edges among them.
@@ -169,43 +187,11 @@ pub(crate) async fn load_network(ctx: &AppContext, plan_pid: Uuid) -> Result<Net
             )
         })
         .collect();
-    let mut edges: Vec<Edge> = Vec::new();
-    let mut seen: std::collections::HashSet<(Uuid, Uuid)> = std::collections::HashSet::new();
-    for d in deps_touching(ctx, pids.iter().copied().collect()).await? {
-        if pids.contains(&d.predecessor_pid) && pids.contains(&d.successor_pid) {
-            seen.insert((d.predecessor_pid, d.successor_pid));
-            edges.push(Edge {
-                pid: d.pid,
-                pred: d.predecessor_pid,
-                succ: d.successor_pid,
-                kind: Kind::parse(&d.kind).unwrap_or(Kind::Fs),
-                lag: i64::from(d.lag_days),
-            });
-        }
-    }
-    let relations: Vec<task_relations::Model> = sqlx::query_as(
-        "SELECT * FROM task_relations
-         WHERE deleted_at IS NULL AND kind = $1 AND from_task_pid = ANY($2)
-         ORDER BY id",
-    )
-    .bind("precedes")
-    .bind(pids.iter().copied().collect::<Vec<_>>())
-    .fetch_all(crate::db::pool(ctx))
-    .await?;
-    for r in relations {
-        if pids.contains(&r.from_task_pid)
-            && pids.contains(&r.to_task_pid)
-            && seen.insert((r.from_task_pid, r.to_task_pid))
-        {
-            edges.push(Edge {
-                pid: r.pid,
-                pred: r.from_task_pid,
-                succ: r.to_task_pid,
-                kind: Kind::Fs,
-                lag: 0,
-            });
-        }
-    }
+    let edges = schedule_edges_touching(ctx, pids.iter().copied().collect())
+        .await?
+        .into_iter()
+        .filter(|e| pids.contains(&e.pred) && pids.contains(&e.succ))
+        .collect();
     Ok(Network {
         nodes,
         edges,
@@ -227,7 +213,11 @@ const MAX_LINKED_TASKS: usize = 3000;
 
 /// The plans among `pids` whose tasks the caller may see across a link: readable by
 /// the plan rules, and, for a guest, covered by a live grant.
-async fn linkable_plans(ctx: &AppContext, caller: &MaybeAuthUser, pids: &[Uuid]) -> HashSet<Uuid> {
+pub(super) async fn linkable_plans(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pids: &[Uuid],
+) -> HashSet<Uuid> {
     let mut ok = super::plan_access::readable_plans(ctx, caller, pids).await;
     if super::guests::caller_is_guest(caller) {
         let mut covered = HashSet::new();
@@ -258,104 +248,93 @@ pub(crate) async fn load_network_cross(
 ) -> Result<Network> {
     let mut net = load_network(ctx, plan_pid).await?;
     let own: HashSet<Uuid> = net.rows.iter().map(|t| t.pid).collect();
-    // Discover the plans reachable through links, cap and all (readability comes after).
-    let mut known_tasks: HashMap<Uuid, Uuid> = own.iter().map(|t| (*t, plan_pid)).collect();
-    let mut plans_seen: Vec<Uuid> = vec![plan_pid];
+    // Only follow readable links. A hidden plan cannot connect two visible ones.
+    let mut known = own.clone();
+    let mut hidden = HashSet::new();
+    let mut ext_plans = Vec::new();
+    let mut linked: HashMap<Uuid, Vec<tasks::Model>> = HashMap::new();
     let mut truncated = false;
-    for _ in 0..MAX_LINKED_PLANS {
-        let deps = deps_touching(ctx, known_tasks.keys().copied().collect()).await?;
-        let others: Vec<Uuid> = deps
+    let deps = loop {
+        let edges = schedule_edges_touching(ctx, known.iter().copied().collect()).await?;
+        let others: HashSet<_> = edges
             .iter()
-            .filter(|d| {
-                known_tasks.contains_key(&d.predecessor_pid)
-                    != known_tasks.contains_key(&d.successor_pid)
-            })
-            .map(|d| {
-                if known_tasks.contains_key(&d.predecessor_pid) {
-                    d.successor_pid
-                } else {
-                    d.predecessor_pid
-                }
-            })
+            .flat_map(|e| [e.pred, e.succ])
+            .filter(|t| !known.contains(t) && !hidden.contains(t))
             .collect();
-        if others.is_empty() {
-            break;
+        if others.is_empty() || truncated {
+            break edges;
         }
-        let found: Vec<tasks::Model> = sqlx::query_as(
-            "SELECT * FROM tasks WHERE pid = ANY($1) AND deleted_at IS NULL AND is_hammock = $2",
+        // Check access with identifiers alone, before loading task details or onward links.
+        let found: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT t.pid, t.plan_pid FROM tasks t JOIN plans p ON p.pid = t.plan_pid
+             WHERE t.pid = ANY($1) AND t.deleted_at IS NULL AND NOT t.is_hammock
+               AND p.deleted_at IS NULL ORDER BY t.plan_pid",
         )
-        .bind(others)
-        .bind(false)
+        .bind(others.into_iter().collect::<Vec<_>>())
         .fetch_all(crate::db::pool(ctx))
         .await?;
-        let fresh: Vec<Uuid> = found
+        let mut candidates: Vec<_> = found
             .iter()
-            .map(|t| t.plan_pid)
-            .filter(|p| !plans_seen.contains(p))
-            .collect::<HashSet<_>>()
-            .into_iter()
+            .map(|&(_, p)| p)
+            .filter(|p| *p != plan_pid && !ext_plans.contains(p))
             .collect();
-        if fresh.is_empty() {
-            for t in &found {
-                known_tasks.insert(t.pid, t.plan_pid);
-            }
-            break;
-        }
-        for p in fresh {
-            if plans_seen.len() > MAX_LINKED_PLANS {
+        candidates.dedup();
+        let readable = linkable_plans(ctx, caller, &candidates).await;
+        hidden.extend(
+            found
+                .iter()
+                .filter(|(_, p)| !readable.contains(p))
+                .map(|&(t, _)| t),
+        );
+        let mut fresh = Vec::new();
+        for p in candidates.into_iter().filter(|p| readable.contains(p)) {
+            if ext_plans.len() >= MAX_LINKED_PLANS {
                 truncated = true;
                 break;
             }
-            plans_seen.push(p);
+            ext_plans.push(p);
+            fresh.push(p);
         }
-        let all: Vec<tasks::Model> = sqlx::query_as(
-            "SELECT * FROM tasks WHERE plan_pid = ANY($1) AND deleted_at IS NULL AND is_hammock = $2",
+        if fresh.is_empty() {
+            break edges;
+        }
+        // Prioritise the endpoints over unrelated work, even when inserted last.
+        // Read one extra row to distinguish an exact fit from a cut short walk.
+        let endpoints: Vec<_> = found.iter().map(|&(t, _)| t).collect();
+        let remaining = MAX_LINKED_TASKS - known.len().min(MAX_LINKED_TASKS);
+        let rows: Vec<tasks::Model> = sqlx::query_as(
+            "SELECT * FROM tasks WHERE plan_pid = ANY($1) AND deleted_at IS NULL AND NOT is_hammock
+             ORDER BY (pid = ANY($3)) DESC, plan_pid, id LIMIT $2",
         )
-        .bind(plans_seen.clone())
-        .bind(false)
+        .bind(fresh)
+        .bind(i64::try_from(remaining).unwrap_or(0) + 1)
+        .bind(endpoints)
         .fetch_all(crate::db::pool(ctx))
         .await?;
-        for t in &all {
-            known_tasks.insert(t.pid, t.plan_pid);
+        for row in rows {
+            if known.len() >= MAX_LINKED_TASKS {
+                truncated = true;
+                break;
+            }
+            if known.insert(row.pid) {
+                linked.entry(row.plan_pid).or_default().push(row);
+            }
         }
-        if known_tasks.len() > MAX_LINKED_TASKS {
-            truncated = true;
-            break;
-        }
-    }
-    let deps = deps_touching(ctx, known_tasks.keys().copied().collect()).await?;
-    let candidates: Vec<Uuid> = plans_seen
-        .iter()
-        .copied()
-        .filter(|p| *p != plan_pid)
-        .collect();
-    let readable = linkable_plans(ctx, caller, &candidates).await;
-    // Dependencies from this plan's tasks to a plan the caller may not read: place, never name.
+    };
     for d in &deps {
-        let (ours, other, side) =
-            if own.contains(&d.predecessor_pid) && !own.contains(&d.successor_pid) {
-                (d.predecessor_pid, d.successor_pid, "successor")
-            } else if own.contains(&d.successor_pid) && !own.contains(&d.predecessor_pid) {
-                (d.successor_pid, d.predecessor_pid, "predecessor")
-            } else {
-                continue;
-            };
-        if let Some(other_plan) = known_tasks.get(&other)
-            && candidates.contains(other_plan)
-            && !readable.contains(other_plan)
-        {
-            net.restricted.push(Restricted {
-                edge_pid: d.pid,
-                task_pid: ours,
-                side,
-            });
-        }
+        let (task_pid, side) = if own.contains(&d.pred) && hidden.contains(&d.succ) {
+            (d.pred, "successor")
+        } else if own.contains(&d.succ) && hidden.contains(&d.pred) {
+            (d.succ, "predecessor")
+        } else {
+            continue;
+        };
+        net.restricted.push(Restricted {
+            edge_pid: d.pid,
+            task_pid,
+            side,
+        });
     }
-    let ext_plans: Vec<Uuid> = candidates
-        .iter()
-        .copied()
-        .filter(|p| readable.contains(p))
-        .collect();
     if ext_plans.is_empty() {
         net.truncated = truncated;
         return Ok(net);
@@ -368,6 +347,9 @@ pub(crate) async fn load_network_cross(
             .into_iter()
             .collect();
     for p in &ext_plans {
+        let Some(rows) = linked.remove(p) else {
+            continue;
+        };
         let (plan_cal, _) = super::calendars::plan_calendar(ctx, *p).await?;
         let shared = net.plan_cal.intersect(&plan_cal);
         let idx = if let Ok(c) = shared {
@@ -377,15 +359,6 @@ pub(crate) async fn load_network_cross(
             net.conflicts.push(format!("plan:{p}"));
             None
         };
-        let rows: Vec<tasks::Model> = sqlx::query_as(
-            "SELECT * FROM tasks
-             WHERE plan_pid = $1 AND deleted_at IS NULL AND is_hammock = $2
-             ORDER BY id",
-        )
-        .bind(*p)
-        .bind(false)
-        .fetch_all(crate::db::pool(ctx))
-        .await?;
         for t in rows {
             net.nodes.push(node_of(&t, idx));
             net.external.insert(
@@ -398,27 +371,11 @@ pub(crate) async fn load_network_cross(
             );
         }
     }
-    // Edges among everything in the network that the plan's own loader did not already take.
-    let in_net: HashSet<Uuid> = own
-        .iter()
-        .copied()
-        .chain(net.external.keys().copied())
+    // Reuse the final read so that a pair can never appear as both a relation and a dependency.
+    net.edges = deps
+        .into_iter()
+        .filter(|e| known.contains(&e.pred) && known.contains(&e.succ))
         .collect();
-    let have: HashSet<Uuid> = net.edges.iter().map(|e| e.pid).collect();
-    for d in &deps {
-        if in_net.contains(&d.predecessor_pid)
-            && in_net.contains(&d.successor_pid)
-            && !have.contains(&d.pid)
-        {
-            net.edges.push(Edge {
-                pid: d.pid,
-                pred: d.predecessor_pid,
-                succ: d.successor_pid,
-                kind: Kind::parse(&d.kind).unwrap_or(Kind::Fs),
-                lag: i64::from(d.lag_days),
-            });
-        }
-    }
     net.truncated = truncated;
     Ok(net)
 }
@@ -838,7 +795,7 @@ async fn plan_cpm(
         "edges": net.edges.iter().filter(|e| !only_critical || (shown_pids.contains(&e.pred) && shown_pids.contains(&e.succ))).map(|e| serde_json::json!({
             "pid": e.pid, "predecessor_pid": e.pred, "successor_pid": e.succ,
             "kind": e.kind, "lag_days": e.lag,
-            "cross_plan": net.external.contains_key(&e.pred) != net.external.contains_key(&e.succ) })).collect::<Vec<_>>(),
+            "cross_plan": net.external.get(&e.pred).map(|t| t.plan_pid) != net.external.get(&e.succ).map(|t| t.plan_pid) })).collect::<Vec<_>>(),
         "restricted_edges": net.restricted.iter().map(|r| serde_json::json!({
             "pid": r.edge_pid, "task_pid": r.task_pid, "side": r.side,
             "label": "external dependency (restricted)" })).collect::<Vec<_>>(),
@@ -847,7 +804,7 @@ async fn plan_cpm(
         "ignored_edges": result.ignored_edges,
         "critical_chains": result.chains,
         "chains_truncated": result.chains_truncated,
-        "note": "Float is computed over the plan's tasks and the tasks of other plans they are linked to (cross_plan edges, external nodes, each on its own plan's calendar intersected with this one); a link to a plan you cannot read is left out of the calculation and shown only as a restricted edge, with nothing about the other side. Float is computed over the plan's tasks only, in business days of the plan calendar named above (a task whose assignee has their own calendar or recorded absences runs its work on the days both work). Negative float means a constraint or deadline cannot be met; a hard constraint (mso, mfo) overrides logic, and a node whose pin cannot hold (predecessors or an earlier start push past it, or its assignee cannot finish on an mfo day) is flagged hard_conflict. A task with no duration, or with no start and no scheduled predecessor, is unscheduled; completed tasks are included and carry their status.",
+        "note": "Float is computed over the plan's tasks and the tasks of other plans they are linked to (cross_plan edges, external nodes, each on its own plan's calendar intersected with this one); a link to a plan you cannot read is left out of the calculation and shown only as a restricted edge, with nothing about the other side. Float is measured in business days of the plan calendar named above (a task whose assignee has their own calendar or recorded absences runs its work on the days both work). Negative float means a constraint or deadline cannot be met; a hard constraint (mso, mfo) overrides logic, and a node whose pin cannot hold (predecessors or an earlier start push past it, or its assignee cannot finish on an mfo day) is flagged hard_conflict. A task with no duration, or with no start and no scheduled predecessor, is unscheduled; completed tasks are included and carry their status.",
     });
     // Only worth storing when it is not enormous; a failure to store never fails the request.
     if net.rows.len() <= 5_000 {

@@ -126,7 +126,7 @@ export function externalPlans(
   return out;
 }
 
-/** The links that cross into another plan, with both ends' names, this plan's task and the other plan's. */
+/** Links between different plans, including two external plans, with each scheduled endpoint. */
 export function crossPlanEdges(cpm: Pick<Cpm, "nodes" | "edges">): {
   edge: CpmEdge;
   from: CpmNode | undefined;

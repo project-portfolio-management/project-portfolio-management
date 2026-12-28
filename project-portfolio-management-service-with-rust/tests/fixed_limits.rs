@@ -212,7 +212,7 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     (
         "controllers/cpm.rs",
         "load_network_cross",
-        2,
+        3,
         Says::Word("truncated = true"),
     ),
     (

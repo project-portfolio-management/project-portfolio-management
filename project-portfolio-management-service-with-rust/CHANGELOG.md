@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- The cross-plan critical path now follows live `precedes` relations, including within linked plans.
+  An explicit dependency on the same pair still wins. The walk stops at unreadable plans and flags
+  links between two different external plans (AU-218). Deployment moves reject a truncated network
+  and filter saved effects for each reader. No change to stored links, assignee calendars
+  or the scope of single-plan simulations. No production load or browser verification.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

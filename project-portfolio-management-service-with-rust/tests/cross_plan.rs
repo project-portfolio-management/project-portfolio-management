@@ -124,7 +124,6 @@ async fn a_link_never_reveals_a_plan_its_reader_may_not_see() {
 
         let secrets = [pc.as_str(), c1.as_str(), "Secret plan", "Secret task"];
         let clean = |body: &str, what: &str| for s in secrets { assert!(!body.contains(s), "{what} leaks {s}: {body}"); };
-        let node = |c: &Value, pid: &str| c["nodes"].as_array().unwrap().iter().find(|n| n["pid"] == pid).cloned();
 
         // ── a private plan ──
         let bob_view = with!(request.get(&format!("/api/plans/{pa}/cpm")), bob).await;
@@ -182,6 +181,51 @@ async fn a_link_never_reveals_a_plan_its_reader_may_not_see() {
         let bob_cpm: Value = with!(request.get(&format!("/api/plans/{pa}/cpm")), bob).await.json();
         assert!(node(&bob_cpm, &b1).is_some_and(|n| n["plan_name"] == "Ungranted plan"));
         assert_eq!(bob_cpm["restricted_edges"].as_array().unwrap().len(), 1, "and still not the private one");
+
+        let pd = mk_plan(&bob, "Far plan").await;
+        let d1 = mk_task(&bob, &pd, "Far task", 1).await;
+        let a2 = mk_task(&bob, &pa, "Second public task", 1).await;
+        for (plan, from, to) in [(&pd, &d1, &c1), (&pc, &c1, &a2)] {
+            with!(request.post(&format!("/api/plans/{plan}/tasks/{from}/relations")), alice)
+                .json(&json!({ "kind": "precedes", "to_task_pid": to })).await.assert_status_ok();
+        }
+        let bob_view = with!(request.get(&format!("/api/plans/{pa}/cpm")), bob).await;
+        clean(&bob_view.text(), "the restricted relation");
+        let full: Value = with!(request.get(&format!("/api/plans/{pa}/cpm")), alice).await.json();
+        check_transitive_link(&bob_view.json(), &full, &pd, &d1, &a2);
     })
     .await;
+}
+
+fn node<'a>(view: &'a Value, pid: &str) -> Option<&'a Value> {
+    view["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["pid"] == pid)
+}
+
+/// An otherwise readable plan beyond a private one is not reachable through it.
+fn check_transitive_link(
+    restricted: &Value,
+    full: &Value,
+    far_plan: &str,
+    far_task: &str,
+    local: &str,
+) {
+    let text = restricted.to_string();
+    assert!(!text.contains(far_plan) && !text.contains(far_task));
+    let links = restricted["restricted_edges"].as_array().unwrap();
+    assert_eq!(links.len(), 2);
+    assert!(
+        links
+            .iter()
+            .any(|e| e["task_pid"] == local && e["side"] == "predecessor")
+    );
+    assert_eq!(
+        node(restricted, local).unwrap()["early_start"],
+        "2026-10-05"
+    );
+    assert!(node(full, far_task).is_some());
+    assert_eq!(node(full, local).unwrap()["early_start"], "2026-10-10");
 }

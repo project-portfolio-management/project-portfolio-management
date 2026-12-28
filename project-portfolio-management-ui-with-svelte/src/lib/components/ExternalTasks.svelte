@@ -33,11 +33,11 @@
   ]);
 </script>
 
-{#if external.length > 0 || links.length > 0}
+{#if external.length > 0 || links.length > 0 || cpm.external_truncated}
   <section aria-labelledby="ext-h" data-testid="external-tasks">
     <h2 id="ext-h">{t("p.crossplan.heading")}</h2>
     <p class="small muted">{t("p.crossplan.says")}</p>
-    {#if cpm.network_finish}
+    {#if external.length > 0 && cpm.network_finish}
       <p>{t("p.crossplan.network_finish", { date: formatDate(cpm.network_finish) })}</p>
     {/if}
     {#if cpm.external_truncated}<p class="banner" role="note">{t("p.crossplan.truncated")}</p>{/if}

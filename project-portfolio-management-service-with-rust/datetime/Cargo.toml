@@ -2,7 +2,7 @@
 name = "project-portfolio-management-datetime"
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 publish = true
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 description = "The dates, instants, durations and time zones of the project portfolio management service, over jiff, written and read exactly as the service always has"

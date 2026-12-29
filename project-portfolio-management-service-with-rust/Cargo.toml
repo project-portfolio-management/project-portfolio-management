@@ -7,7 +7,7 @@ members = ["datetime", "domain", "migration"]
 name = "project-portfolio-management"
 version = "0.4.4"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 publish = true
 default-run = "project-portfolio-management"
 # The integration tests are one binary, `tests/main.rs`, whose modules are the suites under `tests/`; Cargo would

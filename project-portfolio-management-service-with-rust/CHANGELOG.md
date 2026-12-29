@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Raised `rust-version` (MSRV) from `1.98` to `1.99` (N-2 of Rust `1.101`) across `service`, `domain`,
+  `datetime`, and `migration`. No syntax or dependency changes; database-gated suites were not run.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

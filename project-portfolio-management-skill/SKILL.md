@@ -25,7 +25,7 @@ description: How an AI agent works in the Project Portfolio Management repo (Rus
 | service | `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --all-features -- -D warnings`; `cargo nextest run --workspace --lib` and `cargo nextest run --test main` (database-free); with Postgres 19 (`podman compose -f compose.test.yaml up -d --wait`): `DB_URL=postgres://postgres:postgres@localhost:5432/project_portfolio_management_test cargo nextest run --profile db --test main --run-ignored only -E 'test(/^requests::/)'`, then `-E 'not test(/^requests::/) and not test(/^load_test::/)'` |
 | ui | `pnpm run lint`; `pnpm run check` (0 errors, 0 warnings expected); `npx vitest run`; `PW_PORT=4183 CI=true pnpm exec playwright test` (other projects on a shared machine may hold 4173) |
 
-Toolchain is pinned in `rust-toolchain.toml` (1.100.1; minimum supported 1.98); the UI pins Node 26. Use Podman (`podman compose`), not Docker, in instructions.
+Toolchain is pinned in `rust-toolchain.toml` (1.100.1; minimum supported 1.99); the UI pins Node 26. Use Podman (`podman compose`), not Docker, in instructions.
 
 ## Conventions
 

@@ -18,7 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 28 December (documentation site)
 
-- Localised canonical links and the JSON-LD page address keep the URL pathname encoded once (AU-225).
+- Localized canonical links and the JSON-LD page address keep the URL pathname encoded once (AU-225).
   No publication or live-site verification.
 
 ## 27 December (release 0.4.4)

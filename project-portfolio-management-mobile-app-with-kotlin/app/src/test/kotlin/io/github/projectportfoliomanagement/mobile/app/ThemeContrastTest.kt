@@ -112,4 +112,13 @@ class ThemeContrastTest {
         rule.setContent { PpmTheme(dark = false) { FormErrorSummary(listOf(Problem("X") {})) } }
         checkTextAction("X")
     }
+
+    @Test fun summaryNotesStayInsideSummaryTraversalGroupWithoutClickAction() {
+        rule.setContent { PpmTheme(dark = false) { FormErrorSummary(emptyList(), listOf("General problem")) } }
+        val note = rule.onNodeWithText("General problem").fetchSemanticsNode()
+        assertTrue(SemanticsProperties.Role !in note.config)
+        assertTrue(SemanticsActions.OnClick !in note.config)
+        assertEquals(true, note.parent?.config?.get(SemanticsProperties.IsTraversalGroup))
+        rule.checkScreenSemantics()
+    }
 }

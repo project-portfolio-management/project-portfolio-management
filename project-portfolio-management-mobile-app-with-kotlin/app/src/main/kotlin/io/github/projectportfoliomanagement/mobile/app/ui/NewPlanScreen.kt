@@ -155,10 +155,12 @@ fun NewPlanScreen(graph: AppGraph, onBack: () -> Unit, onCreated: (String) -> Un
                 // Takes focus when it appears, so each refusal is a new one.
                 key(vm.refusals) {
                     val (fields, general) = vm.problems.partition { it.field != null }
-                    FormErrorSummary(fields.map { problem ->
-                        Problem(problem.words()) { focus[problem.field]?.requestFocus() }
-                    })
-                    general.forEach { Text(it.words()) }
+                    FormErrorSummary(
+                        problems = fields.map { problem ->
+                            Problem(problem.words()) { focus[problem.field]?.requestFocus() }
+                        },
+                        notes = general.map { it.words() },
+                    )
                 }
             }
             vm.error?.let { ErrorAlert(it, onRetry = if (it is ApiError.Unreachable) ({ vm.submit(onCreated) }) else null) }

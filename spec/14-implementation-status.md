@@ -75,7 +75,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | SA | 15 | 6 |
 | MD | 4 | 3 |
 | OF | 5 | 15 |
-| PR | 3 | 3 |
+| PR | 4 | 2 |
 | TZ | 0 | 1 |
 | PQC | 4 | 4 |
 | AU | 208 | 39 |
@@ -83,7 +83,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | TA | 7 | 0 |
 | AG | 24 | 7 |
 | REL | 2 | 6 |
-| **Total** | **578** | **153** |
+| **Total** | **579** | **152** |
 
 <!-- generated:end -->
 

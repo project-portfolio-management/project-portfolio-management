@@ -645,6 +645,7 @@ jobs:
           bash scripts/test-container-independence.sh --self-test
           python3 scripts/mutation-base.py --self-test
           bash scripts/test-run-mutants.sh
+          node scripts/test-load-scripts.mjs
       - name: Every scripts/test-* runs in a workflow (AU-155)
         run: |
           grep -hvE '^[[:space:]]*#' .github/workflows/*.yml > "$RUNNER_TEMP/steps"

@@ -94,25 +94,25 @@ async function seed() {
       await api("POST", `/api/plans/${plan.pid}/tasks/${pids[t - 1]}/relations`, { kind: "precedes", to_task_pid: pids[t] });
       state.relations++;
       if (t % 5 === 0 && t >= 3) {
-        await api("POST", `/api/plans/${plan.pid}/tasks/${pids[t - 3]}/relations`, { kind: "precedes", to_task_pid: pids[t] }).catch(() => {});
+        await api("POST", `/api/plans/${plan.pid}/tasks/${pids[t - 3]}/relations`, { kind: "precedes", to_task_pid: pids[t] });
       }
     }
     state.plans.push({ pid: plan.pid, tasks: pids.slice(0, 3) });
     // Every Product plan gets a public product roadmap of eight items, every other one published, so the roadmap
     // scenarios read real rows.
     if (kind === "Product") {
-      await api("PUT", `/api/plans/${plan.pid}/roadmap`, { title: `Load roadmap ${i}` }).catch(() => {});
+      await api("PUT", `/api/plans/${plan.pid}/roadmap`, { title: `Load roadmap ${i}` });
       for (let r = 0; r < 8; r++) {
         await api("POST", `/api/plans/${plan.pid}/roadmap/items`, {
           title: `Item ${r} of roadmap ${i}`,
           description: "What the work is, in a sentence or two.",
           tags: ["Service X", `Theme ${r % 3}`],
           placement: ["now", "next", "later", "recently_delivered"][r % 4],
-        }).catch(() => {});
+        });
       }
       state.roadmaps = (state.roadmaps ?? 0) + 1;
       // Published once its items are in: a published roadmap takes no direct write (RE-36).
-      if (i % 8 === 3) await api("PUT", `/api/plans/${plan.pid}/roadmap`, { published: true }).catch(() => {});
+      if (i % 8 === 3) await api("PUT", `/api/plans/${plan.pid}/roadmap`, { published: true });
       if (i % 8 === 3) state.public_slug ??= `load-roadmap-${i}`;
     }
   });
@@ -131,7 +131,7 @@ async function seed() {
       pids[t] = task.pid;
     });
     await pool([...Array(large - 1).keys()], 16, async (t) => {
-      await api("POST", `/api/plans/${plan.pid}/tasks/${pids[t]}/relations`, { kind: "precedes", to_task_pid: pids[t + 1] }).catch(() => {});
+      await api("POST", `/api/plans/${plan.pid}/tasks/${pids[t]}/relations`, { kind: "precedes", to_task_pid: pids[t + 1] });
     });
     state.large = { pid: plan.pid, tasks: large };
   }

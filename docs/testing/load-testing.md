@@ -2,7 +2,9 @@
 
 Four scripts put the service under load. None of them runs in CI except the chaos test, weekly. The only measured
 results are in [`BENCHMARKS.md`](../../BENCHMARKS.md): `load-test.mjs run` and `soak` on one machine, on
-2026-10-10, and `run` (login off and on), `ramp` and `soak` on 2026-11-15. **No result has been recorded from `distributed-load-test.mjs` or `long-running-test.mjs`.**
+2026-10-10, `run` (login off and on), `ramp` and `soak` on 2026-11-15, and the authenticated
+[duplicate check](../../BENCHMARKS.md#duplicate-check-pr-9-measured-2026-12-29) on 2026-12-29.
+**No result has been recorded from `distributed-load-test.mjs` or `long-running-test.mjs`.**
 
 | Script | What it does | Use it for |
 | --- | --- | --- |
@@ -40,11 +42,29 @@ to run with login on; against the demonstration key (`compose.yaml`'s `api-demo`
 mints one. `--public` adds the two public-reader scenarios, for a service with `PUBLIC_ROADMAPS=on`. `--only
 "read one plan,at a glance"` keeps the scenarios whose name contains one of the fragments.
 
-`run --slo-p95-ms N --max-error-rate R` names every scenario over either limit and exits 1, so a run can gate a
-release. Each gated scenario needs an HTTP response and a p95 limit requires a valid latency measurement.
+`run` accepts `--slo-p95-ms N`, `--slo-p99-ms N` and `--max-error-rate R` independently or together.
+It names every scenario over a limit and exits 1. Each gated scenario needs an HTTP response and a valid
+measurement for each requested percentile. The comparison uses unrounded values, which the JSON preserves.
 The JSON field `requests` counts responses. `attempts` includes transport failures too. The error share is
 `errors / attempts`, excluding requests interrupted by the benchmark deadline. N must be finite and at least
-zero, and R must be between 0 and 1 inclusive. The gate uses unrounded p95.
+zero, and R must be between 0 and 1 inclusive.
+
+For [NFR-2](../../spec/07-non-functional-requirements.md), seed a disposable database at the volume you
+want to assess. Then run just the duplicate check against the same service and state file, passing the same
+`--base` and, if login is on, `--token` as for the seed.
+
+```sh
+node scripts/load-test.mjs run --only "duplicate check" --seconds 10 --concurrency 8 --slo-p99-ms 500 --max-error-rate 0
+```
+
+Before timing the duplicate check, a p99 run checks the seed's base URL and reads its write target.
+Check the row count separately. The JSON `plans` count covers the plans requested with `seed --plans`.
+The seed also creates a product family, a write target and, with `--large`, one more plan.
+
+This checks the entire HTTP request. To measure search alone, run
+`cargo bench --bench service_bench -- duplicate_retrieval` in the service directory. Its three indexes
+hold 500, 5,000 and 50,000 plans. The benchmark checks the index size and result count before timing the same query
+at the service's candidate limit. A passing local run says nothing about a larger deployment.
 
 `ramp` doubles the connections from 1 on each scenario until errors appear, p95 passes `--slo-p95-ms`, or two
 steps in a row fail to beat the best throughput by 10%, and reports the knee: the best step before that. It writes

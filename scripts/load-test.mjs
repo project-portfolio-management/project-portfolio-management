@@ -8,7 +8,7 @@
 //
 // Every command takes `--token TOKEN` (sent as `Authorization: Bearer TOKEN`) to run with login on, and `run` and
 // `ramp` take `--only TEXT` (scenarios whose name contains it, comma-separated for several). `run` takes
-// `--slo-p95-ms N` and `--max-error-rate R` (a share, 0.001 is one in a thousand): a scenario over either is named
+// `--slo-p95-ms N`, `--slo-p99-ms N` and `--max-error-rate R` (a share, 0.001 is one in a thousand): a scenario over any is named
 // and the command exits 1, so a run can gate a release. `ramp` doubles the connections from 1 up to
 // `--max-concurrency` on each scenario and reports, per step, throughput and p95, and the knee: the last step before
 // throughput stops growing (two steps in a row not 10% above the best) or p95 passes the SLO or errors appear. That is where to read capacity, not the
@@ -41,6 +41,8 @@ const args = Object.fromEntries(
 const command = process.argv[2];
 const base = (args.base ?? "http://127.0.0.1:1241").replace(/\/$/, "");
 const stateFile = args.state ?? "load-test-state.json";
+const writeTargetName = "Load write target";
+const duplicatePath = "/api/plans/check-duplicates";
 
 function limit(name, max = Infinity) {
   const raw = args[name];
@@ -53,6 +55,8 @@ function limit(name, max = Infinity) {
 }
 
 const p95Limit = limit("slo-p95-ms");
+const p99Limit = limit("slo-p99-ms");
+if (p99Limit !== null && command !== "run") throw new Error("--slo-p99-ms requires run");
 const rateLimit = limit("max-error-rate", 1);
 const token = args.token && args.token !== "true" ? args.token : null;
 const authHeaders = token ? { authorization: `Bearer ${token}` } : {};
@@ -133,7 +137,7 @@ async function seed() {
     }
   });
   // A plan the write scenario can grow without changing what the read scenarios measure.
-  const writePlan = await api("POST", "/api/plans", { kind: "Project", name: "Load write target" });
+  const writePlan = await api("POST", "/api/plans", { kind: "Project", name: writeTargetName });
   state.write_plan = writePlan.pid;
   // Optionally one deliberately huge plan, measured on its own.
   const large = Number(args.large ?? 0);
@@ -178,7 +182,7 @@ function scenarios(state) {
     { name: "critical path of a plan", method: "GET", path: `/api/plans/${p}/cpm` },
     { name: "issues register", method: "GET", path: "/api/issues" },
     { name: "milestones across plans", method: "GET", path: "/api/milestones" },
-    { name: "duplicate check", method: "POST", path: "/api/plans/check-duplicates", body: { kind: "Project", name: "Load plan 7 beta migration" } },
+    { name: "duplicate check", method: "POST", path: duplicatePath, body: { kind: "Project", name: "Load plan 7 beta migration" } },
     { name: "create a task (write)", method: "POST", path: `/api/plans/${w}/tasks`, body: { title: "Created under load", duration_days: 3 } },
     { name: "read a task", method: "GET", path: `/api/plans/${p}/tasks/${t}` },
     // Portfolio-wide reads: each spans every plan the caller may read, so they grow with the database.
@@ -237,15 +241,20 @@ function oha(scn, seconds, concurrency) {
     .reduce((x, [, n]) => x + n, 0);
   if (!Number.isSafeInteger(total + transportErrors)) throw new Error(`invalid oha count for ${scn.name}`);
   const latency = j.latencyPercentiles ?? {};
-  const p95 = latency.p95 * 1000;
+  // Keep full precision for the limits. Missing and malformed samples cannot pass as zero.
+  function measuredMs(seconds) {
+    if (!total || !Number.isFinite(seconds) || seconds < 0) return null;
+    const value = seconds * 1000;
+    return Number.isFinite(value) ? value : null;
+  }
   return {
     scenario: scn.name,
     requests: total,
     attempts: total + transportErrors,
     rps: Math.round(j.summary.requestsPerSec),
     p50_ms: ms(latency.p50),
-    p95_ms: total && Number.isFinite(latency.p95) && Number.isFinite(p95) && p95 >= 0 ? p95 : null,
-    p99_ms: ms(latency.p99),
+    p95_ms: measuredMs(latency.p95),
+    p99_ms: measuredMs(latency.p99),
     max_ms: ms(j.summary.slowest),
     errors: total - ok + transportErrors,
     status: j.statusCodeDistribution,
@@ -263,16 +272,23 @@ function rssMb(pid) {
 
 function table(rows) {
   const head = "| Scenario | Requests | Req/s | p50 ms | p95 ms | p99 ms | Slowest ms | Errors |\n|---|---|---|---|---|---|---|---|";
-  const body = rows.map((r) => `| ${r.scenario} | ${r.requests} | ${r.rps} | ${r.p50_ms} | ${r.p95_ms?.toFixed(1) ?? "n/a"} | ${r.p99_ms} | ${r.max_ms} | ${r.errors} |`);
+  const body = rows.map((r) => `| ${r.scenario} | ${r.requests} | ${r.rps} | ${r.p50_ms} | ${r.p95_ms?.toFixed(1) ?? "n/a"} | ${r.p99_ms?.toFixed(1) ?? "n/a"} | ${r.max_ms} | ${r.errors} |`);
   return [head, ...body].join("\n");
 }
 
 async function run() {
   const state = loadState();
+  const selected = chosen(state);
+  // The duplicate POST doesn't use a seeded ID. An empty database could otherwise look very fast.
+  if (p99Limit !== null && selected.some((s) => s.path === duplicatePath)) {
+    if (state.base !== base || !state.write_plan) throw new Error("duplicate check needs a seed from this service");
+    const target = await api("GET", `/api/plans/${encodeURIComponent(state.write_plan)}`);
+    if (target?.name !== writeTargetName) throw new Error("duplicate check could not confirm the seeded write target");
+  }
   const seconds = Number(args.seconds ?? 15);
   const concurrency = Number(args.concurrency ?? 32);
   const before = rssMb(args.pid);
-  const rows = chosen(state).map((s) => {
+  const rows = selected.map((s) => {
     console.error(`running: ${s.name}`);
     return oha(s, seconds, concurrency);
   });
@@ -285,17 +301,19 @@ async function run() {
   report(breaches);
 }
 
-/// The rows over `--slo-p95-ms` or `--max-error-rate`, each with why.
+/// The rows that fail a configured latency or error limit, each with why.
 function slo(rows) {
   const out = [];
+  const limits = [["p95", p95Limit], ["p99", p99Limit]].filter(([, value]) => value !== null);
   for (const r of rows) {
-    if (r.requests === 0 && (p95Limit !== null || rateLimit !== null)) {
+    if (r.requests === 0 && (limits.length || rateLimit !== null)) {
       out.push({ scenario: r.scenario, why: "no HTTP responses" });
       continue;
     }
-    if (p95Limit !== null) {
-      if (r.p95_ms === null) out.push({ scenario: r.scenario, why: "no valid p95 measurement" });
-      else if (r.p95_ms > p95Limit) out.push({ scenario: r.scenario, why: `p95 ${r.p95_ms} ms > ${p95Limit} ms` });
+    for (const [percentile, threshold] of limits) {
+      const measured = r[`${percentile}_ms`];
+      if (measured === null) out.push({ scenario: r.scenario, why: `no valid ${percentile} measurement` });
+      else if (measured > threshold) out.push({ scenario: r.scenario, why: `${percentile} ${measured} ms > ${threshold} ms` });
     }
     if (rateLimit !== null) {
       const share = r.errors / r.attempts;

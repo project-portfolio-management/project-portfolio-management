@@ -20,6 +20,7 @@
 //!   with and without a value because it is a **search** filter only:
 //!   it narrows retrieval and never gates matching, so its cost belongs
 //!   here and nowhere near the matcher.
+//! - **`duplicate_retrieval`** (PR-9) — vary the indexed population at the HTTP route's scan limit.
 //! - **`capacity_rollups`** (T-28d) — the pure arithmetic behind
 //!   `GET /capacity` (`visibility::summed_percent`) and `GET
 //!   /capacity/utilization` (`effort::utilization`), scaled over the
@@ -45,7 +46,9 @@ use std::hint::black_box;
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use project_portfolio_management::{
-    auth, cpm, effort, merge,
+    auth,
+    controllers::plans::CHECK_DUPLICATES_CANDIDATE_SCAN,
+    cpm, effort, merge,
     models::_entities::{audit_logs, plans, tasks},
     search::{SearchEngine, SearchMode},
     validation, visibility,
@@ -243,6 +246,37 @@ fn bench_search(c: &mut Criterion) {
                 });
             },
         );
+    }
+    group.finish();
+}
+
+/// Every name contains "Modernization", so this probe should fill the scan limit or exhaust the index.
+fn bench_duplicate_retrieval(c: &mut Criterion) {
+    let mut group = c.benchmark_group("duplicate_retrieval");
+    let probe = variant(7);
+    let limit = CHECK_DUPLICATES_CANDIDATE_SCAN;
+    for size in [500, 5_000, 50_000] {
+        // Build once per size, and only if Criterion selected this case.
+        let index = std::cell::LazyCell::new(|| {
+            let dir = tempfile::tempdir().expect("temp dir");
+            let engine = SearchEngine::new(dir.path()).expect("index opens");
+            let plans: Vec<_> = (0..size).map(variant).collect();
+            engine
+                .write_plans(plans.iter().map(|plan| (Uuid::new_v4(), Some(plan))))
+                .expect("index write");
+            assert_eq!(engine.stats().expect("index stats").num_docs, size);
+            let hits = engine.candidates(&probe, limit).expect("probe");
+            assert_eq!(hits.len(), size.min(limit));
+            (engine, dir)
+        });
+        group.bench_function(BenchmarkId::from_parameter(size), |b| {
+            let engine = &index.0;
+            b.iter(|| {
+                engine
+                    .candidates(black_box(&probe), limit)
+                    .expect("candidates")
+            });
+        });
     }
     group.finish();
 }
@@ -742,6 +776,7 @@ criterion_group!(
     bench_validation,
     bench_merge,
     bench_search,
+    bench_duplicate_retrieval,
     bench_capacity_rollups,
     bench_cpm,
     bench_auth,

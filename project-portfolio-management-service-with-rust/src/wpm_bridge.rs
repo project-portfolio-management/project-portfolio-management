@@ -1534,11 +1534,7 @@ mod tests {
         let month = Date::from_ymd_opt(2026, 10, 1).unwrap();
         let linked = vec![(ok_pool, ok_peer.clone()), (bad_pool, bad_peer)];
 
-        let mut set: tokio::task::JoinSet<(
-            Uuid,
-            String,
-            std::result::Result<Vec<(Date, Received)>, Fetch>,
-        )> = tokio::task::JoinSet::new();
+        let mut set: tokio::task::JoinSet<SupplyFetchOutcome> = tokio::task::JoinSet::new();
         set.spawn(async move {
             panic!("simulated fetch task panic");
         });

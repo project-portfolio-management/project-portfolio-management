@@ -25,12 +25,13 @@ export function serializeJsonLd(value: unknown): string {
 export function siteJsonLd(args: {
   siteUrl: string;
   repoUrl: string;
+  /** URL.pathname already carries the percent escapes of non-Latin slugs. */
   pathname: string;
   title: string;
   lang: string;
   faq?: readonly FaqItem[];
 }): Record<string, unknown> {
-  const pageUrl = `${args.siteUrl}${encodeURI(args.pathname)}`;
+  const pageUrl = `${args.siteUrl}${args.pathname}`;
   const orgId = `${args.siteUrl}/#organization`;
   const siteId = `${args.siteUrl}/#website`;
   const isFaq = Boolean(args.faq && args.faq.length > 0);

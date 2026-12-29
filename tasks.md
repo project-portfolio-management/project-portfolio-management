@@ -5549,7 +5549,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-222 (S, web) — Network diagram, budget bars, and capacity bars break direction in Arabic (RTL).** Force left-to-right direction on those SVG/bar drawings.
 - [ ] **AU-223 (S, web) — Calendar weekday headings truncated to three characters collide in Welsh and Vietnamese.** Use the locale's `Intl` short weekday names.
 - [ ] **AU-224 (S, mobile) — Plans with the tasks module disabled show "may have been deleted" on iOS and Android.** Read the service error code (`module_disabled`) as the web app does.
-- [ ] **AU-225 (S, site) — Localised site canonical URLs are percent-encoded twice (844 of 1,458 pages).** Encode once in `+layout.svelte` and `src/lib/jsonld.ts`, and add a non-Latin URL test.
+- [x] **AU-225 (S, site) — Localised site canonical URLs are percent-encoded twice (844 of 1,458 pages).** Use the URL pathname directly for the canonical link and JSON-LD page address. The Chinese tutorial is covered in the unit and browser tests.
 - [ ] **AU-226 (S, site, owner decision) — Public evaluation page shows "TODO", offers paid hosting, and names AI models as security audits.** Owner to correct or remove `/en-001/evaluate/`.
 - [ ] **AU-227 (S, service, low) — Milestone-due rule after rescheduling, BOM-prefixed ledger CSV refusal reason, and duplicate scorecard template measure names.**
 - [ ] **AU-228 (S, web, low) — S-curve tooltips display raw minor units instead of formatted currency.**

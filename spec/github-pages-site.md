@@ -62,7 +62,9 @@ repository's reference documents. It follows the family pattern written down in 
   `<script type="application/ld+json">` graph describing `Organization`, `WebSite` (with `SearchAction`),
   `SoftwareSourceCode`, `SoftwareApplication` (repository, version, runtime platforms, and the seven SPDX licences,
   with no promotional, "production-ready" or "quantum-safe" claims), and `WebPage` — or `FAQPage` on `/faq/`, generated
-  from the `###` questions in `docs/faq/index.md`.
+  from the `###` questions in `docs/faq/index.md`. The canonical link, page `url` and page `@id` use the same
+  absolute address. The URL pathname is already percent-encoded. Preserve its escapes exactly once, including
+  on non-Latin routes, and omit the query and fragment (AU-225).
 - **Raw HTML** in the Markdown is escaped and shown as text; the HTML on a page comes only from the Markdown renderer.
 
 ## Content copy

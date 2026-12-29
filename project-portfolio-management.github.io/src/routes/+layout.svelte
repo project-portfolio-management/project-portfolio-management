@@ -212,7 +212,7 @@
   );
 
   const themesUrl = $derived(`${href("/")}assets/themes/`.replace(/\/{2,}assets/, "/assets"));
-  const canonicalUrl = $derived(`${SITE_URL}${encodeURI(page.url.pathname)}`);
+  const canonicalUrl = $derived(`${SITE_URL}${page.url.pathname}`);
   const jsonLdScript = $derived(
     `<script type="application/ld+json">${serializeJsonLd(
       siteJsonLd({

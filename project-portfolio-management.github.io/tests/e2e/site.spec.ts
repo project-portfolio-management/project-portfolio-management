@@ -239,16 +239,18 @@ test("the search index is split per locale with every shard under 512 KB", async
 });
 
 test("pages emit canonical links and valid Schema.org JSON-LD including FAQPage on /faq/", async ({ page }) => {
-  for (const route of ["/", "/en-001/", "/install/", "/faq/"]) {
+  for (const route of ["/", "/en-001/", "/install/", "/faq/", "/zh-cn/教程/"]) {
     await page.goto(route);
     const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
-    expect(canonical, route).toBe(`https://project-portfolio-management.github.io${route}`);
+    expect(canonical, route).toBe(new URL(route, "https://project-portfolio-management.github.io").href);
     const raw = await page.locator('script[type="application/ld+json"]').textContent();
     expect(raw, route).toBeTruthy();
     const parsed = JSON.parse(raw!) as { "@context": string; "@graph": Record<string, unknown>[] };
     expect(parsed["@context"]).toBe("https://schema.org");
     const pageNode = parsed["@graph"].find((n) => n["@type"] === "WebPage" || n["@type"] === "FAQPage");
     expect(pageNode, route).toBeTruthy();
+    expect(pageNode!.url, route).toBe(canonical);
+    expect(pageNode!["@id"], route).toBe(canonical);
     if (route === "/faq/") {
       expect(pageNode!["@type"]).toBe("FAQPage");
       expect((pageNode!.mainEntity as unknown[]).length).toBeGreaterThanOrEqual(20);

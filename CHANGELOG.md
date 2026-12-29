@@ -16,6 +16,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 December (unreleased)
+
+- Corrected three overstatements from the 26 December audit (Finding 16): `scripts/generate-status.sh`
+  now says `including` rather than `plus` for `#[ignore]`d Rust tests (and `spec/14-implementation-status.md`
+  is regenerated), `COVERAGE.md` accurately states that `llvm-cov.sh` filters by file path rather than
+  excluding inline `#[cfg(test)]` modules, and `README.md` states the actual CI trigger and workflow scope.
+  Not done: the ignored Redis isolation test (`src/cache.rs`) is not wired into CI in this documentation change.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

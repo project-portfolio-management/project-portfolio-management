@@ -534,17 +534,122 @@ pub async fn supply_for(
     supply_at(base_url(), linked, months, read).await
 }
 
-/// Fetches supply for every linked pool concurrently using an explicit base URL (None means not configured), recalling or keeping figures per [`SupplyRead`]. Failures become a reason on the reading, never an error.
+/// Maximum number of concurrent WPM supply fetches per request (26 Dec audit P2).
+pub const MAX_CONCURRENT_SUPPLY_FETCHES: usize = 8;
+
+/// Record one finished WPM supply fetch into `out`, recalling per-caller kept figures only when WPM was unreachable.
+fn record_supply_outcome(
+    out: &mut HashMap<Uuid, Vec<SupplyReading>>,
+    months: &[Date],
+    caller: Option<&str>,
+    pool: Uuid,
+    peer: &str,
+    live: std::result::Result<Vec<(Date, Received)>, Fetch>,
+) {
+    // `may_recall`: only when WPM could not be reached. After a refusal no kept figure stands in (WPM-D135), and
+    // after an answer the answer is what counts: a month it left out is unknown, not an older figure.
+    let (got, why, may_recall): (HashMap<Date, Received>, Option<String>, bool) = match live {
+        Ok(mut rows) => {
+            // Only the months asked for: another month is neither shown nor kept, so it cannot crowd this
+            // caller's kept figures or come back later for a window it was not fetched for.
+            rows.retain(|(m, _)| months.contains(m));
+            if let Some(c) = caller {
+                for (m, r) in &rows {
+                    remember(c, peer, *m, *r);
+                }
+            }
+            // WPM answered: a month it gave no figure for says so, whatever else it sent.
+            (
+                rows.into_iter().collect(),
+                Some("WPM gave no figure for this month".to_string()),
+                false,
+            )
+        }
+        Err(Fetch::Unreachable(e)) => (HashMap::new(), Some(e), true),
+        Err(Fetch::Refused(e)) => (HashMap::new(), Some(e), false),
+    };
+    let readings = months
+        .iter()
+        .map(|m| {
+            let why = why.as_deref();
+            // Only this caller's own kept figure (WPM-D135), and only when WPM could not be reached.
+            let last = match (may_recall, caller) {
+                (true, Some(c)) => recall(c, peer, *m),
+                _ => None,
+            };
+            read_month(got.get(m).copied(), last, why)
+        })
+        .collect();
+    out.insert(pool, readings);
+}
+
+/// Result of one spawned WPM supply fetch task.
+type SupplyFetchOutcome = (
+    Uuid,
+    String,
+    std::result::Result<Vec<(Date, Received)>, Fetch>,
+);
+
+/// Drain every task in `set` without stopping early on a `JoinError`, and populate an explicit `unknown` reading for
+/// any linked pool whose task failed so callers never silently fall back to local supply.
+async fn drain_supply_set(
+    set: &mut tokio::task::JoinSet<SupplyFetchOutcome>,
+    out: &mut HashMap<Uuid, Vec<SupplyReading>>,
+    linked: &[(Uuid, String)],
+    months: &[Date],
+    caller: Option<&str>,
+) {
+    while let Some(joined) = set.join_next().await {
+        match joined {
+            Ok((pool, peer, live)) => {
+                record_supply_outcome(out, months, caller, pool, &peer, live);
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "WPM supply fetch task failed");
+            }
+        }
+    }
+    for (pool, _) in linked {
+        out.entry(*pool).or_insert_with(|| {
+            months
+                .iter()
+                .map(|_| SupplyReading {
+                    status: "unknown",
+                    milli: None,
+                    as_of: None,
+                    reason: Some("WPM supply fetch task failed".to_string()),
+                })
+                .collect()
+        });
+    }
+}
+
+/// Fetches supply for every linked pool with bounded concurrency ([`MAX_CONCURRENT_SUPPLY_FETCHES`]) using an explicit
+/// base URL (None means not configured), recalling or keeping figures per [`SupplyRead`]. Failures become a reason on
+/// the reading, never an error and never a silent fallback to local supply.
 async fn supply_at(
     base: Option<String>,
     linked: &[(Uuid, String)],
     months: &[Date],
     read: &SupplyRead,
 ) -> HashMap<Uuid, Vec<SupplyReading>> {
-    let mut set = tokio::task::JoinSet::new();
+    let caller = match read {
+        SupplyRead::Live { caller, .. } => caller.as_deref(),
+        SupplyRead::Kept => None,
+    };
+    let mut set: tokio::task::JoinSet<SupplyFetchOutcome> = tokio::task::JoinSet::new();
+    let mut out = HashMap::new();
     let first = months.first().copied();
     let n = u32::try_from(months.len()).unwrap_or(u32::MAX);
     for (pool, peer) in linked {
+        if set.len() >= MAX_CONCURRENT_SUPPLY_FETCHES
+            && let Some(joined) = set.join_next().await
+        {
+            match joined {
+                Ok((p, pr, live)) => record_supply_outcome(&mut out, months, caller, p, &pr, live),
+                Err(e) => tracing::warn!(error = %e, "WPM supply fetch task failed"),
+            }
+        }
         let (pool, peer, base, read) = (*pool, peer.clone(), base.clone(), read.clone());
         set.spawn(async move {
             let live = match (&read, base.as_deref(), first) {
@@ -566,48 +671,7 @@ async fn supply_at(
             (pool, peer, live)
         });
     }
-    let caller = match read {
-        SupplyRead::Live { caller, .. } => caller.as_deref(),
-        SupplyRead::Kept => None,
-    };
-    let mut out = HashMap::new();
-    while let Some(Ok((pool, peer, live))) = set.join_next().await {
-        // `may_recall`: only when WPM could not be reached. After a refusal no kept figure stands in (WPM-D135), and
-        // after an answer the answer is what counts: a month it left out is unknown, not an older figure.
-        let (got, why, may_recall): (HashMap<Date, Received>, Option<String>, bool) = match live {
-            Ok(mut rows) => {
-                // Only the months asked for: another month is neither shown nor kept, so it cannot crowd this
-                // caller's kept figures or come back later for a window it was not fetched for.
-                rows.retain(|(m, _)| months.contains(m));
-                if let Some(c) = caller {
-                    for (m, r) in &rows {
-                        remember(c, &peer, *m, *r);
-                    }
-                }
-                // WPM answered: a month it gave no figure for says so, whatever else it sent.
-                (
-                    rows.into_iter().collect(),
-                    Some("WPM gave no figure for this month".to_string()),
-                    false,
-                )
-            }
-            Err(Fetch::Unreachable(e)) => (HashMap::new(), Some(e), true),
-            Err(Fetch::Refused(e)) => (HashMap::new(), Some(e), false),
-        };
-        let readings = months
-            .iter()
-            .map(|m| {
-                let why = why.as_deref();
-                // Only this caller's own kept figure (WPM-D135), and only when WPM could not be reached.
-                let last = match (may_recall, caller) {
-                    (true, Some(c)) => recall(c, &peer, *m),
-                    _ => None,
-                };
-                read_month(got.get(m).copied(), last, why)
-            })
-            .collect();
-        out.insert(pool, readings);
-    }
+    drain_supply_set(&mut set, &mut out, linked, months, caller).await;
     out
 }
 
@@ -1409,6 +1473,104 @@ mod tests {
                 .as_deref()
                 .unwrap()
                 .contains("dated in the future")
+        );
+    }
+
+    #[tokio::test]
+    async fn supply_at_bounds_concurrent_wpm_fetches() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let in_flight = Arc::new(AtomicUsize::new(0));
+        let max_seen = Arc::new(AtomicUsize::new(0));
+        let cur = in_flight.clone();
+        let peak = max_seen.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = axum::Router::new().fallback(move || {
+            let cur = cur.clone();
+            let peak = peak.clone();
+            async move {
+                let now = cur.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(now, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(25)).await;
+                cur.fetch_sub(1, Ordering::SeqCst);
+                axum::Json(serde_json::json!({
+                    "as_of": "2026-10-01T00:00:00Z",
+                    "months": [{ "month": "2026-10-01", "supply_centi": 200 }]
+                }))
+            }
+        });
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let linked: Vec<(Uuid, String)> = (0..16)
+            .map(|_| (Uuid::new_v4(), Uuid::new_v4().to_string()))
+            .collect();
+        let month = Date::from_ymd_opt(2026, 10, 1).unwrap();
+        let read = SupplyRead::live(Some("bounded-concurrency-test"), Some("tok".into()));
+        let got = supply_at(Some(format!("http://{addr}")), &linked, &[month], &read).await;
+
+        assert_eq!(got.len(), 16);
+        for (pool, _) in &linked {
+            assert_eq!(got[pool][0].status, "live");
+            assert_eq!(got[pool][0].milli, Some(2000));
+        }
+        assert!(
+            max_seen.load(Ordering::SeqCst) <= MAX_CONCURRENT_SUPPLY_FETCHES,
+            "peak concurrency {} exceeded limit {}",
+            max_seen.load(Ordering::SeqCst),
+            MAX_CONCURRENT_SUPPLY_FETCHES
+        );
+    }
+
+    #[tokio::test]
+    async fn drain_supply_set_keeps_other_pools_and_marks_failed_task_unknown() {
+        let ok_pool = Uuid::new_v4();
+        let bad_pool = Uuid::new_v4();
+        let ok_peer = Uuid::new_v4().to_string();
+        let bad_peer = Uuid::new_v4().to_string();
+        let month = Date::from_ymd_opt(2026, 10, 1).unwrap();
+        let linked = vec![(ok_pool, ok_peer.clone()), (bad_pool, bad_peer)];
+
+        let mut set: tokio::task::JoinSet<(
+            Uuid,
+            String,
+            std::result::Result<Vec<(Date, Received)>, Fetch>,
+        )> = tokio::task::JoinSet::new();
+        set.spawn(async move {
+            panic!("simulated fetch task panic");
+        });
+        set.spawn(async move {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            (
+                ok_pool,
+                ok_peer,
+                Ok(vec![(
+                    month,
+                    Received {
+                        centi: Some(150),
+                        as_of: Timestamp::now(),
+                    },
+                )]),
+            )
+        });
+
+        let mut out = HashMap::new();
+        drain_supply_set(&mut set, &mut out, &linked, &[month], None).await;
+
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[&ok_pool][0].status, "live");
+        assert_eq!(out[&ok_pool][0].milli, Some(1500));
+        assert_eq!(out[&bad_pool][0].status, "unknown");
+        assert_eq!(out[&bad_pool][0].milli, None);
+        assert!(
+            out[&bad_pool][0]
+                .reason
+                .as_deref()
+                .unwrap()
+                .contains("failed")
         );
     }
 

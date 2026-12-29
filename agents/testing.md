@@ -36,6 +36,10 @@ pnpm run build
 Three-part PR discipline: a behavioural change carries its spec edit
 and its test edit in the same PR.
 
+If several Rust tests report missing files that exist, check whether the test binary embeds another
+worktree's `CARGO_MANIFEST_DIR`. Rerun the same gate with a fresh `CARGO_TARGET_DIR`. The default
+local runner sets an empty `RUSTC_WRAPPER` because unsetting it can reactivate Cargo's configured wrapper.
+
 Read a gate's own exit code. `cargo clippy … | tail -2 && git push` pushes whatever clippy said, because a pipeline's
 status is its last command's (`tail`); on 12 December 2026 a clippy error reached the remote that way, in a clone
 without the pre-push hook. Run the gate unpiped (or under `set -o pipefail`) and test its status before committing,

@@ -61,6 +61,24 @@ class MobileCoverage(unittest.TestCase):
         files[-1]["summary"]["lines"]["covered"] = 8
         check("invalid line counts")
 
+    def test_swift_symlinked_sources_excludes_app_delegate(self):
+        real_sources = self.root / "real-swift-sources"
+        package = self.root / "project-portfolio-management-mobile-app-with-swift/PortfolioKit"
+        package.mkdir(parents=True, exist_ok=True)
+        (package / "Sources").symlink_to(real_sources)
+        report = self.root / "PortfolioKit-symlink.json"
+        files = []
+
+        for target in ("PortfolioAPI", "PortfolioAuth", "PortfolioStub", "PortfolioUI"):
+            src = real_sources / target / "Model.swift"
+            src.parent.mkdir(parents=True, exist_ok=True)
+            src.touch()
+            files.append({"filename": str(src), "summary": {"lines": {"count": 2, "covered": 2}}})
+        (real_sources / "PortfolioUI/AppDelegate.swift").touch()
+
+        report.write_text(json.dumps({"data": [{"files": files}]}))
+        self.assertIn("| Total | 8 | 8 | 100.00% |", self.report("swift", report))
+
     def test_simulator(self):
         ios = self.root / "project-portfolio-management-mobile-app-with-swift"
         report = self.root / "ios-lines.json"

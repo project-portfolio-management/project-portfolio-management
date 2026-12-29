@@ -30,7 +30,7 @@ def swift_sources(simulator):
         }
     sources = {p.resolve(): p.relative_to(root).parts[0] for p in root.rglob("*.swift")}
     # The entire file is guarded by canImport(UIKit).
-    sources.pop(root / "PortfolioUI/AppDelegate.swift", None)
+    sources.pop((root / "PortfolioUI/AppDelegate.swift").resolve(), None)
     return sources
 
 

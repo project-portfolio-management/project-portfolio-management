@@ -39,9 +39,10 @@ ptrace sees a child only with `--follow-exec`, and slower.
 **Left out of the denominator** (each with its reason in `llvm-cov.sh`): integration-test code (`tests/`,
 `domain/tests/`), the Criterion benches, the cargo-fuzz targets, `migration/build.rs`, the generated
 `src/openapi_bodies.rs`, the four unit-test modules kept in files of their own (`src/auth/tests.rs`,
-`src/auth/area_tests.rs`, `src/tba/tests.rs`, `src/datetime/golden.rs`) and anything under `target/`. Test functions
-inside a source file are left out by `llvm-cov.sh`'s exclusion regex. A test, `tests/coverage_config.rs`, keeps the two files'
-exclusion lists identical and refuses an exclusion that names nothing.
+`src/auth/area_tests.rs`, `src/tba/tests.rs`, `src/datetime/golden.rs`) and anything under `target/`. Inline
+`#[cfg(test)]` modules inside non-excluded source files remain in the denominator because `llvm-cov.sh` filters by file
+path only (as noted in the 2026-12-01 baseline above). A test, `tests/coverage_config.rs`, checks that every entry in
+`llvm-cov.sh`'s exclusion regex names a real path.
 
 **Not measured:** the `keycloak` and `fluvio` features (built with default features only, so their code is not
 compiled); the `keycloak_container` and `fluvio_relay` suites (they need Podman or a broker); `load_test` (it needs a

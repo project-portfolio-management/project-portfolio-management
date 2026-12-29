@@ -49,8 +49,10 @@ POSTGRES_PASSWORD=x PPM_REDIS_PASSWORD=x PPM_CURSOR_KEY="$(openssl rand -hex 32)
 
 Without a key set the service refuses to start, and it refuses to start in
 `production` with login off. Continuous integration (`.github/workflows/ci.yml`)
-builds and tests everything on every push and pull request; releases are cut by
-pushing a `vX.Y.Z` tag (`.github/workflows/release.yml`).
+builds and tests the service, matcher, web UI, documentation site and containers
+on pushes to `main` and pull requests (mobile apps run in `.github/workflows/mobile.yml`
+when mobile paths change, and weekly chaos, fuzz and full-mutation jobs run on
+schedule); releases are cut by pushing a `vX.Y.Z` tag (`.github/workflows/release.yml`).
 
 ## Works on its own
 

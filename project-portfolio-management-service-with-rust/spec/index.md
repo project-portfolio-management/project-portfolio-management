@@ -628,6 +628,7 @@ Design in [`spec/bulk-import-export.md`](../../spec/bulk-import-export.md). Buil
 (`src/controllers/bulk.rs`), plus `POST /api/plans/bulk-jobs/{id}/cancel`, `GET /api/plans/bulk-jobs/{id}/errors`,
 `POST /api/plans/bulk-jobs/sweep` and `GET /api/plans/export/{id}/download`; the per-plan importers
 (`POST /api/plans/{pid}/import/mspdi|jira|asana`, `POST /api/import/mspdi-batch`) are listed in [`api-routes.txt`](../api-routes.txt).
+The bulk-job sweep re-dispatches queued jobs whose `dispatched_at` is absent or older than the lease window (`dispatched_at < now - LEASE_SECS`), rather than keying off `updated_at`, so a queued job handed off while workers are busy is not re-dispatched on every subsequent sweep.
 A re-import updates the tasks it made before. A date, duration, constraint or deadline the file **gives** and that is
 not imported (not understood, out of range, as-late-as-possible, a constraint type without the date it needs, or a
 hard constraint the caller may not set) leaves the stored value, and is reported; one the file does not give is

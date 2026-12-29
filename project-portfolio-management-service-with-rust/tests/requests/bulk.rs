@@ -712,6 +712,38 @@ async fn a_job_whose_hand_off_failed_is_handed_over_again() {
         let swept = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
         assert!(swept["jobs_redispatched"].as_u64().unwrap() >= 1, "{swept}");
         assert_eq!(job(&request, &id).await["status"], "completed");
+
+        // A queued job with an old updated_at but a recent dispatched_at is NOT re-dispatched
+        // until dispatched_at itself passes the lease window (26 Dec audit P2).
+        sqlx::query(
+            "UPDATE bulk_jobs
+             SET status = 'queued',
+                 claim_token = NULL,
+                 updated_at = NOW() - INTERVAL '5 hours',
+                 dispatched_at = NOW() - INTERVAL '1 minute'
+             WHERE pid = $1",
+        )
+        .bind(pid)
+        .execute(db)
+        .await
+        .unwrap();
+        let skipped = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
+        assert_eq!(skipped["jobs_redispatched"].as_u64().unwrap(), 0, "{skipped}");
+        assert_eq!(job(&request, &id).await["status"], "queued");
+
+        // Once dispatched_at itself is older than the lease window, the sweep re-dispatches it.
+        sqlx::query(
+            "UPDATE bulk_jobs
+             SET dispatched_at = NOW() - INTERVAL '5 hours'
+             WHERE pid = $1",
+        )
+        .bind(pid)
+        .execute(db)
+        .await
+        .unwrap();
+        let overdue = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
+        assert!(overdue["jobs_redispatched"].as_u64().unwrap() >= 1, "{overdue}");
+        assert_eq!(job(&request, &id).await["status"], "completed");
     })
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };

@@ -107,10 +107,60 @@ pub fn map_status(target: &WorkflowDef, current: &str) -> (String, bool) {
     (initial.to_string(), true)
 }
 
+/// Counts from the same transaction as a single task move (AU-219).
+#[derive(Debug, Default)]
+pub(crate) struct MoveEffects {
+    pub estimates_moved: u64,
+    pub raci_roles_moved: u64,
+    pub milestones_detached: u64,
+    pub milestones_reset: u64,
+}
+
+impl MoveEffects {
+    pub fn note(&self, mapping: Option<(&str, &str)>) -> Option<String> {
+        let mut changes = Vec::new();
+        if let Some((from, to)) = mapping {
+            changes.push(format!(
+                "status `{from}` is not in the target workflow; mapped to `{to}`"
+            ));
+        }
+        if self.estimates_moved > 0 {
+            changes.push("moved the critical-chain estimate".to_string());
+        }
+        if self.raci_roles_moved > 0 {
+            changes.push(format!("RACI roles moved: {}", self.raci_roles_moved));
+        }
+        if self.milestones_detached > 0 {
+            changes.push(format!("milestones detached: {}", self.milestones_detached));
+        }
+        if self.milestones_reset > 0 {
+            changes.push(format!(
+                "returned {} to manual completion",
+                self.milestones_reset
+            ));
+        }
+        (!changes.is_empty()).then(|| changes.join("; "))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::workflow::{Category, StateDef};
+
+    #[test]
+    fn a_move_reports_only_what_changed_and_keeps_a_status_mapping() {
+        let mut effects = MoveEffects::default();
+        assert_eq!(effects.note(None), None);
+        effects.raci_roles_moved = 1;
+        assert_eq!(effects.note(None).as_deref(), Some("RACI roles moved: 1"));
+        assert_eq!(
+            effects.note(Some(("todo", "new"))).as_deref(),
+            Some(
+                "status `todo` is not in the target workflow; mapped to `new`; RACI roles moved: 1"
+            )
+        );
+    }
 
     fn id(n: u128) -> Uuid {
         Uuid::from_u128(n)

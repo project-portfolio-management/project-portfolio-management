@@ -527,13 +527,19 @@ async fn set_links(
             "a linked milestone must wait for at least one task",
         ));
     }
+    // Lock tasks before the milestone, as a task move does. A move that
+    // won the race leaves a task outside this plan and the set is refused.
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Handovers lock tasks by pid, whereas the task tree locks by id.
+    // Serialize with the former and use the same order as the latter.
+    super::advisory_lock_on(&mut tx, "handover", plan.pid).await?;
     if !b.task_pids.is_empty() {
         let found = sqlx::query_scalar::<_, Uuid>(
-            "SELECT pid FROM tasks WHERE pid = ANY($1) AND plan_pid = $2 AND deleted_at IS NULL",
+            "SELECT pid FROM tasks WHERE pid = ANY($1) AND plan_pid = $2 AND deleted_at IS NULL ORDER BY id FOR SHARE",
         )
         .bind(&b.task_pids)
         .bind(plan.pid)
-        .fetch_all(crate::db::pool(&ctx))
+        .fetch_all(tx.conn())
         .await?
         .len();
         if found != b.task_pids.len() {
@@ -542,12 +548,21 @@ async fn set_links(
             ));
         }
     }
-    let was = links_of(&ctx, &[m.pid])
-        .await?
-        .remove(&m.pid)
-        .unwrap_or_default();
-    let was_mode = m.completion_mode.clone();
-    let mut tx = crate::db::begin(&ctx).await?;
+    let was_mode: String = sqlx::query_scalar(
+        "SELECT completion_mode FROM milestones
+         WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(m.id)
+    .bind(plan.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    let was: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT task_pid FROM milestone_tasks WHERE milestone_pid = $1 ORDER BY id",
+    )
+    .bind(m.pid)
+    .fetch_all(tx.conn())
+    .await?;
     sqlx::query("DELETE FROM milestone_tasks WHERE milestone_pid = $1")
         .bind(m.pid)
         .execute(tx.conn())

@@ -369,12 +369,15 @@ async fn apply_approved_move(
     m: &moves::Model,
     caller: &MaybeAuthUser,
 ) -> Result<()> {
-    let task: tasks::Model =
-        sqlx::query_as("SELECT * FROM tasks WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
-            .bind(m.task_pid)
-            .fetch_optional(tx.conn())
-            .await?
-            .ok_or(Error::NotFound)?;
+    // The task can have moved to a different plan without changing date.
+    let task: tasks::Model = sqlx::query_as(
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(m.task_pid)
+    .bind(m.plan_pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     if task.start_date != Some(m.from_start) {
         return Err(Error::CustomError(
             StatusCode::CONFLICT,

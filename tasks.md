@@ -5543,7 +5543,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [x] **AU-216 (S, web, P0) — What-if page can commit an edit that was not previewed.** Drop preview answers older than the current staged list.
 - [ ] **AU-217 (S–M, service) — "Within float" levelling can increase overload.** Keep only moves that reduce overloaded days, with a property test.
 - [ ] **AU-218 (M, service) — Cross-plan critical path omits `precedes` relations outside the viewed plan.** Read both dependency and `precedes` links in `load_network_cross`.
-- [ ] **AU-219 (S–M, service) — Moving a task to another plan leaves critical-chain estimates, RACI rows, and milestone links behind.** Move or remove them in the same transaction and add a census of tables holding both task and plan.
+- [x] **AU-219 (S–M, service) — Moving a task to another plan leaves critical-chain estimates, RACI rows, and milestone links behind.** Move or remove them in the same transaction and add a census of tables holding both task and plan.
 - [ ] **AU-220 (S, operations) — Stopping the demo profile stops the normal Compose stack.** Replace `podman compose --profile demo down` with `rm -sf` targeting demo services by name.
 - [ ] **AU-221 (S, web) — Number columns sort as text.** Return numbers from accessors and format for display in planned hours, utilization, time reports, plan readings, benefit targets, and grant end dates.
 - [ ] **AU-222 (S, web) — Network diagram, budget bars, and capacity bars break direction in Arabic (RTL).** Force left-to-right direction on those SVG/bar drawings.

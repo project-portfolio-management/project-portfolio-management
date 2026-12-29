@@ -204,6 +204,19 @@ is expressed by `parent_ref`, never by a collection boundary.
 - **Tasks** — `…/plans/{pid}/tasks` (`status` Todo/InProgress/
   InReview/Done/Blocked; `assignee_ref` EntityRef; `goal_id?`,
   `parent_task_id?`, `estimate`, `remaining`, `due_date`).
+  A successful `POST /api/tasks/move` (RM-9, AU-219) carries the source
+  plan's critical-chain estimate and live RACI assignments to the target.
+  It detaches the task from source milestones. A linked milestone losing its
+  last task returns to manual completion without changing its recorded done
+  flag. Other tasks and links keep their order. The result's `note` reports
+  these changes alongside any status mapping. The move and its audit entry
+  commit together per task. A concurrent estimate, RACI or milestone edit
+  must still refer to a live task of that plan when it writes. Earlier time
+  entries, transitions and saved deployment moves retain their original plan.
+  Approving a pending deployment move for a task that has left the plan
+  answers `404` without changing its date or recording an approval.
+  Saving a new estimate also corrects the plan of an estimate stranded by
+  an earlier move. There is no background repair of older records.
 - **Issues** — `…/plans/{pid}/issues` (`kind` Bug/Risk/Blocker/
   Question/Improvement; `severity` Low/Med/High/Critical; `status`
   Open/InProgress/Resolved/Closed; `assignee_ref`). Full CRUD on each;

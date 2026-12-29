@@ -480,7 +480,70 @@ async fn bulk_move(
     summary(&results)
 }
 
-/// Move one task to the target plan, refusing if it is already there or has subtasks. A status the target workflow lacks maps to its initial state and the returned note says so; None means no note.
+/// A task's current working records follow it. The source milestones stay
+/// with the plan. Lock them in one order before changing their links or mode.
+async fn move_records(
+    tx: &mut crate::db::Tx,
+    task: Uuid,
+    source: Uuid,
+    target: Uuid,
+) -> Result<rules::MoveEffects> {
+    let estimates_moved = sqlx::query(
+        "UPDATE task_ccpm_estimates SET plan_pid = $1 WHERE task_pid = $2 AND plan_pid = $3",
+    )
+    .bind(target)
+    .bind(task)
+    .bind(source)
+    .execute(tx.conn())
+    .await?
+    .rows_affected();
+    let raci_roles_moved = sqlx::query(
+        "UPDATE raci_assignments SET plan_pid = $1
+         WHERE task_pid = $2 AND plan_pid = $3 AND deleted_at IS NULL",
+    )
+    .bind(target)
+    .bind(task)
+    .bind(source)
+    .execute(tx.conn())
+    .await?
+    .rows_affected();
+    let milestones: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT m.pid FROM milestones m JOIN milestone_tasks l ON l.milestone_pid = m.pid
+         WHERE m.plan_pid = $1 AND l.task_pid = $2 ORDER BY m.id FOR UPDATE OF m",
+    )
+    .bind(source)
+    .bind(task)
+    .fetch_all(tx.conn())
+    .await?;
+    let mut effects = rules::MoveEffects {
+        estimates_moved,
+        raci_roles_moved,
+        ..Default::default()
+    };
+    if !milestones.is_empty() {
+        effects.milestones_detached = sqlx::query(
+            "DELETE FROM milestone_tasks WHERE task_pid = $1 AND milestone_pid = ANY($2)",
+        )
+        .bind(task)
+        .bind(&milestones)
+        .execute(tx.conn())
+        .await?
+        .rows_affected();
+        effects.milestones_reset = sqlx::query(
+            "UPDATE milestones m SET completion_mode = 'manual'
+             WHERE m.pid = ANY($1) AND m.completion_mode = 'linked'
+               AND NOT EXISTS (SELECT 1 FROM milestone_tasks l WHERE l.milestone_pid = m.pid)",
+        )
+        .bind(&milestones)
+        .execute(tx.conn())
+        .await?
+        .rows_affected();
+    }
+    Ok(effects)
+}
+
+/// Move a task and its live records, refusing a task already there or with
+/// subtasks. Report any status mapping and changes to related records.
 async fn move_one(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
@@ -507,6 +570,8 @@ async fn move_one(
     let at = crate::datetime::OffsetDateTime::from(now);
     let mut tx = crate::db::begin(ctx).await?;
     hold_target(&mut tx, target, &[old_plan]).await?;
+    // Take the same lock before the task as a RACI edit or handover.
+    super::advisory_lock_on(&mut tx, "handover", old_plan).await?;
     // What follows is decided on the task as it is now: it may have been moved, deleted or changed while this waited.
     let task: tasks::Model = sqlx::query_as(
         "SELECT * FROM tasks WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
@@ -569,18 +634,21 @@ async fn move_one(
         )
         .await?;
     }
+    let effects = move_records(&mut tx, pid, old_plan, target).await?;
     AuditModel::record_on(
         tx.conn(),
         pid,
         "task_moved_plan",
         caller.actor(),
-        Some(serde_json::json!({ "from_plan": old_plan, "to_plan": target })),
+        Some(serde_json::json!({
+            "from_plan": old_plan, "to_plan": target,
+            "estimates_moved": effects.estimates_moved, "raci_roles_moved": effects.raci_roles_moved,
+            "milestones_detached": effects.milestones_detached, "milestones_reset": effects.milestones_reset,
+        })),
     )
     .await?;
     tx.commit().await?;
-    Ok(mapped.then(|| {
-        format!("status `{from_status}` is not in the target workflow; mapped to `{status}`")
-    }))
+    Ok(effects.note(mapped.then_some((&from_status, &status))))
 }
 
 /// The bulk-task routes.

@@ -124,12 +124,15 @@ async fn set_row(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let t_pid = super::parse_pid(&t_pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // A handover moves these rows too: one after the other, or each could wait for a row the other holds (AU-164).
+    super::advisory_lock_on(&mut tx, "handover", plan.pid).await?;
     let task: tasks::Model = sqlx::query_as(
-        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR SHARE",
     )
     .bind(t_pid)
     .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     let mut problems = Vec::new();
@@ -158,9 +161,6 @@ async fn set_row(
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
     }
-    let mut tx = crate::db::begin(&ctx).await?;
-    // A handover moves these rows too: one after the other, or each could wait for a row the other holds (AU-164).
-    super::advisory_lock_on(&mut tx, "handover", plan.pid).await?;
     let before: BTreeMap<String, String> = {
         let mut m: BTreeMap<String, String> = BTreeMap::new();
         let rows: Vec<raci_assignments::Model> = sqlx::query_as(

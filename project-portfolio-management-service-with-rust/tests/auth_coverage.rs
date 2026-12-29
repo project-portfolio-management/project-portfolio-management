@@ -980,6 +980,32 @@ async fn authenticated_controller_edge_branches() {
             409
         );
 
+        // AU-219: restoring the date does not let the old plan act on a task it no longer owns.
+        sqlx::query("UPDATE tasks SET start_date = '2026-06-01' WHERE pid = $1")
+            .bind(dm_task_uuid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let transfer: Value = request.post("/api/tasks/move")
+            .add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({"ids": [dm_task_pid], "to_plan_pid": dm_prog_pid}))
+            .await.json();
+        assert_eq!(transfer["ok"], 1, "{transfer}");
+        request
+            .post(&format!("/api/plans/{dm_proj_pid}/deployment-moves/{mv2_pid}/decision"))
+            .add_header(bob.0.clone(), bob.1.clone())
+            .json(&json!({"decision": "approve", "reason": "Approving after the transfer"}))
+            .await
+            .assert_status(axum::http::StatusCode::NOT_FOUND);
+        let unchanged: (String, String) = sqlx::query_as(
+            "SELECT t.start_date::text, m.status FROM tasks t JOIN deployment_moves m ON m.task_pid = t.pid
+             WHERE m.pid = $1",
+        )
+        .bind(uuid::Uuid::parse_str(mv2_pid).unwrap())
+        .fetch_one(project_portfolio_management::db::pool(&ctx))
+        .await.unwrap();
+        assert_eq!(unchanged, ("2026-06-01".into(), "requested".into()));
+
         // 20. Non-people reader masks person_ref in leveling, critical-chain, and critical-chain-buffers (leveling L193-198, critical_chain L133-134, buffers L212).
         let read_only = hdr(&kid, "11111111-1111-4111-8111-111111111199", &["read"]);
         let lp: Value = request

@@ -551,8 +551,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
       - run: pnpm run check
-      - run: pnpm exec vitest run
+      - run: pnpm run test:coverage
       - run: pnpm run build
+        env:
+          PW_COVERAGE: "1"
       - run: pnpm exec playwright install --with-deps chromium
       - name: Playwright (includes the axe accessibility tests; every-locale has its own job)
         run: pnpm exec playwright test
@@ -560,6 +562,19 @@ jobs:
           CI: "true"
           PW_SKIP_EVERY_LOCALE: "true"
           PW_PREBUILT: "true"
+          PW_COVERAGE: "1"
+      - name: Merge Vitest and Playwright V8 browser coverage (AU-156a)
+        run: node scripts/merge-web-coverage.mjs --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-ui
+          retention-days: 30
+          path: |
+            ${{ env.UI }}/coverage/coverage-summary.json
+            ${{ env.UI }}/coverage/e2e/coverage-summary.json
+            ${{ env.UI }}/coverage/combined/coverage-summary.json
+          if-no-files-found: ignore
       - name: The OpenID Connect sign-in again, with sessions in Redis
         run: pnpm exec playwright test tests/e2e/oidc-signin.spec.ts
         env:

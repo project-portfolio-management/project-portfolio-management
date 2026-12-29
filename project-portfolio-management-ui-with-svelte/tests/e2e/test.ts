@@ -9,9 +9,18 @@
 // The server side of SvelteKit (load functions, the API proxy) is not a browser request and is
 // not covered here: it reaches only PROJECT_PORTFOLIO_MANAGEMENT_API_URL, which playwright.config.ts
 // points at the local mock.
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { test as base, expect } from "@playwright/test";
 
 export * from "@playwright/test";
+
+const COLLECT_COVERAGE =
+  process.env.PW_COVERAGE === "1" || process.env.PW_COVERAGE === "true";
+const RAW_COVERAGE_DIR = path.resolve(
+  process.env.PW_COVERAGE_DIR ?? "coverage/e2e/raw",
+);
 
 /** Origins the browser may reach besides the app itself: the mock identity provider. */
 export const ALLOWED_ORIGINS: readonly string[] = ["http://localhost:4180"];
@@ -30,7 +39,10 @@ export function isAllowed(url: URL, appOrigin: string): boolean {
   return origin === appOrigin || ALLOWED_ORIGINS.includes(origin);
 }
 
-export const test = base.extend<{ blockedRequests: string[] }>({
+export const test = base.extend<{
+  blockedRequests: string[];
+  browserCoverage: void;
+}>({
   serviceWorkers: "block",
   // The app renders in the browser only (`ssr = false`), so a page's <title> exists once it has hydrated, and for a
   // locale whose catalogue loads on demand (zh-cn) that can be after `networkidle`. axe's `document-title` rule then
@@ -67,6 +79,41 @@ export const test = base.extend<{ blockedRequests: string[] }>({
       });
       await use(blocked);
       expect(blocked, "requests to origins no test faked (RE-10)").toEqual([]);
+    },
+    { auto: true },
+  ],
+  browserCoverage: [
+    async ({ page, browserName, baseURL }, use, testInfo) => {
+      if (!COLLECT_COVERAGE || browserName !== "chromium") {
+        await use();
+        return;
+      }
+      const appOrigin = baseURL ? new URL(baseURL).origin : "";
+      await page.coverage.startJSCoverage({ resetOnNavigation: false });
+      try {
+        await use();
+      } finally {
+        const entries = await page.coverage.stopJSCoverage().catch(() => []);
+        const filtered = entries
+          .filter(
+            (entry) =>
+              entry.url &&
+              (!appOrigin || entry.url.startsWith(`${appOrigin}/`)) &&
+              entry.url.includes("/_app/immutable/") &&
+              entry.functions.length > 0,
+          )
+          .map(({ url, functions }) => ({ url, functions }));
+        if (filtered.length > 0) {
+          mkdirSync(RAW_COVERAGE_DIR, { recursive: true });
+          const safeId = testInfo.testId.replace(/[^a-zA-Z0-9_-]/g, "_");
+          const suffix = randomBytes(4).toString("hex");
+          const outPath = path.join(
+            RAW_COVERAGE_DIR,
+            `${safeId}-r${testInfo.retry}-${suffix}.json`,
+          );
+          writeFileSync(outPath, JSON.stringify({ result: filtered }));
+        }
+      }
     },
     { auto: true },
   ],

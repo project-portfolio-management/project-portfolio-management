@@ -59,8 +59,15 @@ running service); doctests; branch coverage (not enabled).
 | Components | 12.05% (712 of 5,907) |
 | Pages and layouts | 0.55% (81 of 14,754) |
 
-Pages and components are tested in a browser by Playwright, whose runs are **not** in these figures, so the figure for all does not say how much of the UI is
-tested. CI does not run this command, and no threshold is set. `client-queries.test.ts` calls every method of the API client
+Pages and components are tested in a browser by Playwright. Since AU-156a (2026-12-29), building with `PW_COVERAGE=1`
+emits client source maps, `tests/e2e/test.ts` records Chromium V8 JS coverage into `coverage/e2e/raw/` when `PW_COVERAGE=1`,
+and `pnpm run test:e2e:coverage` (`scripts/merge-web-coverage.mjs`) maps those browser bundles back to `src/**/*.{ts,svelte}`,
+merges them by source line with Vitest's `coverage/coverage-final.json`, and writes `coverage/e2e/coverage-summary.json` and
+`coverage/combined/coverage-summary.json`. CI's `ui` job runs both (`pnpm run test:coverage`, Playwright with `PW_COVERAGE=1`,
+and `merge-web-coverage.mjs`), writes the unit, browser, and combined table to its job summary, and uploads `coverage-ui`.
+No web threshold is set. Server-only modules (`+server.ts`, `src/lib/server/`) run in Node rather than the browser and are
+measured only by Vitest; the `every-locale` Playwright job runs on a separate runner and is not merged into the `ui` job's
+summary. `client-queries.test.ts` calls every method of the API client
 and compares the request with the service's document, so 723 of the 725 lines of `src/lib/api/ppm.ts` are run; what the methods make of an answer is mostly not checked there.
 
 ## Baseline (measured 2026-11-18)

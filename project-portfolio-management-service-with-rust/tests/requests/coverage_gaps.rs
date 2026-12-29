@@ -314,6 +314,55 @@ async fn a_programme_threshold_is_set_changed_and_removed() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_repeated_measure_refuses_the_whole_scorecard_pick() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let card: Value = request
+            .post("/api/scorecards")
+            .json(&json!({ "name": "Recovery" }))
+            .await
+            .json();
+        let card = card["pid"].as_str().expect("scorecard pid");
+        let pick = format!("/api/scorecards/{card}/from-template");
+        let first = json!({"key": "milestones_met_on_time", "target_value": 80, "red_value": 50});
+        let second = json!({"key": "open_critical_issues", "target_value": 2, "red_value": 10});
+        let repeated =
+            json!({"key": "milestones_met_on_time", "target_value": 90, "red_value": 70});
+        let pool = project_portfolio_management::db::pool(&ctx);
+        let count = || sqlx::query_scalar::<_, i64>("SELECT count(*) FROM kpis").fetch_one(pool);
+        let before = count().await.unwrap();
+        let refused = request
+            .post(&pick)
+            .json(&json!({"measures": [first, second, repeated]}))
+            .await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(
+            refused.text().contains("milestones_met_on_time"),
+            "{}",
+            refused.text()
+        );
+        assert_eq!(count().await.unwrap(), before);
+        let made: Value = request
+            .post(&pick)
+            .json(&json!({"measures": [first, second]}))
+            .await
+            .json();
+        assert_eq!(made["kpi_pids"].as_array().unwrap().len(), 2);
+        assert_eq!(count().await.unwrap(), before + 2);
+        // The limit is per request. An existing measure can be used again with another target.
+        request
+            .post(&pick)
+            .json(&json!({"measures": [repeated]}))
+            .await
+            .assert_status_ok();
+        assert_eq!(count().await.unwrap(), before + 3);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn a_scorecards_kpis_are_replaced_and_an_unknown_kpi_is_refused() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
@@ -605,6 +654,18 @@ async fn the_ledger_refuses_a_bad_allocation_or_cost_code_and_a_remapped_code_mo
 
         let too_big = "x".repeat(1_000_001);
         assert_eq!(request.post("/api/ledger/reconcile").text(&too_big).await.status_code(), 422);
+        let csv = "cost_code,amount_minor,currency\r\nCC-1,25,GBP\r\n";
+        let plain = request.post("/api/ledger/reconcile").text(csv).await;
+        plain.assert_status_ok();
+        let marked = request.post("/api/ledger/reconcile").text(format!("\u{feff}{csv}")).await;
+        marked.assert_status_ok();
+        assert_eq!(marked.json::<Value>(), plain.json::<Value>());
+        // The three UTF-8 bytes count toward the upload limit, even though the parser skips them.
+        let at_limit = format!("\u{feff}{csv}{}", " ".repeat(1_000_000 - csv.len() - 3));
+        request.post("/api/ledger/reconcile").text(&at_limit).await.assert_status_ok();
+        let over_limit = request.post("/api/ledger/reconcile").text(format!("{at_limit} ")).await;
+        assert_eq!(over_limit.status_code(), 422);
+        assert!(over_limit.text().contains("over 1 MB"), "{}", over_limit.text());
         // AU-152: amounts whose total is outside the range of an amount.
         let over = format!("cost_code,amount_minor,currency\nCC-1,{},GBP\nCC-1,1,GBP\n", i64::MAX);
         let refused = request.post("/api/ledger/reconcile").text(&over).await;

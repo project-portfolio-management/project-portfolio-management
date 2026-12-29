@@ -252,7 +252,7 @@ pub(crate) struct Pick {
 /// Request body for creating KPIs from the scorecard template.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct FromTemplate {
-    /// Template measures chosen, each with its own thresholds.
+    /// Template measures chosen, each key at most once, with its own thresholds.
     measures: Vec<Pick>,
 }
 
@@ -266,16 +266,23 @@ async fn from_template(
 ) -> Result<Response> {
     let sc = find_scorecard(&ctx, &pid).await?;
     if b.measures.is_empty() || b.measures.len() > rules::TEMPLATE.len() {
-        return Err(unprocessable("pick at least one measure from the template"));
+        return Err(unprocessable(
+            "pick at least one template measure and each at most once",
+        ));
     }
     let mut problems = Vec::new();
     let mut chosen = Vec::new();
+    let mut seen = HashSet::new();
     for p in &b.measures {
         let Some((key, name, dir, unit)) = rules::TEMPLATE.iter().find(|(k, ..)| *k == p.key)
         else {
             problems.push(format!("{} is not in the template", p.key));
             continue;
         };
+        if !seen.insert(*key) {
+            problems.push(format!("{key} was picked more than once"));
+            continue;
+        }
         let d = Direction::parse(dir).unwrap_or(Direction::HigherBetter);
         if let Some(why) = kpi::threshold_problem(d, p.target_value, p.red_value) {
             problems.push(format!("{}: {why}", p.key));

@@ -52,13 +52,15 @@ fn fields(line: &str) -> Vec<String> {
     out.into_iter().map(|f| f.trim().to_string()).collect()
 }
 
-/// Read an export. The first non-empty line is the header and must name `cost_code`, `amount_minor` and
+/// Read an export after an optional leading UTF-8 byte-order mark.
+/// The first non-empty line is the header and must name `cost_code`, `amount_minor` and
 /// `currency`. Every problem is reported with its line number; nothing is guessed.
 ///
 /// # Errors
 ///
 /// The list of problems, when the header is wrong, a row is malformed, or there are too many rows.
 pub fn parse(text: &str) -> Result<Vec<Row>, Vec<String>> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines = text
         .lines()
         .enumerate()
@@ -323,6 +325,21 @@ mod tests {
             ("CC-1,A", 12500, "GBP", 2)
         );
         assert_eq!(rows[1].amount_minor, -300, "a credit");
+    }
+
+    #[test]
+    fn a_single_leading_bom_is_metadata_and_row_text_is_preserved() {
+        let rows = parse("\u{feff}\r\n\"cost_code\",amount_minor,currency\r\n\u{feff}CC-1,15,GBP")
+            .unwrap();
+        assert_eq!(rows[0].line, 3);
+        assert_eq!(rows[0].cost_code, "\u{feff}CC-1");
+        assert_eq!(parse("\u{feff}").unwrap_err(), ["the file is empty"]);
+        assert!(parse("\u{feff}\u{feff}cost_code,amount_minor,currency").is_err());
+        let errors = parse("\u{feff}cost_code,amount_minor,currency\nCC-1,bad,GBP").unwrap_err();
+        assert_eq!(
+            errors,
+            ["line 2: amount_minor is not a whole number of minor units"]
+        );
     }
 
     #[test]

@@ -5551,7 +5551,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-224 (S, mobile) — Plans with the tasks module disabled show "may have been deleted" on iOS and Android.** Read the service error code (`module_disabled`) as the web app does.
 - [ ] **AU-225 (S, site) — Localised site canonical URLs are percent-encoded twice (844 of 1,458 pages).** Encode once in `+layout.svelte` and `src/lib/jsonld.ts`, and add a non-Latin URL test.
 - [ ] **AU-226 (S, site, owner decision) — Public evaluation page shows "TODO", offers paid hosting, and names AI models as security audits.** Owner to correct or remove `/en-001/evaluate/`.
-- [ ] **AU-227 (S, service, low) — Milestone-due rule after rescheduling, BOM-prefixed ledger CSV refusal reason, and duplicate scorecard template measure names.**
+- [x] **AU-227 (S, service, low) — Milestone-due rule after rescheduling, BOM-prefixed ledger CSV refusal reason, and duplicate scorecard template measure names.** A reschedule keeps the lifetime claim (FR-32). Reconciliation skips one leading UTF-8 mark. Duplicate measure keys fail before any write. PostgreSQL request tests cover all three.
 - [ ] **AU-228 (S, web, low) — S-curve tooltips display raw minor units instead of formatted currency.**
 - [ ] **AU-229 (S, matcher, low) — `Uri` identifiers match case-insensitively unlike `same_as` (AU-97).**
 - [ ] **AU-230 (S, iOS, low) — Server settings screen has no back action, and saving unchanged settings signs the user out.**

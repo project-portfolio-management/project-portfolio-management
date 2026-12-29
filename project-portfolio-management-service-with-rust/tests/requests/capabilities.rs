@@ -704,6 +704,22 @@ async fn a_milestone_due_rule_fires_once_the_date_arrives_and_never_again() {
             .json();
         assert_eq!(second["fired"], 0, "already fired for this milestone");
         assert_eq!(second["already_claimed"], 1);
+        // AU-227: moving the deadline into the future and back does not renew a lifetime claim.
+        let milestone_url = format!("/api/plans/{plan_pid}/milestones/{milestone_pid}");
+        for (due, claimed) in [("2099-02-01", 0), ("2020-02-01", 1)] {
+            let changed: Value = request
+                .put(&milestone_url)
+                .json(&json!({ "due": due }))
+                .await
+                .json();
+            assert_eq!(changed["due"], due);
+            let sweep: Value = request
+                .post("/api/automations/milestones/sweep")
+                .await
+                .json();
+            assert_eq!(sweep["fired"], 0, "{sweep}");
+            assert_eq!(sweep["already_claimed"], claimed, "{sweep}");
+        }
         let after: Value = request
             .get(&format!("/api/automations/runs?automation={rule_pid}"))
             .await

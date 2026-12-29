@@ -255,7 +255,9 @@ described manual check confirms it. Split tasks too big for one PR
     undone, non-deleted milestones (capped at `SWEEP_CAP`), and for each
     enabled `milestone_due` rule matching the milestone's plan attempts
     the claim before applying the rule's actions — so a rule/milestone
-    pair fires **exactly once, ever**, not once per sweep. The optional
+    pair fires **exactly once, ever**. Rescheduling the same milestone
+    keeps that claim (AU-227). The separate `milestone_due_changed`
+    trigger observes changes of date. The optional
     scheduler ticker (`src/scheduler.rs`) now calls this sweep alongside
     the existing `sweep_due` on every tick; the endpoint still works
     standalone for a deployment driving both sweeps from external cron.

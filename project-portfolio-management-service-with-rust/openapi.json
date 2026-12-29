@@ -11786,7 +11786,7 @@
     },
     "/api/ledger/reconcile": {
       "post": {
-        "description": "Body: CSV text with a header naming cost_code, amount_minor and currency (other columns are ignored; up to 5,000 rows and 1 MB). Each row's code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. Unmatched codes (not mapped, or mapped to a line the caller may not read) are listed with their amount and row count, a row in another currency than its line is a mismatch, and reconciled is true only when every row matched with no difference. Every malformed row is reported with its line number.",
+        "description": "Body: CSV text with an optional leading UTF-8 byte-order mark and a header naming cost_code, amount_minor and currency (other columns are ignored; up to 5,000 rows and 1 MB). Each row's code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. Unmatched codes (not mapped, or mapped to a line the caller may not read) are listed with their amount and row count, a row in another currency than its line is a mismatch, and reconciled is true only when every row matched with no difference. Every malformed row is reported with its line number.",
         "parameters": [],
         "responses": {
           "200": {
@@ -35477,7 +35477,7 @@
     },
     "/api/scorecards/{pid}/from-template": {
       "post": {
-        "description": "Body: measures [{key, target_value, red_value}], each key from the template; the red line must lie on the worse side of the target. The KPIs are portfolio-level and quarterly; each is named with the measure's English name and keeps its key as template_key (on GET /api/kpis, GET /api/kpis/{pid}, the scorecard and the tracker), so a client can name it in the reader's language. Audited.",
+        "description": "Body: measures [{key, target_value, red_value}], each template key at most once per request. The red line must lie on the worse side of the target. The KPIs are portfolio-level and quarterly; each is named with the measure's English name and keeps its key as template_key (on GET /api/kpis, GET /api/kpis/{pid}, the scorecard and the tracker), so a client can name it in the reader's language. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -35496,7 +35496,7 @@
                 "description": "Request body for creating KPIs from the scorecard template.",
                 "properties": {
                   "measures": {
-                    "description": "Template measures chosen, each with its own thresholds.",
+                    "description": "Template measures chosen, each key at most once, with its own thresholds.",
                     "items": {
                       "description": "One template measure chosen for creation, with the owner-set thresholds.",
                       "properties": {
@@ -35542,7 +35542,7 @@
             "description": "Unknown scorecard"
           },
           "422": {
-            "description": "A key not in the template, or thresholds that contradict the direction"
+            "description": "A repeated or unknown template key, or thresholds that contradict the direction"
           }
         },
         "summary": "Create the picked template measures as KPIs, with your targets, on the scorecard",

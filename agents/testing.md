@@ -72,6 +72,10 @@ Front-end gaps are tracked by the UI project.
 
 ## Writing new tests
 
+- For UI tests that select parent elements or use relative paths, run
+  `bash scripts/test-ci-changes.sh`. Its external-file census treats a
+  quoted pair of dots as a path segment, including in Playwright locators.
+  Scope the check to the containing element and locate its children.
 - Matcher: keep tests deterministic and IO-free, mirroring the library's
   own rules (no clocks, no RNG seeds that matter). Note the `Timeframe`
   component uses dates — pin fixed dates, never `now()`. Include at least

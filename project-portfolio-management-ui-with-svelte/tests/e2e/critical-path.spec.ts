@@ -477,16 +477,17 @@ test("Arabic network labels start inside their task boxes", async ({
   await page.getByRole("button", { name: "الشبكة", exact: true }).click();
   const diagram = page.getByTestId("network-diagram");
   await expect(diagram).toHaveCSS("direction", "ltr");
-  await expect(diagram.locator("..").locator("details")).toHaveCSS(
-    "direction",
-    "rtl",
-  );
-  const labels = diagram.locator(".node text");
-  await expect(labels).toHaveCount(6);
-  for (const label of await labels.all()) {
-    const box = await label.locator("..").locator("rect").boundingBox();
-    const text = await label.boundingBox();
-    expect(text!.x).toBeGreaterThan(box!.x);
-    expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  await expect(page.locator(".net > details")).toHaveCSS("direction", "rtl");
+  const nodes = diagram.locator(".node");
+  await expect(nodes).toHaveCount(3);
+  for (const node of await nodes.all()) {
+    const box = await node.locator("rect").boundingBox();
+    const labels = node.locator("text");
+    await expect(labels).toHaveCount(2);
+    for (const label of await labels.all()) {
+      const text = await label.boundingBox();
+      expect(text!.x).toBeGreaterThan(box!.x);
+      expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    }
   }
 });

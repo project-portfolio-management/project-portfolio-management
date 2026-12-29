@@ -952,6 +952,7 @@ jobs:
       - mutants-domain
       - ui
       - ui-locales
+      - ui-real
       - site
       - docs
       - markdown-lint

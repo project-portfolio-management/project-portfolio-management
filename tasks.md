@@ -4323,13 +4323,12 @@ until PR-1 is done.
 - [x] **PR-10 (S, UI) — A provider that cannot answer for now signs people out** (seen in PR-5, older than it). Any failed refresh ends the web
   session, also no answer, `429` or `5xx`; the mobile apps keep the session then (AU-26, `spec/mobile-apps.md`). **Acceptance:** only a refusal
   ends it; otherwise the request is answered as unavailable and the next one tries again, with a test for each kind of answer. Done 2026-12-18.
-- [ ] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
+- [x] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
   opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
   cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries
   reachable; the paging census no longer exempts it), and an unavailable history is told apart from an empty one.
   **Built 2026-12-19:** the history pages, the risk form has a button for older entries, and the paging census calls the route; `ui-real` changes a
-  risk with a reason and reads both back after a reload, on a plan it makes itself, and asks for a private plan as somebody outside it. **Left:** `ui-real` in
-  `ci-ok`: the job has not failed since 2 December, and the two new tests need a week of their own (from 26 December, if they pass).
+  risk with a reason and reads both back after a reload, on a plan it makes itself, and asks for a private plan as somebody outside it. **Done 2026-12-29:** `ui-real` passed across main CI runs and PRs #92–#116 past the 26 December one-week window and is now required by `ci-ok`.
 - [ ] **PR-9 (M) — A measured operating envelope (P2).** State topology, dataset, hardware, auth, latency percentiles, error rate and
   resource peak; add a duplicate-check p99 check to `scripts/load-test.mjs`; measure candidate retrieval as volume grows; reconcile
   the horizontal-scaling claims in `operations/commitments.md` with the single-node `operations/deployment.md`; correct the

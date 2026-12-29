@@ -88,7 +88,10 @@ strip_kache_env() {
   done
   IFS="$old_ifs"
   export PATH="$new_path"
-  unset RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER CC_KNOWN_WRAPPER_CUSTOM
+  # Unsetting RUSTC_WRAPPER lets Cargo restore build.rustc-wrapper from config.toml.
+  # Cached test binaries can embed CARGO_MANIFEST_DIR from a removed worktree.
+  export RUSTC_WRAPPER=""
+  unset CARGO_BUILD_RUSTC_WRAPPER CC_KNOWN_WRAPPER_CUSTOM
   for var in CC CXX HOST_CC HOST_CXX; do
     eval "val=\${$var:-}"
     case "$val" in

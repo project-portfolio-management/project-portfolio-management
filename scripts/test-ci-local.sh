@@ -75,7 +75,8 @@ mkdir -p "$tmp/fakebin"
 cat > "$tmp/fakebin/cargo" <<'EOF'
 #!/bin/sh
 case "$PATH" in *kache/shims*) echo "kache/shims still in PATH" >&2; exit 1 ;; esac
-[ -z "${RUSTC_WRAPPER:-}" ] || { echo "RUSTC_WRAPPER not unset" >&2; exit 1; }
+# An absent variable would let Cargo fall back to build.rustc-wrapper in config.toml.
+[ "${RUSTC_WRAPPER-unset}" = "" ] || { echo "expected an explicit empty RUSTC_WRAPPER" >&2; exit 1; }
 [ -z "${CARGO_BUILD_RUSTC_WRAPPER:-}" ] || { echo "CARGO_BUILD_RUSTC_WRAPPER not unset" >&2; exit 1; }
 [ -z "${CC_KNOWN_WRAPPER_CUSTOM:-}" ] || { echo "CC_KNOWN_WRAPPER_CUSTOM not unset" >&2; exit 1; }
 [ -z "${CC:-}" ] || { echo "CC unexpectedly set: $CC" >&2; exit 1; }

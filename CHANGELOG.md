@@ -16,6 +16,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 December (local checks)
+
+The local runner now disables a compiler wrapper selected by Cargo configuration as well as one
+selected in the shell (LC-11). A cached test binary had kept fixture paths from a deleted worktree.
+`PPM_CI_KEEP_CACHE=1` still opts in. This change does not invalidate existing build products. If they
+embed stale paths, run the gate once with a fresh `CARGO_TARGET_DIR`. Other operating systems were
+not tested locally.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

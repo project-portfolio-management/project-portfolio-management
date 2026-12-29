@@ -16,6 +16,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 December (unreleased)
+
+- Load-testing scripts now fail loudly on seed errors (`scripts/load-test.mjs` roadmaps, items, publication
+  and `--large` relations), record mid-body transport failures after HTTP 200 as failed in
+  `scripts/long-running-test.mjs`, and report `null` (`n/a`) instead of `0` / `0%` when zero requests or
+  observations were recorded in `scripts/long-running-test.mjs` and `scripts/distributed-load-test.mjs`
+  (26 Dec audit #15). Verified by `scripts/test-load-scripts.mjs` against local mock servers; no full load
+  run against a live PostgreSQL deployment was executed.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

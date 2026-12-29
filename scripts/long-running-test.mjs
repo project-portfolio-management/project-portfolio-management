@@ -45,11 +45,6 @@ const outputDir = args["output-dir"] ?? "long-running-test-results";
 const testId = args["test-id"] ?? randomUUID();
 const pid = args.pid; // Optional: PID of service to monitor
 
-// Ensure output directory exists
-if (!existsSync(outputDir)) {
-  mkdirSync(outputDir, { recursive: true });
-}
-
 // ============================================================================
 // TEST SCENARIOS
 // ============================================================================
@@ -57,21 +52,24 @@ if (!existsSync(outputDir)) {
 // Every request goes through `call`, which times it (from send to the end of the body), records its real
 // status, and counts it in the current interval. A scenario step that needs an earlier step's answer stops when
 // that answer is not a success, so a failed create is counted once and not followed by requests to `undefined`.
+import { pathToFileURL } from "node:url";
+
 let currentInterval = null;
 
-async function call(metrics, label, method, path, body) {
+export async function call(metrics, label, method, path, body, targetBase = baseUrl) {
   const started = performance.now();
   let status = 0;
   let text = "";
   try {
-    const res = await fetch(`${baseUrl}${path}`, {
+    const res = await fetch(`${targetBase}${path}`, {
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    status = res.status;
     text = await res.text();
+    status = res.status;
   } catch (error) {
+    status = 0;
     metrics.addError(new Error(`${label}: ${error.message}`));
   }
   const latencyMs = performance.now() - started;
@@ -178,7 +176,7 @@ function percentile(values, p) {
   return Number(sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)].toFixed(1));
 }
 
-class LongRunningMetrics {
+export class LongRunningMetrics {
   constructor() {
     this.reset();
   }
@@ -233,7 +231,7 @@ class LongRunningMetrics {
       total_requests: this.totalRequests,
       successful_requests: this.successfulRequests,
       failed_requests: this.failedRequests,
-      error_rate: this.totalRequests > 0 ? this.failedRequests / this.totalRequests : 0,
+      error_rate: this.totalRequests > 0 ? this.failedRequests / this.totalRequests : null,
       latency_ms: {
         p50: percentile(this.latencies, 0.5),
         p95: percentile(this.latencies, 0.95),
@@ -255,8 +253,8 @@ class LongRunningMetrics {
     md += `| Total Requests | ${summary.total_requests} |\n`;
     md += `| Successful | ${summary.successful_requests} |\n`;
     md += `| Failed | ${summary.failed_requests} |\n`;
-    md += `| Error Rate | ${(summary.error_rate * 100).toFixed(2)}% |\n`;
-    md += `| Latency p50 / p95 / p99 (ms) | ${summary.latency_ms.p50} / ${summary.latency_ms.p95} / ${summary.latency_ms.p99} |\n\n`;
+    md += `| Error Rate | ${summary.error_rate === null ? "n/a" : `${(summary.error_rate * 100).toFixed(2)}%`} |\n`;
+    md += `| Latency p50 / p95 / p99 (ms) | ${summary.latency_ms.p50 ?? "n/a"} / ${summary.latency_ms.p95 ?? "n/a"} / ${summary.latency_ms.p99 ?? "n/a"} |\n\n`;
     
     // Memory trend
     if (this.memoryUsage.length > 0) {
@@ -423,10 +421,13 @@ async function runLongRunningTest() {
   console.log(`Total requests: ${metrics.totalRequests}`);
   console.log(`Successful: ${metrics.successfulRequests}`);
   console.log(`Failed: ${metrics.failedRequests}`);
-  const rate = metrics.totalRequests > 0 ? ((metrics.failedRequests / metrics.totalRequests) * 100).toFixed(2) : "n/a";
-  console.log(`Error rate: ${rate}%`);
+  const rate = metrics.totalRequests > 0 ? `${((metrics.failedRequests / metrics.totalRequests) * 100).toFixed(2)}%` : "n/a";
+  console.log(`Error rate: ${rate}`);
   
   // Save reports
+  if (!existsSync(outputDir)) {
+    mkdirSync(outputDir, { recursive: true });
+  }
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const markdownPath = `${outputDir}/long-running-test-${timestamp}-${testId}.md`;
   const jsonPath = `${outputDir}/long-running-test-${timestamp}-${testId}.json`;
@@ -452,4 +453,6 @@ async function main() {
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

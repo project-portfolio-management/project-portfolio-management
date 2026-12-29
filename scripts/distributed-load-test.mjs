@@ -21,8 +21,10 @@
 // `distributed-load-test-results/`, ignored by git). Latency is from send to the end of the body.
 
 import { writeFileSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => {
@@ -38,10 +40,6 @@ const workers = Number(args.workers ?? 4);
 const baseUrl = (args.base ?? "http://127.0.0.1:1241").replace(/\/$/, "");
 const outputDir = args["output-dir"] ?? "distributed-load-test-results";
 const scenarioConfig = args.scenarios ?? "default";
-
-// Ensure output directory exists
-import { mkdir } from "node:fs/promises";
-await mkdir(outputDir, { recursive: true }).catch(() => {});
 
 // ============================================================================
 // SCENARIOS
@@ -91,7 +89,7 @@ const scenarios = SCENARIO_PRESETS[scenarioConfig];
 // METRICS COLLECTOR
 // ============================================================================
 
-class MetricsCollector {
+export class MetricsCollector {
   constructor() {
     this.reset();
   }
@@ -126,24 +124,26 @@ class MetricsCollector {
     // Throughput counts from when the load started (after the health check and seeding), not from construction.
     const elapsed = Math.max(0.001, ((this.endTime ?? Date.now()) - (this.loadStartTime ?? this.startTime)) / 1000);
     const latencies = [...this.latencies].sort((a, b) => a - b);
-    // Nearest rank: the smallest value with at least p of the values at or below it.
-    const rank = (p) => latencies[Math.max(0, Math.ceil(latencies.length * p) - 1)] ?? 0;
-    const p50 = rank(0.5);
-    const p95 = rank(0.95);
-    const p99 = rank(0.99);
-    const max = latencies[latencies.length - 1] ?? 0;
-    
+    // Nearest rank: the smallest value with at least p of the values at or below it, or null when unmeasured.
+    const rank = (p) =>
+      latencies.length === 0 ? null : Number(latencies[Math.max(0, Math.ceil(latencies.length * p) - 1)].toFixed(1));
+    const max = latencies.length === 0 ? null : Number(latencies[latencies.length - 1].toFixed(1));
+    const avg =
+      latencies.length === 0
+        ? null
+        : Number((this.latencies.reduce((a, b) => a + b, 0) / latencies.length).toFixed(1));
+
     return {
       elapsed_seconds: Math.round(elapsed),
       total_requests: this.totalRequests,
       successful_requests: this.successfulRequests,
       failed_requests: this.failedRequests,
       requests_per_second: Math.round(this.totalRequests / elapsed),
-      p50_ms: Number(p50.toFixed(1)),
-      p95_ms: Number(p95.toFixed(1)),
-      p99_ms: Number(p99.toFixed(1)),
-      max_ms: Number(max.toFixed(1)),
-      avg_ms: Number((this.latencies.reduce((a, b) => a + b, 0) / this.latencies.length || 0).toFixed(1)),
+      p50_ms: rank(0.5),
+      p95_ms: rank(0.95),
+      p99_ms: rank(0.99),
+      max_ms: max,
+      avg_ms: avg,
       status_codes: this.statusCodes,
       errors: this.errors,
       bytes_received: this.bytesReceived,
@@ -152,6 +152,7 @@ class MetricsCollector {
 
   toMarkdown() {
     const summary = this.getSummary();
+    const fmtMs = (v) => (v === null ? "n/a" : `${v}ms`);
     const statusRows = Object.entries(summary.status_codes)
       .sort(([a], [b]) => Number(a) - Number(b))
       .map(([code, count]) => `| ${code} | ${count} |`);
@@ -165,11 +166,11 @@ class MetricsCollector {
 | Successful | ${summary.successful_requests} |
 | Failed | ${summary.failed_requests} |
 | Requests/sec | ${summary.requests_per_second} |
-| Avg Latency | ${summary.avg_ms}ms |
-| P50 Latency | ${summary.p50_ms}ms |
-| P95 Latency | ${summary.p95_ms}ms |
-| P99 Latency | ${summary.p99_ms}ms |
-| Max Latency | ${summary.max_ms}ms |
+| Avg Latency | ${fmtMs(summary.avg_ms)} |
+| P50 Latency | ${fmtMs(summary.p50_ms)} |
+| P95 Latency | ${fmtMs(summary.p95_ms)} |
+| P99 Latency | ${fmtMs(summary.p99_ms)} |
+| Max Latency | ${fmtMs(summary.max_ms)} |
 | Bytes Received | ${(summary.bytes_received / 1024 / 1024).toFixed(2)} MB |
 
 ### Status Codes
@@ -393,10 +394,13 @@ async function main() {
     console.error(`--mode ${mode} is not built: this script runs on one machine only (see the header).`);
     process.exit(2);
   }
+  await mkdir(outputDir, { recursive: true }).catch(() => {});
   await runStandalone();
 }
 
-main().catch((error) => {
-  console.error("Error:", error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error("Error:", error);
+    process.exit(1);
+  });
+}

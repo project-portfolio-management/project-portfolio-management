@@ -57,6 +57,58 @@ import os
         #expect(content.tasks.map(\.status) == [.todo, .inProgress, .inReview, .blocked, .done])
     }
 
+    @Test func aDisabledTaskListKeepsThePlanAndChildrenButOtherMissingListsStillFail() async {
+        let stub = StubTransport()
+        for code in ["module_disabled", "not_found"] {
+            let transport = ScriptedTransport { request in
+                if request.url.path().hasSuffix("/tasks") {
+                    return HTTPResponse(status: 404, body: Data(#"{"code":"\#(code)"}"#.utf8))
+                }
+                return try await stub.send(request)
+            }
+            let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: readyApp(transport))
+            await model.load()
+            if code == "module_disabled" {
+                guard case .loaded(let content) = model.state else { Issue.record("plan missing"); return }
+                #expect(content.plan.code == "HRB-2026")
+                #expect(content.children.plans.map(\.name) == ["Quay wall survey"])
+                #expect(content.tasksDisabled && content.tasks.isEmpty && !content.truncated)
+            } else {
+                guard case .failed(let error) = model.state else { Issue.record("expected missing plan"); return }
+                #expect(error.message == Copy.errorNotFoundPlan.text)
+            }
+        }
+    }
+
+    @Test func disablingThenRestoringTasksRemovesStaleRowsAndBlocksMoves() async {
+        actor Module {
+            var disabled = false
+            func set(_ value: Bool) { disabled = value }
+        }
+        let module = Module()
+        let stub = StubTransport()
+        let transport = ScriptedTransport { request in
+            if request.url.path().hasSuffix("/tasks"), await module.disabled {
+                return HTTPResponse(status: 404, body: Data(#"{"code":"module_disabled"}"#.utf8))
+            }
+            return try await stub.send(request)
+        }
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: readyApp(transport))
+        await model.load()
+        guard case .loaded(let before) = model.state, let first = before.tasks.first else { Issue.record("no tasks"); return }
+        await module.set(true)
+        await model.load()
+        guard case .loaded(let off) = model.state else { Issue.record("no plan"); return }
+        #expect(off.tasks.isEmpty && model.tasksDisabled)
+        #expect(await model.move(first, to: .done) == false)
+        #expect(!transport.requests.contains { $0.method == .patch })
+        await module.set(false)
+        await model.load()
+        guard case .loaded(let restored) = model.state else { Issue.record("no plan"); return }
+        #expect(!model.tasksDisabled)
+        #expect(restored.tasks == before.tasks)
+    }
+
     @Test func aMoveChangesTheStatusTheServiceAnswers() async throws {
         let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: readyApp(StubTransport()))
         await model.load()

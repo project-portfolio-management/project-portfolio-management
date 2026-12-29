@@ -577,6 +577,18 @@
         }
       }
     },
+    "plan.tasksDisabled": {
+      "comment": "The tasks module is disabled for this plan",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks are turned off for this plan."
+          }
+        }
+      }
+    },
     "plan.noTasks": {
       "comment": "Shown when a plan has no tasks",
       "extractionState": "manual",

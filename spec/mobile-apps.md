@@ -85,7 +85,8 @@ HTTPS is required for the service and the issuer, except for those same developm
 | --- | --- |
 | `401` | Signs out and asks the person to sign in again |
 | `403` | Says the person is not allowed to do this, and shows the rule the service names in the body |
-| `404` | Says the plan or task is not there (it may have been deleted or merged) |
+| `404 module_disabled` on a task call (AU-224) | Says tasks are turned off for this plan. On a task list read, keep the plan and its children visible, with no task rows or empty-list message. Dismiss any open move dialog. A later read can show tasks again. |
+| Other `404` | Says the plan or task is not there (it may have been deleted or merged) |
 | `409` on create | Says a plan like this already exists (the service's create gives no such answer today) |
 | `409` on create, with the code `idempotency_in_progress` | Says the first try may still be running, and to wait and press **Create plan** again in the same form, which sends the same key and cannot make a second plan. The service gives this code for a whole day when the first try was lost, so the words also say what to do if the message stays: look in the list before opening a new form (AU-146) |
 | `409` on create, with the code `idempotency_answer_not_kept` | Says an earlier try may have created the plan, and to look for it in the list before trying again in a new form (AU-146) |
@@ -158,7 +159,7 @@ The two apps do the same (AU-150), except here. A new difference is added to thi
 | A date is set with a switch and the system's date picker | A date is typed as `YYYY-MM-DD` or picked, and its form is checked before sending | The iOS picker cannot hold "no date", so a switch says it; Android's has no field of its own, so text is offered beside it |
 | A create with no name is sent, and the service refuses it | A create with no name is stopped in the app | Android checks its typed dates first, and the name with them; on iOS nothing typed has a form to check |
 | Pulling a list down reads it again | A list is read again when its screen is opened | iOS lists have the gesture from the system; it is not built on Android |
-| A plan's fields, children and tasks are read together, and one that fails is an error for the whole screen, in place of what it showed | They are read in turn; what fails is said in its place, and the rest stays | Not decided: each was written alone, and both say what failed and offer **Try again** |
+| A plan's fields, children and tasks are read together, and a failure other than disabled tasks is an error for the whole screen, in place of what it showed | They are read in turn; what fails is said in its place, and the rest stays | Not decided: each was written alone, and both say what failed and offer **Try again** |
 | A service used without signing in that then asks for it: "This service needs you to sign in" | "Your session has ended. Sign in again" | Not decided: Android has one notice for every `401` |
 | The account menu on the plans leads to the server settings | The server settings are reached from the sign-in screen, after signing out | The Android bar has the one action; saving another server signs out anyway |
 | A task moves by pressing its row, and closes on success | A task has a **Move** button, a dialog and a message on success | Each platform's usual way to choose one of a few |

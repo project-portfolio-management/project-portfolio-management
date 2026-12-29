@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+A disabled tasks module now leaves the plan and its children visible and explains
+why tasks are unavailable (AU-224). Other missing resources keep the usual
+message. No module settings screen or live service verification.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

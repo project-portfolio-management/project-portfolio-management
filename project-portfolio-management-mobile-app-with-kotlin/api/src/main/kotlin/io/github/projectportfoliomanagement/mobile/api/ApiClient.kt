@@ -44,13 +44,14 @@ public class ApiClient(
 
     /** `GET /api/plans/{pid}/tasks`. */
     public fun tasks(pid: String): ApiResult<TaskPage> =
-        call("GET", "/api/plans/${percentEncode(pid)}/tasks", null) { WireJson.decodeFromString(TaskPage.serializer(), it.body) }
+        call("GET", "/api/plans/${percentEncode(pid)}/tasks", null, taskRequest = true) { WireJson.decodeFromString(TaskPage.serializer(), it.body) }
 
     /** `PATCH /api/plans/{pid}/tasks/{tid}` with `{"status": …}`; answers the moved task. */
     public fun moveTask(pid: String, taskPid: String, status: String): ApiResult<Task> = call(
         "PATCH",
         "/api/plans/${percentEncode(pid)}/tasks/${percentEncode(taskPid)}",
         WireJson.encodeToString(TaskMove.serializer(), TaskMove(status)),
+        taskRequest = true,
     ) { WireJson.decodeFromString(Task.serializer(), it.body) }
 
     /**
@@ -92,6 +93,7 @@ public class ApiClient(
         body: String?,
         authorised: Boolean = true,
         isCreate: Boolean = false,
+        taskRequest: Boolean = false,
         idempotencyKey: String? = null,
         decode: (HttpResponse) -> T,
     ): ApiResult<T> {
@@ -103,7 +105,7 @@ public class ApiClient(
             return ApiResult.Failed(ApiError.Unauthorized)
         }
         if (response.status !in 200..299) {
-            return ApiResult.Failed(ErrorMapping.fromResponse(response.status, response.body, isCreate))
+            return ApiResult.Failed(ErrorMapping.fromResponse(response.status, response.body, isCreate, taskRequest))
         }
         return try {
             ApiResult.Ok(decode(response))

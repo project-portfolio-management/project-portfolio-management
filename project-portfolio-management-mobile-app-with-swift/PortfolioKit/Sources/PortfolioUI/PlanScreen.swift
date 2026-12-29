@@ -38,7 +38,11 @@ struct PlanScreen: View {
                     details(content.plan)
                     children(content.children)
                     refusal(in: "loaded")
-                    tasks(content.tasks, truncated: content.truncated)
+                    if content.tasksDisabled {
+                        InsetText { Text(verbatim: Copy.planTasksDisabled.text) }
+                    } else {
+                        tasks(content.tasks, truncated: content.truncated)
+                    }
                 }
             }
             .padding()
@@ -61,6 +65,9 @@ struct PlanScreen: View {
         .inlineTitle()
         .task { await model.load() }
         .refreshable { await model.load() }
+        .onChange(of: model.tasksDisabled) {
+            if model.tasksDisabled { moving = nil }
+        }
         .sheet(item: Binding { moving } set: { if $0 == nil { closeSheet() } else { moving = $0 } }) { task in
             // A move that ends after its sheet was closed must not close the sheet of another task.
             MoveTaskSheet(task: task, model: model) { if moving?.pid == task.pid { closeSheet() } }

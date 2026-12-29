@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+A disabled tasks module now leaves the plan and its children visible and explains
+why tasks are unavailable (AU-224). Other missing resources keep the usual
+message. No module settings screen or live service verification.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

@@ -26,6 +26,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.projectportfoliomanagement.mobile.api.HttpTransport
 import io.github.projectportfoliomanagement.mobile.api.OkHttpTransport
+import io.github.projectportfoliomanagement.mobile.app.ui.MovesViewModel
+import io.github.projectportfoliomanagement.mobile.app.ui.PlanViewModel
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmApp
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmTheme
 import io.github.projectportfoliomanagement.mobile.app.ui.ServerViewModel
@@ -160,6 +162,40 @@ class AppUiTest {
         assertNotNull(service.sent("GET", "$base/api/plans/search?q=bet"))
         rule.onNodeWithText("Alpha").assertDoesNotExist()
         rule.onNodeWithText("Beta").assertExists()
+    }
+
+    @Test fun thePlanAndChildrenStayVisibleWhenTasksAreDisabled() {
+        service.on("GET", "$base/api/plans/p1/tasks", 404, """{"code":"module_disabled"}""")
+        start()
+        rule.onNodeWithText("Alpha").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("A-1").assertExists()
+        rule.onNodeWithText("Alpha child").assertExists()
+        rule.onNodeWithText("Tasks are turned off for this plan.").assertExists()
+        rule.onAllNodesWithText("This plan has no tasks.").assertCountEquals(0)
+        rule.onAllNodesWithText("may have been deleted", substring = true).assertCountEquals(0)
+        checkScreen()
+    }
+
+    @Test fun aReloadClearsStaleRowsAndCanRestoreTasks() {
+        start()
+        val model = rule.runOnIdle { PlanViewModel(graph, "p1", MovesViewModel(graph)) }
+        rule.runOnIdle { model.load() }
+        rule.runOnIdle { assertEquals("t1", model.tasks?.tasks?.single()?.pid) }
+        service.on("GET", "$base/api/plans/p1/tasks", 404, """{"code":"module_disabled"}""")
+        rule.runOnIdle { model.load() }
+        rule.runOnIdle {
+            assertNull(model.tasks)
+            assertNotNull(model.tasksError)
+            assertNotNull(model.plan)
+            assertNotNull(model.children)
+        }
+        service.on("GET", "$base/api/plans/p1/tasks", 200, """{"tasks":[],"total":0,"truncated":false}""")
+        rule.runOnIdle { model.load() }
+        rule.runOnIdle {
+            assertNull(model.tasksError)
+            assertEquals(0, model.tasks?.tasks?.size)
+        }
     }
 
     @Test fun thePlanScreenShowsItsFieldsChildrenAndTasks() {

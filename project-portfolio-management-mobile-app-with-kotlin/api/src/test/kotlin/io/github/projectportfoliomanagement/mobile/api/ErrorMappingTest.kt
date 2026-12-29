@@ -30,6 +30,15 @@ class ErrorMappingTest {
         assertEquals(ApiError.NotFound, failed(api(problem(404, "not found")).getPlan("gone")))
     }
 
+    @Test fun onlyATaskCallWithTheDisabledCodeAnd404MeansTasksAreOff() {
+        val off = problem(404, "detail", "module_disabled")
+        assertEquals(ApiError.TasksDisabled, failed(api(off).tasks("p")))
+        assertEquals(ApiError.TasksDisabled, failed(api(off).moveTask("p", "t", "done")))
+        assertEquals(ApiError.NotFound, failed(api(off).getPlan("p")))
+        assertEquals(ApiError.NotFound, failed(api(problem(404, "module_disabled")).tasks("p")))
+        assertEquals(ApiError.Forbidden("denied"), failed(api(problem(403, "denied", "module_disabled")).tasks("p")))
+    }
+
     @Test fun row409OnCreateIsADuplicate() {
         assertEquals(ApiError.Duplicate, failed(api(problem(409, "duplicate")).createPlan(NewPlan("A"), "k")))
         // A 409 anywhere else is not "a plan like this exists".

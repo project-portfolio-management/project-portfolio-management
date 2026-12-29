@@ -38,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.lilydesignsystem.compose.AlertKind
+import io.github.lilydesignsystem.compose.InsetText
 import io.github.lilydesignsystem.compose.LilyAlert
 import io.github.lilydesignsystem.compose.Politeness
 import io.github.lilydesignsystem.compose.RecordList
@@ -102,7 +103,10 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String, moves:
             if (seq != loadSeq || unauthorised(taskResult, since)) return@launch
             when (taskResult) {
                 is ApiResult.Ok -> { tasks = taskResult.value; tasksError = null }
-                is ApiResult.Failed -> tasksError = taskResult.error
+                is ApiResult.Failed -> {
+                    if (taskResult.error == ApiError.TasksDisabled) tasks = null
+                    tasksError = taskResult.error
+                }
             }
         }
     }
@@ -124,7 +128,9 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String, moves:
 fun PlanScreen(graph: AppGraph, moves: MovesViewModel, pid: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val vm = viewModel(key = "plan") { PlanViewModel(graph, pid, moves) }
     LaunchedEffect(vm) { vm.load() }
-    var moving by remember { mutableStateOf<Task?>(null) }
+    // A reload can disable tasks while the move dialog is open.
+    val tasksDisabled = vm.tasksError == ApiError.TasksDisabled
+    var moving by remember(vm, tasksDisabled) { mutableStateOf<Task?>(null) }
     DisposableEffect(vm) { onDispose { moves.leave(pid) } }
     Scaffold(topBar = { AppBar(stringResource(R.string.plan_title), onBack) }) { padding ->
         Column(
@@ -170,7 +176,13 @@ fun PlanScreen(graph: AppGraph, moves: MovesViewModel, pid: String, onBack: () -
                 )
             }
             if (moving == null) Refusals(moves, pid, vm)
-            vm.tasksError?.let { ErrorAlert(it, onRetry = vm::load) }
+            vm.tasksError?.let {
+                if (tasksDisabled) {
+                    InsetText { Text(stringResource(R.string.plan_tasks_disabled)) }
+                } else {
+                    ErrorAlert(it, onRetry = vm::load)
+                }
+            }
             vm.tasks?.let { page ->
                 val tasks = page.tasks
                 RecordList(
@@ -197,7 +209,10 @@ fun PlanScreen(graph: AppGraph, moves: MovesViewModel, pid: String, onBack: () -
             initial = task.status,
             label = { taskStatusText(it) },
             confirmLabel = stringResource(R.string.move_confirm),
-            onConfirm = { to -> moving = null; moves.move(pid, task, to) },
+            onConfirm = { to ->
+                moving = null
+                if (vm.tasksError != ApiError.TasksDisabled) moves.move(pid, task, to)
+            },
             onDismiss = { moving = null },
         )
     }

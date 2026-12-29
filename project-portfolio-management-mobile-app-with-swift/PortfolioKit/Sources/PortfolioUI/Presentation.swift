@@ -72,6 +72,8 @@ public struct ErrorPresentation: Sendable, Hashable {
             let message = [Copy.errorForbidden.text, rule.map { Copy.errorForbiddenRule($0) }]
                 .compactMap { $0 }.joined(separator: "\n")
             return .init(heading: heading, message: message, canRetry: false)
+        case .tasksDisabled:
+            return .init(heading: heading, message: Copy.planTasksDisabled.text, canRetry: false)
         case .notFound:
             let message = subject == .task ? Copy.errorNotFoundTask.text : Copy.errorNotFoundPlan.text
             return .init(heading: heading, message: message, canRetry: false)

@@ -65,6 +65,7 @@ fun errorWords(error: ApiError): Pair<String, String> = when (error) {
     ApiError.Unauthorized -> stringResource(R.string.sign_in_title) to stringResource(R.string.session_ended)
     is ApiError.Forbidden -> stringResource(R.string.error_forbidden_heading) to
         (error.rule?.let { stringResource(R.string.error_forbidden_rule, it) } ?: stringResource(R.string.error_forbidden_no_rule))
+    ApiError.TasksDisabled -> stringResource(R.string.plan_tasks) to stringResource(R.string.plan_tasks_disabled)
     ApiError.NotFound -> stringResource(R.string.error_unexpected_heading) to stringResource(R.string.error_not_found)
     ApiError.Duplicate -> stringResource(R.string.there_is_a_problem) to stringResource(R.string.error_duplicate)
     ApiError.StillRunning -> stringResource(R.string.there_is_a_problem) to stringResource(R.string.error_still_running)

@@ -222,6 +222,7 @@ public final class PlanViewModel {
         public var plan: Plan
         public var children: PlanPage
         public var tasks: [PlanTask]
+        public var tasksDisabled: Bool
         public var truncated: Bool
     }
 
@@ -267,9 +268,11 @@ public final class PlanViewModel {
             async let plan = client.plan(ref.pid)
             async let children = client.listPlans(parent: ref.pid)
             async let tasks = client.tasks(planPID: ref.pid)
-            let list = try await tasks
+            let list: TaskList?
+            do { list = try await tasks } catch APIError.tasksDisabled { list = nil }
             outcome = .success(Content(
-                plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated))
+                plan: try await plan, children: try await children, tasks: list?.tasks ?? [],
+                tasksDisabled: list == nil, truncated: list?.truncated ?? false))
         } catch {
             outcome = .failed(error as? APIError ?? .unreachable(.offline))
         }
@@ -289,11 +292,16 @@ public final class PlanViewModel {
         settled = state
     }
 
+    var tasksDisabled: Bool {
+        if case .loaded(let content) = state { return content.tasksDisabled }
+        return false
+    }
+
     /// Moves a task (MA-1.5). The task changes status only when the service says it moved; a failed move leaves it as it
     /// was (MA-3). Returns whether it moved.
     @discardableResult
     public func move(_ task: PlanTask, to status: TaskStatus) async -> Bool {
-        guard let client = app.client, case .loaded = state, !moving.contains(task.pid) else { return false }
+        guard let client = app.client, case .loaded = state, !tasksDisabled, !moving.contains(task.pid) else { return false }
         let session = app.sessionID
         if task.status == status { return true }
         app.moves[ref.pid, default: .init()].running.insert(task.pid)

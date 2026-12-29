@@ -4335,7 +4335,11 @@ until PR-1 is done.
   the horizontal-scaling claims in `operations/commitments.md` with the single-node `operations/deployment.md`; correct the
   "spec-only" introduction of the NFR document. Demonstrate cross-replica search, artifacts and single job execution before any
   replica commitment.
-  **Checked by reading code, 2026-12-04:** partly built (single node stated; the NFR introduction corrected). **Left:** the envelope statement, a duplicate-check p99 check, NFR-3's horizontal-scaling claim. Also time the opening of a board pack on a realistic mix of plans against a target agreed beforehand.
+  **Updated 2026-12-29.** [Single-node measurements](BENCHMARKS.md#duplicate-check-pr-9-measured-2026-12-29)
+  cover the authenticated duplicate check, including the 500 ms p99 gate, and candidate retrieval
+  in isolation at up to 50,000 plans. NFR-3 now distinguishes the
+  tested topology from the scaling target. **Left:** agree a board-pack opening target before timing a
+  realistic mix of plans. Target-scale HTTP load and cross-replica behaviour remain unverified.
 - [ ] **PR-A (S) — Acceptance evidence that no commit supplies.** A restore of an encrypted backup at representative size with a
   seeded attachment checked through its restored row; a rescore walk-through with operators (keyboard and screen-reader users
   included); named primary and backup operators. Owner: the deployment operator and the service owner.

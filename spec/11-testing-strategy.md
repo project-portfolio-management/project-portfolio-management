@@ -54,10 +54,21 @@ includes its specification, implementation and regression test in one commit.
 ### Load test release gate (AU-231)
 
 For `load-test.mjs run`, each scenario with a configured limit needs at least one HTTP response.
-A latency limit also needs a finite, non-negative p95. Compare the measured latency before rounding.
+Each configured latency limit (`--slo-p95-ms` or `--slo-p99-ms`) needs its own finite, non-negative
+percentile. Compare before rounding. For NFR-2, use `run --only "duplicate check" --slo-p99-ms 500
+--max-error-rate 0`. Exactly 500 ms passes. The p99 gate is specific to `run` and other commands
+reject the option. Record the volume, machine, topology, login mode, concurrency, duration, errors,
+percentiles and memory usage alongside any published measurement.
+Before timing a duplicate check with a p99 limit, require the seed's service URL and read back the
+seed's write target by ID and name. This catches a different or reset server. Verify the database
+population separately because a single plan cannot prove the whole dataset is intact.
 Divide failed attempts (non-2xx responses and transport errors) by all HTTP responses plus transport
 errors. Exclude requests cut off by the benchmark deadline from both counts. A missing measurement
 or exceeded limit fails the run and names the scenario. Reject invalid limits before generating load.
+
+For PR-9, the service benchmark times candidate retrieval at 500, 5,000 and 50,000 indexed plans
+with the same probe and the route's scan limit. Check the index size and candidate count before timing. Keep index
+construction outside the measurement. Report the HTTP and index timings separately.
 
 ### 11.4 Coverage, and what it does not show
 

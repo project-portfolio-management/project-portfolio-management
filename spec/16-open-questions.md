@@ -11,11 +11,11 @@ spec §16 once that crate is scaffolded.
   matching the family convention (person / place / care-pathway
   services resolved this to `422`). `400` stays for malformed bodies
   (JSON rejection). (Lean: `422`; feeds T-3 / T-9.)
-- **OQ-2 — Duplicate-check scale strategy.** `check-duplicates` (and
-  the create-time `409`, FR-11a) will scan a capped set of stored plan
-  rows in memory at first. At portfolio volumes: search-based blocking
-  (Tantivy), JSONB GIN pre-filtering on name / goal titles, or both?
-  (Feeds the family-parity roadmap.)
+- **OQ-2 — Duplicate-check scale strategy.** `check-duplicates` already
+  uses Tantivy to retrieve candidates. At portfolio volumes, does it
+  meet [NFR-2](07-non-functional-requirements.md), or would JSONB GIN
+  pre-filtering on names and goal titles help? The PR-9 measurements
+  cover the explicit check. Create-time detection (FR-11a) is separate.
 - **OQ-3 — Sub-resource indexing & the JSONB boundary.** The thin
   record is pure JSONB; the sub-resources are relational. Confirm the
   index set (`tasks.status`, `tasks.assignee_ref`, `issues.severity`,

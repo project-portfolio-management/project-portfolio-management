@@ -365,6 +365,55 @@ How to read it:
   private to its handlers, so the closest measured is `decode_rfc3339_instants_1000`.
 - A quiet machine: see "How loaded" above.
 
+## Duplicate check (PR-9, measured 2026-12-29)
+
+The [NFR-2](spec/07-non-functional-requirements.md) p99 limit of 500 ms held for all three samples.
+These are short, single-node observations. The largest request test used 1,002 plans, well below the
+hundreds of thousands in NFR-1. The machine was shared with other work including a Rust build.
+The 202-plan sample was slower than the 1,002-plan sample, so these runs cannot establish a scaling curve.
+
+### HTTP request
+
+One Apple M4 Max (16 CPU cores, 128 GiB, macOS 27.2.1) ran oha 1.16.0, the service and PostgreSQL 18.7
+on loopback. The service was the release build at `8d67e0bf` with the PR-9 load script, `container-dev`,
+one demonstration PASETO identity, rate limiting and OTLP off, local search, no Redis or worker.
+Each sample started with a fresh database, index and service process. The seed made two tasks with one
+dependency per requested plan, plus a family and a write target. The plan counts came from PostgreSQL
+after seeding. Peak RSS is the service process high-water mark from `wait4`, including seeding.
+
+| Stored plans | Tasks | HTTP responses | Errors | p50 ms | p95 ms | p99 ms | Peak RSS MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 | 40 | 3,470 | 0 | 8.6 | 105.8 | 250.7 | 113.8 |
+| 202 | 400 | 1,755 | 0 | 17.3 | 200.6 | 288.6 | 163.2 |
+| 1,002 | 2,000 | 2,874 | 0 | 12.0 | 115.2 | 252.0 | 215.9 |
+
+Run [the load script](docs/testing/load-testing.md#load-testmjs) with `seed --plans N --tasks 2` for
+N = 20, 200 and 1,000. Use the same base URL and token for the seed and the following command.
+
+```sh
+node scripts/load-test.mjs run --base "$BASE" --token "$TOKEN" --only "duplicate check" \
+  --seconds 10 --concurrency 8 --slo-p99-ms 500 --max-error-rate 0
+```
+
+Every counted response was HTTP 200. The error rate was 0% under the load script's deadline rule.
+Tantivy logged missing segment warnings during the largest seed. The HTTP run checked the seed's write
+target before timing but did not verify index completeness or duplicate recall.
+
+### Search index retrieval
+
+On the same machine, `cargo bench --locked --bench service_bench -- duplicate_retrieval --noplot --sample-size 30`
+in the service directory timed a fixed query against a fresh index for each size. Every generated name
+contains “Modernization”, a word in the probe. The benchmark verified the live document count and
+the returned ID count before timing. The route asks for up to 2,000 candidates and scores up to 200
+visible plans. These Criterion estimates cover retrieval of the IDs only. Index construction, database
+access, authorization, scoring and HTTP are outside the timed loop.
+
+| Indexed plans | IDs retrieved | Time per query | Criterion interval |
+| ---: | ---: | ---: | ---: |
+| 500 | 500 | 226.25 µs | 225.09–227.52 µs |
+| 5,000 | 2,000 | 746.37 µs | 740.46–752.63 µs |
+| 50,000 | 2,000 | 1.6976 ms | 1.6876–1.7118 ms |
+
 ## The service under load, every scenario, with login off and on (measured 2026-11-15)
 
 [`scripts/load-test.mjs`](scripts/load-test.mjs) `seed`, `run`, `ramp` and `soak`, after RG-17 added the

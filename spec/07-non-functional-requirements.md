@@ -10,17 +10,21 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   departments); each may own thousands of tasks and issues — hence the
   matchable/operational partition (§5.6), which keeps the high-volume
   sub-resources out of both the matcher payload and the cheap list/read
-  projections. *(roadmap: `check-duplicates` must use search-blocked
-  candidates rather than an in-memory scan — see OQ-2.)*
+  projections. `check-duplicates` retrieves up to 2,000 candidates from
+  the search index and scores up to 200 visible plans. Measure retrieval
+  separately from the end-to-end request as the index grows (PR-9).
 - **NFR-2 — Performance.** Read ≤ 5 ms p50; list ≤ 20 ms p50; pairwise
   match is pure CPU (no IO) and ≤ 1 ms; `check-duplicates` ≤ 500 ms p99
-  at target volumes *(roadmap: requires candidate blocking via
-  search)*. Sub-resource list endpoints paginate; timeline / burndown
+  at target volumes. The [load gate](11-testing-strategy.md#load-test-release-gate-au-231)
+  checks this limit on the dataset supplied. A smaller sample cannot establish
+  performance at target volumes. Sub-resource list endpoints paginate; timeline / burndown
   are computed within p99 ≤ 200 ms over a single plan's
   sub-resources.
-- **NFR-3 — Availability.** Stateless app tier, horizontal scaling,
-  PostgreSQL replication, health checks (`/_health/live`, `/_health/ready`, `/_health/startup`),
-  graceful shutdown, non-root containers. See
+- **NFR-3 — Availability.** The [tested deployment](../operations/deployment.md) is a single
+  service node with health checks (`/_health/live`, `/_health/ready`, `/_health/startup`),
+  graceful shutdown and non-root containers. A stateless tier, horizontal scaling and PostgreSQL
+  replication remain targets. A replica commitment requires demonstrating search visibility,
+  artifact access and single execution of scheduled jobs across replicas. See
   `agents/share/availability.md` (shared family guidance, not in this repository).
 - **NFR-4 — i18n / locales.** Plan names, goal titles, keywords,
   and free-text are Unicode-correct end to end; the matcher folds with

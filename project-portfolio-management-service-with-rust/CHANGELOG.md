@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+The PR-9 benchmark measures duplicate candidate retrieval at three index sizes using the route's scan
+limit. It excludes database reads, access checks and scoring. No service behaviour changed and no
+multi-replica deployment was tested.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

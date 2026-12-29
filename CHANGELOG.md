@@ -15,6 +15,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
+## 29 December (duplicate detection under load)
+
+- **PR-9.** The load test can enforce a p99 limit on the duplicate check and confirm the seed before
+  timing it. A service benchmark varies the number of indexed plans. These single-machine measurements
+  do not establish performance at target scale or across replicas. No board-pack timing was agreed or run.
+
 ## 28 December (load testing)
 
 - **AU-231.** The load gate fails on missing evidence and invalid limits, counts transport failures

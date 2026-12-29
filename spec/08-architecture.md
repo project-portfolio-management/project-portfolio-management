@@ -137,7 +137,10 @@ publish and webhook deliveries up to 12 (AG-6). For every `APP_ENV` but `develop
 offers TLS (`ci/postgres-tls`: a self-signed certificate made on first start, TLS 1.3 only) and the API connects with
 `sslmode=require`, encrypted but with the certificate unchecked. A database outside the stack should use `verify-full`.
 `compose.yaml` builds the service's image from the checkout under one local name, unless `PPM_SERVICE_IMAGE` names a published one, so
-an upgrade or a rollback must build or name the version it starts (`scripts/check-runbook-commands.py` holds the guides to that).
+an upgrade or a rollback must build or name the version it starts. Build PostgreSQL and Redis locally from that
+checkout, along with the [UI image](containerization-with-podman/index.md#which-images-a-release-ships-ag-19) for
+the UI and demo profiles. The demo seed uses the same UI image. `scripts/check-runbook-commands.py` checks the
+guides for these builds, including dependencies started by Compose.
 The settings `compose.yaml` does not name reach the service from an optional file, `.env.service` (`.env.ui` for the UI), so that a setting nobody gives stays
 unset and is not an empty string, which some settings read as a value. That form of `env_file` needs Compose 2.24, so the whole file does. The
 deployment guide names every setting the service reads, axa's included (`scripts/check-settings-documented.py`).

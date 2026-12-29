@@ -74,6 +74,19 @@ available locally and in continuous integration (CI).
 - Automate digest update proposals, rebuilds, and tests. Rescan released
   images regularly, even when application code has not changed.
 
+## Which images a release ships (AG-19)
+
+The service is the only image distributed through the registry and the portable release archives. The web UI is
+an optional Compose profile built from the same Git tag as the service. Keeping that build with the checkout
+lets operators use the matching client and API together without a second registry dependency. Only the service
+has a published image selector (`PPM_SERVICE_IMAGE`).
+
+The [release workflow](../../.github/workflows/release.yml) checks the UI package version against the tag,
+builds and smoke-tests the UI alongside the service and includes the UI dependency SBOM. It publishes no UI
+image or UI image attestation. The service digest and its provenance cover only the service. Operators using
+the UI must [rebuild it on upgrade and rollback](../../operations/upgrade-and-migration.md#how-versions-and-migrations-work),
+even when pulling the service.
+
 ## Test independence
 
 1. On a clean runner, block access to Docker and Google services. Build and

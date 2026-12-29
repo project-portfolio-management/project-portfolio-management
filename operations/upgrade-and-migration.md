@@ -10,11 +10,14 @@
 - In the Compose stack the image comes from one of two places. **By default it is built from the checkout**, and it always has the same
   local name, so `git checkout` alone changes nothing: `podman compose build` must follow it. **Or it is a published one:** set
   `PPM_SERVICE_IMAGE=ghcr.io/project-portfolio-management/project-portfolio-management:X.Y.Z` in `.env` (no `v` in the image's tag) and,
-  where the steps below build, pull the service and build only the rest. The database's and the interface's images are always built:
+  where the steps below build, pull the service and build only the rest. Always build the PostgreSQL and Redis images.
+  If you use the UI, rebuild it from the matching Git tag on every upgrade and rollback. The
+  [release](../spec/containerization-with-podman/index.md#which-images-a-release-ships-ag-19) includes the UI dependency
+  list (SBOM) but no UI image or attestation for your local build.
 
   ```sh
   podman compose pull api
-  podman compose build postgres                    # with the interface: podman compose --profile ui build postgres ui
+  podman compose build postgres redis             # with the interface: podman compose --profile ui build postgres redis ui
   ```
 
   Do not run `podman compose build` without names, or `up --build`, while `PPM_SERVICE_IMAGE` is set: it builds the service from your checkout

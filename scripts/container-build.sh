@@ -66,13 +66,13 @@ prepare_offline_cache() {
   case "$host_arch" in
     amd64|x86_64)
       rust_target="x86_64-unknown-linux-gnu"
-      rust_sha="cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea"
+      rust_sha="1ca5a637c974ee38f38baf6d2bc697d87dc9c221579982d00b44a179f67a8858"
       node_arch="x64"
       node_sha="382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae"
       ;;
     arm64|aarch64)
       rust_target="aarch64-unknown-linux-gnu"
-      rust_sha="480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153"
+      rust_sha="e220bb96590b2916669dc431dda267366907fdedfc5a9e6877cf47cb70e93d17"
       node_arch="arm64"
       node_sha="47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420"
       ;;

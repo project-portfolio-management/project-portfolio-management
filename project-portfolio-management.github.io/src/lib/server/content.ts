@@ -1,7 +1,7 @@
 // Server-only (prerender time): the repository documents and their Markdown, rendered to HTML.
 import { Marked, type Tokens } from "marked";
 import docs from "../../content/docs.json" with { type: "json" };
-import { BRIEF_LOCALES, DOC_PAGES, REPO_URL, SITE_URL, briefsRoute, compareRoute, hasPage, langTag, routeOfRepoPath } from "#lib/site.js";
+import { BRIEF_LOCALES, DOC_PAGES, REPO_URL, SITE_URL, briefsRoute, compareRoute, hasPage, langTag, renderSitemapXml, routeOfRepoPath } from "#lib/site.js";
 import type { SearchDoc } from "#lib/search.js";
 
 const FILES: Record<string, string> = docs.files;
@@ -275,9 +275,8 @@ export function sitemapIndex(paths: string[]): Response {
   return new Response(xml, { headers: { "content-type": "application/xml" } });
 }
 
-/** A sitemap of these routes. A slug may be in Welsh or Chinese, so each address is percent-encoded. */
-export function sitemap(routes: string[]): Response {
-  const urls = routes.map((r) => `  <url><loc>${escapeXml(SITE_URL + encodeURI(r))}</loc></url>`).join("\n");
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+/** A sitemap of these routes. When `all` is provided, each localized URL carries `xhtml:link rel="alternate" hreflang` peers (LOC-5). */
+export function sitemap(routes: string[], all?: string[]): Response {
+  const xml = renderSitemapXml(routes, all);
   return new Response(xml, { headers: { "content-type": "application/xml" } });
 }

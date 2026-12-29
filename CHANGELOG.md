@@ -16,6 +16,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 December (unreleased)
+
+- **LOC-5.** Prerendered locale sitemaps (`/<locale>/sitemap.xml`) on the GitHub Pages site now emit
+  `xhtml:link rel="alternate" hreflang="…"` entries for every peer locale (excluding `en-gb-oxendict`)
+  and `x-default` pointing to `en-001`, matching `scripts/generate-locale-sitemaps.py`. Verified with
+  `node --test tests/unit/` (`tests/unit/sitemap-hreflang.test.ts`); no full site Playwright build or
+  live GitHub Pages publication was run locally.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

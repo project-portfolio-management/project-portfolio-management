@@ -4,5 +4,10 @@ import { BRIEF_LOCALES } from "#lib/site.js";
 
 export const prerender = true;
 export const entries: EntryGenerator = () => BRIEF_LOCALES.map((locale) => ({ locale }));
-export const GET: RequestHandler = ({ params }) =>
-  sitemap(allRoutes().filter((r) => r.startsWith(`/${params.locale}/`)));
+export const GET: RequestHandler = ({ params }) => {
+  const all = allRoutes();
+  return sitemap(
+    all.filter((r) => r.startsWith(`/${params.locale}/`)),
+    all,
+  );
+};

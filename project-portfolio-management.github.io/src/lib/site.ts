@@ -315,3 +315,101 @@ export function routeOfRepoPath(path: string): string | null {
   if (parent === "compare" && COMPARE_PRODUCTS.includes(name)) return productRoute(locale, name);
   return null;
 }
+
+const NO_HREFLANG = new Set(["en-gb-oxendict"]);
+
+function escapeSitemapXml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** `hreflang` attribute for a repository locale (`en-001` -> `en`, `zh-cn` -> `zh-CN`), or null for `en-gb-oxendict` (LOC-5). */
+export function hreflangTag(locale: string): string | null {
+  if (NO_HREFLANG.has(locale)) return null;
+  const [lang, region] = locale.split("-");
+  if (!lang) return null;
+  if (!region || region === "001") return lang;
+  return `${lang}-${region.toUpperCase()}`;
+}
+
+type PeerResolver = (other: string) => string | null;
+
+function resolverForRoute(route: string): PeerResolver | null {
+  const segs = route.split("/").filter(Boolean);
+  const locale = segs[0];
+  if (!locale || !isBriefLocale(locale)) return null;
+
+  if (segs.length === 1) {
+    return (other) => (isHomeLocale(other) ? `/${other}/` : null);
+  }
+  if (segs.length === 2) {
+    const seg = segs[1]!;
+    const topic = topicKeyOf(locale, seg);
+    if (topic) return (other) => (isHomeLocale(other) ? `/${other}/${topicSlug(other, topic)}/` : null);
+    if (hasPage(locale, "for") && seg === slugOf(locale, "for")) {
+      return (other) => (hasPage(other, "for") ? briefsRoute(other) : null);
+    }
+    if (hasPage(locale, "compare") && seg === slugOf(locale, "compare")) {
+      return (other) => (hasPage(other, "compare") ? compareRoute(other) : null);
+    }
+    if (isPathLocale(locale) && hasPage(locale, "path-to-production") && seg === slugOf(locale, "path-to-production")) {
+      return (other) => (isPathLocale(other) && hasPage(other, "path-to-production") ? pathRoute(other) : null);
+    }
+    return null;
+  }
+  if (segs.length === 3) {
+    const [parentSlug, childSlugVal] = [segs[1]!, segs[2]!];
+    if (hasPage(locale, "for") && parentSlug === slugOf(locale, "for")) {
+      const role = childOfSlug(locale, "for", childSlugVal);
+      if (role) return (other) => (hasPage(other, `for/${role}`) ? roleRoute(other, role) : null);
+    }
+    if (hasPage(locale, "compare") && parentSlug === slugOf(locale, "compare")) {
+      const product = childOfSlug(locale, "compare", childSlugVal);
+      if (product) return (other) => (hasPage(other, `compare/${product}`) ? productRoute(other, product) : null);
+    }
+  }
+  return null;
+}
+
+/** Sorted `hreflang` alternates (plus `x-default` -> `en-001` when present) for a localized route (LOC-5). */
+export function alternatesForRoute(
+  route: string,
+  available: ReadonlySet<string>,
+): { hreflang: string; route: string }[] {
+  const resolve = resolverForRoute(route);
+  if (!resolve) return [];
+  const out: { hreflang: string; route: string }[] = [];
+  const sorted = [...BRIEF_LOCALES].sort();
+  for (const other of sorted) {
+    const tag = hreflangTag(other);
+    if (!tag) continue;
+    const peer = resolve(other);
+    if (peer && available.has(peer)) out.push({ hreflang: tag, route: peer });
+  }
+  const enPeer = resolve("en-001");
+  if (enPeer && available.has(enPeer)) out.push({ hreflang: "x-default", route: enPeer });
+  return out;
+}
+
+/** Render a `<urlset>` XML document, emitting `xhtml:link rel="alternate"` entries when `allRoutes` is supplied (LOC-5). */
+export function renderSitemapXml(routes: readonly string[], allRoutes?: readonly string[]): string {
+  const available = allRoutes ? new Set(allRoutes) : null;
+  const ns =
+    available !== null
+      ? 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"'
+      : 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+  const urls = routes
+    .map((r) => {
+      const alts = available ? alternatesForRoute(r, available) : [];
+      if (alts.length === 0) return `  <url><loc>${escapeSitemapXml(SITE_URL + encodeURI(r))}</loc></url>`;
+      const loc = `    <loc>${escapeSitemapXml(SITE_URL + encodeURI(r))}</loc>`;
+      const links = alts
+        .map(
+          (a) =>
+            `    <xhtml:link rel="alternate" hreflang="${escapeSitemapXml(a.hreflang)}" href="${escapeSitemapXml(SITE_URL + encodeURI(a.route))}"/>`,
+        )
+        .join("\n");
+      return `  <url>\n${loc}\n${links}\n  </url>`;
+    })
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset ${ns}>\n${urls}\n</urlset>\n`;
+}

@@ -326,6 +326,10 @@ Deterministic schemes: `Uri`, `Uuid`, `JiraProjectKey`, `AsanaGid`,
 `LocalId` / `Custom` are excluded (owner-scoped or free-form, not
 globally unique).
 
+Two `Uri` identifiers use the same comparison as the URLs in R-2 (AU-229).
+A bare `/` supplies no identity in either rule. Other deterministic schemes
+continue to use `normalize::fold`. R-0 still requires the same scheme on both records.
+
 ## 16. Owner+code, same_as, and open questions
 
 R-1: shared `owner_org_id`, not blank (§11), + equal normalized `code`, not empty → 1.0.

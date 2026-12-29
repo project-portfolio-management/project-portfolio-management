@@ -7,6 +7,12 @@ All in `src/normalize.rs`. Pure, deterministic, diacritic-preserving.
 Trim → Unicode NFKC → lowercase. The base for name, goal-title,
 keyword, and tag comparison. Diacritics are **kept**.
 
+## `identity_url(s)`
+
+R-0 compares `Uri` identifiers with the same helper as R-2 uses for `same_as`.
+It uses `url(s)` to preserve case outside the scheme and host, then treats a
+bare root as empty. Both rules skip empty identities.
+
 ## `code(s)`
 
 Keep only ASCII alphanumerics, uppercased. Drops whitespace, hyphens,

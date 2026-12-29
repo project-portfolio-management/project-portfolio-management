@@ -70,6 +70,18 @@ jobs:
       # The one integration-test binary (tests/main.rs): every test that needs no database or container. The rest
       # are `#[ignore]`d and run in `api-db`.
       - run: cargo nextest run --locked --test main --profile ci
+      # SA-21 / 26 Dec audit #16: exercise the ignored Redis deployment-prefix isolation test against rootless Redis 8.
+      - name: Start Redis 8 (rootless Podman)
+        working-directory: .
+        run: scripts/ci-service.sh redis-up 6379 redis-ci-password
+      - name: Redis deployment-prefix isolation test
+        run: cargo nextest run --locked --lib --profile ci --run-ignored only -E 'test(/^cache::tests::two_deployments_on_one_redis_do_not_read_each_other$/)'
+        env:
+          PPM_TEST_REDIS: redis://:redis-ci-password@127.0.0.1:6379/0
+      - name: Stop Redis 8
+        if: always()
+        working-directory: .
+        run: scripts/ci-service.sh redis-down
 
   api-db:
     name: API (Postgres 19 integration tests, ${{ matrix.suite }})

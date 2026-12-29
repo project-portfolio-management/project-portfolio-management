@@ -16,6 +16,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 December (unreleased)
+
+- Wired the `#[ignore]`d Redis deployment-prefix isolation test
+  (`cache::tests::two_deployments_on_one_redis_do_not_read_each_other`) into the `api` job in
+  `.github/workflows/ci.yml` using rootless Podman Redis 8 (`scripts/ci-service.sh redis-up`, 26 Dec audit #16).
+  Not verified locally against Redis; CI exercises the live container run.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

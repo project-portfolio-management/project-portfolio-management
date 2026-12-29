@@ -63,6 +63,12 @@ pub struct PlanIndexSchema {
     pub code: Field,
     /// Owning organization id (STRING) — exact-match filter.
     pub owner_org_id: Field,
+    /// Normalized `(owner_org_id, code)` composite key (STRING) — matcher R-1
+    /// deterministic candidate retrieval.
+    pub owner_code: Field,
+    /// Normalized `same_as` identity URLs (STRING, multi-valued) — matcher R-2
+    /// deterministic candidate retrieval.
+    pub same_as: Field,
     /// Descriptive kind label, lowercased (STRING) — an optional exact
     /// filter on search, never a duplicate-detection gate (see the
     /// module doc).
@@ -90,6 +96,8 @@ impl PlanIndexSchema {
         let owner_org_name = b.add_text_field("owner_org_name", TEXT);
         let code = b.add_text_field("code", STRING);
         let owner_org_id = b.add_text_field("owner_org_id", STRING);
+        let owner_code = b.add_text_field("owner_code", STRING);
+        let same_as = b.add_text_field("same_as", STRING);
         let kind = b.add_text_field("kind", STRING);
         let status = b.add_text_field("status", STRING);
         let active = b.add_text_field("active", STRING | FAST);
@@ -107,6 +115,8 @@ impl PlanIndexSchema {
             owner_org_name,
             code,
             owner_org_id,
+            owner_code,
+            same_as,
             kind,
             status,
             active,
@@ -155,8 +165,10 @@ impl PlanIndex {
         Self::with_reader(index, schema)
     }
 
-    /// Open the index if a `meta.json` already exists at `path`,
-    /// otherwise create a fresh one. The boot-time entry point.
+    /// Open the index if a `meta.json` already exists at `path` and its
+    /// schema matches [`PlanIndexSchema`], otherwise recreate a fresh one
+    /// (clearing any stale completeness marker so startup re-indexes from
+    /// PostgreSQL). The boot-time entry point.
     ///
     /// # Errors
     ///
@@ -165,10 +177,33 @@ impl PlanIndex {
     pub fn create_or_open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let p = path.as_ref();
         if p.join("meta.json").exists() {
-            Self::open(p)
-        } else {
-            Self::create(p)
+            let expected = PlanIndexSchema::new();
+            let opened = Index::open_in_dir(p).map_err(|e| err(&format!("open index: {e}")))?;
+            if opened.schema() == expected.schema {
+                return Self::with_reader(opened, expected);
+            }
+            tracing::info!(
+                path = %p.display(),
+                "search index schema changed; recreating directory for reindex"
+            );
+            drop(opened);
+            for entry in std::fs::read_dir(p).map_err(|e| err(&format!("read index dir: {e}")))? {
+                let entry = entry.map_err(|e| err(&format!("read index entry: {e}")))?;
+                let ep = entry.path();
+                if entry
+                    .file_type()
+                    .map_err(|e| err(&format!("read index entry type: {e}")))?
+                    .is_dir()
+                {
+                    std::fs::remove_dir_all(&ep)
+                        .map_err(|e| err(&format!("remove stale index dir: {e}")))?;
+                } else {
+                    std::fs::remove_file(&ep)
+                        .map_err(|e| err(&format!("remove stale index file: {e}")))?;
+                }
+            }
         }
+        Self::create(p)
     }
 
     /// Attach a commit-reloading reader to an opened index.

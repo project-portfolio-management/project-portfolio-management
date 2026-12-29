@@ -2,7 +2,7 @@
 name = "project-portfolio-management-domain"
 version = "0.4.1"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 publish = true
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 description = "The pure domain logic of the project portfolio management service: scheduling, earned value, risk, buffers, tolerances, prioritization, ledgers, imports and validation, with no HTTP, database or application context"

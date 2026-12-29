@@ -10,6 +10,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Raised `rust-version` (MSRV) from `1.98` to `1.99` (N-2 of Rust `1.101`). No code or dependency changes;
+  MUSL builds and fuzz targets were not run.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed

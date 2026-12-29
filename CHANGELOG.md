@@ -16,6 +16,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 December (unreleased)
+
+- Raised the minimum supported Rust version (`rust-version`) from `1.98` to `1.99` (N-2 of Rust `1.101`,
+  released 24 December 2026) across the service workspace (`service`, `domain`, `datetime`, `migration`) and
+  the matcher crate, updating `AGENTS.md`, `llms.json`, and `llms.txt`. The pinned `rust-toolchain.toml`
+  stays at `1.100.1`. Verified with `cargo +1.99` check and library tests plus `cargo clippy -D warnings`
+  on both workspaces; database-gated integration suites and container builds were not run for this metadata bump.
+
 ## 27 December (release 0.4.4)
 
 Service and web client 0.4.4 (`domain` stays at 0.4.1, `migration` at 0.2.1, `datetime` at 0.2.0, and `matcher` at

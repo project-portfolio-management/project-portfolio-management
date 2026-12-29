@@ -5235,6 +5235,9 @@ code as read.
   simulator refused it, and CI's iOS job passes three times running. The contrast it checks is not weakened.
   Changed 2026-12-18: the test names the app's appearance with a Debug launch argument, so the device's setting is not needed. Open until CI has
   passed three times; that the app follows the device's setting is no longer tested. The whole job passed once, in run 50400350761; this test also passed in run 50390087065, where others failed.
+  Changed 2026-12-29 after another failure to terminate the app in run 52427526175. Each appearance has a separate
+  test, with one launch for all three screens. The appearance and pixel checks are unchanged. Still open pending
+  three consecutive successful iOS jobs on CI.
 - [ ] **AG-30 (S, iOS, CI) — The accessibility audit fails now and then on CI's runner, differently each time** (2026-12-18, beside AG-28).
   Run 50380613658: "Audit failed to complete in time" (the new plan form, scrolled, largest text); the simulator did not end the app (the plan
   screen); a contrast finding on the sign-in text half scrolled under the navigation bar (largest text). Run 50346116378: "Text clipped" with no

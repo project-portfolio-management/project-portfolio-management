@@ -9,6 +9,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Tested — prominent buttons in light and dark (AG-28, 2026-12-29)
+
+Each appearance now has its own test. It follows the stub from server settings through sign-in to a new plan,
+reducing six launches to two across the suite. All six pixel checks still require the requested appearance and
+at least 4.5:1 contrast. The app is unchanged. The simulator's occasional failure to terminate the app remains
+unexplained, and three consecutive hosted passes have yet to be verified.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

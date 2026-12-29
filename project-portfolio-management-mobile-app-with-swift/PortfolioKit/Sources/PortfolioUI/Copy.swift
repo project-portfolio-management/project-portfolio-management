@@ -55,6 +55,7 @@ public enum Copy: String, CaseIterable, Sendable {
     case plansNoResults = "plans.noResults"
     case plansCut = "plans.cut"
     case plansNew = "plans.new"
+    case plansSelectPrompt = "plans.selectPrompt"
     case plansAccount = "plans.account"
     case plansSignOut = "plans.signOut"
     case plansServer = "plans.server"

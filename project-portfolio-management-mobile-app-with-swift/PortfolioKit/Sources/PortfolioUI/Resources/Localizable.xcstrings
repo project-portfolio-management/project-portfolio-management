@@ -817,6 +817,18 @@
         }
       }
     },
+    "plans.selectPrompt": {
+      "comment": "Tablet empty detail pane prompt when no plan is selected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a plan to view its details, or create a new plan."
+          }
+        }
+      }
+    },
     "plans.server": {
       "comment": "Menu item: change the server",
       "extractionState": "manual",

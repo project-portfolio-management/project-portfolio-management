@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Added (MD-1 / MA-8.1, 2026-12-29): tablet and wide multi-window side-by-side layout (`>= 600.dp` width in `PpmApp.kt`) showing the plans list beside the open plan or new-plan form while sharing `KeptPlace` so resizes keep selection and typed text; Robolectric `TabletLayoutTest` checks portrait (`w800dp-h1280dp`), landscape (`w1280dp-h800dp`), `fontScale = 2.0f` with `checkScreenSemantics()`, and phone↔tablet resize preservation. **Not verified:** physical tablets, on-device Android emulator accessibility audit, foldable hinges, or desktop windowing modes.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

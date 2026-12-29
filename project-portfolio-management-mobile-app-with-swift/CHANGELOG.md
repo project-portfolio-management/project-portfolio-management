@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Added — tablet split-view layout (MD-1 / MA-8.1, 2026-12-29)
+
+`PlansScreen` uses `NavigationSplitView` at `.regular` horizontal size class (iPad portrait, landscape, and wide Split View) and keeps selection and child-plan drill-down across `.compact` ↔ `.regular` size-class transitions via `PlansNavigationState`, tested in `TabletLayoutTests`. **Not verified:** physical iPad hardware, iPad simulator UI tests (`MD-4`), or external keyboard shortcuts beyond system defaults.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

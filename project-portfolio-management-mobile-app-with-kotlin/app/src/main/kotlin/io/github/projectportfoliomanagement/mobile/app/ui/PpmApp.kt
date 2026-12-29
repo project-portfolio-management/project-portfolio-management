@@ -3,23 +3,41 @@
 package io.github.projectportfoliomanagement.mobile.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.projectportfoliomanagement.mobile.app.AppGraph
+import io.github.projectportfoliomanagement.mobile.app.R
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** MA-8.1 / MD-1: width at or above which the plans list and detail pane sit side by side. */
+const val TABLET_WIDTH_DP = 600
 
 sealed interface Screen {
     data object Plans : Screen
@@ -42,6 +60,11 @@ class Navigator {
     fun push(screen: Screen) { screens.add(screen) }
     fun pop() { if (canPop) leave(screens.removeAt(screens.lastIndex)) }
     fun replaceTop(screen: Screen) { leave(screens.set(screens.lastIndex, screen)) }
+    /** Replaces any open detail stack when choosing a plan or starting a new plan from the tablet list pane. */
+    fun openFromList(screen: Screen.Opening) {
+        while (screens.size > 1) leave(screens.removeAt(screens.lastIndex))
+        screens.add(screen)
+    }
     fun clear() = screens.forEach(::leave)
 
     /** Leaving the form cancels the wait for a save: a late answer opens nothing. A move goes on ([MovesViewModel]). */
@@ -99,23 +122,69 @@ fun PpmApp(graph: AppGraph) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides place) {
                 BackHandler(enabled = nav.canPop) { nav.pop() }
                 val moves = viewModel(key = "moves") { MovesViewModel(graph) }
-                when (val screen = nav.top) {
-                    Screen.Plans -> PlansScreen(
-                        graph,
-                        onOpen = { nav.push(Screen.Plan(it)) },
-                        onNew = { nav.push(Screen.NewPlan()) },
-                        onSignOut = {
-                            appScope.launch {
-                                val url = withContext(graph.io) { graph.signOut() }
-                                url?.let(graph.browser::open)
-                            }
-                        },
-                    )
-                    is Screen.Plan -> CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
-                        PlanScreen(graph, moves, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
+                val signOut: () -> Unit = {
+                    appScope.launch {
+                        val url = withContext(graph.io) { graph.signOut() }
+                        url?.let(graph.browser::open)
                     }
-                    is Screen.NewPlan -> CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
-                        NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
+                }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    if (maxWidth >= TABLET_WIDTH_DP.dp) {
+                        // MD-1 / MA-8.1: tablet and wide multi-window side-by-side list + detail layout.
+                        // Both panes share `place` / `nav`, so resizing preserves selection and typed text.
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(0.38f).fillMaxHeight()) {
+                                PlansScreen(
+                                    graph,
+                                    onOpen = { nav.openFromList(Screen.Plan(it)) },
+                                    onNew = { nav.openFromList(Screen.NewPlan()) },
+                                    onSignOut = signOut,
+                                )
+                            }
+                            VerticalDivider()
+                            Box(Modifier.weight(0.62f).fillMaxHeight()) {
+                                when (val screen = nav.top) {
+                                    Screen.Plans -> Box(
+                                        Modifier.fillMaxSize().padding(24.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.plans_select_prompt),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                    }
+                                    is Screen.Plan -> key(screen) {
+                                        CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
+                                            PlanScreen(graph, moves, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
+                                        }
+                                    }
+                                    is Screen.NewPlan -> key(screen) {
+                                        CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
+                                            NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        when (val screen = nav.top) {
+                            Screen.Plans -> PlansScreen(
+                                graph,
+                                onOpen = { nav.push(Screen.Plan(it)) },
+                                onNew = { nav.push(Screen.NewPlan()) },
+                                onSignOut = signOut,
+                            )
+                            is Screen.Plan -> key(screen) {
+                                CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
+                                    PlanScreen(graph, moves, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
+                                }
+                            }
+                            is Screen.NewPlan -> key(screen) {
+                                CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
+                                    NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
+                                }
+                            }
+                        }
                     }
                 }
             }

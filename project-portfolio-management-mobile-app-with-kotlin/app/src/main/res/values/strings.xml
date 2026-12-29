@@ -63,6 +63,7 @@
     <string name="plans_cut">Only the first %1$d plans are shown. To find another, search for more of its name.</string>
     <string name="plans_open">Open plan</string>
     <string name="plans_new">New plan</string>
+    <string name="plans_select_prompt">Select a plan to view its details, or create a new plan.</string>
 
     <!-- MA-1.4 Plan -->
     <string name="plan_title">Plan</string>

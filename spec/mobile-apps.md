@@ -242,9 +242,13 @@ keeps the server settings in the Keychain beside the tokens, not in user default
 or transfer was run on a device. Managed app configuration (MA-8.3) is built in both apps as of 2026-12-11 (MD-2):
 the keys `service_url`, `issuer`, `client_id` and `redirect_uri`, the same on both platforms, with the rule in each
 app's `spec/index.md` and a unit test of it; it has not been tried against a management service or on a managed
-device. No tablet-specific layout
-code was found, so a tablet gets the system's default adaptation. **Not built:** the tablet layouts and the split-screen
-checks of MA-8.1, and the phone-size and tablet-size UI tests of MA-8.7 (its unit test of MA-8.3's rule exists). Each is a later item, not a promise (MA-7).
+device. Tablet side-by-side layouts (MA-8.1, MD-1) are built in both apps as of 2026-12-29: Android renders the plans
+list and detail pane side by side at `>= 600.dp` width (`PpmApp`, tested in portrait, landscape, largest text size,
+and across phone↔tablet resizes in `TabletLayoutTest` under Robolectric); iOS renders `NavigationSplitView` at
+`.regular` horizontal size class (`PlansScreen`, with `PlansNavigationState` size-class transition tests in
+`TabletLayoutTests`). **Not verified:** physical iPad or Android tablet devices, iPad simulator UI tests (`MD-4`),
+foldable hinges, desktop windowing modes, and external keyboards beyond system defaults. **Not built:** the phone-size
+and tablet-size UI test matrix of MA-8.7 (`MD-4`). Each is a later item, not a promise (MA-7).
 
 For MA-8.8, found in the apps' sources on 2026-11-23: the iOS transport is an ephemeral session with `urlCache = nil` and
 cookies off; the Android client is an `OkHttpClient` built with no cache; no logging, clipboard, share or indexing call was

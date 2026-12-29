@@ -251,8 +251,11 @@ cookies off; the Android client is an `OkHttpClient` built with no cache; no log
 found in either app's sources (a search for the common names, not an audit). Built 2026-12-18 (AG-9): every Android text field makes
 the keyboard requests above and is closed to autofill (`KeyboardPrivacyTest`, under Robolectric; no real keyboard or autofill service
 was tried). Built the same day (AG-10): the iOS app refuses custom keyboards (`AppDelegateTests`; no custom keyboard was installed to see
-it). **Not built, or not found on 2026-11-23:** hiding from the app
-switcher and `FLAG_SECURE`, the screen-capture check on iOS, the exclusion of record text from saved and
-restored state, the clearing at sign-out, and the tests above. Tested since on Android, under Robolectric (AU-149, 2026-12-23): the saved state
+it). Tested on Android under Robolectric (AU-149, 2026-12-23): the saved state
 holds no plan name, task title or typed plan (`noRecordTextIsInTheSavedState`), and a typed plan is gone after a sign-out, also when the
-phone is rotated (`aRotationKeepsNothingOfAnEndedSession`). Not checked: the same two on iOS.
+phone is rotated (`aRotationKeepsNothingOfAnEndedSession`). Built and tested 2026-12-29: Android `MainActivity` sets `FLAG_SECURE` and
+`setRecentsScreenshotEnabled(false)` (API 33+), iOS `RootView` covers signed-in record text while `scenePhase != .active` or
+`UIScreen.isCaptured`, and unit/Robolectric tests (`RecordPrivacyTest`, `OkHttpTransportTest`, `RecordPrivacyTests`) assert
+`FLAG_SECURE`, HTTP clients built with no cache, canary record text absent from Android app storage/preferences and iOS stores/`UserDefaults`,
+and iOS sign-out clearing in-memory moves and rotating `sessionID`. **Not verified:** screenshot/screen-recording blocking on a physical
+device, live iOS app-container/Keychain disk scans on a device, and a UI long-press test asserting no Copy menu on displayed plan names.

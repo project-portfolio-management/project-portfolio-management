@@ -16,6 +16,12 @@ public class OkHttpTransport(
         .followRedirects(false)
         .build(),
 ) : HttpTransport {
+    /** MA-8.8: exposed for tests asserting the default HTTP client is built with no cache. */
+    public val hasCache: Boolean get() = client.cache != null
+
+    /** MA-2: exposed for tests asserting the default HTTP client never follows redirects. */
+    public val followsRedirects: Boolean get() = client.followRedirects
+
     override fun execute(request: HttpRequest): HttpResponse {
         val contentType = request.headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
         val body = request.body?.toRequestBody(contentType?.toMediaTypeOrNull())

@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Added (MA-8.8, 2026-12-29): `RecordPrivacyTest` and `OkHttpTransportTest.defaultClientHasNoCacheAndDoesNotFollowRedirects` assert `MainActivity` sets `FLAG_SECURE`, the default `OkHttpTransport` has no HTTP cache and does not follow redirects, and distinctive canary plan/task/draft strings never reach app storage or shared preferences after driving the screens. **Not verified:** physical-device screenshot/screen-recording blocking, on-device emulator tests, or long-press Copy menu absence.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

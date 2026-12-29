@@ -6,6 +6,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -15,6 +16,12 @@ class OkHttpTransportTest {
     @Before fun start() = server.start()
 
     @After fun stop() = server.close()
+
+    @Test fun defaultClientHasNoCacheAndDoesNotFollowRedirects() {
+        val transport = OkHttpTransport()
+        assertFalse("MA-8.8: HTTP client must have no cache", transport.hasCache)
+        assertFalse("MA-2: HTTP client must not follow redirects", transport.followsRedirects)
+    }
 
     @Test fun aPatchCarriesItsHeadersAndBody() {
         server.enqueue(MockResponse.Builder().code(200).body("""{"pid":"t1","title":"T","status":"done"}""").build())

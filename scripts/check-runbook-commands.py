@@ -91,16 +91,18 @@ def problems(text: str) -> list[int]:
 CHECKOUT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(?:checkout|switch)\b(?=[ \t\\])")
 VERSION = re.compile(r"(?:refs/)?(?:tags/)?(?:v([0-9X].*)|\$.+)")
 # The images that Compose builds from the checkout (the service's may be pulled), and what a service cannot start without.
-IMAGE = {"postgres": "postgres", "migrate": "api", "api": "api", "api-dev-insecure": "api", "ui": "ui"}
-NEEDS = {"migrate": {"postgres"}, "api": {"postgres", "api"}, "api-dev-insecure": {"postgres", "api"}, "ui": {"postgres", "api", "ui"}}
+IMAGE = {"postgres": "postgres", "redis": "redis", "migrate": "api", "api": "api", "api-dev-insecure": "api", "ui": "ui", "seed": "ui"}
+DATA = {"postgres", "redis"}
+CORE = DATA | {"api"}
+NEEDS = {"migrate": DATA, "api": CORE, "api-dev-insecure": CORE, "ui": CORE, "seed": CORE}
 # The services whose image is not built here.
-FOREIGN = {"redis", "mail", "seed"}
+FOREIGN = {"mail"}
 
 
 def images(names: list[str], profiles: set[str], unknown: set[str]) -> set[str]:
     """The images of the services named, or of all that the profiles start. A name that is not known counts as `unknown`."""
     if not names:
-        return {"postgres", "api"} | ({"ui"} if profiles & {"ui", "demo"} else set())
+        return CORE | ({"ui"} if profiles & {"ui", "demo"} else set())
     return set().union(*({IMAGE[n]} if n in IMAGE else set() if n in FOREIGN else unknown for n in names))
 
 
@@ -127,7 +129,7 @@ def checkouts(body: str) -> list[tuple[int, int, str]]:
 def checkout_problems(text: str) -> list[tuple[int, str]]:
     """The line numbers of the version checkouts that lead to the wrong version, each with what is wrong."""
     found = []
-    everything = {"postgres", "api", "ui"}
+    everything = set(IMAGE.values())
     for block in FENCE.finditer(text):
         # A comment keeps its length, so that the places stay right.
         body = re.sub(r"(?:(?<=\s)|^)#[^\n]*", lambda m: " " * len(m.group()), block.group(3), flags=re.M)
@@ -226,23 +228,27 @@ def self_test() -> int:
     what = "starts the stack without building or pulling the version checked out"
     for good in (
         "podman compose build\n",
-        "podman compose build postgres migrate api\n",
-        "podman compose pull api\npodman compose build postgres\n",
+        "podman compose build postgres redis migrate api\n",
+        "podman compose pull api\npodman compose build postgres redis\n",
+        "podman compose pull api\npodman compose --profile ui build postgres redis ui\npodman compose --profile ui up -d\n",
         "podman compose --profile ui build\npodman compose --profile ui up -d --wait\n",
         "podman compose up -d --build --wait\n",
         "podman compose build postgres\npodman compose up -d --wait postgres\npodman compose build\n",
     ):
         assert checkout_problems(plant.format("vX.Y.Z", good)) == [], f"a build was not seen: {good!r}"
     for bad, stale in (
-        ("", "api, postgres"),
-        ("# podman compose build\n", "api, postgres"),
-        ("podman compose build postgres\n", "api"),
-        ("podman compose build postgres\npodman compose up -d --wait postgres\n", "api"),
-        ("podman compose pull\n", "postgres"),
+        ("", "api, postgres, redis"),
+        ("# podman compose build\n", "api, postgres, redis"),
+        ("podman compose build postgres\n", "api, redis"),
+        ("podman compose build postgres\npodman compose up -d --wait postgres\n", "api, redis"),
+        ("podman compose pull api\npodman compose build postgres\n", "redis"),
+        ("podman compose build\npodman compose --profile demo run --rm seed-demo\n", "ui"),
+        ("podman compose pull\n", "postgres, redis"),
+        ("podman compose --profile ui pull api ui\npodman compose build postgres redis\npodman compose --profile ui up -d\n", "ui"),
         ("podman compose build\npodman compose --profile ui up -d --wait\n", "ui"),
-        ("podman compose build api\npodman compose run --rm --no-deps migrate\n", "postgres"),
-        ("podman compose build --build-arg api ui\n", "api, postgres"),
-        ("podman compose build $SERVICE\n", "api, postgres"),
+        ("podman compose build api\npodman compose run --rm --no-deps migrate\n", "postgres, redis"),
+        ("podman compose build --build-arg api ui\n", "api, postgres, redis"),
+        ("podman compose build $SERVICE\n", "api, postgres, redis"),
     ):
         assert checkout_problems(plant.format("vX.Y.Z", bad)) == [(2, f"{what} ({stale})")], f"not found: {bad!r}"
     built_all = "podman compose build --build-arg X=1\n"
@@ -251,7 +257,10 @@ def self_test() -> int:
         assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\npodman compose {up}\n```\n"), f"a start without a build was not found: {up}"
         ready = built_all if "$" not in up and "new" not in up else "podman compose --profile ui build\n"
         assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\n{ready}podman compose {up}\n```\n") == [], f"a build was not seen: {up}"
-    for other in ("up -d redis", "up -d --wait mail", "stop api", "exec api x", "logs api > up.log"):
+    for start in ("up -d redis", "run --rm migrate", "--profile demo up -d seed-demo"):
+        body = f"```sh\ngit checkout vX.Y.Z\npodman compose --profile ui build postgres api ui\npodman compose {start}\n```\n"
+        assert checkout_problems(body) == [(2, f"{what} (redis)")], f"a stale Redis image was not found: {start}"
+    for other in ("up -d --wait mail", "stop api", "exec api x", "logs api > up.log"):
         assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\npodman compose {other}\n```\n") == [], f"wrongly found: {other}"
     assert checkout_problems("```sh\ngit checkout vX.Y.Z\npodman compose --profile demo build\npodman compose --profile demo up -d api-demo ui-demo\n```\n") == []
     for start in ("start api", "restart", "restart -t 5 ui", 'start "$SERVICE"', "start --wait-timeout 9 api"):

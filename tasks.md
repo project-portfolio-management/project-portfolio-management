@@ -5185,9 +5185,11 @@ code as read.
   **Acceptance:** `git tag -v` verifies the next release's tag, and the release workflow checks it. Pairs with OQ-24.
 - [ ] **AG-18 (S, CI; needs the owner) — Secret scanning and push protection are off** (`security-policy.md` §17.2).
   **Acceptance:** on in the repository settings, and §17 updated.
-- [ ] **AG-19 (S, CI or spec) — The UI container image is built but never published or attested.** `release.yml`
-  builds only the service image. **Acceptance:** the release pushes and attests a UI image, or the spec says it is not
+- [x] **AG-19 (S, CI or spec) — The UI container image is built but never published or attested.** `release.yml`
+  publishes only the service image. **Acceptance:** the release pushes and attests a UI image, or the spec says it is not
   shipped and why.
+  Done 2026-12-29. The [container spec](spec/containerization-with-podman/index.md#which-images-a-release-ships-ag-19)
+  explains the local UI build. The runbook check covers pulling the service and rebuilding the matching UI.
 
 ### Operations
 

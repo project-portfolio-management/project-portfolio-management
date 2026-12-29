@@ -13,6 +13,9 @@ plugins {
 android {
     namespace = "io.github.projectportfoliomanagement.mobile.auth"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildTypes.named("debug") {
+        enableUnitTestCoverage = providers.gradleProperty("ppmCoverage").isPresent
+    }
     // The app's, so that lint knows the oldest Android these calls must work on.
     defaultConfig { minSdk = 24 }
     compileOptions {

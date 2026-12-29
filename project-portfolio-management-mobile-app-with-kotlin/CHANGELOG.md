@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+Added line coverage by module to Mobile CI (AU-156b, 2026-12-29). The debug unit report includes
+the app screens exercised by Robolectric. No app behaviour changed. No percentage floor was set
+and the device accessibility tests were not run for this change.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

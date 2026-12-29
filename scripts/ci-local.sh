@@ -238,6 +238,7 @@ run_docs() {
     run_step "ci-changes tests" "bash scripts/test-ci-changes.sh"
     run_step "container release verification tests" "bash scripts/test-container-release-verify.sh"
     run_step "container independence self-test" "bash scripts/test-container-independence.sh --self-test"
+    run_step "mobile coverage tests" "python3 scripts/test-mobile-coverage.py"
     if [ "${PPM_CI_LOCAL_IN_SELF_TEST:-0}" != "1" ]; then
       run_step "ci-local tests" "bash scripts/test-ci-local.sh"
     fi

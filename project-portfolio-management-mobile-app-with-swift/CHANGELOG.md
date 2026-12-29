@@ -9,6 +9,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Added — line coverage in Mobile CI (AU-156b, 2026-12-29)
+
+The Swift package tests on macOS and the UI tests on the iOS simulator report line coverage separately.
+No app behaviour changed. There is no percentage floor or measurement on a physical device.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

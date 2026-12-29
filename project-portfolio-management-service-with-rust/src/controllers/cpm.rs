@@ -298,7 +298,7 @@ pub(crate) async fn load_network_cross(
         if fresh.is_empty() {
             break edges;
         }
-        // Prioritise the endpoints over unrelated work, even when inserted last.
+        // Prioritize the endpoints over unrelated work, even when inserted last.
         // Read one extra row to distinguish an exact fit from a cut short walk.
         let endpoints: Vec<_> = found.iter().map(|&(t, _)| t).collect();
         let remaining = MAX_LINKED_TASKS - known.len().min(MAX_LINKED_TASKS);

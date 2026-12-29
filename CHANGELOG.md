@@ -19,7 +19,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 ## 29 December (unreleased)
 
 The container spec and upgrade guide explain why operators build the optional UI from the service's Git tag
-(AG-19). The runbook checker now requires a local Redis build and recognises the demo seed's UI image.
+(AG-19). The runbook checker now requires a local Redis build and recognizes the demo seed's UI image.
 Tests cover pulling the service with and without rebuilding the UI. No release workflow changed,
 and no image was built, published or attested for this documentation change.
 

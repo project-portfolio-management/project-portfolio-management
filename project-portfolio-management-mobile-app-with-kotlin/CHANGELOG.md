@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+Added (MD-4 / MA-8.7, 2026-12-29): `PhoneAndTabletMatrixTest` (8 Robolectric tests running MA-6 flow + MA-4 `checkScreenSemantics()` across phone portrait `w390dp-h844dp`, phone landscape `w844dp-h390dp`, tablet portrait `w800dp-h1280dp`, and tablet landscape `w1280dp-h800dp` at `1.0x` and `2.0x` font scales) and `scripts/test-phone-and-tablet.sh` (documented in `spec/index.md`). **Not verified:** on-device Android emulator ATF runs (`--connected`) or CI emulator jobs.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

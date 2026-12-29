@@ -94,8 +94,10 @@ move the problems are shown in a `LilyAlert` (there is no form to summarise).
 | --- | --- |
 | `api/src/test` | each call's request and decoding (custom status, unknown fields), each MA-3 row, addresses, OkHttp against MockWebServer |
 | `auth/src/test` | RFC 7636 appendix B verifier and challenge, `state`, discovery and issuer check, exchange, refresh, end session, `Session` |
-| `app/src/test` | Robolectric: plans and search, plan screen, move (success and refusal), create (success, 422, local check, 409), 401, 5xx with retry, sign-in round trip, wrong `state`, development address, server screen; large text; the screen checks themselves |
+| `app/src/test` | Robolectric: plans and search, plan screen, move (success and refusal), create (success, 422, local check, 409), 401, 5xx with retry, sign-in round trip, wrong `state`, development address, server screen; large text; phone and tablet matrix in portrait and landscape (`PhoneAndTabletMatrixTest`, MD-4); the screen checks themselves |
 | `app/src/androidTest` | ATF and the screen checks over every screen, on a device or emulator |
+
+Run the phone and tablet matrix (MD-4, MA-8.7): `sh scripts/test-phone-and-tablet.sh` (add `--connected` to run `connectedDebugAndroidTest` with Google ATF on a connected phone or tablet emulator). Any failing semantics or accessibility audit fails the command.
 
 ## Managed configuration (MA-8.3, MD-2)
 

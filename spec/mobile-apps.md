@@ -243,8 +243,13 @@ or transfer was run on a device. Managed app configuration (MA-8.3) is built in 
 the keys `service_url`, `issuer`, `client_id` and `redirect_uri`, the same on both platforms, with the rule in each
 app's `spec/index.md` and a unit test of it; it has not been tried against a management service or on a managed
 device. No tablet-specific layout
-code was found, so a tablet gets the system's default adaptation. **Not built:** the tablet layouts and the split-screen
-checks of MA-8.1, and the phone-size and tablet-size UI tests of MA-8.7 (its unit test of MA-8.3's rule exists). Each is a later item, not a promise (MA-7).
+code was found, so a tablet gets the system's default adaptation. Phone-and-tablet UI/accessibility test commands (MA-8.7,
+MD-4) are added as `scripts/test-phone-and-tablet.sh` in each app (2026-12-29): Android runs `AppUiTest` and
+`PhoneAndTabletMatrixTest` across phone and tablet sizes in portrait and landscape at default and `2.0x` text scale under
+Robolectric (with `--connected` for on-device ATF); iOS runs `PortfolioMobile` UI tests and `AccessibilityAuditTests` on
+one phone and one iPad simulator in portrait and landscape (`PPM_UI_ORIENTATION`). **Not verified:** live iPhone/iPad
+simulator runs of the full iOS matrix script, Android emulator ATF runs, CI tablet jobs (MA-7), and device farms.
+**Not built:** the tablet layouts and split-screen checks of MA-8.1 (`MD-1`). Each is a later item, not a promise (MA-7).
 
 For MA-8.8, found in the apps' sources on 2026-11-23: the iOS transport is an ephemeral session with `urlCache = nil` and
 cookies off; the Android client is an `OkHttpClient` built with no cache; no logging, clipboard, share or indexing call was

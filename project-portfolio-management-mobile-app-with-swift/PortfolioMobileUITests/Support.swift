@@ -13,7 +13,10 @@ enum Fixture {
 extension XCTestCase {
     /// The app on the stub service: at the plans, or at the screen `start` names (`-stub-server-screen`,
     /// `-stub-sign-in-screen`), at `textSize` and in the colour `scheme` (`-stub-light`, `-stub-dark`) when given.
+    /// Honours `PPM_UI_ORIENTATION=landscape` (MD-4) so the suite can run in both portrait and landscape.
     @MainActor func launchStub(start: String? = nil, textSize: String? = nil, scheme: String? = nil) -> XCUIApplication {
+        let orientation = ProcessInfo.processInfo.environment["PPM_UI_ORIENTATION"]
+        XCUIDevice.shared.orientation = orientation == "landscape" ? .landscapeLeft : .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-stub"]
         if let start { app.launchArguments.append(start) }

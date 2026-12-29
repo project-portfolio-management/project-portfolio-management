@@ -9,7 +9,7 @@ in [`operations/`](operations/README.md).
 
 | For | You need |
 |---|---|
-| The service | Podman with Compose 2.24 or later (easiest; `podman compose version` shows it), or Rust 1.100.1 (pinned in [`rust-toolchain.toml`](rust-toolchain.toml)) and PostgreSQL 19 |
+| The service | Podman with Compose 2.24 or later (easiest; `podman compose version` shows it), or Rust 1.101.0 (pinned in [`rust-toolchain.toml`](rust-toolchain.toml)) and PostgreSQL 19 |
 | The front end | Node 26 and pnpm |
 | Signing in | A token issuer the service can verify: PASETO keys from your authentication service, any OpenID Connect provider whose access tokens are signed JWTs, or a Keycloak realm (which can broker Microsoft Entra ID). See [`operations/sign-in-with-entra.md`](operations/sign-in-with-entra.md) |
 

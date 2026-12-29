@@ -22,7 +22,7 @@ permissions:
 
 env:
   # Must equal `channel` in rust-toolchain.toml (the fresh-clone job checks it).
-  RUST_TOOLCHAIN: "1.100.1"
+  RUST_TOOLCHAIN: "1.101.0"
   CARGO_TERM_COLOR: always
   API: project-portfolio-management-service-with-rust
   MATCHER: project-portfolio-management-matcher-with-rust
@@ -40,8 +40,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      # The Rust version is this action's ref (the `# 1.101.0` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -107,8 +107,8 @@ jobs:
       - name: Start PostgreSQL 19 (rootless Podman)
         working-directory: .
         run: scripts/ci-service.sh postgres-up project_portfolio_management_test 5432 postgres
-      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      # The Rust version is this action's ref (the `# 1.101.0` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
@@ -163,8 +163,8 @@ jobs:
       - name: Start PostgreSQL 19 (rootless Podman)
         working-directory: .
         run: scripts/ci-service.sh postgres-up project_portfolio_management_test 5432 postgres
-      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      # The Rust version is this action's ref (the `# 1.101.0` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
@@ -241,8 +241,8 @@ jobs:
       - name: A backup replaces a database that a newer release has changed
         working-directory: .
         run: sh scripts/test-restore-replace.sh
-      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      # The Rust version is this action's ref (the `# 1.101.0` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
@@ -317,8 +317,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      # The Rust version is this action's ref (the `# 1.101.0` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -353,7 +353,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.MATCHER }}
@@ -422,7 +422,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: project-portfolio-management-service-with-rust
@@ -860,8 +860,8 @@ jobs:
           bad="$(grep -HnE '^ *- uses: dtolnay/rust-toolchain@' .github/workflows/*.yml | grep -v "# ${pinned}\$" || true)"
           if [ -n "$bad" ]; then echo "not pinned to $pinned:"; echo "$bad"; exit 1; fi
           grep -cE '^ *- uses: dtolnay/rust-toolchain@' .github/workflows/*.yml | grep -v ':0$'
-      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      # The Rust version is this action's ref (the `# 1.101.0` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
       - name: Build the matcher
         run: cargo build --locked
         working-directory: ${{ env.MATCHER }}

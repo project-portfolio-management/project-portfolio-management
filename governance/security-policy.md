@@ -345,7 +345,7 @@ services, Compose `image:`, `Containerfile` `FROM`, and Testcontainers calls) to
 *Evidence:* `scripts/check-actions-pinned.py`, `scripts/check-containerization.py`, and `zizmor`, all in the CI `pins` job.
 
 11.5. **Toolchain.** The Rust toolchain MUST be pinned exactly in [`rust-toolchain.toml`](../rust-toolchain.toml)
-(1.100.1), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
+(1.101.0), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
 fuzz workflow uses a dated nightly. Downloaded tools SHOULD be pinned by checksum (as gitleaks is) or by version; a
 workflow's `cargo install` MUST name an exact version and `--locked` (`scripts/check-actions-pinned.py`).
 

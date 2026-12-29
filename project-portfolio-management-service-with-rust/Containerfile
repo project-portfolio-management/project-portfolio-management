@@ -14,7 +14,7 @@
 #
 # Optional offline cache (mounted into the builder via --volume <cache>:/offline-cache:ro,Z --network=none):
 #   /offline-cache/apt-service/*.deb    Debian packages for building
-#   /offline-cache/dist/                rust-1.100.1-<arch>-unknown-linux-gnu.tar.xz
+#   /offline-cache/dist/                rust-1.101.0-<arch>-unknown-linux-gnu.tar.xz
 #   /offline-cache/cargo-vendor/        vendored crates from `cargo vendor`
 #
 # Version: pass `--build-arg VERSION=<x.y.z>` (the release workflow does, from the tag) and the build fails
@@ -70,7 +70,7 @@ COPY --from=debian-bootstrap /rootfs /
 # ---- builder ---------------------------------------------------------------
 FROM ${BASE_IMAGE} AS builder
 
-ARG RUST_VERSION=1.100.1
+ARG RUST_VERSION=1.101.0
 ARG RUST_SHA256_X86_64=cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
 ARG RUST_SHA256_AARCH64=480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153
 ARG OFFLINE=0

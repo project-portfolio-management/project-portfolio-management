@@ -7,7 +7,7 @@ members = ["datetime", "domain", "migration"]
 name = "project-portfolio-management"
 version = "0.4.4"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 publish = true
 default-run = "project-portfolio-management"
 # The integration tests are one binary, `tests/main.rs`, whose modules are the suites under `tests/`; Cargo would
@@ -27,7 +27,7 @@ include = ["src/**/*", "README.md"]
 [workspace.dependencies]
 # The plumbing every service shares. `postgres-sqlx` (called `sqlx` before axa 0.12) makes `AppContext::db` sqlx's
 # `PgPool` (spec §8.3b).
-axa = { version = "0.29.0", features = ["cursor-pagination", "idempotency", "openapi", "outbox", "queue", "ratelimit", "postgres-sqlx"] }
+axa = { version = "0.31", features = ["cursor-pagination", "idempotency", "openapi", "outbox", "queue", "ratelimit", "postgres-sqlx"] }
 
 [dependencies]
 # Keyed integrity MACs with key handling (retired keys, key files): one implementation shared by every service,
@@ -172,7 +172,7 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["stats"] }
 authentication-verifier = { version = "0.10.0", default-features = false, features = ["test-idp"] }
 criterion = { version = "0.8", features = ["html_reports"] }
 axa = { workspace = true }
-axa-test = { version = "0.20" }
+axa-test = { version = "0.22" }
 # Name the `TestServer` type in shared request-test helpers.
 axum-test = { version = "21" }
 # `#[tokio::test]` + a local ephemeral-port HTTP listener for the boot-time key-set fetch tests.

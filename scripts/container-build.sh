@@ -82,7 +82,7 @@ prepare_offline_cache() {
       ;;
   esac
 
-  rust_tar="rust-1.100.1-${rust_target}.tar.xz"
+  rust_tar="rust-1.101.0-${rust_target}.tar.xz"
   if [ ! -f "$cache_abs/dist/$rust_tar" ]; then
     curl -fsSL -o "$cache_abs/dist/$rust_tar" "https://static.rust-lang.org/dist/$rust_tar"
   fi

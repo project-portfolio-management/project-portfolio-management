@@ -418,7 +418,7 @@ idempotency and rate-limit crates are the same versions.
 The release that moves the service from axa 0.15 to 0.17 (through 0.16) renames no setting, changes no route or
 answer, and adds no migration:
 
-1. **Rust 1.98 is the minimum** for the service and its migration crate (`rust-version`), as axa 0.17 needs it. The
+1. **Rust 1.99 is the minimum** for the service and its migration crate (`rust-version`), as axa 0.17 needs it. The
    pinned toolchain is 1.100, so a build changes nothing; only a build on an older toolchain is refused. The matcher
    builds no axa crate; it was at 1.97 and is now 1.98 too, so every crate shares one minimum.
 2. **The job queue listens for new jobs.** `Queue::connect` adds the `axa_queue_notify` trigger at boot, each statement

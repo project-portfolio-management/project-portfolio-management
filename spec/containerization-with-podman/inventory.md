@@ -32,7 +32,7 @@ the digest (`scripts/check-actions-pinned.py`, `scripts/check-containerization.p
 | Debian security | `security.debian.org` | Signed Debian 13 security updates | Maintainer | Set `DEBIAN_SECURITY_MIRROR` |
 | PostgreSQL APT | `apt.postgresql.org` | Signed PGDG `postgresql-19` packages | Maintainer | Mirror PGDG internally and keep key verification enabled |
 | PGDG signing key | `www.postgresql.org` | `ACCC4CF8.asc` (SHA-256 `0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76`) | Maintainer | Cache locally in offline build directory |
-| Rust toolchain | `static.rust-lang.org` | `rust-1.100.1-<arch>-unknown-linux-gnu.tar.xz` (SHA-256 verified in `Containerfile`) | Maintainer | Cache under `/offline-cache/dist/` (`scripts/container-build.sh --prepare-offline`) |
+| Rust toolchain | `static.rust-lang.org` | `rust-1.101.0-<arch>-unknown-linux-gnu.tar.xz` (SHA-256 verified in `Containerfile`) | Maintainer | Cache under `/offline-cache/dist/` (`scripts/container-build.sh --prepare-offline`) |
 | Rust crates | `crates.io` | Locked dependencies in `Cargo.lock` | Maintainer | Vendor with `cargo vendor --locked` into `/offline-cache/cargo-vendor/` |
 | Node.js runtime | `nodejs.org` | `node-v26.15.1-linux-<arch>.tar.xz` (SHA-256 verified in `Containerfile`) | Maintainer | Cache under `/offline-cache/dist/` |
 | npm packages | `registry.npmjs.org` | Locked dependencies in `pnpm-lock.yaml` | Maintainer | Pre-fetch with `pnpm fetch` into `/offline-cache/pnpm-store/` |

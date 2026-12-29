@@ -865,6 +865,18 @@
         }
       }
     },
+    "server.cancel": {
+      "comment": "Discard edits and return to Plans or Sign in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
     "server.check": {
       "comment": "Button: ask the service whether it is ready",
       "extractionState": "manual",

@@ -73,6 +73,12 @@ device and iCloud backups (`../spec/mobile-apps.md` MA-8.4). No item sets `kSecA
 `state` and verifier) is held in memory only. No plan or task data is stored. `URLSession` runs with an ephemeral
 configuration: no cookie store and no URL cache.
 
+When opened from Plans or Sign in, Server offers **Cancel** to discard edits and return to that screen.
+**Save and continue** with the same validated service URL and sign-in settings also returns there, without
+writing to the Keychain or changing the current session, including a development session without sign-in.
+Entering Server from Sign in still cancels any pending sign-in. A session that ends during editing stays
+ended. Initial setup has no Cancel action and a changed configuration still requires sign-in (AU-230).
+
 A write of the server settings that fails changes nothing: **Save and continue** stays on the server screen, and
 **Continue without signing in** stays on the sign-in screen, each with an error alert saying the settings could not be
 saved; the app does not go on with settings that would be gone at the next launch (AU-103).

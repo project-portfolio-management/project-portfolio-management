@@ -526,6 +526,8 @@ import os
 
     @Test func theServerRules() {
         let app = AppModel(environment: AppEnvironment(transport: StubTransport(), store: InMemoryStore()))
+        #expect(!app.canCancelServer)
+        app.cancelServer()
         #expect(app.phase == .server)
         let model = ServerViewModel(app: app)
         model.serviceURL = "http://portfolio.example.org"
@@ -546,6 +548,38 @@ import os
         #expect(app.phase == .signIn)
         #expect(app.offersWithoutSignIn == false)
         #expect(app.settings?.oidc?.redirectURI == OIDCSettings.defaultRedirectURI)
+    }
+
+    @Test func cancellingServerEditsReturnsToSignInAndDiscardsTheDraft() {
+        let app = AppModel(environment: .stub(start: .signIn))
+        app.changeServer()
+        #expect(app.canCancelServer)
+        let model = ServerViewModel(app: app)
+        model.serviceURL = "not an address"
+        app.cancelServer()
+        #expect(app.phase == .signIn)
+        #expect(!app.canCancelServer)
+        app.changeServer()
+        let reopened = ServerViewModel(app: app)
+        #expect(reopened.serviceURL == AppEnvironment.stubURL.absoluteString)
+        #expect(reopened.save())
+        #expect(app.phase == .signIn)
+    }
+
+    @Test func unchangedServerKeepsDevelopmentModeButCannotRestoreAnEndedSession() {
+        let app = AppModel(environment: .stub(start: .plans))
+        let session = app.sessionID
+        app.changeServer()
+        #expect(ServerViewModel(app: app).save())
+        #expect(app.phase == .ready)
+        #expect(app.sessionID == session)
+        #expect(app.settings?.withoutSignIn == true)
+        app.changeServer()
+        app.handle(.unauthorized)
+        app.cancelServer()
+        #expect(app.phase == .signIn)
+        #expect(!app.canCancelServer)
+        #expect(app.client == nil)
     }
 
     @Test func continueWithoutSigningInIsOnlyForThisDevice() {
@@ -630,6 +664,17 @@ import os
         #expect(app.settings?.withoutSignIn == false)
         #expect(app.signInError == Copy.serverSaveFailed.text)
         #expect(app.signInRefusals == 1)
+
+        // Returning with unchanged settings needs no write, even when storage is still unavailable.
+        app.changeServer()
+        let editing = ServerViewModel(app: app)
+        editing.serviceURL = "http://127.0.0.1:5151"
+        #expect(!editing.save())
+        #expect(app.canCancelServer)
+        editing.serviceURL = "http://127.0.0.1:5150"
+        #expect(editing.save())
+        #expect(app.phase == .signIn)
+        #expect(!editing.saveFailed)
     }
 
     @Test func signingInThroughTheBrowser() async throws {
@@ -776,8 +821,8 @@ import os
 
     enum SignInPause: CaseIterable { case browser, exchange }
 
-    @Test(arguments: SignInPause.allCases)
-    func changingServerDiscardsTheEarlierSignIn(_ pause: SignInPause) async {
+    @Test(arguments: SignInPause.allCases, [false, true])
+    func changingServerDiscardsTheEarlierSignIn(_ pause: SignInPause, cancelEdits: Bool) async {
         let (started, signal) = AsyncStream<Void>.makeStream()
         let (release, resume) = AsyncStream<Void>.makeStream()
         let provider = ScriptedTransport { request in
@@ -810,7 +855,12 @@ import os
         }
         var iterator = started.makeAsyncIterator()
         _ = await iterator.next()
-        app.save(ServerSettings(serviceURL: URL(string: "https://new.example.org")!, oidc: oidc))
+        if cancelEdits {
+            app.changeServer()
+            app.cancelServer()
+        } else {
+            app.save(ServerSettings(serviceURL: URL(string: "https://new.example.org")!, oidc: oidc))
+        }
         resume.yield()
         await signIn.value
         #expect(app.phase == .signIn)
@@ -866,6 +916,28 @@ private final class RefusingStore: KeyValueStore, @unchecked Sendable {
         }
         let environment = AppEnvironment(transport: StubTransport(), store: store, managed: managed)
         return (AppModel(environment: environment), store)
+    }
+
+    @Test func onlyAChangedServerFormSignsOut() throws {
+        let (app, store) = try app(ManagedSettings(issuer: stored.oidc?.issuer))
+        let session = app.sessionID
+        let original = try #require(try store.read(AuthSession.tokensKey))
+        app.changeServer()
+        app.cancelServer()
+        #expect(app.phase == .ready)
+        app.changeServer()
+        #expect(ServerViewModel(app: app).save())
+        #expect(app.phase == .ready)
+        #expect(app.sessionID == session)
+        #expect(try store.read(AuthSession.tokensKey) == original)
+        app.changeServer()
+        let changed = ServerViewModel(app: app)
+        changed.clientID = "other-client"
+        #expect(changed.save())
+        app.cancelServer()
+        #expect(app.phase == .signIn)
+        #expect(app.sessionID != session)
+        #expect(try store.read(AuthSession.tokensKey) == nil)
     }
 
     @Test func aSuppliedValueWinsAndAnAbsentOneStaysThePersons() {

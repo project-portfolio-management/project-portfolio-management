@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.lilydesignsystem.compose.ErrorSummary
 import io.github.lilydesignsystem.compose.Field
 import io.github.lilydesignsystem.compose.Problem
 import io.github.projectportfoliomanagement.mobile.api.ApiError
@@ -156,10 +154,11 @@ fun NewPlanScreen(graph: AppGraph, onBack: () -> Unit, onCreated: (String) -> Un
             if (vm.problems.isNotEmpty()) {
                 // Takes focus when it appears, so each refusal is a new one.
                 key(vm.refusals) {
-                    ErrorSummary(
-                        title = stringResource(R.string.there_is_a_problem),
-                        problems = vm.problems.map { p -> Problem(p.words()) { p.field?.let { focus[it] }?.requestFocus() } },
-                    )
+                    val (fields, general) = vm.problems.partition { it.field != null }
+                    FormErrorSummary(fields.map { problem ->
+                        Problem(problem.words()) { focus[problem.field]?.requestFocus() }
+                    })
+                    general.forEach { Text(it.words()) }
                 }
             }
             vm.error?.let { ErrorAlert(it, onRetry = if (it is ApiError.Unreachable) ({ vm.submit(onCreated) }) else null) }
@@ -256,7 +255,7 @@ private fun DateField(label: String, value: String, onValueChange: (String) -> U
             focusRequester = focusRequester,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
         )
-        TextButton(onClick = { picking = true }, modifier = TapTarget) { Text(stringResource(R.string.choose_date)) }
+        UnderlinedButton(stringResource(R.string.choose_date)) { picking = true }
     }
     if (picking) {
         val initial = isoDate(value)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
@@ -264,14 +263,14 @@ private fun DateField(label: String, value: String, onValueChange: (String) -> U
         DatePickerDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
-                TextButton(onClick = {
+                UnderlinedButton(stringResource(R.string.ok)) {
                     state.selectedDateMillis?.let {
                         onValueChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
                     }
                     picking = false
-                }, modifier = TapTarget) { Text(stringResource(R.string.ok)) }
+                }
             },
-            dismissButton = { TextButton(onClick = { picking = false }, modifier = TapTarget) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { UnderlinedButton(stringResource(R.string.cancel)) { picking = false } },
             // No typed mode (MA-8.8): that field is Material 3's own, outside TextFieldRow's keyboard requests.
         ) { DatePicker(state = state, showModeToggle = false) }
     }

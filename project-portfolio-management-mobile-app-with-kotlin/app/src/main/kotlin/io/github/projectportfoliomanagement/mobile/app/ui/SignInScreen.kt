@@ -12,7 +12,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -169,7 +168,7 @@ fun SignInScreen(graph: AppGraph, onChangeServer: () -> Unit) {
                 Text(stringResource(R.string.sign_in_without_note))
                 OutlinedButton(onClick = graph::continueWithoutSignIn, modifier = TapTarget) { Text(stringResource(R.string.sign_in_without)) }
             }
-            TextButton(onClick = onChangeServer, modifier = TapTarget) { Text(stringResource(R.string.sign_in_change_server)) }
+            UnderlinedButton(stringResource(R.string.sign_in_change_server), onClick = onChangeServer)
         }
     }
 }

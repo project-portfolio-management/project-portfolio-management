@@ -6,11 +6,22 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextDecoration
+import io.github.lilydesignsystem.compose.Problem
+import io.github.projectportfoliomanagement.mobile.app.ui.FormErrorSummary
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmTheme
+import io.github.projectportfoliomanagement.mobile.app.ui.UnderlinedButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,14 +42,23 @@ class ThemeContrastTest {
 
     private fun check(dark: Boolean) {
         lateinit var colors: ColorScheme
-        rule.setContent { PpmTheme(dark = dark) { colors = MaterialTheme.colorScheme } }
+        var errorBorder = Color.Unspecified
+        rule.setContent {
+            PpmTheme(dark = dark) {
+                colors = MaterialTheme.colorScheme
+                errorBorder = OutlinedTextFieldDefaults.colors().errorIndicatorColor
+            }
+        }
         rule.waitForIdle()
+        val border = contrast(errorBorder, colors.surface)
+        assertTrue("error border on surface is $border:1", border >= 3f)
         val pairs = listOf(
             Triple("primary on background", colors.primary, colors.background),
             Triple("primary on surface", colors.primary, colors.surface),
             // Dialogs, among them the date picker, draw on the raised container colour.
             Triple("primary on surfaceContainerHigh", colors.primary, colors.surfaceContainerHigh),
             Triple("onPrimary on primary", colors.onPrimary, colors.primary),
+            Triple("onError on error", colors.onError, colors.error),
         )
         val faint = pairs.filter { contrast(it.second, it.third) < 4.5f }
             .map { "${it.first} is ${contrast(it.second, it.third)}:1" }
@@ -72,4 +92,24 @@ class ThemeContrastTest {
     @Test fun primaryReadsInLight() = check(dark = false)
 
     @Test fun primaryReadsInDark() = check(dark = true)
+
+    private fun checkTextAction(label: String) {
+        val action = rule.onNodeWithText(label).fetchSemanticsNode()
+        assertEquals(Role.Button, action.config[SemanticsProperties.Role])
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(label, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(TextDecoration.Underline, layouts.single().layoutInput.style.textDecoration)
+        rule.checkScreenSemantics()
+    }
+
+    @Test fun darkTextActionsHaveAnUnderlineAndAButtonRole() {
+        rule.setContent { PpmTheme(dark = true) { UnderlinedButton("Action") {} } }
+        checkTextAction("Action")
+    }
+
+    @Test fun summaryProblemsHaveAnUnderlineAndAButtonRole() {
+        rule.setContent { PpmTheme(dark = false) { FormErrorSummary(listOf(Problem("X") {})) } }
+        checkTextAction("X")
+    }
 }

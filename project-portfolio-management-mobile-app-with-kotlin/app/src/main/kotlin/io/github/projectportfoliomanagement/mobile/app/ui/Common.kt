@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.lilydesignsystem.compose.AlertKind
 import io.github.lilydesignsystem.compose.LilyAlert
@@ -42,6 +43,14 @@ import io.github.projectportfoliomanagement.mobile.app.R
 
 /** At least 48 by 48 dp (MA-4), on the control itself rather than in Material's invisible padding. */
 val TapTarget: Modifier = Modifier.defaultMinSize(minWidth = LilyMinimumTouchTarget, minHeight = LilyMinimumTouchTarget)
+
+/** A text action stays distinct from nearby copy even when their colours are similar (AU-63). */
+@Composable
+internal fun UnderlinedButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = TapTarget) {
+        Text(label, textDecoration = TextDecoration.Underline)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,10 +137,10 @@ fun <T> ChoiceDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { selected?.let(onConfirm) }, enabled = selected != null && selected != initial, modifier = TapTarget) {
-                Text(confirmLabel)
+            UnderlinedButton(confirmLabel, enabled = selected != null && selected != initial) {
+                selected?.let(onConfirm)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = TapTarget) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { UnderlinedButton(stringResource(R.string.cancel), onClick = onDismiss) },
     )
 }

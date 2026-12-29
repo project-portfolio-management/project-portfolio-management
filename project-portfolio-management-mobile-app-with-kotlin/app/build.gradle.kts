@@ -1,6 +1,7 @@
 // The Android app (../spec/mobile-apps.md): Compose screens on lily-compose, Material 3 for the native controls Lily does
 // not ship, Custom Tabs for sign-in.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     alias(libs.plugins.android.application)
@@ -10,6 +11,9 @@ plugins {
 android {
     namespace = "io.github.projectportfoliomanagement.mobile.app"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildTypes.named("debug") {
+        enableUnitTestCoverage = providers.gradleProperty("ppmCoverage").isPresent
+    }
     defaultConfig {
         applicationId = "io.github.projectportfoliomanagement.mobile"
         minSdk = 24
@@ -34,6 +38,17 @@ android {
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
+// Robolectric loads the app classes without a code source. JaCoCo otherwise skips all of them.
+if (providers.gradleProperty("ppmCoverage").isPresent) {
+    apply(plugin = "jacoco")
+    tasks.withType<Test>().configureEach {
+        extensions.configure<JacocoTaskExtension> {
+            isIncludeNoLocationClasses = true
+            includes = listOf("io.github.projectportfoliomanagement.mobile.app.*")
+        }
+    }
+}
 
 dependencies {
     implementation(project(":api"))

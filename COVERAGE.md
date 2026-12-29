@@ -63,6 +63,53 @@ Pages and components are tested in a browser by Playwright, whose runs are **not
 tested. CI does not run this command, and no threshold is set. `client-queries.test.ts` calls every method of the API client
 and compares the request with the service's document, so 723 of the 725 lines of `src/lib/api/ppm.ts` are run; what the methods make of an answer is mostly not checked there.
 
+## Mobile apps (AU-156b, measured locally 2026-12-29)
+
+The [Mobile workflow](.github/workflows/mobile.yml) writes a line coverage table to each job summary.
+Each total divides the sum of covered lines by the sum of executable lines. The suites overlap and
+compile different code, so there is no combined mobile percentage. Execution alone cannot show
+whether a test checked the result. There is no percentage floor.
+
+| Suite | Covered / executable by module | Total |
+|---|---|---:|
+| Swift package on macOS | PortfolioAPI 431 / 482, PortfolioAuth 366 / 407, PortfolioStub 183 / 201, PortfolioUI 653 / 2,848 | 1,633 / 3,938 (41.47%) |
+| iOS simulator UI tests | PortfolioUI 2,437 / 2,866, PortfolioMobile 21 / 21 | 2,458 / 2,887 (85.14%) |
+| Android debug unit tests | api 200 / 213, auth 199 / 218, app 1,015 / 1,140 | 1,414 / 1,571 (90.01%) |
+
+The [report reader](scripts/mobile-coverage.py) counts production source files in the checkout.
+It excludes test code, generated files and Lily. SwiftPM's LLVM report covers PortfolioKit on macOS,
+where the UIKit-only `AppDelegate.swift` is excluded. Xcode's simulator UI tests exercise the app with its stub service.
+Xcode 27.2 reports only the app entry point and `PortfolioUI` from production sources in this suite.
+The separate simulator run of the package tests is outside both measurements. Android uses each
+module's own JaCoCo source line counters, including Robolectric in `app`. Neither platform includes
+physical device runs. Missing source records, invalid counts and modules with no hits fail the reporting step.
+
+To reproduce from the repository root with the [mobile prerequisites](AGENTS.md#gates) and Lily installed,
+use a fresh result bundle path for each Xcode run.
+
+```bash
+set -e
+(
+  cd project-portfolio-management-mobile-app-with-swift/PortfolioKit
+  swift test --enable-code-coverage
+  python3 ../../scripts/mobile-coverage.py swift "$(swift test --show-codecov-path)"
+)
+(
+  cd project-portfolio-management-mobile-app-with-swift
+  results="$(mktemp -d)"
+  xcodebuild -project PortfolioMobile.xcodeproj -scheme PortfolioMobile \
+    -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+    -enableCodeCoverage YES -resultBundlePath "$results/ui-tests.xcresult" test
+  xcrun xccov view --report --json "$results/ui-tests.xcresult" > "$results/ios-lines.json"
+  python3 ../scripts/mobile-coverage.py simulator "$results/ios-lines.json"
+)
+(
+  cd project-portfolio-management-mobile-app-with-kotlin
+  ./gradlew -PppmCoverage createDebugUnitTestCoverageReport
+  python3 ../scripts/mobile-coverage.py android
+)
+```
+
 ## Baseline (measured 2026-11-18)
 
 ### Measurement after the first coverage tests (2026-11-26)

@@ -145,6 +145,14 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 - The PKCE pieces (verifier, `S256` challenge, `state` check) are unit-tested with the RFC 7636 appendix B vector.
 - UI tests drive the plans list, the plan screen, a move, and a create against the stub, and run the accessibility
   audit (MA-4).
+- **Line coverage (AU-156b).** The Mobile workflow reports Swift package tests on macOS, iOS app UI
+  tests on the simulator and Android debug unit tests (including Robolectric) separately. Each job shows
+  covered and executable lines by module and an overall percentage calculated from the summed counts.
+  Measure all four package targets on macOS, `PortfolioUI` and the app entry point on the iOS
+  simulator, and Android's `api`, `auth` and `app`.
+  Exclude test sources, generated files and Lily. Only the simulator measures the UIKit-only
+  `AppDelegate.swift`. The job fails if the report omits an expected source file, has invalid
+  counts or records no hits in a module. There is no percentage floor. Device tests are excluded.
 
 **Known gap.** Sign-in on Android 12L and earlier was mended on 23 December 2026 (AU-128), and still has to be run once on an emulator at
 API 32 or lower before a release.

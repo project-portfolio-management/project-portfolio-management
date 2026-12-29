@@ -5485,8 +5485,8 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.
-- [ ] **AU-156 (L, in slices; floors set by OQ-28 on 2026-12-25) — Test coverage.** Aim 99% of lines; CI now enforces per-crate Rust floors (`domain` 99.48%, `datetime` 99.21%, `migration` 99.71%, `service` 97.56% from run `51865435902`, `scripts/coverage-summary.py --check-floors`, included in `ci-ok`). Web unit tests 30.36% (TypeScript modules 95.57%), iOS package 39.7%, Android
-  not measured. **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android
+- [ ] **AU-156 (L, in slices; floors set by OQ-28 on 2026-12-25) — Test coverage.** Aim 99% of lines; CI now enforces per-crate Rust floors (`domain` 99.48%, `datetime` 99.21%, `migration` 99.71%, `service` 97.56% from run `51865435902`, `scripts/coverage-summary.py --check-floors`, included in `ci-ok`). Web unit tests 30.36% (TypeScript modules 95.57%), Swift package on macOS 41.47%, Android
+  debug unit tests 90.01% (local runs). **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android
   figures are measured in CI; (c) the service crate reaches 99%, starting with `bulk.rs`, `automation.rs`, `webhooks.rs`, `relay.rs`,
   `scheduler.rs` and `reconcile_approvals.rs`; (d) the web modules under 99% get tests, starting with the session, sign-in and proxy code. A line
   that runs without a check of its result does not count as done. **Progress, 2026-12-24, (d):** the API proxy, both routes of the sign-in with a provider, the
@@ -5494,6 +5494,10 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   installed for the web unit tests). The same day: the settings in `config.ts`, the choice of the session store, the idle limit at start and the demonstration sign-in, with 28 more rules
   broken. **2026-12-25:** `pnpm run test:coverage` measures the web unit tests (`COVERAGE.md`), and the words for a code, the framework forms, the what-if texts, the display preferences and the
   widgets' words have tests; fourteen rules were broken one at a time; five were missed at first (four of them found by the review), and their checks were added. The same day (AU-209): every method of `api/ppm.ts`, `api/plans.ts`, `api/capabilities.ts` and `api/tba.ts` is called and its request checked; TypeScript modules 95.57%. **(c), the same day:** what an import does when another worker takes its job, and `reconcile_approvals` with a decision that cannot be applied, have tests; twelve faults were planted, and each is caught; not measured again. Left in (d): the other modules under 99%.
+  **2026-12-29, (b):** the Mobile workflow reports Swift package, iOS simulator UI and Android debug unit line coverage
+  separately. The simulator ran 85.14% of the lines in `PortfolioUI` and the app entry point. See `COVERAGE.md`
+  for local measurements and commands. The first Android report missed all screens loaded by
+  Robolectric. The app now includes those classes and the reader rejects a module with no hits. No mobile percentage floor.
 - [x] **AU-157 (S, documents) — Statements that are no longer true.** **Done 2026-12-23;** why 50.25% and 98.09% differ was not looked for. Done 2026-12-22 for `spec/10`, `spec/14`, `spec/mobile-apps.md` and the notes on SC-8,
   PJ-10 and CC-5. **Then left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
   (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and

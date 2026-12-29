@@ -97,6 +97,11 @@ move the problems are shown in a `LilyAlert` (there is no form to summarise).
 | `app/src/test` | Robolectric: plans and search, plan screen, move (success and refusal), create (success, 422, local check, 409), 401, 5xx with retry, sign-in round trip, wrong `state`, development address, server screen; large text; the screen checks themselves |
 | `app/src/androidTest` | ATF and the screen checks over every screen, on a device or emulator |
 
+The Mobile workflow measures each module's own debug unit tests with
+`./gradlew -PppmCoverage createDebugUnitTestCoverageReport` (AU-156b). JaCoCo must include the
+app classes that Robolectric loads without a code source. Only Kotlin sources in the module's
+`src/main/kotlin` count. Tests on a device or emulator are outside this measure.
+
 ## Managed configuration (MA-8.3, MD-2)
 
 On a device enrolled in Android Enterprise the app reads its server settings from its managed configuration

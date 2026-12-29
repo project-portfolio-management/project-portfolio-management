@@ -139,6 +139,14 @@ In a Debug build the launch argument `-stub` runs the app on `PortfolioStub` (fi
 Release build ignores them all. The stub answers `422` for a blank name, `409` for a name already used and `404` for an unknown plan or task,
 and adds an unknown field to every record.
 
+### Line coverage (MA-6, AU-156b)
+
+The Mobile workflow uses `swift test --enable-code-coverage` for the four PortfolioKit targets on macOS.
+It measures the app's UI tests separately with `xcodebuild -enableCodeCoverage YES` and `xccov` on the
+iOS simulator. This report covers the app entry point and `PortfolioUI`, including UIKit code.
+Xcode omits the three transitive package targets from this report. The separate run of
+`PortfolioKit-Package` on the simulator contributes to neither figure.
+
 ## S-8 Not built on iOS beyond MA-7
 
 No app icon, no launch screen beyond the generated one, no widget, no Handoff, no state restoration of the navigation

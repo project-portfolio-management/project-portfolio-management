@@ -121,6 +121,14 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/bulk.rs",
+        "BY_NAME_OR_DETERMINISTIC",
+        1,
+        Says::NotCut(
+            "one statement of a keyless import, whose matches go to a person; not an answer",
+        ),
+    ),
+    (
+        "controllers/bulk.rs",
         "duplicate_hits",
         1,
         Says::NotCut(

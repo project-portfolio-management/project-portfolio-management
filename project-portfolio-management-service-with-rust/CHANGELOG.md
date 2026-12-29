@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Updated `fuzz/fuzz_targets/merge_plans.rs` to pass the `[Uuid; 2]` `pids` argument added to
+  `merge::merge_plans` (AU-178), restoring the weekly `Fuzz` workflow (`merge_plans` failed to compile
+  in run `52511640837`). Verified compilation with `cargo check --bin merge_plans`; a full libFuzzer
+  corpus run was not executed locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -45,15 +45,16 @@ fuzz_target!(|data: &[u8]| {
     let main = build(&data[..mid]);
     let duplicate = build(&data[mid..]);
 
-    let first = merge::merge_plans(&main, &duplicate);
+    let pids = [Default::default(); 2];
+    let first = merge::merge_plans(&main, &duplicate, pids);
     assert_eq!(first.merged.name, main.name, "merge renamed the survivor");
     assert_eq!(
-        merge::merge_plans(&main, &duplicate).merged.name,
+        merge::merge_plans(&main, &duplicate, pids).merged.name,
         first.merged.name,
         "merge is not deterministic"
     );
 
-    let second = merge::merge_plans(&first.merged, &duplicate);
+    let second = merge::merge_plans(&first.merged, &duplicate, pids);
     for (field, a, b) in [
         (
             "alternate_names",

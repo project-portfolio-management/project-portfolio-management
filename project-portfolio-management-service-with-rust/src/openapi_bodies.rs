@@ -295,6 +295,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/kpis/{pid}/readings", "kpis", "`GET /api/kpis/{pid}/readings` — every reading, newest first."),
     ("post", "/api/kpis/{pid}/readings", "kpis", "`POST /api/kpis/{pid}/readings` — append a reading. The latest by observed day (then by entry order) is the one the status rests on, so a correction is simply a newer reading for the same day."),
     ("post", "/api/ledger/reconcile", "ledger", "`POST /api/ledger/reconcile` — body: a CSV export (`cost_code,amount_minor,currency`). Writes nothing."),
+    ("get", "/api/lessons/register", "lessons", "`GET /api/lessons/register` — portfolio lessons register showing which lessons travelled across plans (OF-15). Lists live lessons from readable live plans ordered by travel count (`adopted_count + adapted_count`, descending, then newest first), with each visible adoption response (`adopted`, `adapted`, or `not_suitable_because`). Derived from `lessons` and `lesson_adoptions`, excluding private, handling-marked, policy-denied, and soft-deleted plans from every row and count. At most 200 lessons are returned (`truncated` and `x-list-truncated: true` when more exist)."),
     ("get", "/api/lifecycle", "prioritization", "`GET /api/lifecycle` — the bird's-eye funnel: how much sits in each phase of the challenge lifecycle and how much of it has stalled."),
     ("get", "/api/me/calendar", "calendars", "`GET /api/me/calendar` — the caller's own calendar."),
     ("put", "/api/me/calendar", "calendars", "`PUT /api/me/calendar` — set the caller's own working weekdays and holidays. Recorded absences already count automatically; this is for the weekly pattern."),
@@ -520,6 +521,8 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/joint-risk", "cost_risk", "`GET /api/plans/{pid}/joint-risk` — schedule and cost simulated together."),
     ("get", "/api/plans/{pid}/labour-costs", "cost_rates", "`GET /api/plans/{pid}/labour-costs` — the recorded labour cost, per currency and never across, with the entries still unpriced counted apart."),
     ("post", "/api/plans/{pid}/labour-costs/record", "cost_rates", "`POST /api/plans/{pid}/labour-costs/record` — price every recorded time entry that has no recorded cost yet, at the rate in force the day it was worked, and store the rate **with** the cost. Entries already recorded are never touched: a later rate change never rewrites an actual. Entries with no rate (`no_rate`), and those whose cost does not fit an amount (`too_large`), are listed and left unrecorded (cost unknown, not zero)."),
+    ("get", "/api/plans/{pid}/lesson-adoptions", "lessons", "`GET /api/plans/{pid}/lesson-adoptions` — the lesson adoption records made by this plan, oldest first (OF-15). Adoptions referencing a withdrawn lesson or a plan the caller cannot read are omitted so hidden plans do not leak."),
+    ("post", "/api/plans/{pid}/lesson-adoptions", "lessons", "`POST /api/plans/{pid}/lesson-adoptions` — record whether this plan `adopted`, `adapted`, or found `not_suitable_because` a lesson recorded on another plan (OF-15). Updating the same `(plan_pid, lesson_pid)` replaces the recorded outcome and note. A lesson on a hidden or soft-deleted plan answers `404`; adopting a plan's own lesson answers `422`."),
     ("get", "/api/plans/{pid}/lessons", "lessons", "`GET /api/plans/{pid}/lessons`."),
     ("post", "/api/plans/{pid}/lessons", "lessons", "`POST /api/plans/{pid}/lessons`."),
     ("post", "/api/plans/{pid}/lessons/{lpid}/withdraw", "lessons", "`POST /api/plans/{pid}/lessons/{lpid}/withdraw`."),
@@ -1195,6 +1198,7 @@ pub fn attach(paths: &mut Value) {
     body!("put", "/api/plans/{pid}/issue-types", crate::controllers::issue_configuration::PlanTypes);
     body!("post", "/api/plans/{pid}/issues", crate::controllers::issues::Input);
     body!("put", "/api/plans/{pid}/issues/{issue_pid}", crate::controllers::issues::Input);
+    body!("post", "/api/plans/{pid}/lesson-adoptions", crate::controllers::lessons::LessonAdoptionPayload);
     body!("post", "/api/plans/{pid}/lessons", crate::controllers::lessons::LessonPayload);
     body!("post", "/api/plans/{pid}/leveling/apply", crate::controllers::leveling::ApplyBody);
     body!("post", "/api/plans/{pid}/links", crate::controllers::plan_links::LinkBody);

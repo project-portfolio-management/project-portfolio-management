@@ -142,6 +142,7 @@ pub const PAGED_LISTS: &[&str] = &[
     "/api/process-executions",
     "/api/documents",
     "/api/plans/{pid}/lessons",
+    "/api/plans/{pid}/lesson-adoptions",
     "/api/proposals/{pid}/lessons",
     "/api/plans/{pid}/status-updates",
     "/api/status-updates/due",
@@ -2705,6 +2706,7 @@ mod tests {
         // Documented from the handlers' own doc comments (CQ-8): plain reads of stored rows.
         "/api/plans/{pid}/scoring-inputs",
         "/api/plans/{pid}/lessons",
+        "/api/plans/{pid}/lesson-adoptions",
         "/api/objectives",
         "/api/plans/{pid}/allocations",
         "/api/plans/{pid}/gate-reviews",

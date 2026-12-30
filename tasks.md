@@ -4259,8 +4259,15 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   identifying anyone.
 - [ ] **OF-14 (S) — Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality or
   `not_assessed`, shown wherever the money is. **Not covered:** a weighting of the columns.
-- [ ] **OF-15 (S) — Good practice that spreads.** A plan records `adopted`, `adapted` or `not_suitable_because` for a lesson, and
+- [x] **OF-15 (S) — Good practice that spreads.** A plan records `adopted`, `adapted` or `not_suitable_because` for a lesson, and
   the register shows which lessons travelled. **Not covered:** recommending a lesson.
+  **Done in service 2026-12-30:** migration `20261230000150_lesson_adoptions` adds `lesson_adoptions`;
+  `POST`/`GET /api/plans/{pid}/lesson-adoptions` records and reads adoption responses (requiring non-blank `note` for
+  `not_suitable_because`, refusing self-adoption, enforcing source-lesson plan visibility and record-level ABAC, and
+  auditing `lesson_adoption_recorded`); `GET /api/lessons/register` lists readable live lessons ordered by travel count
+  (`adopted_count + adapted_count` descending), excluding hidden, policy-denied, and soft-deleted plans. Verified
+  against PostgreSQL 19 by `requests::lessons::`, `private_aggregates::`, and `finance_gate::`, plus unit tests in
+  `src/controllers/lessons.rs`. **Not built:** web UI screens, UI API types (`src/lib/api/types.ts`), and mobile apps.
 - [ ] **OF-16 (M) — Change load on a unit.** Initiatives reaching the same unit in the same months, a read over FB-4, hidden when
   the bridge is off. **Not covered:** the measure itself (the workforce service owns it).
 

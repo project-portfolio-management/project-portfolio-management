@@ -247,7 +247,11 @@ const ACTIONS: Record<string, Record<string, string>> = {
   kpi: { kpi_defined: "added", kpi_updated: "changed", kpi_deleted: "removed" },
   kpi_reading: { kpi_reading_added: "added" },
   labour: { labour_costs_recorded: "recorded" },
-  lesson: { lesson_recorded: "recorded", lesson_withdrawn: "withdrawn" },
+  lesson: {
+    lesson_recorded: "recorded",
+    lesson_withdrawn: "withdrawn",
+    lesson_adoption_recorded: "linked",
+  },
   meeting: {
     meeting_planned: "planned",
     meeting_held: "held",

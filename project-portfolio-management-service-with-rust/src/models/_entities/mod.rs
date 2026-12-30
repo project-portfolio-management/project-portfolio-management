@@ -90,6 +90,7 @@ pub mod key_result_check_ins;
 pub mod key_results;
 pub mod kpi_readings;
 pub mod kpis;
+pub mod lesson_adoptions;
 pub mod lessons;
 pub mod meeting_items;
 pub mod meetings;

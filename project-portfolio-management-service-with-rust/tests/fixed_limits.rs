@@ -389,6 +389,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Word("say_cut("),
     ),
     (
+        "controllers/lessons.rs",
+        "register",
+        1,
+        Says::Word("say_cut("),
+    ),
+    (
         "controllers/meetings.rs",
         "references",
         4,

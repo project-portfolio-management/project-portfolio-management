@@ -24,6 +24,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Lesson adoption tracking and register (`OF-15`):** migration `20261230000150_lesson_adoptions` adds
+  `lesson_adoptions`; `POST`/`GET /api/plans/{pid}/lesson-adoptions` records `adopted`, `adapted`, or
+  `not_suitable_because` (with a required non-blank `note`) against another readable plan's lesson and audits
+  `lesson_adoption_recorded`; `GET /api/lessons/register` shows which lessons travelled across readable live plans
+  (excluding private, handling-marked, policy-denied, and soft-deleted plans). Updated `spec/outcome-follow-through.md`,
+  `governance/personal-data-inventory.csv`, `domain/src/subjects.rs`, `plan-guard-census.txt`, `api-routes.txt`, and
+  `openapi.json`. Not built: web UI screens, UI API types, and mobile apps. Verified locally against PostgreSQL 19
+  (`requests::lessons`, `private_aggregates`, `finance_gate`, plus unit tests, `fmt`, `clippy`, `doc`,
+  `--workspace --lib`, `--test main`, and `docs` smoke checks). Not verified: `list_paging`, `private_routes`, and the
+  full CI DB matrix.
 
 ## 27 December (release 0.4.4)
 

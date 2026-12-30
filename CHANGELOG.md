@@ -24,6 +24,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Decision deadlines, returned outcomes, and overdue list (`OF-4b` steps 2–3):** added migration
+  `20261230000151_decision_deadlines_and_returns` adding `decide_by`, `deciding_forum`, and `return_reason` to
+  `proposals` and `gate_reviews` plus `return_count` on `proposals` (gate-review returns are counted from
+  `decision = 'returned'` rows); added `returned` proposal status (`POST /api/proposals/{pid}/return`, editable and
+  re-submittable, trade-off editable) and gate-review decision (classified as `deferred` / `"returned for rework"` in
+  DP-5); and added `GET /api/decisions/overdue` (measured in calendar days, separate counts of open decisions without
+  `decide_by` per OF-P2, no person-level breakdown per OF-P4, excluding private and soft-deleted plans). Updated
+  `spec/outcome-follow-through.md`, `governance/personal-data-inventory.csv`, and `tasks.md`. Not built: standing
+  decision limits (OF-4b step 4, gated on owner decision `OF-D3`), UI wire types and screens, and iOS/Android apps.
+  Verified locally against PostgreSQL 19 (`requests::governance`, `private_aggregates`, `private_routes`,
+  `finance_gate`, `requests::limits_after_filters`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`).
+  Not verified: full CI DB matrix and UI/mobile suites.
 
 ## 27 December (release 0.4.4)
 

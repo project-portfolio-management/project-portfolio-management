@@ -718,3 +718,278 @@ async fn gate_approval_and_phase_change_leave_the_record_verifiable() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// OF-4b: proposals and gate reviews record `decide_by`, `deciding_forum`, and `returned` outcomes
+// with a required reason and return count; a returned proposal can be edited and re-submitted; and
+// `GET /api/decisions/overdue` lists overdue proposals and held/returned gate reviews in calendar
+// days without person-level breakdowns (OF-P1, OF-P2, OF-P4).
+async fn decisions_track_deadlines_returns_and_overdue_list() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        // 1. Create a proposal with `decide_by` in the past and a named deciding forum.
+        let mut body = a_proposal("Grid substation upgrade");
+        body["decide_by"] = json!("2020-01-15");
+        body["deciding_forum"] = json!("Investment Committee");
+        let created: Value = request.post("/api/proposals").json(&body).await.json();
+        let prop_pid = created["pid"].as_str().expect("pid").to_string();
+
+        // Draft is not yet awaiting decision, so it is not overdue.
+        let before_submit: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(before_submit["duration_unit"], "calendar_days");
+        assert_eq!(before_submit["proposals_total"], 0, "{before_submit}");
+
+        // Submit -> enters overdue proposals list with calendar days and forum (no person fields).
+        request
+            .post(&format!("/api/proposals/{prop_pid}/submit"))
+            .await
+            .assert_status_ok();
+        let overdue_prop: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(overdue_prop["proposals_total"], 1, "{overdue_prop}");
+        let p_item = &overdue_prop["proposals"][0];
+        assert_eq!(p_item["pid"], prop_pid);
+        assert_eq!(p_item["deciding_forum"], "Investment Committee");
+        assert!(
+            p_item["days_overdue_calendar"].as_i64().unwrap_or(0) > 0,
+            "{p_item}"
+        );
+        assert!(p_item.get("sponsor_ref").is_none(), "OF-P4: {p_item}");
+
+        // Returning without a reason is refused (422).
+        request
+            .post(&format!("/api/proposals/{prop_pid}/return"))
+            .json(&json!({ "reason": "   " }))
+            .await
+            .assert_status_unprocessable_entity();
+
+        // Return with a reason -> status becomes `returned`, `return_count` increments to 1,
+        // and the proposal can be edited and re-submitted.
+        let returned: Value = request
+            .post(&format!("/api/proposals/{prop_pid}/return"))
+            .json(&json!({ "reason": "Missing whole-life maintenance costings" }))
+            .await
+            .json();
+        assert_eq!(returned["status"], "returned");
+        assert_eq!(
+            returned["return_reason"],
+            "Missing whole-life maintenance costings"
+        );
+        assert_eq!(returned["return_count"], 1);
+
+        // Returned proposal is editable and no longer sits in overdue awaiting-decision queue.
+        let mut revised = body.clone();
+        revised["title"] = json!("Grid substation upgrade (revised)");
+        let edited: Value = request
+            .put(&format!("/api/proposals/{prop_pid}"))
+            .json(&revised)
+            .await
+            .json();
+        assert_eq!(edited["title"], "Grid substation upgrade (revised)");
+        assert_eq!(edited["return_count"], 1);
+        let while_returned: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(while_returned["proposals_total"], 0, "{while_returned}");
+
+        // Omitting decide_by/deciding_forum on PUT preserves stored values (older-client safety).
+        let preserved: Value = request
+            .put(&format!("/api/proposals/{prop_pid}"))
+            .json(&json!({
+                "title": "Grid substation upgrade (revised v2)",
+                "kind_target": "Project",
+                "external_ask": true
+            }))
+            .await
+            .json();
+        assert_eq!(preserved["decide_by"], "2020-01-15");
+        assert_eq!(preserved["deciding_forum"], "Investment Committee");
+
+        // Trade-off can still be recorded while returned (OF-4b + EX-13).
+        request
+            .put(&format!("/api/proposals/{prop_pid}/tradeoff"))
+            .json(&json!({ "tradeoff": "Defer regional depot refurbishment by one quarter" }))
+            .await
+            .assert_status_ok();
+
+        // Illegal return from `returned` -> 422.
+        request
+            .post(&format!("/api/proposals/{prop_pid}/return"))
+            .json(&json!({ "reason": "Cannot return twice in a row" }))
+            .await
+            .assert_status_unprocessable_entity();
+
+        // Re-submit -> review -> second return increments `return_count` to 2 with updated reason.
+        request
+            .post(&format!("/api/proposals/{prop_pid}/submit"))
+            .await
+            .assert_status_ok();
+        let after_resubmit: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(after_resubmit["proposals_total"], 1, "{after_resubmit}");
+        assert_eq!(after_resubmit["proposals"][0]["return_count"], 1);
+        request
+            .post(&format!("/api/proposals/{prop_pid}/review"))
+            .await
+            .assert_status_ok();
+        let returned_twice: Value = request
+            .post(&format!("/api/proposals/{prop_pid}/return"))
+            .json(&json!({ "reason": "Add contingency schedule" }))
+            .await
+            .json();
+        assert_eq!(returned_twice["status"], "returned");
+        assert_eq!(returned_twice["return_count"], 2);
+        assert_eq!(returned_twice["return_reason"], "Add contingency schedule");
+
+        // Re-submit -> review -> approve -> leaves overdue.
+        request
+            .post(&format!("/api/proposals/{prop_pid}/submit"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/proposals/{prop_pid}/review"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/proposals/{prop_pid}/approve"))
+            .await
+            .assert_status_ok();
+        // Illegal return from `approved` -> 422.
+        request
+            .post(&format!("/api/proposals/{prop_pid}/return"))
+            .json(&json!({ "reason": "Too late" }))
+            .await
+            .assert_status_unprocessable_entity();
+        let after_approve: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(after_approve["proposals_total"], 0, "{after_approve}");
+
+        // Boundary dates + OF-P2 (`decide_by: null` counted separately, never zeroed).
+        let today_str = project_portfolio_management::tz::deployment_today().to_string();
+        for (title, decide_by) in [
+            ("Due today (not overdue)", Some(today_str.as_str())),
+            ("Due in future", Some("2099-12-31")),
+            ("No decide_by set", None),
+        ] {
+            let mut body = json!({ "title": title, "kind_target": "Project" });
+            if let Some(d) = decide_by {
+                body["decide_by"] = json!(d);
+            }
+            let p: Value = request.post("/api/proposals").json(&body).await.json();
+            let pid = p["pid"].as_str().expect("pid");
+            request
+                .post(&format!("/api/proposals/{pid}/submit"))
+                .await
+                .assert_status_ok();
+        }
+        let boundaries: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(boundaries["proposals_total"], 0, "{boundaries}");
+        assert_eq!(boundaries["proposals_without_decide_by"], 1, "{boundaries}");
+
+        // 2. Gate reviews: `returned` requires `return_reason`, non-returned refuses it, does not
+        // advance stage, increments `return_count`, and appears in `/api/decisions/overdue` when
+        // `decide_by` has passed.
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "OF-4b Gate Plan" }))
+            .await
+            .json();
+        let plan_pid = plan["pid"].as_str().expect("plan pid").to_string();
+
+        // Missing return_reason -> 422; return_reason on hold -> 422.
+        request
+            .post(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .json(&json!({
+                "gate": "g0_concept",
+                "decision": "returned",
+                "decide_by": "2020-02-01",
+                "deciding_forum": "Design Authority"
+            }))
+            .await
+            .assert_status_unprocessable_entity();
+        request
+            .post(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .json(&json!({
+                "gate": "g0_concept",
+                "decision": "hold",
+                "return_reason": "Should not be accepted on hold"
+            }))
+            .await
+            .assert_status_unprocessable_entity();
+
+        // Hold with no decide_by -> counted in `gate_reviews_without_decide_by` (OF-P2).
+        request
+            .post(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .json(&json!({
+                "gate": "g0_concept",
+                "decision": "hold",
+                "deciding_forum": "Design Authority"
+            }))
+            .await
+            .assert_status_ok();
+        let unknown_gate: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(unknown_gate["gate_reviews_total"], 0, "{unknown_gate}");
+        assert_eq!(
+            unknown_gate["gate_reviews_without_decide_by"], 1,
+            "{unknown_gate}"
+        );
+
+        let gr_resp = request
+            .post(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .json(&json!({
+                "gate": "g0_concept",
+                "decision": "returned",
+                "decide_by": "2020-02-01",
+                "deciding_forum": "Design Authority",
+                "return_reason": "Need security sign-off",
+                "approver_ref": "person:00000000-0000-0000-0000-000000000001"
+            }))
+            .await;
+        gr_resp.assert_status_ok();
+        let gr_returned: Value = gr_resp.json();
+        assert_eq!(gr_returned["decision"], "returned");
+        assert!(gr_returned["stage"].is_null(), "{gr_returned}");
+        assert_eq!(gr_returned["deciding_forum"], "Design Authority");
+
+        // Second return increments `return_count` to 2.
+        request
+            .post(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .json(&json!({
+                "gate": "g0_concept",
+                "decision": "returned",
+                "decide_by": "2020-02-05",
+                "deciding_forum": "Design Authority",
+                "return_reason": "Need penetration test scope"
+            }))
+            .await
+            .assert_status_ok();
+
+        let listed: Value = request
+            .get(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .await
+            .json();
+        assert_eq!(listed["return_count"], 2, "{listed}");
+        assert_eq!(listed["next_gate"], "g0_concept");
+
+        let overdue_gate: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(overdue_gate["gate_reviews_total"], 1, "{overdue_gate}");
+        let g_item = &overdue_gate["gate_reviews"][0];
+        assert_eq!(g_item["plan_pid"], plan_pid);
+        assert_eq!(g_item["deciding_forum"], "Design Authority");
+        assert_eq!(g_item["return_count"], 2);
+        assert!(g_item["days_overdue_calendar"].as_i64().unwrap_or(0) > 0);
+        assert!(g_item.get("approver_ref").is_none(), "OF-P4: {g_item}");
+
+        // Rejecting the gate clears it from the overdue list too.
+        request
+            .post(&format!("/api/plans/{plan_pid}/gate-reviews"))
+            .json(&json!({
+                "gate": "g0_concept",
+                "decision": "rejected",
+                "deciding_forum": "Design Authority"
+            }))
+            .await
+            .assert_status_ok();
+        let cleared: Value = request.get("/api/decisions/overdue").await.json();
+        assert_eq!(cleared["gate_reviews_total"], 0, "{cleared}");
+        assert_eq!(cleared["total_overdue"], 0, "{cleared}");
+    })
+    .await;
+}

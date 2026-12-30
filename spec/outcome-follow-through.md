@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, steps 1 and 2 of OF-3, steps 1 to 3 of OF-4, and step 1 of OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -102,6 +102,13 @@ A step names one person, so its wait is that person's. OF-P4 therefore sets thes
 4. No number of decisions is given, and a `usual_days` that is withheld looks the same as one that does not exist. When a process has a `usual_days` and its `steps` are null, at least one step had too few people; which one, and how many, is not said. A process with nothing open and no figure is therefore left out.
 
 The rules protect the figures. The records themselves (`GET /api/approvals` for one subject, and a process execution) show who decided and when to anyone who may read the subject, as before; whether they should is for the maintainers. The figures are worked out on each read, over what the caller can read then, so readings taken before and after a change of access or at a month's end can be compared.
+
+**Steps 2 and 3 built** (2026-12-30; step 4 standing decision limits stay unbuilt pending OF-D3):
+
+- Proposals and gate reviews accept optional `decide_by` (date) and `deciding_forum` (role or forum name).
+- Proposals gain a `returned` status with `POST /api/proposals/{pid}/return` (requiring a non-blank `reason` and incrementing `return_count`); a `returned` proposal is editable via `PUT /api/proposals/{pid}` and re-submittable via `POST /api/proposals/{pid}/submit`.
+- Gate reviews accept `decision: "returned"` with a required `return_reason` (leaving the plan's `stage` unchanged and incrementing `return_count` in `GET /api/plans/{pid}/gate-reviews`).
+- `GET /api/decisions/overdue` lists `submitted`/`in_review` proposals and held/returned gate reviews whose `decide_by` date is before the deployment's current date (`as_of`), measured in `calendar_days` (OF-P1), excluding private and soft-deleted plans and omitting person-level fields (OF-P4). Capped at 500 items per section (`x-list-truncated`).
 
 ## Second tier: focus and ownership
 

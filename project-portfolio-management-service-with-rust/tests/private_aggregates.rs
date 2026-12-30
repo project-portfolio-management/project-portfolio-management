@@ -180,6 +180,7 @@ const AGGREGATES: &[&str] = &[
     "/api/reviews",
     "/api/approvals",
     "/api/approval-waits",
+    "/api/decisions/overdue",
     "/api/plans/bulk-jobs",
     "/api/plans/review-queue",
     "/api/documents",
@@ -577,6 +578,13 @@ async fn seed(
         json!({ "gate": "g0_concept", "decision": "approved" }),
     )
     .await;
+    // An overdue held gate review at g1_feasibility (stage stays g0_concept) so `/api/decisions/overdue` is non-vacuous (OF-4b).
+    post(
+        format!("/api/plans/{p}/gate-reviews"),
+        json!({ "gate": "g1_feasibility", "decision": "hold", "decide_by": "2020-01-15", "deciding_forum": "Investment Board" }),
+    )
+    .await
+    .assert_status_ok();
     // So the comparison of `/api/tpc` has something to find.
     post(format!("/api/plans/{p}/tpc"), json!({ "currency": "EUR", "expected_monetary_value": 1000 * scale, "cost_estimate_to_complete": 500 * scale })).await;
     // So the comparison of `/api/reviews` has something to find.

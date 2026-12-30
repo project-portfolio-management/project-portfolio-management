@@ -103,6 +103,7 @@ GET /api/custom-fields/search	checks
 GET /api/custom-fields/values	checks
 PUT /api/custom-fields/values	checks
 DELETE /api/custom-fields/{pid}	no-plan
+GET /api/decisions/overdue	filters
 GET /api/deescalation	filters
 POST /api/deescalation/criteria	no-plan
 PUT /api/deescalation/criteria/{pid}/evidence	no-plan
@@ -308,6 +309,7 @@ GET /api/proposals/{pid}/duplicates	checks
 GET /api/proposals/{pid}/lessons	checks
 POST /api/proposals/{pid}/promote	checks
 POST /api/proposals/{pid}/reject	checks
+POST /api/proposals/{pid}/return	checks
 POST /api/proposals/{pid}/review	checks
 POST /api/proposals/{pid}/submit	checks
 PUT /api/proposals/{pid}/tradeoff	checks

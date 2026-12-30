@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Added `OF-4b` steps 2–3 (migration `20261230000151_decision_deadlines_and_returns`): optional `decide_by` and
+  `deciding_forum` on proposals and gate reviews, `return_reason` on both and `return_count` on `proposals` (gate
+  returns are counted from `decision = 'returned'` rows), `returned` proposal outcome (`POST /api/proposals/{pid}/return`,
+  editable and re-submittable, trade-off editable) and `returned` gate-review decision (requiring `return_reason`,
+  classified as `deferred` / `"returned for rework"` in DP-5), and `GET /api/decisions/overdue` (calendar days, separate
+  `*_without_decide_by` counts per OF-P2, no person breakdown per OF-P4, excluding private/deleted plans). Not built:
+  standing decision limits (gated on `OF-D3`), UI wire types and screens, and iOS/Android apps. Verified locally against
+  PostgreSQL 19 (`requests::governance`, `private_aggregates`, `private_routes`, `finance_gate`,
+  `requests::limits_after_filters`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`); full CI DB
+  matrix not run locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

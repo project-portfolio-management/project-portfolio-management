@@ -353,6 +353,7 @@ const ACTIONS: Record<string, Record<string, string>> = {
     proposal_updated: "changed",
     proposal_submitted: "submitted",
     proposal_in_review: "under_review",
+    proposal_returned: "returned_to_draft",
     proposal_approved: "approved",
     proposal_rejected: "rejected",
     proposal_promoted: "promoted",

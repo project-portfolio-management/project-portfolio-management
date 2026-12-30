@@ -696,6 +696,7 @@ static_pid_queries!(
         "gate_reviews",
         "issues",
         "kpis",
+        "lesson_adoptions",
         "lessons",
         "meetings",
         "milestones",

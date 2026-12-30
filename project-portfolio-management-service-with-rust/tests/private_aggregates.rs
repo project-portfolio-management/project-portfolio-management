@@ -183,6 +183,7 @@ const AGGREGATES: &[&str] = &[
     "/api/plans/bulk-jobs",
     "/api/plans/review-queue",
     "/api/documents",
+    "/api/lessons/register",
 ];
 
 /// Reads that need an admin (or a machine peer) and are full by design: a non-admin, member or not,
@@ -589,6 +590,13 @@ async fn seed(
     post(format!("/api/plans/{p}/change-requests"), json!({ "title": format!("{name} change"), "description": "d", "reason": "r", "kind": "schedule", "impact_schedule_days": 3 * scale })).await;
     post(format!("/api/plans/{p}/issues"), json!({ "title": format!("{name} issue"), "kind": "blocker", "severity": "high", "owner_ref": PERSON, "raised_on": "2026-10-01" })).await;
     post(format!("/api/plans/{p}/access-records"), json!({ "person_ref": PERSON, "access": format!("{name} repo"), "action": "granted", "recorded_on": "2026-01-05" })).await;
+    // A lesson on the plan so `/api/lessons/register` is non-vacuous in both private and deleted checks (OF-15).
+    post(
+        format!("/api/plans/{p}/lessons"),
+        json!({ "occasion": "closure", "category": "recommendation", "summary": format!("{name} lesson") }),
+    )
+    .await
+    .assert_status_ok();
     // An escalation on the plan: a non-member must not see it in the register.
     post(
         format!("/api/plans/{p}/escalations"),
@@ -1129,6 +1137,143 @@ async fn a_deleted_plan_is_in_no_total() {
         changed.sort_unstable();
         expected.sort_unstable();
         assert_eq!(changed, expected, "a deleted plan still shows in a total");
+    })
+    .await;
+}
+
+/// OF-15 real-token privacy: adopting a lesson from a private plan returns `404` to non-members,
+/// and reading a plan's adoptions or `/api/lessons/register` omits adoptions pointing to private
+/// plans for non-members while showing them to admins.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main private_aggregates:: -- --ignored`"]
+async fn lesson_adoptions_enforce_private_plan_visibility() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: the tests here are `#[serial]`, and each writes the same values.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+    }
+    let admin = hdr(&kid, ADMIN, &["admin"]);
+    let outsider = hdr(&kid, BOB, &["write"]);
+    request::<App, _, _>(|request, _ctx| async move {
+        let secret_plan: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "kind": "Project", "name": "Private Origin" }))
+            .await
+            .json();
+        let secret_pid = secret_plan["pid"].as_str().unwrap().to_string();
+        let public_plan: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "kind": "Project", "name": "Public Follower" }))
+            .await
+            .json();
+        let public_pid = public_plan["pid"].as_str().unwrap().to_string();
+
+        // Mark origin private (no outsider membership).
+        request
+            .put(&format!("/api/plans/{secret_pid}/access"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "private": true, "members": [] }))
+            .await
+            .assert_status_ok();
+
+        let secret_lesson: Value = request
+            .post(&format!("/api/plans/{secret_pid}/lessons"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "occasion": "closure",
+                "category": "recommendation",
+                "summary": "Confidential lesson"
+            }))
+            .await
+            .json();
+        let secret_lesson_pid = secret_lesson["pid"].as_str().unwrap().to_string();
+
+        // Also record a public lesson on public_plan and have secret_plan adopt it (symmetric case).
+        let public_lesson: Value = request
+            .post(&format!("/api/plans/{public_pid}/lessons"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "occasion": "closure",
+                "category": "went_well",
+                "summary": "Public lesson"
+            }))
+            .await
+            .json();
+        let public_lesson_pid = public_lesson["pid"].as_str().unwrap().to_string();
+        request
+            .post(&format!("/api/plans/{secret_pid}/lesson-adoptions"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "lesson_pid": public_lesson_pid, "outcome": "adopted" }))
+            .await
+            .assert_status_ok();
+
+        // Non-member attempting to adopt the private plan's lesson gets 404.
+        assert_eq!(
+            request
+                .post(&format!("/api/plans/{public_pid}/lesson-adoptions"))
+                .add_header(outsider.0.clone(), outsider.1.clone())
+                .json(&json!({ "lesson_pid": secret_lesson_pid, "outcome": "adopted" }))
+                .await
+                .status_code(),
+            404
+        );
+
+        // Admin records an adoption on the public plan referencing the private plan's lesson;
+        // admin sees it, outsider does not.
+        request
+            .post(&format!("/api/plans/{public_pid}/lesson-adoptions"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "lesson_pid": secret_lesson_pid, "outcome": "adopted" }))
+            .await
+            .assert_status_ok();
+
+        let admin_list: Value = request
+            .get(&format!("/api/plans/{public_pid}/lesson-adoptions"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert_eq!(admin_list.as_array().unwrap().len(), 1, "{admin_list}");
+
+        let outsider_list: Value = request
+            .get(&format!("/api/plans/{public_pid}/lesson-adoptions"))
+            .add_header(outsider.0.clone(), outsider.1.clone())
+            .await
+            .json();
+        assert!(
+            outsider_list.as_array().unwrap().is_empty(),
+            "outsider must not see adoption referencing private plan's lesson: {outsider_list}"
+        );
+
+        // Register for outsider shows only the public lesson, with 0 adoptions (private plan's adoption hidden);
+        // register for admin shows both lessons and adopted_count == 1 on the public lesson.
+        let outsider_reg: Value = request
+            .get("/api/lessons/register")
+            .add_header(outsider.0.clone(), outsider.1.clone())
+            .await
+            .json();
+        let out_lessons = outsider_reg["lessons"].as_array().unwrap();
+        assert_eq!(out_lessons.len(), 1, "{outsider_reg}");
+        assert_eq!(out_lessons[0]["pid"], public_lesson_pid.as_str());
+        assert_eq!(out_lessons[0]["adopted_count"], 0, "{outsider_reg}");
+        assert!(out_lessons[0]["adoptions"].as_array().unwrap().is_empty());
+
+        let admin_reg: Value = request
+            .get("/api/lessons/register")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        let adm_lessons = admin_reg["lessons"].as_array().unwrap();
+        assert_eq!(adm_lessons.len(), 2, "{admin_reg}");
+        let adm_pub = adm_lessons
+            .iter()
+            .find(|l| l["pid"] == public_lesson_pid.as_str())
+            .expect("admin sees public lesson");
+        assert_eq!(adm_pub["adopted_count"], 1, "{admin_reg}");
     })
     .await;
 }

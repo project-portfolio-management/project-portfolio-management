@@ -198,6 +198,7 @@ PUT /api/kpis/{pid}	checks
 GET /api/kpis/{pid}/readings	checks
 POST /api/kpis/{pid}/readings	checks
 POST /api/ledger/reconcile	checks
+GET /api/lessons/register	filters
 GET /api/lifecycle	filters
 GET /api/me/calendar	own
 PUT /api/me/calendar	own

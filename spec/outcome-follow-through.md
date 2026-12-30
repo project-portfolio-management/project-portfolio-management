@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, OF-15 (service), steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -152,7 +152,7 @@ A **stop checklist** on the DP-5 stop decision: who is told and by when; plans, 
 | OF-12 | **Forums, papers and follow-through.** Tie a meeting to a forum. Ask a paper for five short parts: the decision wanted, the options, the exposure, confidence in the evidence, and what happens if nothing is decided. Report items with no conclusion, actions still open from earlier meetings, and the same item considered in several forums. |
 | OF-13 | **The team's view beside the lead's.** A periodic, anonymous confidence answer from the people doing the work, as a distribution with a minimum group size, shown beside the lead's and the independent view, never blended with them (EX-9; FR-36's rule of storing a role, never an identity). See OF-D4. |
 | OF-14 | **Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality, or says `not_assessed`. Both columns appear wherever the money does. The PE-8 assessment templates can carry the long form. |
-| OF-15 | **Good practice that spreads.** A plan records that it adopted a lesson (`adopted`, `adapted`, `not_suitable_because`), so the register shows which lessons travelled. |
+| OF-15 | **Good practice that spreads.** A plan records that it adopted a lesson (`adopted`, `adapted`, `not_suitable_because`), so the register shows which lessons travelled. **Built in service (2026-12-30):** migration `20261230000150_lesson_adoptions` adds `lesson_adoptions`, `POST`/`GET /api/plans/{pid}/lesson-adoptions` records/reads a plan's responses (refusing self-adoption, requiring a non-blank `note` for `not_suitable_because`, enforcing source-lesson plan visibility), and `GET /api/lessons/register` lists live lessons from readable live plans ordered by `adopted_count + adapted_count` descending. *Not built:* recommending a lesson (out of scope) and web UI screens. |
 | OF-16 | **Change load on a unit.** Initiatives that reach the same unit in the same months. The workforce service owns the measure; here it is a read over FB-4 and stays hidden when that bridge is off. |
 
 ## Decisions for the owner

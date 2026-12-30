@@ -183,6 +183,7 @@ PUT /api/kpis/{pid}
 GET /api/kpis/{pid}/readings
 POST /api/kpis/{pid}/readings
 POST /api/ledger/reconcile
+GET /api/lessons/register
 GET /api/lifecycle
 GET /api/me/calendar
 PUT /api/me/calendar
@@ -410,6 +411,8 @@ PUT /api/plans/{pid}/issues/{issue_pid}
 GET /api/plans/{pid}/joint-risk
 GET /api/plans/{pid}/labour-costs
 POST /api/plans/{pid}/labour-costs/record
+GET /api/plans/{pid}/lesson-adoptions
+POST /api/plans/{pid}/lesson-adoptions
 GET /api/plans/{pid}/lessons
 POST /api/plans/{pid}/lessons
 POST /api/plans/{pid}/lessons/{lpid}/withdraw

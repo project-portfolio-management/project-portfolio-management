@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Add `lesson_adoptions` table (migration `20261230000150_lesson_adoptions`), `POST`/`GET /api/plans/{pid}/lesson-adoptions`,
+  and `GET /api/lessons/register` (`OF-15`). Plans record `adopted`, `adapted`, or `not_suitable_because` (with a
+  required non-blank `note`) against another readable live plan's lesson; the register lists readable live lessons
+  ordered by travel count (`adopted_count + adapted_count` descending), excluding hidden, policy-denied, and soft-deleted
+  plans. Added PostgreSQL 19 integration tests (`plans_record_lesson_adoptions_and_register_shows_travelled_lessons` in
+  `tests/requests/lessons.rs` and `lesson_adoptions_enforce_private_plan_visibility` in `tests/private_aggregates.rs`),
+  unit tests in `src/controllers/lessons.rs`, and seeded lessons for `/api/lessons/register` in
+  `tests/private_aggregates.rs`.
+  Not built: web UI screens, UI API types, and mobile apps. Verified locally against PostgreSQL 19 (`requests::lessons`,
+  `private_aggregates`, `finance_gate`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`);
+  `list_paging`, `private_routes`, and the full CI DB matrix not run locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

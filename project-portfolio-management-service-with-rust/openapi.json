@@ -11802,6 +11802,21 @@
         ]
       }
     },
+    "/api/lessons/register": {
+      "get": {
+        "description": "`GET /api/lessons/register` — portfolio lessons register showing which lessons travelled across plans (OF-15). Lists live lessons from readable live plans ordered by travel count (`adopted_count + adapted_count`, descending, then newest first), with each visible adoption response (`adopted`, `adapted`, or `not_suitable_because`). Derived from `lessons` and `lesson_adoptions`, excluding private, handling-marked, policy-denied, and soft-deleted plans from every row and count. At most 200 lessons are returned (`truncated` and `x-list-truncated: true` when more exist).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/lessons/register` — portfolio lessons register showing which lessons travelled across plans (OF-15)",
+        "tags": [
+          "lessons"
+        ]
+      }
+    },
     "/api/lifecycle": {
       "get": {
         "parameters": [],
@@ -22650,6 +22665,110 @@
         "summary": "Price recorded time entries and store the rate with each cost",
         "tags": [
           "costs"
+        ]
+      }
+    },
+    "/api/plans/{pid}/lesson-adoptions": {
+      "get": {
+        "description": "`GET /api/plans/{pid}/lesson-adoptions` — the lesson adoption records made by this plan, oldest first (OF-15). Adoptions referencing a withdrawn lesson or a plan the caller cannot read are omitted so hidden plans do not leak.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque: copy it from the previous page's Link header; a made-up, edited or moved one is a 422",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet.",
+            "headers": {
+              "Link": {
+                "description": "<next page>; rel=\"next\" while more rows follow, absent on the last page. There is no total: it would count rows the caller may not see",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "`GET /api/plans/{pid}/lesson-adoptions` — the lesson adoption records made by this plan, oldest first (OF-15)",
+        "tags": [
+          "lessons"
+        ]
+      },
+      "post": {
+        "description": "`POST /api/plans/{pid}/lesson-adoptions` — record whether this plan `adopted`, `adapted`, or found `not_suitable_because` a lesson recorded on another plan (OF-15). Updating the same `(plan_pid, lesson_pid)` replaces the recorded outcome and note. A lesson on a hidden or soft-deleted plan answers `404`; adopting a plan's own lesson answers `422`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /api/plans/{pid}/lesson-adoptions` body (OF-15).",
+                "properties": {
+                  "lesson_pid": {
+                    "description": "Public id of the lesson recorded on another plan.",
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "note": {
+                    "default": null,
+                    "description": "Optional context; required and non-blank when `outcome` is `not_suitable_because`.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "description": "`adopted`, `adapted`, or `not_suitable_because`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lesson_pid",
+                  "outcome"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/lesson-adoptions` — record whether this plan `adopted`, `adapted`, or found `not_suitable_because` a lesson recorded on another plan (OF-15)",
+        "tags": [
+          "lessons"
         ]
       }
     },

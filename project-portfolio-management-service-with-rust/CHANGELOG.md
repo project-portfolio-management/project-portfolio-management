@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Removed the unused placeholder `DownloadWorker` (`src/workers/downloader.rs`) and its registration in
+  `App::connect_workers` (26 Dec audit P2); the background queue now registers only `BulkWorker`. Updated
+  `spec/bulk-import-export.md` and `tests/migrations.rs`. Verified locally with `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
+  `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items`,
+  `cargo nextest run --workspace --lib`, and `cargo nextest run --test main`. Not verified locally: DB-backed `#[ignore]`
+  integration suites (including `tests/migrations.rs::cli_db_commands_health_and_background_queue_context`) and CI runs.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -24,6 +24,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Removed unused placeholder `DownloadWorker` (26 Dec audit P2):** deleted `src/workers/downloader.rs` and removed its
+  registration from `App::connect_workers` so the background queue registers only `BulkWorker`. Updated
+  `spec/bulk-import-export.md` and `tests/migrations.rs`. Verified locally with `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
+  `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items`,
+  `cargo nextest run --workspace --lib`, `cargo nextest run --test main`, `scripts/generate-status.sh --check`, and
+  `scripts/check-public-identifiers.py`. Not verified locally: DB-backed `#[ignore]` integration suites (including
+  `tests/migrations.rs::cli_db_commands_health_and_background_queue_context`) and CI runs.
 
 ## 27 December (release 0.4.4)
 

@@ -75,7 +75,7 @@ hidden from its caller, so a `POST` whose visibility lookup fails answers
 ## 4. Execution
 
 Work runs in an axa `BackgroundWorker` (Postgres-backed queue),
-registered in `connect_workers` beside the placeholder `DownloadWorker`.
+registered in `connect_workers`.
 The worker claims a job by `UPDATE ... SET status='running' WHERE
 status='queued'` (one winner), writing a fresh `claim_token`, processes rows,
 writes counters in batches, then sets the terminal status. Each progress write

@@ -27,7 +27,7 @@ use crate::{
     auth, controllers,
     observability::{self, Telemetry, TelemetryConfig},
     tasks,
-    workers::{bulk::BulkWorker, downloader::DownloadWorker},
+    workers::bulk::BulkWorker,
 };
 
 /// The installed telemetry providers, so `on_shutdown` can flush what the
@@ -736,7 +736,6 @@ impl App {
 
     /// The kinds of job the queue runs.
     pub fn connect_workers(ctx: &AppContext, queue: &mut Queue) {
-        queue.register(DownloadWorker::build(ctx));
         queue.register(BulkWorker::build(ctx));
     }
 

@@ -19,6 +19,7 @@ the digest (`scripts/check-actions-pinned.py`, `scripts/check-containerization.p
 | PostgreSQL 19 | `project-portfolio-management-postgres:local` | PostgreSQL 19 (PGDG) | Production TLS DB (`ci/postgres-tls/Containerfile`, `USER 70:70`) and test DB | Mirror `apt.postgresql.org` or point `DB_URL_FILE` at an external PostgreSQL 19 instance |
 | PL/pgSQL checker DB | `ppm-pg-plpgsql-check:local` | PostgreSQL 19 + `plpgsql_check` 2.12.1 | Test-only CI database (`ci/postgres-plpgsql-check/Containerfile`) | Mirror the `github.com/okbob/plpgsql_check` tarball |
 | Redis 8 cache | `project-portfolio-management-redis:local` | Redis 8 (Debian 13) | Cache and optional UI session store (`ci/redis/Containerfile`, `USER 999:999`) | Point `PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE` / `REDIS_URL_FILE` at any Redis-compatible server (such as Valkey) |
+| Fluvio broker (optional) | `localhost/fluvio:local` (`FROM scratch`) | Fluvio v0.17.1 (`fluvio-run`) | Optional self-hosted event broker built from source (`ci/fluvio/Containerfile`, `USER 1000:1000`, AU-232) | Default build uses `LoggingSink` and needs no broker; or push an approved OCI archive to zot |
 | Mail server (optional) | `ghcr.io/stalwartlabs/stalwart:v1.3@sha256:387e8b7a1ff8b51356c67b7f9df2e4832d6f9015ed17237324a5d0207619028a` | Stalwart v1.3 | Optional `--profile mail` SMTP/IMAP/JMAP server | Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD_FILE` to any SMTP relay |
 | Prometheus (CI `docs`) | `quay.io/prometheus/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038` | Prometheus v3.7.3 | Runs `promtool` against `operations/prometheus/alerts.yml` | Mirror to zot or install `promtool` from source |
 | OWASP ZAP (CI `zap`) | `ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c` | OWASP ZAP v2.17.1 | Passive baseline HTTP scan via Podman | Mirror to zot or run ZAP locally |
@@ -36,7 +37,7 @@ the digest (`scripts/check-actions-pinned.py`, `scripts/check-containerization.p
 | Rust crates | `crates.io` | Locked dependencies in `Cargo.lock` | Maintainer | Vendor with `cargo vendor --locked` into `/offline-cache/cargo-vendor/` |
 | Node.js runtime | `nodejs.org` | `node-v26.15.1-linux-<arch>.tar.xz` (SHA-256 verified in `Containerfile`) | Maintainer | Cache under `/offline-cache/dist/` |
 | npm packages | `registry.npmjs.org` | Locked dependencies in `pnpm-lock.yaml` | Maintainer | Pre-fetch with `pnpm fetch` into `/offline-cache/pnpm-store/` |
-| Extension / tool releases | `github.com` | `plpgsql_check` v2.12.1, Anchore `grype` v0.124.0, Anchore `syft` v1.58.0 (all SHA-256 verified) | Maintainer | Mirror binaries/tarballs and point `PATH` or `PPM_TOOL_CACHE` to them |
+| Extension / tool releases | `github.com` | `plpgsql_check` v2.12.1, `fluvio` v0.17.1 source tarball (`ci/fluvio/Containerfile`), Anchore `grype` v0.124.0, Anchore `syft` v1.58.0 (all SHA-256 verified) | Maintainer | Mirror binaries/tarballs and point `PATH` or `PPM_TOOL_CACHE` / `/offline-cache/dist` to them |
 | Fluvio CLI (opt-in) | `hub.infinyon.cloud` | `fluvio` v0.17.1 installer used only in optional `Containerfile.fluvio-cli` | Maintainer | Pre-install `fluvio` CLI from source or mirror |
 | OCI registry | `ghcr.io` | Default release registry (replaceable via `OCI_REGISTRY`) | Maintainer | Self-hosted **zot** ([`operations/oci-registry-with-zot.md`](../../operations/oci-registry-with-zot.md)) |
 | Vulnerability DB | Anchore Grype DB (`grype`) | Vulnerability feed queried by `scripts/scan-vulnerabilities.py` (no Google / OSV-Scanner) | Maintainer | Host an internal Grype DB mirror via `GRYPE_DB_UPDATE_URL` |
@@ -48,7 +49,8 @@ the digest (`scripts/check-actions-pinned.py`, `scripts/check-containerization.p
 1. **Fluvio broker image (`project-portfolio-management-service-with-rust/compose.fluvio.yaml`):**
    Upstream InfinyOn publishes prebuilt `fluvio` broker container images on Docker Hub only (`infinyon/fluvio`).
    `compose.fluvio.yaml` no longer pulls from Docker Hub; it defaults to `PPM_FLUVIO_IMAGE=localhost/fluvio:local`.
-   **Workaround:** build the Fluvio binaries from source (`github.com/infinyon/fluvio`) or push an approved OCI archive
+   **Workaround:** build the `FROM scratch` broker image from the SHA-256-verified upstream source archive via
+   `ci/fluvio/Containerfile` (`scripts/container-build.sh --target base,fluvio`, AU-232) or push an approved OCI archive
    into a self-hosted registry (such as zot). The default service build and all required CI gates run with `LoggingSink`
    and do not need Fluvio.
 2. **Android mobile app Gradle repositories (`project-portfolio-management-mobile-app-with-kotlin/settings.gradle.kts`):**
@@ -73,6 +75,7 @@ the digest (`scripts/check-actions-pinned.py`, `scripts/check-containerization.p
 | `postgres`, `postgres-demo`, `compose.test.yaml` postgres | `70:70` | read-only | `ALL` dropped | yes | Writable `/tmp` tmpfs + `/var/lib/postgresql` volume/tmpfs |
 | `redis`, `redis-demo`, `compose.test.yaml` redis | `999:999` | read-only | `ALL` dropped | yes | Writable `/tmp` tmpfs |
 | `mail` (optional Stalwart) | `1000:1000` | read-only | `ALL` dropped | yes | Writable `/tmp` tmpfs + `/etc/stalwart` and `/var/lib/stalwart` volumes |
+| `sc`, `spu` (optional Fluvio in `compose.fluvio.yaml`) | `1000:1000` | read-only | `ALL` dropped | yes | Writable `/tmp` tmpfs + `/fluvio/metadata` and `/fluvio/data` volumes |
 | `operations/exit.md` one-shot export | `0:0` (rootless UID mapping) | read-only | `ALL` dropped | yes | Used solely so files written to a host bind mount belong to the invoking host user under rootless Podman |
 
 ## Independence test results

@@ -1,12 +1,14 @@
 # An opt-in local Fluvio broker for the bus-gated test tier (BUS-3).
 #
 # NOTE (supply-chain independence): upstream InfinyOn publishes prebuilt Fluvio images only on
-# Docker Hub (`infinyon/fluvio`). To avoid pulling from Docker Hub, this file leaves the image
-# configurable via PPM_FLUVIO_IMAGE (default: localhost/fluvio:local). Build or mirror an OCI
-# archive into your own registry (such as zot) first, as documented in
-# spec/containerization-with-podman/inventory.md.
+# Docker Hub (`infinyon/fluvio`). To avoid pulling from Docker Hub, this file defaults
+# PPM_FLUVIO_IMAGE to `localhost/fluvio:local`. Build it from verified upstream source with
+# `scripts/container-build.sh --target base,fluvio` (see ci/fluvio/Containerfile and
+# ci/fluvio/README.md), or push an approved OCI archive into a self-hosted registry (such as zot)
+# as documented in spec/containerization-with-podman/inventory.md.
 #
-#   PPM_FLUVIO_IMAGE=registry.example.org/fluvio:0.17.1 podman compose -f compose.fluvio.yaml up -d
+#   scripts/container-build.sh --target base,fluvio
+#   podman compose -f compose.fluvio.yaml up -d
 #   PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ENDPOINT=127.0.0.1:9103 \
 #     cargo test --features fluvio -- --ignored fluvio_relay
 #   podman compose -f compose.fluvio.yaml down -v

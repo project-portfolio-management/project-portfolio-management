@@ -1,0 +1,248 @@
+# Optional from-source OCI container build for the Fluvio broker (`fluvio-run`, AU-232).
+#
+# Upstream InfinyOn / Fluvio publishes prebuilt broker images on Docker Hub only (`infinyon/fluvio`).
+# Deployments that need a self-hosted Fluvio broker inside the Podman stack without Docker Hub can
+# build this minimal `FROM scratch` image from the SHA-256-verified upstream source archive:
+#
+#   podman build --format oci -f ci/fluvio/Containerfile -t localhost/fluvio:local .
+#
+# Or reuse the shared minimal Debian 13 base (`ci/debian-base/build.sh`):
+#
+#   scripts/container-build.sh --target base,fluvio
+#
+# Optional offline cache (`--volume <cache>:/offline-cache:ro,Z --network=none --build-arg OFFLINE=1`):
+#   /offline-cache/apt-fluvio/*.deb             Debian packages for building
+#   /offline-cache/dist/                        rust-1.101.0-<arch>-unknown-linux-gnu.tar.xz
+#                                               fluvio-v0.17.1.tar.gz
+#   /offline-cache/fluvio-cargo-vendor/         vendored Fluvio crates from `cargo vendor`
+
+ARG BASE_IMAGE=debian-base
+
+# Human-readable bootstrap version: Fedora 43 (registry.fedoraproject.org/fedora:43)
+FROM registry.fedoraproject.org/fedora:43@sha256:540a478fc25d266a6c63f13050b6dfd6232e9937c8af9025e7eb3c4e6e7d8a51 AS debian-bootstrap
+
+ARG DEBIAN_SUITE=trixie
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://security.debian.org/debian-security
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        binutils \
+        debian-keyring \
+        debootstrap \
+        tar \
+        xz \
+    && dnf clean all
+
+COPY ci/debian-base/packages.txt /tmp/packages.txt
+
+RUN set -eu; \
+    pkgs="$(grep -vE '^[[:space:]]*(#|$)' /tmp/packages.txt | paste -sd, -)"; \
+    mkdir -p /rootfs; \
+    container=lxc debootstrap \
+      --variant=minbase \
+      --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+      --include="${pkgs}" \
+      "${DEBIAN_SUITE}" \
+      /rootfs \
+      "${DEBIAN_MIRROR}"; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb /rootfs/dev/* /rootfs/debootstrap; \
+    mkdir -p /rootfs/dev /rootfs/proc /rootfs/sys /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    printf 'deb %s %s main\ndeb %s %s-updates main\ndeb %s %s-security main\n' \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_MIRROR}" "${DEBIAN_SUITE}" \
+      "${DEBIAN_SECURITY_MIRROR}" "${DEBIAN_SUITE}" \
+      > /rootfs/etc/apt/sources.list; \
+    cp /etc/resolv.conf /rootfs/etc/resolv.conf; \
+    chroot /rootfs apt-get update; \
+    DEBIAN_FRONTEND=noninteractive chroot /rootfs apt-get dist-upgrade -y --no-install-recommends; \
+    rm -rf /rootfs/var/lib/apt/lists/* /rootfs/var/cache/apt/archives/*.deb; \
+    : > /rootfs/etc/resolv.conf; \
+    rm -f /tmp/packages.txt
+
+FROM scratch AS debian-base
+COPY --from=debian-bootstrap /rootfs /
+
+# ---- builder ---------------------------------------------------------------
+FROM ${BASE_IMAGE} AS builder
+
+ARG RUST_VERSION=1.101.0
+ARG RUST_SHA256_X86_64=1ca5a637c974ee38f38baf6d2bc697d87dc9c221579982d00b44a179f67a8858
+ARG RUST_SHA256_AARCH64=e220bb96590b2916669dc431dda267366907fdedfc5a9e6877cf47cb70e93d17
+ARG FLUVIO_VERSION=0.17.1
+ARG FLUVIO_SHA256=322c48202ccd47244b546c1ff69de6452c832920d1bd62c0a09d050d31c2d4e6
+ARG OFFLINE=0
+
+RUN set -eu; \
+    if [ "${OFFLINE}" = "1" ]; then \
+      set -- /offline-cache/apt-fluvio/*.deb; \
+      if [ ! -f "$1" ]; then \
+        echo "ERROR: OFFLINE=1 requires cached Debian packages in /offline-cache/apt-fluvio/*.deb" >&2; \
+        exit 1; \
+      fi; \
+      dpkg -i "$@" || dpkg --configure -a; \
+    else \
+      apt-get update; \
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        cmake \
+        curl \
+        g++ \
+        gcc \
+        libc6-dev \
+        libssl-dev \
+        make \
+        perl \
+        pkg-config \
+        xz-utils; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# Install the pinned official Rust standalone toolchain and verify its SHA-256 checksum.
+RUN set -eu; \
+    case "$(uname -m)" in \
+      x86_64)  target=x86_64-unknown-linux-gnu;  sha="${RUST_SHA256_X86_64}" ;; \
+      aarch64) target=aarch64-unknown-linux-gnu; sha="${RUST_SHA256_AARCH64}" ;; \
+      *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    tarball="rust-${RUST_VERSION}-${target}.tar.xz"; \
+    if [ "${OFFLINE}" = "1" ] && [ -f "/offline-cache/dist/${tarball}" ]; then \
+      cp "/offline-cache/dist/${tarball}" "/tmp/${tarball}"; \
+    else \
+      curl -fsSL -o "/tmp/${tarball}" "https://static.rust-lang.org/dist/${tarball}"; \
+    fi; \
+    echo "${sha}  /tmp/${tarball}" | sha256sum -c -; \
+    tar -xJf "/tmp/${tarball}" -C /tmp; \
+    "/tmp/rust-${RUST_VERSION}-${target}/install.sh" --prefix=/usr/local --components=rustc,cargo,rust-std-"${target}"; \
+    rm -rf "/tmp/${tarball}" "/tmp/rust-${RUST_VERSION}-${target}"
+
+WORKDIR /src
+
+# Download (or read from offline cache) and verify the Fluvio source archive, then compile `fluvio-run`.
+RUN set -eu; \
+    archive="fluvio-v${FLUVIO_VERSION}.tar.gz"; \
+    if [ "${OFFLINE}" = "1" ] && [ -f "/offline-cache/dist/${archive}" ]; then \
+      cp "/offline-cache/dist/${archive}" "/tmp/${archive}"; \
+    else \
+      curl -fsSL -o "/tmp/${archive}" \
+        "https://github.com/fluvio-community/fluvio/archive/refs/tags/v${FLUVIO_VERSION}.tar.gz"; \
+    fi; \
+    echo "${FLUVIO_SHA256}  /tmp/${archive}" | sha256sum -c -; \
+    mkdir -p /src/fluvio; \
+    tar -xzf "/tmp/${archive}" -C /src/fluvio --strip-components=1; \
+    rm -f "/tmp/${archive}"; \
+    cd /src/fluvio; \
+    offline_flag=""; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/fluvio-cargo-vendor ]; then \
+      mkdir -p .cargo; \
+      if [ -f /offline-cache/fluvio-cargo-config.toml ]; then \
+        cp /offline-cache/fluvio-cargo-config.toml .cargo/config.toml; \
+      else \
+        printf '\n[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/offline-cache/fluvio-cargo-vendor"\n' >> .cargo/config.toml; \
+      fi; \
+      offline_flag="--offline"; \
+    fi; \
+    cargo build --release --locked ${offline_flag} --bin fluvio-run
+
+# Assemble a minimal FROM scratch root filesystem: `fluvio-run`, exact ldd-resolved loader and shared
+# libraries, CA certificates, timezone data, numeric non-root user 1000:1000, runtime data directories,
+# sliced dpkg metadata, and an embedded CycloneDX SBOM. No shell, package manager, or compiler.
+RUN set -eu; \
+    rm -rf /runtime; \
+    mkdir -p /runtime/fluvio/metadata /runtime/fluvio/data \
+             /runtime/etc/ssl/certs /runtime/usr/share/sbom \
+             /runtime/var/lib/dpkg /runtime/tmp \
+             /runtime/dev /runtime/proc /runtime/sys /runtime/run; \
+    : > /runtime/etc/resolv.conf; \
+    : > /runtime/etc/hosts; \
+    : > /runtime/etc/hostname; \
+    chmod 1777 /runtime/tmp; \
+    chown -R 1000:1000 /runtime/fluvio; \
+    chmod 0750 /runtime/fluvio/metadata /runtime/fluvio/data; \
+    cp /src/fluvio/target/release/fluvio-run /runtime/fluvio-run; \
+    chmod 0555 /runtime/fluvio-run; \
+    ldd /runtime/fluvio-run | tee /tmp/ldd.out; \
+    if grep -q 'not found' /tmp/ldd.out; then \
+      echo "ERROR: unresolved dynamic library dependency" >&2; \
+      exit 1; \
+    fi; \
+    awk '/=> \// { print $3 } /^[[:space:]]*\// { print $1 }' /tmp/ldd.out | sort -u > /tmp/libs.list; \
+    : > /tmp/pkgs.list; \
+    echo "ca-certificates" >> /tmp/pkgs.list; \
+    echo "tzdata" >> /tmp/pkgs.list; \
+    while IFS= read -r lib; do \
+      [ -n "${lib}" ] || continue; \
+      mkdir -p "/runtime$(dirname "${lib}")"; \
+      cp -L "${lib}" "/runtime${lib}"; \
+      real="$(readlink -f "${lib}")"; \
+      for probe in "${lib}" "${real}"; do \
+        dpkg-query -S "${probe}" 2>/dev/null | cut -d: -f1 | cut -d, -f1 >> /tmp/pkgs.list || true; \
+      done; \
+    done < /tmp/libs.list; \
+    sort -u /tmp/pkgs.list > /tmp/pkgs.uniq; \
+    awk ' \
+      BEGIN { while ((getline line < "/tmp/pkgs.uniq") > 0) { sub(/:.*/, "", line); want[line] = 1 } } \
+      /^Package: / { keep = ($2 in want) } \
+      keep { print } \
+      /^$/ && keep { keep = 0 } \
+    ' /var/lib/dpkg/status > /runtime/var/lib/dpkg/status; \
+    cp -L /etc/ssl/certs/ca-certificates.crt /runtime/etc/ssl/certs/ca-certificates.crt; \
+    if [ -f /etc/ssl/openssl.cnf ]; then \
+      cp -L /etc/ssl/openssl.cnf /runtime/etc/ssl/openssl.cnf; \
+    fi; \
+    cp -a /usr/share/zoneinfo /runtime/usr/share/zoneinfo; \
+    printf 'root:x:0:0:root:/nonexistent:/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/sbin/nologin\nfluvio:x:1000:1000:fluvio:/fluvio:/sbin/nologin\n' > /runtime/etc/passwd; \
+    printf 'root:x:0:\nnogroup:x:65534:\nfluvio:x:1000:\n' > /runtime/etc/group; \
+    printf 'hosts: files dns\n' > /runtime/etc/nsswitch.conf; \
+    cd /src/fluvio; \
+    offline_flag=""; \
+    if [ "${OFFLINE}" = "1" ] && [ -d /offline-cache/fluvio-cargo-vendor ]; then offline_flag="--offline"; fi; \
+    cargo tree --locked ${offline_flag} -p fluvio-run -e normal --prefix none -f '{p}' \
+      | awk '{ print $1 "\t" $2 }' | sort -u > /tmp/crates.tsv; \
+    perl -MJSON::PP -e ' \
+      open my $fh, "<", "/tmp/crates.tsv" or die $!; \
+      my @comps; \
+      while (<$fh>) { \
+        chomp; \
+        next unless length; \
+        my ($name, $ver) = split /\t/, $_; \
+        $ver =~ s/^v//; \
+        push @comps, { type => "library", name => $name, version => $ver, purl => "pkg:cargo/$name\@$ver" }; \
+      } \
+      print JSON::PP->new->utf8->canonical->pretty->encode({ \
+        bomFormat => "CycloneDX", \
+        specVersion => "1.5", \
+        version => 1, \
+        components => \@comps \
+      }); \
+    ' > /runtime/usr/share/sbom/fluvio-run.cdx.json; \
+    for forbidden in /runtime/bin/sh /runtime/bin/bash /runtime/usr/bin/sh /runtime/usr/bin/bash /runtime/usr/bin/apt /runtime/usr/bin/apt-get /runtime/usr/bin/dpkg /runtime/usr/bin/curl /runtime/usr/bin/gcc /runtime/usr/local/bin/rustc /runtime/usr/local/bin/cargo; do \
+      if [ -e "${forbidden}" ]; then echo "ERROR: forbidden file in scratch runtime: ${forbidden}" >&2; exit 1; fi; \
+    done; \
+    chroot /runtime /fluvio-run --help >/dev/null; \
+    rm -f /tmp/ldd.out /tmp/libs.list /tmp/pkgs.list /tmp/pkgs.uniq /tmp/crates.tsv
+
+# ---- runtime (FROM scratch) ------------------------------------------------
+FROM scratch
+
+ARG FLUVIO_VERSION=0.17.1
+LABEL org.opencontainers.image.title="fluvio" \
+      org.opencontainers.image.version="${FLUVIO_VERSION}" \
+      org.opencontainers.image.description="Self-hosted Fluvio broker (fluvio-run SC/SPU) built from upstream source" \
+      org.opencontainers.image.source="https://github.com/fluvio-community/fluvio" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+COPY --from=builder /runtime /
+
+WORKDIR /
+
+# Explicit numeric non-root UID and GID matching compose.fluvio.yaml.
+USER 1000:1000
+
+EXPOSE 9003 9004 9010 9011
+
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    OPENSSL_CONF=/etc/ssl/openssl.cnf
+
+# Keep no ENTRYPOINT so compose.fluvio.yaml's `command: ["./fluvio-run", "sc|spu", ...]` matches upstream.
+CMD ["/fluvio-run", "--help"]

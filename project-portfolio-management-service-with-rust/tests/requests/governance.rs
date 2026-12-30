@@ -718,3 +718,179 @@ async fn gate_approval_and_phase_change_leave_the_record_verifiable() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// OF-14: proposals record expected effect on quality, safety, and equality (defaulting to
+// `not_assessed`) and expose all three wherever money is shown (proposals CRUD + board investments).
+async fn proposals_record_quality_safety_and_equality_beside_money() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        // 1. Omitting the three effect fields defaults each to "not_assessed".
+        let default_resp: Value = request
+            .post("/api/proposals")
+            .json(&json!({
+                "title": "Default effects proposal",
+                "kind_target": "Project",
+                "requested_minor": 100_000,
+                "currency": "GBP"
+            }))
+            .await
+            .json();
+        let default_pid = default_resp["pid"].as_str().expect("pid").to_string();
+        let fetched: Value = request
+            .get(&format!("/api/proposals/{default_pid}"))
+            .await
+            .json();
+        assert_eq!(fetched["quality_effect"], "not_assessed");
+        assert_eq!(fetched["safety_effect"], "not_assessed");
+        assert_eq!(fetched["equality_effect"], "not_assessed");
+
+        // 2. Explicit blank strings (any dimension, on POST or PUT) and >1024-char values are rejected with 422.
+        for bad_body in [
+            json!({ "title": "Blank quality", "kind_target": "Project", "quality_effect": "   " }),
+            json!({ "title": "Blank safety", "kind_target": "Project", "safety_effect": "\t\n" }),
+            json!({ "title": "Blank equality", "kind_target": "Project", "equality_effect": "" }),
+            json!({
+                "title": "Overlong effect",
+                "kind_target": "Project",
+                "quality_effect": "x".repeat(1025)
+            }),
+        ] {
+            let bad = request.post("/api/proposals").json(&bad_body).await;
+            assert_eq!(bad.status_code(), 422, "{bad_body}");
+        }
+        let bad_put = request
+            .put(&format!("/api/proposals/{default_pid}"))
+            .json(&json!({
+                "title": "Blank on PUT",
+                "kind_target": "Project",
+                "safety_effect": "  "
+            }))
+            .await;
+        assert_eq!(bad_put.status_code(), 422);
+
+        // 3. Explicit non-default values on POST are trimmed, accept the 1024-char boundary, and
+        // appear on GET /api/proposals (list).
+        let max_note = "a".repeat(1024);
+        let direct_resp: Value = request
+            .post("/api/proposals")
+            .json(&json!({
+                "title": "Direct effects proposal",
+                "kind_target": "Project",
+                "quality_effect": "  Reduces rework  ",
+                "safety_effect": max_note,
+                "equality_effect": "  Accessible kiosks  "
+            }))
+            .await
+            .json();
+        let direct_pid = direct_resp["pid"].as_str().expect("pid").to_string();
+        let listed: Value = request.get("/api/proposals").await.json();
+        let direct_row = listed
+            .as_array()
+            .expect("list")
+            .iter()
+            .find(|p| p["pid"] == direct_pid)
+            .expect("listed direct proposal");
+        assert_eq!(direct_row["quality_effect"], "Reduces rework");
+        assert_eq!(direct_row["safety_effect"], max_note);
+        assert_eq!(direct_row["equality_effect"], "Accessible kiosks");
+
+        // 4. Updating a draft records trimmed expected effects; omitting them on a later PUT
+        // preserves stored values (protecting older clients), while explicit `"not_assessed"` clears.
+        let updated: Value = request
+            .put(&format!("/api/proposals/{default_pid}"))
+            .json(&json!({
+                "title": "Assessed proposal",
+                "kind_target": "Project",
+                "requested_minor": 250_000,
+                "currency": "GBP",
+                "quality_effect": "  Cuts diagnostic turnaround by 15%  ",
+                "safety_effect": "Eliminates manual transcription step",
+                "equality_effect": "Adds Welsh and screen-reader appointment letters"
+            }))
+            .await
+            .json();
+        assert_eq!(
+            updated["quality_effect"],
+            "Cuts diagnostic turnaround by 15%"
+        );
+        assert_eq!(
+            updated["safety_effect"],
+            "Eliminates manual transcription step"
+        );
+        assert_eq!(
+            updated["equality_effect"],
+            "Adds Welsh and screen-reader appointment letters"
+        );
+
+        let preserved: Value = request
+            .put(&format!("/api/proposals/{default_pid}"))
+            .json(&json!({
+                "title": "Assessed proposal",
+                "kind_target": "Project",
+                "requested_minor": 250_000,
+                "currency": "GBP"
+            }))
+            .await
+            .json();
+        assert_eq!(
+            preserved["quality_effect"],
+            "Cuts diagnostic turnaround by 15%"
+        );
+        assert_eq!(
+            preserved["safety_effect"],
+            "Eliminates manual transcription step"
+        );
+        assert_eq!(
+            preserved["equality_effect"],
+            "Adds Welsh and screen-reader appointment letters"
+        );
+
+        let cleared_one: Value = request
+            .put(&format!("/api/proposals/{direct_pid}"))
+            .json(&json!({
+                "title": "Direct effects proposal",
+                "kind_target": "Project",
+                "quality_effect": "not_assessed"
+            }))
+            .await
+            .json();
+        assert_eq!(cleared_one["quality_effect"], "not_assessed");
+        assert_eq!(cleared_one["equality_effect"], "Accessible kiosks");
+
+        request
+            .post(&format!("/api/proposals/{default_pid}/submit"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/proposals/{default_pid}/review"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/proposals/{default_pid}/approve"))
+            .await
+            .assert_status_ok();
+
+        let investments: Value = request.get("/api/board/investments").await.json();
+        let entry = investments["investments"]
+            .as_array()
+            .expect("investments")
+            .iter()
+            .find(|e| e["kind"] == "proposal" && e["title"] == "Assessed proposal")
+            .expect("approved proposal in board investments");
+        assert_eq!(entry["requested_minor"], 250_000);
+        assert_eq!(entry["currency"], "GBP");
+        assert_eq!(entry["quality_effect"], "Cuts diagnostic turnaround by 15%");
+        assert_eq!(
+            entry["safety_effect"],
+            "Eliminates manual transcription step"
+        );
+        assert_eq!(
+            entry["equality_effect"],
+            "Adds Welsh and screen-reader appointment letters"
+        );
+    })
+    .await;
+}

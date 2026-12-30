@@ -161,6 +161,26 @@ pub(crate) struct ProposalPayload {
     /// What the ask displaces; needed to approve an external ask.
     #[serde(default)]
     tradeoff: Option<String>,
+    /// Expected effect on quality, or `"not_assessed"` (default on create; omitted on `PUT` preserves the stored value; OF-14).
+    #[serde(default)]
+    quality_effect: Option<String>,
+    /// Expected effect on safety, or `"not_assessed"` (default on create; omitted on `PUT` preserves the stored value; OF-14).
+    #[serde(default)]
+    safety_effect: Option<String>,
+    /// Expected effect on equality, or `"not_assessed"` (default on create; omitted on `PUT` preserves the stored value; OF-14).
+    #[serde(default)]
+    equality_effect: Option<String>,
+}
+
+/// Sentinel stored on proposals when an effect dimension has not been assessed (OF-14).
+const NOT_ASSESSED: &str = "not_assessed";
+
+/// Normalize an optional expected-effect string: `None` becomes [`NOT_ASSESSED`]; a present
+/// non-blank value is trimmed. Blank `Some(...)` is refused by [`validate_proposal`].
+fn effect_value(raw: Option<&str>) -> &str {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(NOT_ASSESSED)
 }
 
 /// Collects every validation problem for a proposal body (blank title, length caps, trade-off length, kind label, sponsor URN, currency with amount) so the caller gets one `422` listing them all.
@@ -203,6 +223,20 @@ fn validate_proposal(p: &ProposalPayload) -> Vec<String> {
                 .push("currency (ISO 4217, e.g. GBP) is required with requested_minor".to_string()),
         }
     }
+    for (field, value) in [
+        ("quality_effect", p.quality_effect.as_deref()),
+        ("safety_effect", p.safety_effect.as_deref()),
+        ("equality_effect", p.equality_effect.as_deref()),
+    ] {
+        if let Some(v) = value {
+            let trimmed = v.trim();
+            if trimmed.is_empty() {
+                problems.push(format!("{field} must be non-blank or \"{NOT_ASSESSED}\""));
+            } else {
+                cap(&mut problems, field, trimmed);
+            }
+        }
+    }
     problems
 }
 
@@ -221,8 +255,8 @@ async fn create_proposal(
     let (row_pid, status): (Uuid, String) = sqlx::query_as(
         "INSERT INTO proposals
              (pid, title, summary, kind_target, sponsor_ref, strategic_rationale, requested_minor, currency, status,
-              promoted_plan_pid, deleted_at, external_ask, tradeoff)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', NULL, NULL, $9, $10)
+              promoted_plan_pid, deleted_at, external_ask, tradeoff, quality_effect, safety_effect, equality_effect)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', NULL, NULL, $9, $10, $11, $12, $13)
          RETURNING pid, status",
     )
     .bind(Uuid::new_v4())
@@ -235,6 +269,9 @@ async fn create_proposal(
     .bind(payload.currency.as_deref())
     .bind(payload.external_ask)
     .bind(payload.tradeoff.as_deref().filter(|t| !t.trim().is_empty()))
+    .bind(effect_value(payload.quality_effect.as_deref()))
+    .bind(effect_value(payload.safety_effect.as_deref()))
+    .bind(effect_value(payload.equality_effect.as_deref()))
     .fetch_one(tx.conn())
     .await?;
     AuditModel::record_on(tx.conn(), row_pid, "proposal_created", caller.actor(), None)
@@ -340,8 +377,9 @@ async fn update_proposal(
     let row: proposals::Model = sqlx::query_as(
         "UPDATE proposals
          SET title = $1, summary = $2, kind_target = $3, sponsor_ref = $4, strategic_rationale = $5,
-             requested_minor = $6, currency = $7, external_ask = $8, tradeoff = $9
-         WHERE id = $10
+             requested_minor = $6, currency = $7, external_ask = $8, tradeoff = $9,
+             quality_effect = $10, safety_effect = $11, equality_effect = $12
+         WHERE id = $13
          RETURNING *",
     )
     .bind(payload.title.as_str())
@@ -353,6 +391,26 @@ async fn update_proposal(
     .bind(payload.currency.as_deref())
     .bind(payload.external_ask)
     .bind(payload.tradeoff.as_deref().filter(|t| !t.trim().is_empty()))
+    // Preserve stored effect assessments when an older client omits them on PUT; callers wanting
+    // to clear send `"not_assessed"` explicitly (OF-14).
+    .bind(
+        payload
+            .quality_effect
+            .as_deref()
+            .map_or(row.quality_effect.as_str(), str::trim),
+    )
+    .bind(
+        payload
+            .safety_effect
+            .as_deref()
+            .map_or(row.safety_effect.as_str(), str::trim),
+    )
+    .bind(
+        payload
+            .equality_effect
+            .as_deref()
+            .map_or(row.equality_effect.as_str(), str::trim),
+    )
     .bind(row.id)
     .fetch_one(tx.conn())
     .await?;
@@ -1587,4 +1645,53 @@ pub fn routes() -> Routes {
             post(release_budget_line),
         )
         .add("/plans/{pid}/governance", get(governance_summary))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn minimal_payload() -> ProposalPayload {
+        ProposalPayload {
+            title: "Grid modernization".to_string(),
+            summary: None,
+            kind_target: "Project".to_string(),
+            sponsor_ref: None,
+            strategic_rationale: None,
+            requested_minor: None,
+            currency: None,
+            external_ask: false,
+            tradeoff: None,
+            quality_effect: None,
+            safety_effect: None,
+            equality_effect: None,
+        }
+    }
+
+    #[test]
+    fn effect_value_defaults_and_trims() {
+        assert_eq!(effect_value(None), NOT_ASSESSED);
+        assert_eq!(effect_value(Some("   \t\n")), NOT_ASSESSED);
+        assert_eq!(effect_value(Some("  Fewer faults  ")), "Fewer faults");
+    }
+
+    #[test]
+    fn validate_proposal_checks_effect_blank_and_length_bounds() {
+        let mut p = minimal_payload();
+        assert!(validate_proposal(&p).is_empty());
+
+        // 1025 spaces reports only the blank refusal (not a duplicate length error).
+        p.quality_effect = Some(" ".repeat(1025));
+        let probs = validate_proposal(&p);
+        assert_eq!(probs.len(), 1, "{probs:?}");
+        assert!(probs[0].contains("quality_effect"), "{probs:?}");
+
+        // 1024-char trimmed value passes; 1025-char value fails.
+        p.quality_effect = Some(format!("  {}  ", "q".repeat(1024)));
+        assert!(validate_proposal(&p).is_empty());
+        p.safety_effect = Some("s".repeat(1025));
+        let probs = validate_proposal(&p);
+        assert_eq!(probs.len(), 1, "{probs:?}");
+        assert!(probs[0].contains("safety_effect"), "{probs:?}");
+    }
 }

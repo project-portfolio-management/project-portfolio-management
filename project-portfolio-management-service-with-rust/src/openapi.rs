@@ -358,7 +358,7 @@ fn insight_paths() -> Value {
         "/api/technology/flow": get("technology", "Delivery-flow metrics: milestone throughput per month + median lead time in calendar days (?months=, cap 24)"),
         "/api/scenarios/compare": get("executive", "Side-by-side scenario comparison (?a=&b=): live evaluations + per-currency planned deltas, exposure/alignment deltas"),
         "/api/board/pack": get("oversight", "Board pack (?from=&to=): window decisions, benefits realized, milestones completed, tranches released + as-of-now health"),
-        "/api/board/investments": get("oversight", "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, at most 100; truncated says that there are more)"),
+        "/api/board/investments": get("oversight", "Money-moving decisions: scenario commits, tranche releases, approved proposals with expected quality, safety, and equality effects (newest first, at most 100; truncated says that there are more)"),
         "/api/board/trends": get("oversight", "The latest stored estate snapshots (?limit=, default 100, at most 500), oldest first; truncated says older ones are left out; no interpolated history"),
         "/api/auditor/feed": { "get": { "tags": ["oversight"],
             "summary": "Audit feed for a collector (?after=&limit=): every audit row after an id, oldest first, none passed over; next_after is the place to keep. access=admin or audit=feed, a read-only token included",

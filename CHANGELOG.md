@@ -24,6 +24,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Proposal quality, safety, and equality effects beside money (`OF-14`):** migration
+  `20261230000149_proposal_effects` adds non-blank `quality_effect`, `safety_effect`, and `equality_effect` columns
+  (defaulting to `not_assessed` on create; omitted on `PUT` preserves stored values) to `proposals`, accepted on
+  `POST /api/proposals` and `PUT /api/proposals/{pid}`, documented in `openapi.json`, typed on `CreateProposalBody`,
+  `Proposal`, and `Investment` in `ppm-types.ts`, and returned beside `requested_minor`/`currency` on proposal reads
+  and `GET /api/board/investments`. Not built: web UI `/proposals` form/table columns and `/board` investments table
+  columns. Verified locally against PostgreSQL 19 (`requests::governance` and `requests::oversight`, plus `fmt`,
+  `clippy`, `doc`, `--workspace --lib`, `--test main`, and `docs` smoke checks). Not verified: web
+  `svelte-check`/`eslint` and full CI matrix.
 
 ## 27 December (release 0.4.4)
 

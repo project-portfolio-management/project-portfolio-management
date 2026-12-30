@@ -4257,8 +4257,14 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
 - [ ] **OF-13 (M) — The team's view beside the lead's.** An anonymous periodic confidence answer shown as a distribution with a
   minimum group size beside the lead's and the independent view, never blended. **Blocked by:** OF-D4. **Not covered:**
   identifying anyone.
-- [ ] **OF-14 (S) — Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality or
+- [x] **OF-14 (S) — Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality or
   `not_assessed`, shown wherever the money is. **Not covered:** a weighting of the columns.
+  **Done in service 2026-12-30:** migration `20261230000149_proposal_effects` adds non-blank `quality_effect`,
+  `safety_effect`, and `equality_effect` (default `not_assessed` on create; omitted on `PUT` preserves stored values)
+  to `proposals`, accepted on `POST`/`PUT /api/proposals`, documented in `openapi.json`, typed on `Proposal`,
+  `CreateProposalBody`, and `Investment` in `ppm-types.ts`, and returned beside `requested_minor`/`currency` on
+  proposal reads and `GET /api/board/investments`. Verified by `proposals_record_quality_safety_and_equality_beside_money`
+  against PostgreSQL 19. **Not built:** web UI `/proposals` form/table columns and `/board` investments table columns.
 - [ ] **OF-15 (S) — Good practice that spreads.** A plan records `adopted`, `adapted` or `not_suitable_because` for a lesson, and
   the register shows which lessons travelled. **Not covered:** recommending a lesson.
 - [ ] **OF-16 (M) — Change load on a unit.** Initiatives reaching the same unit in the same months, a read over FB-4, hidden when

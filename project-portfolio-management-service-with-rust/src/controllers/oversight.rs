@@ -310,7 +310,8 @@ const INVESTMENTS_LISTED: usize = 100;
 /// `GET /api/board/investments` — money-moving decisions, newest
 /// first: scenario commits (with their caps), tranche releases (with
 /// the passed gate), and approved / promoted proposals (with the
-/// requested amount). Cap 100.
+/// requested amount and expected quality, safety, and equality effects,
+/// OF-14). Cap 100.
 #[debug_handler]
 async fn board_investments(
     State(ctx): State<AppContext>,
@@ -364,6 +365,9 @@ async fn board_investments(
                     "decision": proposal.status,
                     "requested_minor": proposal.requested_minor,
                     "currency": proposal.currency,
+                    "quality_effect": proposal.quality_effect,
+                    "safety_effect": proposal.safety_effect,
+                    "equality_effect": proposal.equality_effect,
                 }),
             ));
         }

@@ -5807,7 +5807,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, at most 100; truncated says that there are more)",
+        "summary": "Money-moving decisions: scenario commits, tranche releases, approved proposals with expected quality, safety, and equality effects (newest first, at most 100; truncated says that there are more)",
         "tags": [
           "oversight"
         ]
@@ -32687,6 +32687,12 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "equality_effect": {
+                    "default": null,
+                    "description": "Expected effect on equality, or `\"not_assessed\"` (default on create; omitted on `PUT` preserves the stored value; OF-14).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "external_ask": {
                     "default": false,
                     "description": "An external ask from the sponsor (EX-13).",
@@ -32696,12 +32702,24 @@
                     "description": "The collection an approved proposal becomes (`portfolios` /\n`projects` / `products` / `programs`).",
                     "type": "string"
                   },
+                  "quality_effect": {
+                    "default": null,
+                    "description": "Expected effect on quality, or `\"not_assessed\"` (default on create; omitted on `PUT` preserves the stored value; OF-14).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "requested_minor": {
                     "default": null,
                     "description": "Requested funding in minor currency units; when present a valid `currency` must accompany it. Absent means no amount was asked for (not zero).",
                     "format": "int64",
                     "nullable": true,
                     "type": "integer"
+                  },
+                  "safety_effect": {
+                    "default": null,
+                    "description": "Expected effect on safety, or `\"not_assessed\"` (default on create; omitted on `PUT` preserves the stored value; OF-14).",
+                    "nullable": true,
+                    "type": "string"
                   },
                   "sponsor_ref": {
                     "default": null,
@@ -32870,6 +32888,12 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "equality_effect": {
+                    "default": null,
+                    "description": "Expected effect on equality, or `\"not_assessed\"` (default on create; omitted on `PUT` preserves the stored value; OF-14).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "external_ask": {
                     "default": false,
                     "description": "An external ask from the sponsor (EX-13).",
@@ -32879,12 +32903,24 @@
                     "description": "The collection an approved proposal becomes (`portfolios` /\n`projects` / `products` / `programs`).",
                     "type": "string"
                   },
+                  "quality_effect": {
+                    "default": null,
+                    "description": "Expected effect on quality, or `\"not_assessed\"` (default on create; omitted on `PUT` preserves the stored value; OF-14).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "requested_minor": {
                     "default": null,
                     "description": "Requested funding in minor currency units; when present a valid `currency` must accompany it. Absent means no amount was asked for (not zero).",
                     "format": "int64",
                     "nullable": true,
                     "type": "integer"
+                  },
+                  "safety_effect": {
+                    "default": null,
+                    "description": "Expected effect on safety, or `\"not_assessed\"` (default on create; omitted on `PUT` preserves the stored value; OF-14).",
+                    "nullable": true,
+                    "type": "string"
                   },
                   "sponsor_ref": {
                     "default": null,

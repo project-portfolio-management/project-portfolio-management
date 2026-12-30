@@ -21,6 +21,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.
+- **Web unit coverage (`AU-156` slice d):** added behaviour-checking unit tests for thirteen under-99% web TypeScript
+  modules (raising ten of them to 100% line coverage and lifting `proxy-guard.ts`, `resp.ts`, and `session-store.ts`
+  above 96%). Not verified locally: `eslint` and `svelte-check` (CI verifies them against locked TypeScript 6.0.3), and
+  `src/routes/**/+page.ts` loaders remain uncovered by unit tests.
 
 ## 27 December (release 0.4.4)
 

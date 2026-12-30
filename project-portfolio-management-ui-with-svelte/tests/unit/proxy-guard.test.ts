@@ -155,13 +155,20 @@ describe("crossSiteRefusal (CQ-5)", () => {
         APP,
       ),
     ).toMatch(/Referer/);
+    expect(
+      crossSiteRefusal("POST", new Headers({ Referer: "not a url" }), APP),
+    ).toMatch(/invalid Referer/);
   });
 });
 
 describe("allowedProxyPath", () => {
   it("allows /api/... paths and refuses internal, traversal, or malformed paths", () => {
+    expect(allowedProxyPath("api")).toBe(true);
     expect(allowedProxyPath("api/plans")).toBe(true);
     expect(allowedProxyPath("api/plans/123/tasks")).toBe(true);
+    expect(allowedProxyPath("api/.")).toBe(false);
+    expect(allowedProxyPath("api/plans\tfoo")).toBe(false);
+    expect(allowedProxyPath("api/plans\x7ffoo")).toBe(false);
     expect(allowedProxyPath("_health/ready")).toBe(false);
     expect(allowedProxyPath("metrics.prom")).toBe(false);
     expect(allowedProxyPath("api/../metrics.prom")).toBe(false);
@@ -268,5 +275,53 @@ describe("readBoundedBody", () => {
     expect(cancelled).toBe(true);
     expect(released).toBe(true);
     expect(pulled).toBe(2);
+  });
+
+  it("falls back to arrayBuffer when request.body is null, enforcing maxBytes", async () => {
+    const small = {
+      headers: new Headers(),
+      body: null,
+      async arrayBuffer() {
+        return new TextEncoder().encode("ok").buffer;
+      },
+    } as unknown as Request;
+    const out = await readBoundedBody(small, 5);
+    expect(out).not.toBeNull();
+    expect(new TextDecoder().decode(out!)).toBe("ok");
+
+    const big = {
+      headers: new Headers(),
+      body: null,
+      async arrayBuffer() {
+        return new TextEncoder().encode("too-large").buffer;
+      },
+    } as unknown as Request;
+    expect(await readBoundedBody(big, 5)).toBeNull();
+  });
+
+  it("skips empty undefined chunks in a stream and concatenates the rest", async () => {
+    const steps: { done: boolean; value?: Uint8Array }[] = [
+      { done: false, value: undefined },
+      { done: false, value: new TextEncoder().encode("ab") },
+      { done: false, value: new TextEncoder().encode("cd") },
+      { done: true },
+    ];
+    let i = 0;
+    const req = {
+      headers: new Headers(),
+      body: {
+        getReader() {
+          return {
+            async read() {
+              return steps[i++]!;
+            },
+            async cancel() {},
+            releaseLock() {},
+          };
+        },
+      },
+    } as unknown as Request;
+    const out = await readBoundedBody(req, 10);
+    expect(new TextDecoder().decode(out!)).toBe("abcd");
   });
 });

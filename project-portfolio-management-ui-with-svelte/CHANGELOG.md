@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Added unit tests for web TypeScript modules previously below 99% line coverage (`AU-156` slice d): `absent.ts`, `announcement-view.ts`, `demo-tour.ts`, `locale-format.ts`, `plan-records.ts`, `api/ppm-types.ts`, `raci-view.ts`, `table-labels.ts`, `week-start.ts`, `server/proxy-guard.ts`, `server/resp.ts`, `server/session-store.ts`, and `routes/sitemap.xml/+server.ts`. Not verified locally: `pnpm run lint` (`eslint`) and `pnpm run check` (`svelte-check`) because the local workspace holds an uncommitted TypeScript 7.1.2 install; CI runs both against the locked TypeScript 6.0.3. Not covered here: `.svelte` route components (measured via Playwright in `AU-156` slice a) and `src/routes/**/+page.ts` loaders.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

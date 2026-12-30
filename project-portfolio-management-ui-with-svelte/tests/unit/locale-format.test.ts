@@ -9,11 +9,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   DASH,
+  OPEN_END,
   arrow,
   formatBasisPoints,
   formatDateRange,
   formatDate,
   formatDateTime,
+  formatDateTimeRange,
+  formatDayMonth,
   formatDecimal,
   formatInteger,
   formatMonth,
@@ -23,6 +26,7 @@ import {
   formatSigned,
   formatTime,
   formatWeekdayDate,
+  isCivilDate,
   numberToInput,
   parseNumber,
   parseScaled,
@@ -284,7 +288,75 @@ describe("a day of the week with its date (NC-1 slice 6)", () => {
   it("names the weekday of a civil date the same day everywhere, in the page's locale", () => {
     expect(formatWeekdayDate("2026-11-09", "en-001")).toBe("Mon, 9 Nov");
     expect(formatWeekdayDate("2026-11-15", "de-001")).toContain("So");
+    expect(formatWeekdayDate("2026-11-09T12:00:00Z", "en-001")).toContain(
+      "Nov",
+    );
     expect(formatWeekdayDate(null)).toBe(DASH);
     expect(formatWeekdayDate("not a date")).toBe("not a date");
+  });
+});
+
+describe("date-time ranges, day-month, civil checks and fallback locales (AU-156d)", () => {
+  it("formats timestamp ranges and falls back cleanly on missing, civil, or reversed ends", () => {
+    const sameDay = formatDateTimeRange(
+      "2026-09-01T09:00:00Z",
+      "2026-09-01T17:00:00Z",
+      "en-001",
+    );
+    expect(sameDay).toMatch(/Sept 2026/);
+    expect(sameDay).toMatch(/\d{1,2}[:.]\d{2}.*–.*\d{1,2}[:.]\d{2}/);
+    expect(sameDay).not.toContain(OPEN_END);
+
+    const openEnd = formatDateTimeRange("2026-09-01T09:00:00Z", null, "en-001");
+    expect(openEnd).toContain(` – ${OPEN_END}`);
+
+    const openStart = formatDateTimeRange("", "2026-09-01T17:00:00Z", "en-001");
+    expect(openStart.startsWith(`${OPEN_END} – `)).toBe(true);
+
+    const reversed = formatDateTimeRange(
+      "2026-09-02T09:00:00Z",
+      "2026-09-01T09:00:00Z",
+      "en-001",
+    );
+    expect(reversed).toContain(" – ");
+
+    const civilPair = formatDateTimeRange("2026-09-01", "2026-09-02", "en-001");
+    expect(civilPair).toBe("1 Sept 2026 – 2 Sept 2026");
+  });
+
+  it("handles day-month, time, month, civil-date, parseScaled overflow and invalid locale fallback", () => {
+    expect(formatDayMonth("2026-10-30", "en-001")).toBe("30 Oct");
+    expect(formatDayMonth("2026-10-30T12:00:00Z", "en-001")).toContain("Oct");
+    expect(formatDayMonth(null)).toBe(DASH);
+    expect(formatDayMonth("soon")).toBe("soon");
+
+    expect(formatTime(null)).toBe(DASH);
+    expect(formatTime("2026-10-30")).toBe("2026-10-30");
+    expect(formatTime("soon")).toBe("soon");
+    expect(formatTime("2026-10-30T09:15:00Z", "en-001")).toMatch(
+      /^\d{1,2}[:.]\d{2}/,
+    );
+
+    expect(formatMonth(null)).toBe(DASH);
+    expect(formatMonth("2026-13")).toBe("2026-13");
+    expect(formatMonth("soon")).toBe("soon");
+
+    expect(isCivilDate("2026-10-30")).toBe(true);
+    expect(isCivilDate("2026-10-30T09:00:00Z")).toBe(false);
+    expect(isCivilDate("2026-13-45")).toBe(false);
+    expect(isCivilDate(123)).toBe(false);
+
+    expect(parseScaled("nope", 2, "en-001")).toBeNull();
+    expect(parseScaled("9".repeat(308), 10, "en-001")).toBeNull();
+
+    expect(formatBasisPoints(null)).toBe(DASH);
+    expect(formatBasisPoints(Number.NaN)).toBe(DASH);
+    expect(formatPercentValue(null)).toBe(DASH);
+
+    // Invalid locale tag falls back to "en" without throwing.
+    expect(formatNumber(1234.5, {}, "not_a_locale!!!")).toBe("1,234.5");
+    expect(formatDate("2026-10-30", "medium", "not_a_locale!!!")).toBe(
+      "Oct 30, 2026",
+    );
   });
 });

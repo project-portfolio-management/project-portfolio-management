@@ -36,4 +36,25 @@ describe("week start", () => {
     });
     expect(parsePrefs({ weekStart: "tuesday" })).toEqual({});
   });
+
+  it("falls back to the region table when Intl.Locale throws or provides no week info", () => {
+    const OrigLocale = Intl.Locale;
+    try {
+      // Simulate an engine without Intl.Locale#getWeekInfo / weekInfo (Firefox).
+      // @ts-expect-error test double for older Intl.Locale
+      Intl.Locale = class {
+        constructor(_tag: string) {}
+      };
+      expect(firstDayOfWeek("en-US")).toBe(0);
+      expect(firstDayOfWeek("ar-EG")).toBe(6);
+      expect(firstDayOfWeek("fr-FR")).toBe(1);
+      expect(firstDayOfWeek("en")).toBe(1);
+    } finally {
+      Intl.Locale = OrigLocale;
+    }
+    // Malformed tags fall through the catch block to the region table too.
+    expect(firstDayOfWeek("not_valid-us-!!")).toBe(0);
+    expect(firstDayOfWeek("not_valid-eg-!!")).toBe(6);
+    expect(firstDayOfWeek("not_valid-fr-!!")).toBe(1);
+  });
 });

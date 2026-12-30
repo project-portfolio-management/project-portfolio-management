@@ -960,6 +960,149 @@ describe("the Redis store refuses what it did not write", () => {
     client.close();
     fake.close();
   });
+
+  it("evicts expired sessions on read, logs delete errors without crashing, and guards invalid ids", async () => {
+    const fake = await fakeRedis();
+    const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    try {
+      const store = new RedisSessionStore(client, () => fake.clock.now);
+      const s = await store.createSession({
+        accessToken: "at",
+        sessionSeconds: 60,
+        claims,
+      });
+      // Advance store clock past expiresAt while Redis still holds the key (no TTL expiry on fake map).
+      const raw = fake.data.get(`ppm:sess:${s.id}`)!;
+      fake.data.set(`ppm:sess:${s.id}`, { v: raw.v, exp: null });
+      fake.clock.now += 120_000;
+      expect(await store.get(s.id)).toBeNull();
+      expect(fake.data.has(`ppm:sess:${s.id}`)).toBe(false);
+
+      // Invalid ids are rejected or treated as absent before touching Redis.
+      const commandsBefore = fake.log.length;
+      await expect(store.save({ ...s, id: "bad!" }, 0)).rejects.toThrow(
+        /not a session id/,
+      );
+      await expect(store.lockRefresh("bad!")).rejects.toThrow(
+        /not a session id/,
+      );
+      expect(await store.deleteIfUnchanged("bad!", 0)).toBe(false);
+      await store.delete(null);
+      await store.delete("bad!");
+      expect(await store.endedIdle(null)).toBe(false);
+      expect(fake.log.length).toBe(commandsBefore);
+
+      // endedIdle returns false rather than throwing if Redis fails.
+      const broken = new RedisSessionStore({
+        command: async () => {
+          throw new Error("redis down");
+        },
+      } as unknown as RedisClient);
+      expect(await broken.endedIdle(s.id)).toBe(false);
+
+      // Corrupt/expired session delete failure is logged and still returns null.
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const deleteFail = new RedisSessionStore(
+          {
+            command: async (...args: unknown[]) => {
+              if (args[0] === "GET") return raw.v;
+              throw new Error("read-only");
+            },
+          } as unknown as RedisClient,
+          () => fake.clock.now,
+        );
+        expect(await deleteFail.get(s.id)).toBeNull();
+        expect(errSpy).toHaveBeenCalledWith(
+          expect.stringContaining(
+            "session store expiry delete failed: read-only",
+          ),
+        );
+      } finally {
+        errSpy.mockRestore();
+      }
+    } finally {
+      client.close();
+      fake.close();
+    }
+  });
+
+  it("drops a Redis socket on malformed RESP data and fails queued commands that wait too long", async () => {
+    const parser = new RespParser();
+    expect(parser.feed(Buffer.from("$-1\r\n*-1\r\n"))).toEqual([null, null]);
+    expect(
+      parser.feed(
+        Buffer.from(
+          "-ERR wrong with args beginning with secret-session-id\r\n",
+        ),
+      )[0],
+    ).toEqual(new Error("ERR wrong"));
+    expect(() => parser.feed(Buffer.from("$999999999\r\n"))).toThrow(
+      /unreasonable bulk length/,
+    );
+    expect(() => new RespParser().feed(Buffer.from("*2000000\r\n"))).toThrow(
+      /unreasonable array length/,
+    );
+    expect(() => new RespParser().feed(Buffer.from("?weird\r\n"))).toThrow(
+      /unexpected RESP type/,
+    );
+    expect(() => new RedisClient({ url: "http://127.0.0.1:6379" })).toThrow(
+      /redis:\/\//,
+    );
+
+    // Server sends malformed RESP; client must drop socket and reject.
+    const badSockets = new Set<net.Socket>();
+    const badServer = net.createServer((sock) => {
+      badSockets.add(sock);
+      sock.once("data", () => sock.end("!garbage\r\n"));
+    });
+    await new Promise<void>((r) => badServer.listen(0, "127.0.0.1", r));
+    const badPort = (badServer.address() as net.AddressInfo).port;
+    const badClient = new RedisClient({
+      url: `redis://127.0.0.1:${badPort}`,
+      timeoutMs: 500,
+    });
+    try {
+      await expect(badClient.command("PING")).rejects.toThrow(
+        /unexpected RESP type/,
+      );
+    } finally {
+      badClient.close();
+      for (const s of badSockets) s.destroy();
+      await new Promise((r) => badServer.close(r));
+    }
+
+    // Server stalls forever on first command; later queued commands fail unsent once they waited timeoutMs.
+    const stallSockets = new Set<net.Socket>();
+    const stallServer = net.createServer((sock) => {
+      stallSockets.add(sock);
+    });
+    await new Promise<void>((r) => stallServer.listen(0, "127.0.0.1", r));
+    const stallPort = (stallServer.address() as net.AddressInfo).port;
+    const stallClient = new RedisClient({
+      url: `redis://127.0.0.1:${stallPort}`,
+      timeoutMs: 80,
+    });
+    try {
+      const first = stallClient.command("PING");
+      const second = stallClient.command("PING");
+      const third = stallClient.command("PING");
+      const [r1, r2, r3] = await Promise.allSettled([first, second, third]);
+      expect(r1.status).toBe("rejected");
+      expect((r1 as PromiseRejectedResult).reason.message).toMatch(/timed out/);
+      expect(r2.status).toBe("rejected");
+      expect(r3.status).toBe("rejected");
+      const laterReasons = [
+        (r2 as PromiseRejectedResult).reason.message,
+        (r3 as PromiseRejectedResult).reason.message,
+      ];
+      expect(laterReasons.some((m) => /too slow/.test(m))).toBe(true);
+    } finally {
+      stallClient.close();
+      for (const s of stallSockets) s.destroy();
+      await new Promise((r) => stallServer.close(r));
+    }
+  });
 });
 
 const REAL = process.env.REDIS_TEST_URL;

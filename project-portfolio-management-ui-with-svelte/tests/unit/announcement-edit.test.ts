@@ -2,9 +2,14 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  ageText,
   announcementEdit,
+  excerpt,
   formOf,
   localInput,
+  SEVERITY_SYMBOL,
+  SEVERITY_TEXT,
+  stateLabel,
 } from "../../src/lib/announcement-view";
 import type { Announcement } from "../../src/lib/api/ppm";
 
@@ -79,5 +84,70 @@ describe("announcementEdit", () => {
     ).toEqual({
       problems: ["p.announcements.expires_bad"],
     });
+    expect(
+      announcementEdit({ ...formOf(a), publish: "not-a-date" }, a),
+    ).toEqual({
+      problems: ["p.announcements.time_bad"],
+    });
+    expect(
+      announcementEdit({ ...formOf(a), expires: "not-a-date" }, a),
+    ).toEqual({
+      problems: ["p.announcements.time_bad"],
+    });
+  });
+
+  it("sends a changed expiry as ISO and treats two absent expiries as unchanged", () => {
+    const newExpiry = "2026-12-01T12:30:00.000Z";
+    const changed = announcementEdit(
+      { ...formOf(a), expires: localInput(newExpiry) },
+      a,
+    );
+    expect(changed).toEqual({
+      body: {
+        title: "Maintenance",
+        body: "Down on Sunday",
+        severity: "important",
+        pinned: false,
+        expires_at: newExpiry,
+      },
+    });
+    const noExpiry: Announcement = { ...a, expires_at: null };
+    expect(announcementEdit(formOf(noExpiry), noExpiry)).toBeNull();
+  });
+});
+
+describe("announcement feed labels, age, excerpt and state", () => {
+  it("gives every severity a distinct label and decorative shape", () => {
+    expect(SEVERITY_TEXT.info).toBe("Info");
+    expect(SEVERITY_TEXT.important).toBe("Important");
+    expect(SEVERITY_TEXT.urgent).toBe("Urgent");
+    expect(SEVERITY_SYMBOL).toEqual({
+      info: "○",
+      important: "▲",
+      urgent: "■",
+    });
+  });
+
+  it("formats age across invalid, future, minutes, hours, yesterday and calendar days", () => {
+    const now = new Date("2026-11-27T12:00:00Z");
+    expect(ageText("not-a-date", now)).toBe("");
+    expect(ageText("2026-11-27T12:05:00Z", now)).toBe("scheduled");
+    expect(ageText("2026-11-27T11:59:30Z", now)).toBe("just now");
+    expect(ageText("2026-11-27T11:45:00Z", now)).toBe("15 min ago");
+    expect(ageText("2026-11-27T09:00:00Z", now)).toBe("3 h ago");
+    expect(ageText("2026-11-26T10:00:00Z", now)).toBe("yesterday");
+    expect(ageText("2026-11-23T10:00:00Z", now)).toBe("4 calendar days ago");
+  });
+
+  it("trims excerpts at word boundaries or max length when no late space exists", () => {
+    expect(excerpt("  Short   body  ", 30)).toBe("Short body");
+    expect(excerpt("Alpha beta gamma delta", 14)).toBe("Alpha beta…");
+    expect(excerpt("a " + "x".repeat(20), 10)).toBe("a xxxxxxxx…");
+  });
+
+  it("labels scheduled and expired announcements and leaves live empty", () => {
+    expect(stateLabel({ state: "live" })).toBe("");
+    expect(stateLabel({ state: "scheduled" })).toBe("scheduled");
+    expect(stateLabel({ state: "expired" })).toBe("Expired");
   });
 });

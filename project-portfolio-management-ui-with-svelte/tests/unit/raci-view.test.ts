@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   cellSentence,
   findingText,
+  LETTER_MEANING,
+  LETTER_WORD,
+  LETTERS,
   normalize,
   shortRef,
   toAssignments,
@@ -92,5 +95,22 @@ describe("payload and wording", () => {
     );
     expect(validPersonRef("alex")).toBe(false);
     expect(validPersonRef("person:not-a-uuid")).toBe(false);
+  });
+
+  it("gives every RACI letter a distinct word and one-line legend meaning", () => {
+    const words = LETTERS.map((l) => LETTER_WORD[l]);
+    const meanings = LETTERS.map((l) => LETTER_MEANING[l]);
+    expect(words).toEqual([
+      "Responsible",
+      "Accountable",
+      "Consulted",
+      "Informed",
+    ]);
+    expect(meanings).toEqual([
+      "does the work",
+      "answers for it and signs it off (one per task)",
+      "is asked before",
+      "is told after",
+    ]);
   });
 });

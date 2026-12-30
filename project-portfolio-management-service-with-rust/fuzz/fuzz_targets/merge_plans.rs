@@ -40,20 +40,22 @@ fn build(data: &[u8]) -> Plan {
 }
 
 fuzz_target!(|data: &[u8]| {
+    // The ids of the two stored records. The inputs carry no relationships, so any pair will do.
+    let pids = [Default::default(); 2];
     // Split the input so both sides vary independently.
     let mid = data.len() / 2;
     let main = build(&data[..mid]);
     let duplicate = build(&data[mid..]);
 
-    let first = merge::merge_plans(&main, &duplicate);
+    let first = merge::merge_plans(&main, &duplicate, pids);
     assert_eq!(first.merged.name, main.name, "merge renamed the survivor");
     assert_eq!(
-        merge::merge_plans(&main, &duplicate).merged.name,
+        merge::merge_plans(&main, &duplicate, pids).merged.name,
         first.merged.name,
         "merge is not deterministic"
     );
 
-    let second = merge::merge_plans(&first.merged, &duplicate);
+    let second = merge::merge_plans(&first.merged, &duplicate, pids);
     for (field, a, b) in [
         (
             "alternate_names",

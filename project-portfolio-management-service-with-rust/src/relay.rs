@@ -1089,4 +1089,166 @@ mod tests {
                 .is_none()
         );
     }
+
+    #[tokio::test]
+    async fn publish_forwards_to_sink_and_maps_errors_to_sink_unavailable() {
+        struct PayloadCapture(Arc<Mutex<Vec<(String, String, serde_json::Value)>>>);
+        #[async_trait::async_trait]
+        impl EventSink for PayloadCapture {
+            async fn send(
+                &self,
+                entity: &str,
+                key: &str,
+                payload: &serde_json::Value,
+            ) -> Result<(), SinkError> {
+                self.0
+                    .lock()
+                    .unwrap()
+                    .push((entity.to_string(), key.to_string(), payload.clone()));
+                Ok(())
+            }
+        }
+
+        let captured = Arc::new(Mutex::new(Vec::new()));
+        let expected_payload = serde_json::json!({"event_type": "plan.created"});
+        let event = axa::outbox::Claimed {
+            id: 7,
+            attempts: 1,
+            event_id: uuid::Uuid::new_v4(),
+            topic: "plan".to_string(),
+            kind: "plan.created".to_string(),
+            key: "plan-123".to_string(),
+            tenant: None,
+            payload: expected_payload.clone(),
+            relay: uuid::Uuid::new_v4(),
+            claim: uuid::Uuid::new_v4(),
+        };
+        publish(Arc::new(PayloadCapture(captured.clone())), event)
+            .await
+            .unwrap();
+        assert_eq!(
+            captured.lock().unwrap().as_slice(),
+            &[("plan".to_string(), "plan-123".to_string(), expected_payload)]
+        );
+
+        let failing_event = axa::outbox::Claimed {
+            id: 8,
+            attempts: 1,
+            event_id: uuid::Uuid::new_v4(),
+            topic: "plan".to_string(),
+            kind: "plan.updated".to_string(),
+            key: "plan-456".to_string(),
+            tenant: None,
+            payload: serde_json::json!({"event_type": "plan.updated"}),
+            relay: uuid::Uuid::new_v4(),
+            claim: uuid::Uuid::new_v4(),
+        };
+        let err = publish(Arc::new(FailingSink), failing_event)
+            .await
+            .expect_err("sink failure must map to Failure::unavailable");
+        let debug = format!("{err:?}");
+        assert!(debug.contains("Unavailable"), "{debug}");
+        assert!(debug.contains(SINK_UNAVAILABLE), "{debug}");
+        assert!(
+            !debug.contains("sink failed"),
+            "broker error text must not leak into attempt reason: {debug}"
+        );
+    }
+
+    #[tokio::test]
+    async fn spawn_paths_are_exercised_in_fresh_child_processes() {
+        const NAME: &str = "relay::tests::spawn_paths_are_exercised_in_fresh_child_processes";
+        if let Ok(case) = std::env::var("PPM_RELAY_SPAWN_CASE") {
+            let dead_uri = "postgres://nobody:nothing@127.0.0.1:1/none";
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .acquire_timeout(Duration::from_millis(50))
+                .connect_lazy(dead_uri)
+                .unwrap();
+            let env = axa::Environment::Test;
+            let mut cfg =
+                axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+            // Invalid URI fails `Outbox::connect_existing` immediately without touching any DB or waiting 30s on sqlx.
+            cfg.database.uri = "not-a-postgres-uri".to_string();
+            let ctx = axa::AppContext::new(env, pool, cfg);
+            match case.as_str() {
+                "refuse_no_fluvio" => {
+                    spawn(&ctx);
+                    if cfg!(feature = "fluvio") {
+                        assert!(
+                            STOP.get().is_some(),
+                            "relay with fluvio feature starts when endpoint is set"
+                        );
+                        stop_and_wait().await;
+                        assert_eq!(STOP.get().unwrap().receiver_count(), 0);
+                    } else {
+                        assert!(
+                            STOP.get().is_none(),
+                            "relay must refuse to start without fluvio feature"
+                        );
+                        stop_and_wait().await;
+                    }
+                }
+                "start_and_drain" => {
+                    spawn(&ctx);
+                    let tx = STOP.get().expect("relay should register stop channel");
+                    assert_eq!(tx.receiver_count(), 1);
+                    // A second spawn must refuse to start a duplicate relay.
+                    spawn(&ctx);
+                    assert_eq!(
+                        tx.receiver_count(),
+                        1,
+                        "duplicate spawn must not register a second receiver"
+                    );
+                    tokio::task::yield_now().await;
+                    stop_and_wait().await;
+                    assert_eq!(
+                        tx.receiver_count(),
+                        0,
+                        "stop_and_wait must wait until the spawned relay task exits"
+                    );
+                    assert!(
+                        HANDLE
+                            .get()
+                            .is_some_and(|slot| slot.lock().is_ok_and(|g| g.is_none())),
+                        "stop_and_wait must take the task handle"
+                    );
+                }
+                _ => unreachable!(),
+            }
+            return;
+        }
+
+        let executable = std::env::current_exe().unwrap();
+        for case in ["refuse_no_fluvio", "start_and_drain"] {
+            let mut child = std::process::Command::new(&executable);
+            child
+                .arg("--exact")
+                .arg(NAME)
+                .arg("--nocapture")
+                .env("PPM_RELAY_SPAWN_CASE", case)
+                .env("PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT", "outbox")
+                .env("PROJECT_PORTFOLIO_MANAGEMENT_EVENT_RELAY", "1")
+                .env_remove("DB_URL")
+                .env_remove("DB_URL_FILE")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ENDPOINT")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_EVENT_RELAY_INTERVAL_SECS")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_WEBHOOKS")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_WEBHOOKS_FILE")
+                .env_remove(FLUVIO_TLS_ENV)
+                .env_remove(FLUVIO_ALLOW_PLAINTEXT_ENV)
+                .env_remove(RETIRED_RETENTION_SETTING);
+            if case == "refuse_no_fluvio" {
+                child.env(
+                    "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ENDPOINT",
+                    "127.0.0.1:9003",
+                );
+            } else {
+                child.env(RETIRED_RETENTION_SETTING, "30");
+            }
+            assert!(
+                child.status().unwrap().success(),
+                "relay spawn child {case}"
+            );
+        }
+    }
 }

@@ -160,5 +160,59 @@ mod tests {
             PgTypeInfo::with_oid(Oid(1185))
         );
         assert_eq!(Date::array_type_info(), PgTypeInfo::with_oid(Oid(1182)));
+        assert_eq!(Timestamp::type_info(), PgTypeInfo::with_oid(Oid(1184)));
+        assert_eq!(OffsetDateTime::type_info(), PgTypeInfo::with_oid(Oid(1184)));
+        assert_eq!(Date::type_info(), PgTypeInfo::with_oid(Oid(1082)));
+    }
+
+    #[test]
+    fn binary_encoding_matches_postgres_epoch_for_instants_and_dates() {
+        // 2000-01-01T00:00:00Z is 0 microseconds in Postgres binary TIMESTAMPTZ.
+        let epoch =
+            Timestamp::from_timestamp_nanos(i64::try_from(PG_EPOCH_NANOS).unwrap()).unwrap();
+        let mut buf = PgArgumentBuffer::default();
+        assert_eq!(epoch.size_hint(), size_of::<i64>());
+        assert!(matches!(epoch.encode_by_ref(&mut buf).unwrap(), IsNull::No));
+        assert_eq!(&buf[..], &0_i64.to_be_bytes());
+
+        // 1 second + 999 nanos after 2000-01-01 drops sub-microsecond nanos toward 2000.
+        let after =
+            Timestamp::from_timestamp_nanos(i64::try_from(PG_EPOCH_NANOS + 1_000_000_999).unwrap())
+                .unwrap();
+        let mut buf2 = PgArgumentBuffer::default();
+        assert!(matches!(
+            after.fixed_offset().encode_by_ref(&mut buf2).unwrap(),
+            IsNull::No
+        ));
+        assert_eq!(after.fixed_offset().size_hint(), size_of::<i64>());
+        assert_eq!(&buf2[..], &1_000_000_i64.to_be_bytes());
+
+        // Sub-microsecond nanos before 2000-01-01 also truncate toward 2000 (toward zero).
+        let just_before =
+            Timestamp::from_timestamp_nanos(i64::try_from(PG_EPOCH_NANOS - 999).unwrap()).unwrap();
+        let mut buf3 = PgArgumentBuffer::default();
+        assert!(matches!(
+            just_before.encode_by_ref(&mut buf3).unwrap(),
+            IsNull::No
+        ));
+        assert_eq!(&buf3[..], &0_i64.to_be_bytes());
+
+        // Postgres DATE binary encoding is signed i32 days since 2000-01-01.
+        let d_after = Date::from_ymd_opt(2000, 1, 11).unwrap();
+        let mut dbuf = PgArgumentBuffer::default();
+        assert_eq!(d_after.size_hint(), size_of::<i32>());
+        assert!(matches!(
+            d_after.encode_by_ref(&mut dbuf).unwrap(),
+            IsNull::No
+        ));
+        assert_eq!(&dbuf[..], &10_i32.to_be_bytes());
+
+        let d_before = Date::from_ymd_opt(1999, 12, 31).unwrap();
+        let mut dbuf2 = PgArgumentBuffer::default();
+        assert!(matches!(
+            d_before.encode_by_ref(&mut dbuf2).unwrap(),
+            IsNull::No
+        ));
+        assert_eq!(&dbuf2[..], &(-1_i32).to_be_bytes());
     }
 }

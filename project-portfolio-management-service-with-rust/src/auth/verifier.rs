@@ -489,4 +489,98 @@ mod verifier_unit_tests {
         assert_eq!(got_err.key_count(), 0);
         srv.abort();
     }
+
+    #[test]
+    fn bearer_token_and_claims_refuse_missing_non_bearer_and_unknown_tokens() {
+        let empty = empty_verifier(DEFAULT_ISSUER, DEFAULT_AUDIENCE).unwrap();
+        let none = HeaderMap::new();
+        let (code, msg) = bearer_token(&none).unwrap_err();
+        assert_eq!(code, StatusCode::UNAUTHORIZED);
+        assert_eq!(msg, "missing authorization header");
+        assert_eq!(
+            bearer_claims(&none, &empty).unwrap_err().0,
+            StatusCode::UNAUTHORIZED
+        );
+
+        let mut basic = HeaderMap::new();
+        basic.insert(AUTHORIZATION, "Basic dXNlcjpwYXNz".parse().unwrap());
+        let (code, msg) = bearer_token(&basic).unwrap_err();
+        assert_eq!(code, StatusCode::UNAUTHORIZED);
+        assert_eq!(msg, "expected bearer token");
+
+        let mut lower = HeaderMap::new();
+        lower.insert(
+            AUTHORIZATION,
+            "bearer   v4.public.not-a-real-token  ".parse().unwrap(),
+        );
+        assert_eq!(bearer_token(&lower).unwrap(), "v4.public.not-a-real-token");
+        assert_eq!(
+            bearer_claims(&lower, &empty).unwrap_err().0,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+
+    #[tokio::test]
+    async fn unreadable_keys_file_request_claims_and_bad_keycloak_fail_closed_in_child_processes() {
+        const NAME: &str = "auth::verifier::verifier_unit_tests::unreadable_keys_file_request_claims_and_bad_keycloak_fail_closed_in_child_processes";
+        if let Ok(case) = std::env::var("PPM_VERIFIER_EXTRA_CASE") {
+            match case.as_str() {
+                "missing_file" => {
+                    assert_eq!(build_from_env().unwrap().key_count(), 0);
+                    let none = HeaderMap::new();
+                    assert_eq!(
+                        request_claims(&none).await.unwrap_err().0,
+                        StatusCode::UNAUTHORIZED
+                    );
+                    let mut lower = HeaderMap::new();
+                    lower.insert(
+                        AUTHORIZATION,
+                        "bearer v4.public.not-a-real-token".parse().unwrap(),
+                    );
+                    assert_eq!(
+                        request_claims(&lower).await.unwrap_err().0,
+                        StatusCode::UNAUTHORIZED
+                    );
+                }
+                "keycloak_invalid" => {
+                    init().await;
+                    assert_eq!(verifier().unwrap().current().key_count(), 0);
+                    #[cfg(feature = "keycloak")]
+                    assert!(keycloak_verifier().is_none());
+                }
+                _ => unreachable!(),
+            }
+            return;
+        }
+        let executable = std::env::current_exe().unwrap();
+        for case in ["missing_file", "keycloak_invalid"] {
+            let mut child = std::process::Command::new(&executable);
+            child
+                .arg("--exact")
+                .arg(NAME)
+                .arg("--nocapture")
+                .env("PPM_VERIFIER_EXTRA_CASE", case)
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_FILE")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_ISSUER")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_AUDIENCE")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_OIDC_AUDIENCES")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_KEYCLOAK_URL")
+                .env_remove("PROJECT_PORTFOLIO_MANAGEMENT_KEYCLOAK_REALM");
+            if case == "missing_file" {
+                child.env(
+                    "PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_FILE",
+                    "/definitely/missing/paseto-keys.json",
+                );
+            } else {
+                child.env("PROJECT_PORTFOLIO_MANAGEMENT_KEYCLOAK_URL", "not-a-url");
+            }
+            assert!(
+                child.status().unwrap().success(),
+                "verifier extra child {case}"
+            );
+        }
+    }
 }

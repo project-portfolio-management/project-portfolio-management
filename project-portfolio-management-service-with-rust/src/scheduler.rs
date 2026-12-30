@@ -191,8 +191,10 @@ mod tests {
             let cfg =
                 axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
             let ctx = AppContext::new(env, pool, cfg);
+            assert!(!spawn_with(ctx.clone(), None));
             assert!(!spawn_with(ctx.clone(), Some("bogus")));
             assert!(!spawn_with(ctx.clone(), Some("18446744073709551615")));
+            assert!(spawn_with(ctx.clone(), Some("1")));
             assert_eq!(sweep_once(&ctx).await, 6);
         }
         .with_subscriber(subscriber)

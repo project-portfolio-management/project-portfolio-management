@@ -30,7 +30,7 @@
 //! -9999..=9999, and instants within a day of those ends.
 //!
 //! With the `sqlx` feature, the types bind and decode as Postgres `timestamptz` and `date` exactly as sqlx's
-//! `chrono` feature did ([`postgres`]).
+//! `chrono` feature did (`postgres`).
 
 // Production code does not panic (spec/rust-checked-arithmetic): an `Option` or a `Result` is handled, never unwrapped.
 #![cfg_attr(

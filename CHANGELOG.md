@@ -24,6 +24,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Erasure at exit runbook (`SA-11`):** added an erasure-at-exit procedure to `operations/exit.md` (destroying hosted
+  volumes, backups, local export staging copies, erasure-replay CSVs, backup encryption keys, and deployment secrets),
+  updated `SA-R11` in `spec/supplier-assurance.md`, added `scripts/write-erasure-record.sh` (with
+  `scripts/test-erasure-record.sh`, wired into CI `docs` and `scripts/ci-local.sh`) to atomically write dated `0600`
+  erasure records that refuse to overwrite existing files or follow symlinks and emit a SHA-256 digest, and marked
+  `SA-11` done in `tasks.md`. Not built: automated cryptographic signing of the erasure record (SHA-256 digest only;
+  operators detach-sign with their own key if required). Not verified: Compose volume teardown and standalone
+  database, backup, and key destruction commands were not executed against a live deployment (only
+  `scripts/test-erasure-record.sh` and docs/public-identifier checks were run locally).
 
 ## 27 December (release 0.4.4)
 

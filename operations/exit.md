@@ -82,3 +82,74 @@ The export is recorded in the audit trail as `deployment_exported`, and that row
 
 It is not a backup: nothing here loads it back into this service ([backup and restore](backup-and-restore.md) does that with
 `pg_dump`). It does not hold the service's environment settings and secrets, its logs, or the records of your identity provider. It does not erase anything.
+
+## Erasure at exit (SA-11)
+
+Once the customer has confirmed receipt of the verified final export (or declined one in writing) and written
+authorization to destroy the deployment is recorded, erase every copy of customer data and write a dated erasure record.
+
+### 1. Destroy hosted runtime data and volumes
+
+For a Compose deployment, stop every profile and remove its containers and named volumes (`postgres-data`,
+`ppm-artifacts`, `ppm-search`, and if used `mail-data`, `mail-config`, `postgres-demo-data`, `ppm-demo-artifacts`, and
+`ppm-demo-search`):
+
+```sh
+podman compose --profile '*' down -v --remove-orphans
+podman volume ls   # confirm none of the deployment's volumes remain
+```
+
+For a standalone or externally hosted deployment:
+
+1. Stop every service, worker, and UI replica so nothing writes during removal.
+2. Drop the PostgreSQL database (`dropdb <database>`) and its application role, or delete the managed database instance
+   and its automated snapshots.
+3. Delete `ARTIFACT_DIR` (or empty and delete the external object-storage bucket/prefix) and `SEARCH_INDEX_PATH`.
+4. Flush and remove the Redis instance or namespace (`ppm:<deployment>:*`).
+
+### 2. Destroy backups and staging copies
+
+1. Delete every local backup directory (`/backups/ppm-backup-*`) and any incomplete temporary backup directories
+   (`/backups/.ppm-backup-*.tmp.*`).
+2. Delete every off-host backup copy and storage snapshot held for this deployment in object storage or at a secondary
+   site. Where immutable storage locks prevent immediate deletion, record the bucket/location and its lock expiry date as
+   residual retention, and rely on key destruction in step 3 for cryptographic erasure.
+3. Once the customer has confirmed receipt of the final export, delete the supplier's local copy of the export directory
+   (for example `/srv/ppm-exports/<deployment>-<date>`) and any encrypted transfer staging archive.
+4. Delete any outside-the-database erasure-replay CSV list maintained for backup restores
+   ([`operations/backup-and-restore.md`](backup-and-restore.md)) once all backups predating those erasures have been
+   destroyed.
+
+### 3. Destroy backup encryption keys and deployment secrets
+
+1. Destroy `BACKUP_PASSPHRASE_FILE` (for example `/etc/ppm/backup.pass`), `/etc/ppm/backup.env`, and any escrow copy
+   dedicated to this deployment.
+2. If backups were encrypted to a dedicated per-deployment GPG key, delete the private decryption key from every
+   recovery keyring (`gpg --delete-secret-and-public-keys <fingerprint>`) and revoke any published copy. If backups or
+   volumes were encrypted with a KMS/HSM key dedicated to the deployment, schedule/execute key destruction.
+3. Delete deployment secrets (`.env`, `.env.service`, `.env.ui`, `./secrets/*` from `compose.secrets.yaml`,
+   `PPM_CURSOR_KEY`, `PROJECT_PORTFOLIO_MANAGEMENT_PSEUDONYM_SALT`, integrity MAC keys, PASETO/OIDC client credentials,
+   TLS private keys, and webhook URLs) and remove the deployment's client registration from the identity provider.
+
+### 4. Write the erasure record
+
+Record what was destroyed, when, by whom, and under what authorization using `scripts/write-erasure-record.sh`. The
+script writes a `0600` Markdown record atomically, refuses to overwrite an existing file or follow a symlink, and prints
+its SHA-256 digest:
+
+```sh
+scripts/write-erasure-record.sh \
+  --out /srv/ppm-records/acme-erasure-2026-12-30.md \
+  --deployment acme \
+  --operator "Jane Doe" \
+  --authorization "CHG-2026-0412" \
+  --volumes "postgres-data, ppm-artifacts, ppm-search removed via podman compose --profile '*' down -v" \
+  --backups "All /backups/ppm-backup-*, off-host copies, staging export, and erasure-replay CSV deleted" \
+  --keys "/etc/ppm/backup.pass, /etc/ppm/backup.env, and deployment .env/secrets destroyed" \
+  --residual "None (identity provider login audit logs expire per IdP 90-calendar-day policy)"
+```
+
+`scripts/write-erasure-record.sh` computes a SHA-256 digest only and does not cryptographically sign the file. If the
+contract requires a signed record, detach-sign the output file with the operator's signing key (for example
+`gpg --armor --detach-sign <record>` or `ssh-keygen -Y sign`). Keep the erasure record (and any detached signature)
+outside the deleted deployment for the contract's retention period and send a copy (with its SHA-256) to the customer.

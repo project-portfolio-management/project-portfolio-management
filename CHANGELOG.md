@@ -24,6 +24,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Worldwide equity audit (`WW-1`):** marked `WW-1` complete in `tasks.md` and regenerated
+  `spec/14-implementation-status.md` after verifying all 25 accepted findings (`WW-1.1`–`WW-1.25`) in
+  `governance/worldwide-equity-audit.md` have delivered statuses or stated limits. Not changed: the stated limits
+  recorded in `governance/worldwide-equity-audit.md`, `governance/translation-reviews/`, and NFR-19/NFR-19a
+  (unreviewed machine-drafted translations, Latin-1 director-pack PDFs, and fixed separators in service text outputs),
+  plus the remaining partial gap under `WW-1.3` (OKR currency minor-unit scaling in `ObjectiveCard.svelte`). Verified
+  locally with `sh scripts/ci-local.sh --smoke --changed` (`docs` job: `scripts/generate-status.sh --check`,
+  `scripts/check-public-identifiers.py`, `scripts/generate-llms.py --check`, `scripts/check-links.py`, `rumdl check .`).
+  Not verified: no runtime, database, or locale tests were re-run for this sign-off, and hosted CI has not run yet.
 
 ## 27 December (release 0.4.4)
 

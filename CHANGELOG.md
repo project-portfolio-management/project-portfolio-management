@@ -21,6 +21,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.
+- **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
+  functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
+  for the index on a large backlog.
 
 ## 27 December (release 0.4.4)
 

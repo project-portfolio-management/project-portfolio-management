@@ -46,8 +46,8 @@ pub fn flow(
     observed_p50_ms: Option<i64>,
 ) -> Flow {
     let days = window_days.max(1) as f64;
-    let lambda = (window_days > 0).then(|| arrivals as f64 / days);
-    let mu = (window_days > 0).then(|| completions as f64 / days);
+    let lambda = (window_days > 0).then_some(arrivals as f64 / days);
+    let mu = (window_days > 0).then_some(completions as f64 / days);
 
     let (rho, rho_reason) = match (lambda, mu) {
         (Some(_), Some(m)) if m <= 0.0 => (

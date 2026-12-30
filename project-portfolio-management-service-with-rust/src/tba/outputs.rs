@@ -23,7 +23,7 @@ impl Ratio {
     #[must_use]
     pub fn new(numerator_ms: i64, denominator_ms: i64) -> Self {
         #[expect(clippy::cast_precision_loss)] // display ratio, not arithmetic
-        let value = (denominator_ms > 0).then(|| numerator_ms as f64 / denominator_ms as f64);
+        let value = (denominator_ms > 0).then_some(numerator_ms as f64 / denominator_ms as f64);
         Self {
             value,
             numerator_ms,

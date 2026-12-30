@@ -252,7 +252,7 @@ pub fn plan(analyses: &[TaskAnalysis]) -> PlanAnalysis {
     let total_backfilled: usize = analyses.iter().map(|a| a.backfilled).sum();
     #[expect(clippy::cast_precision_loss)] // display ratio over bounded counts
     let backfilled_ratio =
-        (total_transitions > 0).then(|| total_backfilled as f64 / total_transitions as f64);
+        (total_transitions > 0).then_some(total_backfilled as f64 / total_transitions as f64);
 
     PlanAnalysis {
         tasks: analyses.len(),

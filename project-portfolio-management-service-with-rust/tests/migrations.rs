@@ -485,10 +485,11 @@ async fn the_migrations_make_the_outbox_that_the_crate_would() {
 #[ignore = "needs PostgreSQL via DB_URL"]
 async fn rolling_back_the_outbox_functions_restores_those_before_them() {
     let db = Scratch::new().await;
-    // axa 0.26's two functions, and axa 0.28's guard of the payloads.
+    // axa 0.26's two functions, axa 0.28's guard of the payloads, and axa 0.31's index and guards.
     for (last, step) in [
         (20_261_219_000_132, 20_261_219_000_133),
         (20_261_223_000_146, 20_261_225_000_147),
+        (20_261_225_000_147, 20_261_230_000_148),
     ] {
         MIGRATOR.run_to(last, &db.pool).await.unwrap();
         let before = schema(&db.pool).await;

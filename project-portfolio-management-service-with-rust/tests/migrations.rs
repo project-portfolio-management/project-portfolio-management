@@ -826,7 +826,7 @@ async fn cli_db_commands_health_and_background_queue_context() {
     let health = run(&["health", "--port", "1"]);
     assert!(!health.status.success());
 
-    // 3. App::context with WorkerMode::BackgroundQueue registers DownloadWorker & BulkWorker (app.rs L228-230, L700-703).
+    // 3. App::context with WorkerMode::BackgroundQueue registers BulkWorker (app.rs).
     let mut cfg = axa::config::Config::from_env(
         &axa::environment::Environment::Test,
         &axa::config::Defaults::default(),

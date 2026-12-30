@@ -1091,6 +1091,7 @@ async fn due_milestones(
         let page: Vec<milestones::Model> = sqlx::query_as(
             "SELECT * FROM milestones WHERE id IN (
                  SELECT m.id FROM milestones m
+                 JOIN plans p ON p.pid = m.plan_pid AND p.deleted_at IS NULL
                  JOIN automations a ON a.trigger_kind = 'milestone_due' AND a.enabled AND a.deleted_at IS NULL
                       AND a.from_status IS NULL AND a.to_status IS NULL
                       AND (a.plan_pid IS NULL OR a.plan_pid = m.plan_pid)
@@ -1146,6 +1147,7 @@ pub async fn sweep_milestone_due(ctx: &AppContext) -> Result<(usize, usize, bool
         "SELECT count(*) FROM automation_milestone_fires f
          JOIN automations a ON a.pid = f.automation_pid AND a.enabled AND a.deleted_at IS NULL
          JOIN milestones m ON m.pid = f.milestone_pid
+         JOIN plans p ON p.pid = m.plan_pid AND p.deleted_at IS NULL
          WHERE m.due <= $1 AND NOT m.done AND m.deleted_at IS NULL",
     )
     .bind(today)

@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Exclude soft-deleted plans from levelling background bookings, the `milestone_due` sweep (including `already_claimed`),
+  `/api/board/pack` risks / completed milestones / released tranches, `/api/timesheets` (including `omitted_unreadable`
+  and weekly submission), and `/api/dependencies` (`AU-66` code-leakage half, spec §10.3). Added regression test
+  `deleted_plan_leaves_no_remnants_in_leveling_sweeps_board_pack_timesheets_or_dependencies` in
+  `tests/private_aggregates.rs`. Not changed: documents, reviews, compliance/auditor findings, and board-pack decisions
+  (pending owner decision in `AU-66`). Verified locally against PostgreSQL 19 (`private_aggregates`, `timesheets`,
+  `capabilities`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`); full CI DB matrix not run
+  locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

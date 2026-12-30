@@ -71,7 +71,7 @@ fn week_of(raw: &str) -> Result<Date> {
     rules::week_start(raw).ok_or_else(|| unprocessable("week must be an ISO week such as 2026-W40"))
 }
 
-/// One person's non-deleted time entries for the Monday-to-Sunday week starting at `monday`, oldest first, capped at `ROW_CAP`.
+/// One person's non-deleted time entries on live plans for the Monday-to-Sunday week starting at `monday`, oldest first, capped at `ROW_CAP`.
 async fn week_entries(
     db: &mut impl Session,
     person: &str,
@@ -81,6 +81,7 @@ async fn week_entries(
     Ok(sqlx::query_as(
         "SELECT * FROM time_entries
          WHERE actor_ref = $1 AND deleted_at IS NULL AND spent_on >= $2 AND spent_on <= $3
+           AND EXISTS (SELECT 1 FROM plans p WHERE p.pid = time_entries.plan_pid AND p.deleted_at IS NULL)
          ORDER BY spent_on
          LIMIT $4",
     )
@@ -173,8 +174,8 @@ async fn get_week(
     plan_pids.sort();
     plan_pids.dedup();
     let readable = readable_plans(&ctx, &caller, &plan_pids).await;
-    // `omitted_unreadable` counts what the policy withholds, never a plan the caller may not know is there.
-    let rows = super::plan_access::HiddenScope::of(&ctx, &caller)
+    // `omitted_unreadable` counts what the policy withholds, never a hidden or soft-deleted plan (AU-66).
+    let rows = super::plan_access::HiddenScope::of_totals(&ctx, &caller)
         .await?
         .keep(rows);
     let facts: Vec<Entry> = rows

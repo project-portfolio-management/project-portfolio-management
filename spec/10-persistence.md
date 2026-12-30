@@ -195,10 +195,14 @@ severity, etc. is relational), which is why they are *not* in the JSONB
 - `auto_migrate` is on in development (`cargo run -- start` migrates).
 - Soft delete is application-level (`deleted_at`); all queries filter
   `deleted_at IS NULL`. Soft-deleting a plan hides its
-  sub-resources from read paths (§5.8): the totals, lists and registers across plans leave them out too, while history
-  (audit, events, decisions) keeps them (AU-65, 2026-12-05; the test
-  `a_deleted_plan_is_in_no_total` shows what is covered, and tasks.md AU-66 lists what is not settled); merge is to re-home them to the
-  survivor (§6.3; not built, AU-64).
+  sub-resources from read paths (§5.8): the totals, lists and registers across plans — including levelling background
+  bookings, the `milestone_due` sweep, board-pack completed milestones and released tranches, weekly timesheets, and
+  cross-plan dependency edges — leave them out too, while history
+  (audit, events, decisions) keeps them (AU-65, 2026-12-05; AU-66 code-leakage half, 2026-12-30; tests
+  `a_deleted_plan_is_in_no_total` and
+  `deleted_plan_leaves_no_remnants_in_leveling_sweeps_board_pack_timesheets_or_dependencies`; tasks.md AU-66 lists the
+  remaining owner-decision items for documents, reviews, compliance findings, and board-pack decisions); merge is to
+  re-home them to the survivor (§6.3; not built, AU-64).
 - The `parent_pid` column on `plans` is indexed for the child roll-up
   (FR-2 `?parent=` filter); it is kept consistent with
   `data.parent_ref` by the model layer (§5.6 / §5.8).

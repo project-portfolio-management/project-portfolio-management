@@ -7,18 +7,26 @@ use uuid::Uuid;
 
 use super::_entities::{allocations, milestones, plan_dependencies, report_definitions};
 
-/// Every dependency edge (the cycle check and the schedule view both
-/// want the full set — edge volume is operator-scale).
+/// Every dependency edge between live endpoints (the cycle check and the schedule view both
+/// want the full set — edge volume is operator-scale). Edges touching a soft-deleted plan
+/// or a soft-deleted task (or a task of a soft-deleted plan) are excluded (AU-66, spec §10.3).
 ///
 /// # Errors
 ///
 /// When the query fails.
 pub async fn all_dependencies(ctx: &AppContext) -> Result<Vec<plan_dependencies::Model>> {
-    Ok(
-        sqlx::query_as("SELECT * FROM plan_dependencies ORDER BY id")
-            .fetch_all(crate::db::pool(ctx))
-            .await?,
+    Ok(sqlx::query_as(
+        "SELECT d.* FROM plan_dependencies d
+         WHERE (EXISTS (SELECT 1 FROM plans p WHERE p.pid = d.predecessor_pid AND p.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM tasks t JOIN plans p ON p.pid = t.plan_pid
+                           WHERE t.pid = d.predecessor_pid AND t.deleted_at IS NULL AND p.deleted_at IS NULL))
+           AND (EXISTS (SELECT 1 FROM plans p WHERE p.pid = d.successor_pid AND p.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM tasks t JOIN plans p ON p.pid = t.plan_pid
+                           WHERE t.pid = d.successor_pid AND t.deleted_at IS NULL AND p.deleted_at IS NULL))
+         ORDER BY d.id",
     )
+    .fetch_all(crate::db::pool(ctx))
+    .await?)
 }
 
 /// One dependency by pid.
@@ -88,7 +96,8 @@ pub async fn allocations_for(ctx: &AppContext, plan_pid: Uuid) -> Result<Vec<all
     .await?)
 }
 
-/// Every active allocation (the capacity rollup input).
+/// Every active allocation on a live plan (the capacity and levelling background-load input;
+/// soft-deleted plans are excluded per spec §10.3 / AU-66).
 ///
 /// # Errors
 ///
@@ -99,13 +108,14 @@ pub async fn all_allocations(ctx: &AppContext) -> Result<Vec<allocations::Model>
     // order, as before (no `ORDER BY`).
     Ok(sqlx::query_as(
         "SELECT * FROM allocations WHERE deleted_at IS NULL AND booking = 'committed' \
-         AND person_ref NOT LIKE 'placeholder:%'",
+         AND person_ref NOT LIKE 'placeholder:%' \
+         AND EXISTS (SELECT 1 FROM plans p WHERE p.pid = allocations.plan_pid AND p.deleted_at IS NULL)",
     )
     .fetch_all(crate::db::pool(ctx))
     .await?)
 }
 
-/// Every live allocation, **proposed ones included** (PJ-4). The committed view
+/// Every live allocation on a live plan, **proposed ones included** (PJ-4). The committed view
 /// above is what utilization and over-allocation use: a proposal never counts.
 ///
 /// # Errors
@@ -114,13 +124,14 @@ pub async fn all_allocations(ctx: &AppContext) -> Result<Vec<allocations::Model>
 pub async fn all_allocations_with_proposed(ctx: &AppContext) -> Result<Vec<allocations::Model>> {
     // In the database's order, as before (no `ORDER BY`).
     Ok(sqlx::query_as(
-        "SELECT * FROM allocations WHERE deleted_at IS NULL AND person_ref NOT LIKE 'placeholder:%'",
+        "SELECT * FROM allocations WHERE deleted_at IS NULL AND person_ref NOT LIKE 'placeholder:%' \
+         AND EXISTS (SELECT 1 FROM plans p WHERE p.pid = allocations.plan_pid AND p.deleted_at IS NULL)",
     )
     .fetch_all(crate::db::pool(ctx))
     .await?)
 }
 
-/// Every live allocation, proposed and **placeholders** included (SC-7): the
+/// Every live allocation on a live plan, proposed and **placeholders** included (SC-7): the
 /// portfolio resource view's demand input.
 ///
 /// # Errors
@@ -129,9 +140,11 @@ pub async fn all_allocations_with_proposed(ctx: &AppContext) -> Result<Vec<alloc
 pub async fn all_allocations_with_placeholders(
     ctx: &AppContext,
 ) -> Result<Vec<allocations::Model>> {
-    Ok(
-        sqlx::query_as("SELECT * FROM allocations WHERE deleted_at IS NULL ORDER BY id")
-            .fetch_all(crate::db::pool(ctx))
-            .await?,
+    Ok(sqlx::query_as(
+        "SELECT * FROM allocations WHERE deleted_at IS NULL \
+         AND EXISTS (SELECT 1 FROM plans p WHERE p.pid = allocations.plan_pid AND p.deleted_at IS NULL) \
+         ORDER BY id",
     )
+    .fetch_all(crate::db::pool(ctx))
+    .await?)
 }

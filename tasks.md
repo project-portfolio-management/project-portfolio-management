@@ -4654,10 +4654,18 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   include them, against spec §10.3 ("hides its sub-resources from read paths"). From AU-64's review. Done 2026-12-05
   (uncommitted) for the views the differential test reaches and stored snapshots; the rest is AU-66.
 - [ ] **AU-66 (S, service, part owner decision) — The rest of what a deleted plan leaves visible.** Decide whether its
-  documents, reviews, compliance findings and board-pack decisions should go with it (they name it today). Examine
-  leveling (a deleted plan's bookings are fixed background load, `controllers/leveling.rs`), the milestone-due sweep
-  (selects a deleted plan's overdue milestones, `controllers/automation.rs`), compliance and auditor findings, the board
-  pack's releases and completed milestones, the weekly timesheet (a deleted plan's entries count as unreadable), and anything the AU-65 test's data does not reach (dependency edges).
+  documents, reviews, compliance findings and board-pack decisions should go with it (they name it today).
+  **Code-leakage half done 2026-12-30** (stays open for the owner-decision half above): `all_allocations*` and
+  `all_dependencies` (`src/models/visibility.rs`) exclude soft-deleted plans (and tasks of soft-deleted plans), so
+  levelling background bookings and `/api/dependencies` no longer leak deleted plans; `due_milestones` and
+  `sweep_milestone_due` (`src/controllers/automation.rs`) join live plans; `board_pack_body`
+  (`src/controllers/oversight.rs`) excludes deleted plans' risks, completed milestones, and released budget tranches;
+  and `week_entries` / `get_week` (`src/controllers/timesheets.rs`) exclude soft-deleted plans and filter through
+  `HiddenScope::of_totals` so deleted-plan entries neither inflate `omitted_unreadable` nor allow submitting an
+  apparently empty week. Verified by
+  `deleted_plan_leaves_no_remnants_in_leveling_sweeps_board_pack_timesheets_or_dependencies` and
+  `a_deleted_plan_is_in_no_total` in `tests/private_aggregates.rs`. Remaining for owner decision: documents, reviews,
+  compliance/auditor findings, and board-pack decisions.
 - [ ] **AU-63 (S, Android) — To look at**: in dark, text buttons are now near the body text's colour (about 1.3:1), with
   no border or underline; in light, the `error` colour is 2.9:1 on white, below 3:1 for the border of a field in error
   (the error words use the text colour). Both by calculation; no screen looked at.

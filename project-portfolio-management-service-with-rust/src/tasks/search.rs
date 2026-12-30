@@ -6,7 +6,7 @@
 //! a fresh deployment whose index directory is empty, an index lost with
 //! an ephemeral disk, or a schema change to the indexed field set.
 //!
-//! While the service runs, a [`Follower`](crate::tasks::search::Follower) writes what else changed: the plans saved through another replica, and those
+//! While the service runs, a [`Follower`] writes what else changed: the plans saved through another replica, and those
 //! whose own write to the index failed (AU-190).
 //!
 //! The service holds the index for as long as it runs, so **stop it before the task**. Without that, remove the file

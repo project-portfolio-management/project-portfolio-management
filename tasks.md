@@ -4073,8 +4073,14 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   and SHA-256 digests, plus the artifact files. A test reconciles its counts with the database. Done 2026-12-19:
   `task deployment_export dir:<new directory>` and `operations/exit.md`. Not done: nothing loads the export into another
   deployment, and the command does not encrypt it (the guide says to).
-- [ ] **SA-11 (S) — Erasure at exit.** A runbook procedure destroys hosted volumes, backups and their keys, and writes an
-  erasure record of what was destroyed and when.
+- [x] **SA-11 (S) — Erasure at exit.** A runbook procedure destroys hosted volumes, backups and their keys, and writes an
+  erasure record of what was destroyed and when. **Done 2026-12-30:** added "Erasure at exit (SA-11)" to
+  `operations/exit.md` covering Compose and standalone volumes, local and off-host backups, export staging copies,
+  erasure-replay CSVs, backup encryption keys (`BACKUP_PASSPHRASE_FILE`, GPG private keys, KMS/HSM destruction), and
+  deployment secrets, updated `SA-R11` in `spec/supplier-assurance.md`, and added `scripts/write-erasure-record.sh`
+  plus `scripts/test-erasure-record.sh` (wired into CI `docs` and `scripts/ci-local.sh`). Not built: automated
+  cryptographic signing of the erasure record (SHA-256 digest only; operators detach-sign if required). Not verified:
+  Compose teardown and standalone database, backup, and key destruction commands were not run against a live deployment.
 - [x] **SA-12 (S) — Retention against the NHS Wales code.** A column in the retention schedule for the matching Records
   Management Code of Practice entry, left blank until the code is read (SA-20). Done 2026-12-12: the column, and "Against
   the NHS Wales code" naming three classes where the Code asks for longer. Not done: the proposed periods are unchanged

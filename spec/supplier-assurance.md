@@ -150,9 +150,13 @@ Each requirement states what is already true, checked against the code on 2026-1
   is named and fails the command, after everything else is written. No route gives the export, and it is audited before it begins. A test reconciles its tables
   and counts with the database. *Not built:* a way to load the export into another deployment, and encryption of it.
 - **SA-R11 — Exit: erasure with a record.** After the customer confirms that the export arrived, the supplier destroys every
-  copy: database, artifact store, backups and their keys. *Missing:* a runbook procedure that destroys the backup encryption
-  keys (cryptographic erasure) and the hosted volumes, and writes a signed erasure record listing what was destroyed and when
-  (SA-11). The software cannot certify the destruction of a cloud volume. The record states what the supplier did.
+  copy: database, artifact store, backups and their keys. *Done (SA-11, 2026-12-30):* [`operations/exit.md`](../operations/exit.md)
+  documents the erasure-at-exit procedure for Compose and standalone deployments (volumes, backups, staging exports,
+  erasure-replay lists, backup encryption keys, and deployment secrets), and `scripts/write-erasure-record.sh` writes a
+  dated `0600` erasure record atomically (refusing overwrites and symlinks) with a SHA-256 digest. The software cannot
+  certify the destruction of a cloud volume; the record states what the supplier did. *Not built:* automated
+  cryptographic signing of the erasure record (the script computes a SHA-256 digest only; operators detach-sign the
+  record with their own key if the contract requires a signature).
 - **SA-R12 — Retention aligned with the buyer's code.** The retention schedule and the purge task (NFR-21) let the deployer
   set a period for each kind of record. *Done (SA-12, 2026-12-12):* the retention schedule maps each class to the nearest
   entries of the NHS Wales Records Management Code of Practice (2022), and names where the Code asks for longer

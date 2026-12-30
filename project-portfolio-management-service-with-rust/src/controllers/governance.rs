@@ -15,7 +15,9 @@ use uuid::Uuid;
 use super::plans::parse_kind_label;
 use crate::auth::{self, MaybeAuthUser};
 use crate::governance as rules;
-use crate::models::_entities::{budget_lines, gate_reviews, plans, proposals, risks};
+use crate::models::_entities::{
+    budget_lines, gate_reviews, plans, proposals, risk_mitigations, risk_scores, risks,
+};
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::governance as gov;
 use crate::streaming;
@@ -1196,6 +1198,609 @@ async fn update_risk(
     format::json(row)
 }
 
+/// `POST /api/plans/{pid}/risks/{risk_pid}/mitigations` body (OF-3c).
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct RiskMitigationPayload {
+    /// Action title; required (non-blank) and length-capped.
+    title: String,
+    /// Mitigation owner as a `worker:` / `person:` URN; absent means unowned.
+    #[serde(default)]
+    owner_ref: Option<String>,
+    /// Target completion date; absent means unscheduled.
+    #[serde(default)]
+    due_date: Option<crate::datetime::Date>,
+    /// Lifecycle state (`open`, `in_progress`, `done`, `cancelled`); defaults to `"open"`.
+    #[serde(default)]
+    state: Option<String>,
+    /// Target exposure score after mitigation (1–25); absent means unstated.
+    #[serde(default)]
+    target_score: Option<i32>,
+}
+
+/// Tri-state JSON patch field: omitted keeps the stored value, explicit `null` clears it,
+/// and a value replaces it.
+#[derive(Debug, Default, PartialEq, Eq)]
+enum PatchOpt<T> {
+    #[default]
+    Keep,
+    Clear,
+    Set(T),
+}
+
+impl<T> PatchOpt<T> {
+    fn as_set(&self) -> Option<&T> {
+        match self {
+            Self::Set(v) => Some(v),
+            Self::Keep | Self::Clear => None,
+        }
+    }
+
+    fn resolve<'a>(&'a self, current: Option<&'a T>) -> Option<&'a T> {
+        match self {
+            Self::Set(v) => Some(v),
+            Self::Clear => None,
+            Self::Keep => current,
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for PatchOpt<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        Ok(match Option::<T>::deserialize(deserializer)? {
+            Some(v) => Self::Set(v),
+            None => Self::Clear,
+        })
+    }
+}
+
+/// `PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` body (OF-3c).
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct RiskMitigationUpdate {
+    /// Replacement title; absent keeps the stored value.
+    #[serde(default)]
+    title: Option<String>,
+    /// Replacement owner URN (`worker:` / `person:`); absent keeps the stored value, `null` clears it.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    owner_ref: PatchOpt<String>,
+    /// Replacement due date; absent keeps the stored value, `null` clears it.
+    #[serde(default)]
+    #[schemars(with = "Option<crate::datetime::Date>")]
+    due_date: PatchOpt<crate::datetime::Date>,
+    /// Replacement state (`open`, `in_progress`, `done`, `cancelled`); absent keeps the stored value.
+    #[serde(default)]
+    state: Option<String>,
+    /// Replacement target exposure score (1–25); absent keeps the stored value, `null` clears it.
+    #[serde(default)]
+    #[schemars(with = "Option<i32>")]
+    target_score: PatchOpt<i32>,
+}
+
+/// Validate optional mitigation fields shared by create and update.
+fn validate_mitigation_fields(
+    problems: &mut Vec<String>,
+    owner_ref: Option<&str>,
+    state: Option<&str>,
+    target_score: Option<i32>,
+) {
+    if let Some(owner) = owner_ref
+        && !valid_ref(owner, &["worker", "person"])
+    {
+        problems.push("owner_ref must be a worker:/person: URN".to_string());
+    }
+    if let Some(state) = state
+        && !rules::is_token(rules::MITIGATION_STATES, state)
+    {
+        problems.push(format!(
+            "state must be one of {:?}",
+            rules::MITIGATION_STATES
+        ));
+    }
+    if let Some(score) = target_score
+        && !(1..=25).contains(&score)
+    {
+        problems.push(format!("target_score must be 1–25, got {score}"));
+    }
+}
+
+/// `POST /api/plans/{pid}/risks/{risk_pid}/mitigations` — add a mitigation row to a risk (OF-3c).
+#[debug_handler]
+async fn create_risk_mitigation(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path((pid, risk_pid)): Path<(String, String)>,
+    Json(payload): Json<RiskMitigationPayload>,
+) -> Result<Response> {
+    let mut problems = Vec::new();
+    let trimmed_title = payload.title.trim();
+    if trimmed_title.is_empty() {
+        problems.push("title is required".to_string());
+    } else {
+        cap(&mut problems, "title", trimmed_title);
+    }
+    validate_mitigation_fields(
+        &mut problems,
+        payload.owner_ref.as_deref(),
+        payload.state.as_deref(),
+        payload.target_score,
+    );
+    if !problems.is_empty() {
+        return Err(unprocessable(&problems));
+    }
+    let item = find_item(&ctx, &pid).await?;
+    let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
+    if risk.plan_pid != item.pid {
+        return Err(Error::NotFound);
+    }
+    let state = payload.state.as_deref().unwrap_or("open");
+    let completed_at = (state == "done").then(now);
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row: risk_mitigations::Model = sqlx::query_as(
+        "INSERT INTO risk_mitigations
+             (pid, plan_pid, risk_pid, title, owner_ref, due_date, state, target_score, completed_at, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL)
+         RETURNING *",
+    )
+    .bind(Uuid::new_v4())
+    .bind(item.pid)
+    .bind(risk.pid)
+    .bind(trimmed_title)
+    .bind(payload.owner_ref.as_deref())
+    .bind(payload.due_date)
+    .bind(state)
+    .bind(payload.target_score)
+    .bind(completed_at)
+    .fetch_one(tx.conn())
+    .await?;
+    AuditModel::record_on(
+        tx.conn(),
+        row.pid,
+        "risk_mitigation_created",
+        caller.actor(),
+        Some(serde_json::json!({
+            "risk_pid": risk.pid.to_string(),
+            "state": row.state,
+            "target_score": row.target_score,
+        })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
+    format::json(row)
+}
+
+/// `GET /api/plans/{pid}/risks/{risk_pid}/mitigations` — list active mitigation rows on a risk (OF-3c).
+#[debug_handler]
+async fn list_risk_mitigations(
+    State(ctx): State<AppContext>,
+    Path((pid, risk_pid)): Path<(String, String)>,
+) -> Result<Response> {
+    let item = find_item(&ctx, &pid).await?;
+    let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
+    if risk.plan_pid != item.pid {
+        return Err(Error::NotFound);
+    }
+    let rows: Vec<risk_mitigations::Model> = sqlx::query_as(
+        "SELECT * FROM risk_mitigations
+         WHERE risk_pid = $1 AND plan_pid = $2 AND deleted_at IS NULL
+         ORDER BY id ASC",
+    )
+    .bind(risk.pid)
+    .bind(item.pid)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    format::json(rows)
+}
+
+/// `PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — update a mitigation row (OF-3c).
+#[debug_handler]
+async fn update_risk_mitigation(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path((pid, risk_pid, mitigation_pid)): Path<(String, String, String)>,
+    Json(payload): Json<RiskMitigationUpdate>,
+) -> Result<Response> {
+    let mut problems = Vec::new();
+    if let Some(title) = payload.title.as_deref() {
+        let trimmed = title.trim();
+        if trimmed.is_empty() {
+            problems.push("title must be non-blank".to_string());
+        } else {
+            cap(&mut problems, "title", trimmed);
+        }
+    }
+    validate_mitigation_fields(
+        &mut problems,
+        payload.owner_ref.as_set().map(String::as_str),
+        payload.state.as_deref(),
+        payload.target_score.as_set().copied(),
+    );
+    if !problems.is_empty() {
+        return Err(unprocessable(&problems));
+    }
+    let item = find_item(&ctx, &pid).await?;
+    let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
+    if risk.plan_pid != item.pid {
+        return Err(Error::NotFound);
+    }
+    let m_pid = gov::parse_pid(&mitigation_pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let existing: risk_mitigations::Model = sqlx::query_as(
+        "SELECT * FROM risk_mitigations
+         WHERE pid = $1 AND risk_pid = $2 AND plan_pid = $3 AND deleted_at IS NULL
+         FOR UPDATE",
+    )
+    .bind(m_pid)
+    .bind(risk.pid)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    let next_state = payload.state.as_deref().unwrap_or(existing.state.as_str());
+    let stamp = now();
+    let completed_at = match (existing.state.as_str(), next_state) {
+        (_, "done") if existing.completed_at.is_some() => existing.completed_at,
+        (_, "done") => Some(stamp),
+        _ => None,
+    };
+    let next_owner = payload
+        .owner_ref
+        .resolve(existing.owner_ref.as_ref())
+        .map(String::as_str);
+    let next_due = payload
+        .due_date
+        .resolve(existing.due_date.as_ref())
+        .copied();
+    let next_target = payload
+        .target_score
+        .resolve(existing.target_score.as_ref())
+        .copied();
+    let row: risk_mitigations::Model = sqlx::query_as(
+        "UPDATE risk_mitigations
+         SET title = $2, owner_ref = $3, due_date = $4,
+             state = $5, target_score = $6, completed_at = $7, updated_at = $8
+         WHERE pid = $1
+         RETURNING *",
+    )
+    .bind(m_pid)
+    .bind(
+        payload
+            .title
+            .as_deref()
+            .map_or(existing.title.as_str(), str::trim),
+    )
+    .bind(next_owner)
+    .bind(next_due)
+    .bind(next_state)
+    .bind(next_target)
+    .bind(completed_at)
+    .bind(stamp)
+    .fetch_one(tx.conn())
+    .await?;
+    AuditModel::record_on(
+        tx.conn(),
+        row.pid,
+        "risk_mitigation_updated",
+        caller.actor(),
+        Some(serde_json::json!({
+            "risk_pid": risk.pid.to_string(),
+            "from_state": existing.state,
+            "to_state": row.state,
+        })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
+    format::json(row)
+}
+
+/// `DELETE /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — soft-delete a mitigation row (OF-3c).
+#[debug_handler]
+async fn delete_risk_mitigation(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path((pid, risk_pid, mitigation_pid)): Path<(String, String, String)>,
+) -> Result<Response> {
+    let item = find_item(&ctx, &pid).await?;
+    let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
+    if risk.plan_pid != item.pid {
+        return Err(Error::NotFound);
+    }
+    let m_pid = gov::parse_pid(&mitigation_pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let existing: risk_mitigations::Model = sqlx::query_as(
+        "SELECT * FROM risk_mitigations
+         WHERE pid = $1 AND risk_pid = $2 AND plan_pid = $3 AND deleted_at IS NULL
+         FOR UPDATE",
+    )
+    .bind(m_pid)
+    .bind(risk.pid)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    let stamp = now();
+    sqlx::query("UPDATE risk_mitigations SET deleted_at = $2, updated_at = $2 WHERE id = $1")
+        .bind(existing.id)
+        .bind(stamp)
+        .execute(tx.conn())
+        .await?;
+    AuditModel::record_on(
+        tx.conn(),
+        existing.pid,
+        "risk_mitigation_deleted",
+        caller.actor(),
+        Some(serde_json::json!({ "risk_pid": risk.pid.to_string() })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
+    format::empty_json()
+}
+
+/// `GET /api/risks/flat-findings` query parameters (OF-3c).
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct FlatFindingsQuery {
+    /// Look-back period in whole calendar days (1–3650; default 90).
+    #[serde(default)]
+    days: Option<i64>,
+    /// Minimum completed mitigations in the window before flagging (1–100; default 2).
+    #[serde(default)]
+    min_mitigations: Option<usize>,
+}
+
+/// The most flat-risk findings one answer lists.
+const FLAT_FINDINGS_CAP: usize = 500;
+
+fn build_flat_finding(
+    risk: &risks::Model,
+    plan: &plans::Model,
+    done: &[&risk_mitigations::Model],
+    history: &[&risk_scores::Model],
+    window_start_offset: crate::datetime::OffsetDateTime,
+    min_mitigations: usize,
+) -> Option<serde_json::Value> {
+    if done.len() < min_mitigations {
+        return None;
+    }
+    // Baseline score: last score recorded at or before window_start; if the risk was raised
+    // within the window, its earliest recorded score in history.
+    let baseline_row = history
+        .iter()
+        .rev()
+        .find(|s| s.recorded_at <= window_start_offset)
+        .or_else(|| history.first())
+        .copied();
+    let baseline = baseline_row.map(|s| s.score);
+    let current_score = risk.probability * risk.impact;
+    if !rules::is_flat_risk(done.len(), min_mitigations, baseline, current_score) {
+        return None;
+    }
+    let done_items: Vec<serde_json::Value> = done
+        .iter()
+        .map(|m| {
+            serde_json::json!({
+                "pid": m.pid.to_string(),
+                "title": m.title,
+                "due_date": m.due_date,
+                "target_score": m.target_score,
+                "completed_at": m.completed_at,
+            })
+        })
+        .collect();
+    Some(serde_json::json!({
+        "risk_pid": risk.pid.to_string(),
+        "risk_title": risk.title,
+        "plan_pid": plan.pid.to_string(),
+        "plan_name": plan.name,
+        "status": risk.status,
+        "baseline_score": baseline,
+        "baseline_backfilled": baseline_row.is_some_and(|s| s.backfilled),
+        "current_score": current_score,
+        "completed_mitigations": done.len(),
+        "mitigations": done_items,
+    }))
+}
+
+fn collect_flat_findings(
+    visible_risks: &[risks::Model],
+    plan_by_pid: &std::collections::HashMap<Uuid, &plans::Model>,
+    done_by_risk: &std::collections::HashMap<Uuid, Vec<&risk_mitigations::Model>>,
+    scores_by_risk: &std::collections::HashMap<Uuid, Vec<&risk_scores::Model>>,
+    window_start_offset: crate::datetime::OffsetDateTime,
+    min_mitigations: usize,
+) -> (Vec<serde_json::Value>, usize) {
+    let mut without_score_history = 0usize;
+    let mut findings = Vec::new();
+    for risk in visible_risks {
+        let Some(done) = done_by_risk.get(&risk.pid) else {
+            continue;
+        };
+        if done.len() < min_mitigations {
+            continue;
+        }
+        let history = scores_by_risk.get(&risk.pid).map_or(&[][..], Vec::as_slice);
+        if history.is_empty() {
+            without_score_history += 1;
+            continue;
+        }
+        let Some(plan) = plan_by_pid.get(&risk.plan_pid).copied() else {
+            continue;
+        };
+        if let Some(item) = build_flat_finding(
+            risk,
+            plan,
+            done,
+            history,
+            window_start_offset,
+            min_mitigations,
+        ) {
+            findings.push(item);
+        }
+    }
+    (findings, without_score_history)
+}
+
+async fn load_flat_risk_findings(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    window_start_offset: crate::datetime::OffsetDateTime,
+    min_mitigations: usize,
+) -> Result<(Vec<serde_json::Value>, usize)> {
+    let candidate_pids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT plan_pid FROM risk_mitigations
+         WHERE deleted_at IS NULL
+           AND state = 'done'
+           AND completed_at IS NOT NULL
+           AND completed_at >= $1",
+    )
+    .bind(window_start_offset)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    if candidate_pids.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+    let scope = super::plan_access::HiddenScope::of_totals(ctx, caller).await?;
+    let live_plans: Vec<plans::Model> = scope.keep(
+        sqlx::query_as(
+            "SELECT * FROM plans WHERE deleted_at IS NULL AND pid = ANY($1) ORDER BY id",
+        )
+        .bind(&candidate_pids)
+        .fetch_all(crate::db::pool(ctx))
+        .await?,
+    );
+    let live_pids: Vec<Uuid> = live_plans.iter().map(|p| p.pid).collect();
+    let readable = super::plan_access::readable_plans(ctx, caller, &live_pids).await;
+    let plan_by_pid: std::collections::HashMap<Uuid, &plans::Model> = live_plans
+        .iter()
+        .filter(|p| readable.contains(&p.pid))
+        .map(|p| (p.pid, p))
+        .collect();
+    if plan_by_pid.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+    let visible_plan_pids: Vec<Uuid> = plan_by_pid.keys().copied().collect();
+    let visible_risks: Vec<risks::Model> = sqlx::query_as(
+        "SELECT * FROM risks
+         WHERE plan_pid = ANY($1)
+           AND deleted_at IS NULL
+           AND status IN ('open', 'mitigating')
+         ORDER BY id ASC",
+    )
+    .bind(&visible_plan_pids)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    if visible_risks.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+    let risk_pids: Vec<Uuid> = visible_risks.iter().map(|r| r.pid).collect();
+    let done_rows: Vec<risk_mitigations::Model> = sqlx::query_as(
+        "SELECT * FROM risk_mitigations
+         WHERE risk_pid = ANY($1)
+           AND deleted_at IS NULL
+           AND state = 'done'
+           AND completed_at IS NOT NULL
+           AND completed_at >= $2
+         ORDER BY id ASC",
+    )
+    .bind(&risk_pids)
+    .bind(window_start_offset)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let mut done_by_risk: std::collections::HashMap<Uuid, Vec<&risk_mitigations::Model>> =
+        std::collections::HashMap::new();
+    for m in &done_rows {
+        done_by_risk.entry(m.risk_pid).or_default().push(m);
+    }
+    let qualifying_pids: Vec<Uuid> = visible_risks
+        .iter()
+        .filter(|r| {
+            done_by_risk
+                .get(&r.pid)
+                .is_some_and(|d| d.len() >= min_mitigations)
+        })
+        .map(|r| r.pid)
+        .collect();
+    if qualifying_pids.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+    let score_rows: Vec<risk_scores::Model> =
+        sqlx::query_as("SELECT * FROM risk_scores WHERE risk_pid = ANY($1) ORDER BY id ASC")
+            .bind(&qualifying_pids)
+            .fetch_all(crate::db::pool(ctx))
+            .await?;
+    let mut scores_by_risk: std::collections::HashMap<Uuid, Vec<&risk_scores::Model>> =
+        std::collections::HashMap::new();
+    for s in &score_rows {
+        scores_by_risk.entry(s.risk_pid).or_default().push(s);
+    }
+    Ok(collect_flat_findings(
+        &visible_risks,
+        &plan_by_pid,
+        &done_by_risk,
+        &scores_by_risk,
+        window_start_offset,
+        min_mitigations,
+    ))
+}
+
+/// `GET /api/risks/flat-findings` — open or mitigating risks where at least `min_mitigations`
+/// mitigations were completed over the last `days` calendar days without the risk score falling
+/// below its baseline score (from `risk_scores`, OF-3a/OF-3c). States the rule, period, and
+/// question; never refuses any write and excludes private and soft-deleted plans (OF-P1..OF-P4).
+#[debug_handler]
+async fn flat_risk_findings(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Query(query): Query<FlatFindingsQuery>,
+) -> Result<Response> {
+    let window_days = query.days.unwrap_or(90);
+    let min_mitigations = query.min_mitigations.unwrap_or(2);
+    let mut problems = Vec::new();
+    if !(1..=3650).contains(&window_days) {
+        problems.push("days must be between 1 and 3650 calendar days".to_string());
+    }
+    if !(1..=100).contains(&min_mitigations) {
+        problems.push("min_mitigations must be between 1 and 100".to_string());
+    }
+    if !problems.is_empty() {
+        return Err(unprocessable(&problems));
+    }
+
+    let as_of = crate::datetime::Timestamp::now();
+    let window_days_u64 = u64::try_from(window_days).unwrap_or(0);
+    let window_start = as_of
+        .checked_sub_days(crate::datetime::Days::new(window_days_u64))
+        .unwrap_or(as_of);
+    let today = crate::tz::deployment_today();
+    let window_start_date = today
+        .checked_sub_days(crate::datetime::Days::new(window_days_u64))
+        .unwrap_or(today);
+    let (mut findings, without_score_history) =
+        load_flat_risk_findings(&ctx, &caller, window_start.fixed_offset(), min_mitigations)
+            .await?;
+    let total = findings.len();
+    let truncated = super::cut(&mut findings, FLAT_FINDINGS_CAP);
+    let body = serde_json::json!({
+        "as_of": today,
+        "window_start": window_start_date,
+        "window_days": window_days,
+        "duration_unit": "calendar_days",
+        "min_mitigations": min_mitigations,
+        "rule": format!(
+            "Open or mitigating risks with at least {min_mitigations} completed mitigations in the last {window_days} calendar days whose current exposure score is no lower than their baseline score (the last recorded score at or before window_start, or the earliest recorded score if raised within the window). Risks with no recorded score history are counted separately in without_score_history."
+        ),
+        "question": "Several mitigations were completed without reducing this risk's score: are these mitigations addressing the underlying cause, or does the score need re-assessment?",
+        "total": total,
+        "without_score_history": without_score_history,
+        "truncated": truncated,
+        "findings": findings,
+    });
+    Ok(super::say_cut(format::json(body)?, truncated))
+}
+
 /// `POST /api/plans/{pid}/risks/{risk_pid}/escalate` — a
 /// materialized risk: status → `materialized`, stamped. (Conversion
 /// into a tracked issue arrives with the issues sub-resource.)
@@ -1573,6 +2178,23 @@ pub fn routes() -> Routes {
         .add("/plans/{pid}/risks/{risk_pid}", put(update_risk))
         .add("/plans/{pid}/risks/{risk_pid}/scores", get(risk_scores))
         .add(
+            "/plans/{pid}/risks/{risk_pid}/mitigations",
+            post(create_risk_mitigation),
+        )
+        .add(
+            "/plans/{pid}/risks/{risk_pid}/mitigations",
+            get(list_risk_mitigations),
+        )
+        .add(
+            "/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}",
+            put(update_risk_mitigation),
+        )
+        .add(
+            "/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}",
+            delete(delete_risk_mitigation),
+        )
+        .add("/risks/flat-findings", get(flat_risk_findings))
+        .add(
             "/plans/{pid}/risks/{risk_pid}/escalate",
             post(escalate_risk),
         )
@@ -1587,4 +2209,34 @@ pub fn routes() -> Routes {
             post(release_budget_line),
         )
         .add("/plans/{pid}/governance", get(governance_summary))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mitigation_update_distinguishes_omitted_from_explicit_null() {
+        let omitted: RiskMitigationUpdate = serde_json::from_str("{}").expect("omitted");
+        assert_eq!(omitted.owner_ref, PatchOpt::Keep);
+        assert_eq!(omitted.due_date, PatchOpt::Keep);
+        assert_eq!(omitted.target_score, PatchOpt::Keep);
+
+        let cleared: RiskMitigationUpdate =
+            serde_json::from_str(r#"{"owner_ref":null,"due_date":null,"target_score":null}"#)
+                .expect("cleared");
+        assert_eq!(cleared.owner_ref, PatchOpt::Clear);
+        assert_eq!(cleared.due_date, PatchOpt::Clear);
+        assert_eq!(cleared.target_score, PatchOpt::Clear);
+
+        let set: RiskMitigationUpdate = serde_json::from_str(
+            r#"{"owner_ref":"person:00000000-0000-0000-0000-000000000001","target_score":9}"#,
+        )
+        .expect("set");
+        assert_eq!(
+            set.owner_ref,
+            PatchOpt::Set("person:00000000-0000-0000-0000-000000000001".to_string())
+        );
+        assert_eq!(set.target_score, PatchOpt::Set(9));
+    }
 }

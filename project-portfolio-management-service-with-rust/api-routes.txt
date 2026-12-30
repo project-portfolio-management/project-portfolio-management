@@ -465,6 +465,10 @@ PUT /api/plans/{pid}/risks/{r_pid}/cost-impact
 PUT /api/plans/{pid}/risks/{r_pid}/schedule-impact
 PUT /api/plans/{pid}/risks/{risk_pid}
 POST /api/plans/{pid}/risks/{risk_pid}/escalate
+GET /api/plans/{pid}/risks/{risk_pid}/mitigations
+POST /api/plans/{pid}/risks/{risk_pid}/mitigations
+DELETE /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}
+PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}
 GET /api/plans/{pid}/risks/{risk_pid}/scores
 GET /api/plans/{pid}/roadmap
 PUT /api/plans/{pid}/roadmap
@@ -631,6 +635,7 @@ DELETE /api/reviews/{pid}
 POST /api/reviews/{pid}/respond
 POST /api/reviews/{pid}/submit
 GET /api/risk/heatmap
+GET /api/risks/flat-findings
 GET /api/roadmap-categories
 POST /api/roadmap-categories
 PUT /api/roadmap-categories/{pid}

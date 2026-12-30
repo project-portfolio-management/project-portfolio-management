@@ -180,6 +180,7 @@ const AGGREGATES: &[&str] = &[
     "/api/reviews",
     "/api/approvals",
     "/api/approval-waits",
+    "/api/risks/flat-findings",
     "/api/plans/bulk-jobs",
     "/api/plans/review-queue",
     "/api/documents",
@@ -503,7 +504,17 @@ async fn seed(
         json!({ "amount_minor": 40_000 * scale }),
     )
     .await;
-    post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} risk"), "probability": 4, "impact": 5, "owner_ref": PERSON, "cost_impact_minor": 5000 * scale, "cost_currency": "GBP", "category": "security" })).await;
+    let r: Value = post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} risk"), "probability": 4, "impact": 5, "owner_ref": PERSON, "cost_impact_minor": 5000 * scale, "cost_currency": "GBP", "category": "security" })).await.json();
+    let r_pid = r["pid"].as_str().unwrap().to_string();
+    // Two completed mitigations with unmoved score so `/api/risks/flat-findings` is non-vacuous (OF-3c).
+    for step in ["Mitigation A", "Mitigation B"] {
+        post(
+            format!("/api/plans/{p}/risks/{r_pid}/mitigations"),
+            json!({ "title": format!("{name} {step}"), "state": "done", "target_score": 8 }),
+        )
+        .await
+        .assert_status_ok();
+    }
     post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} debt"), "probability": 2, "impact": 2, "category": "tech_debt" })).await;
     post(format!("/api/plans/{p}/controls"), json!({ "name": format!("{name} control"), "timing": "feedforward", "metric": "gate_readiness", "target_value": 10_000, "comparator": "at_least", "cadence_days": 7 })).await;
     // Marked done by the deleted-plan test, which has the database to hand.

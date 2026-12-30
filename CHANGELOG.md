@@ -24,6 +24,19 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Risk mitigations as rows and flat-risk findings (`OF-3c`):** migration `20261230000152_risk_mitigations` adds
+  `risk_mitigations` (`title`, `owner_ref`, `due_date`, `state`, `target_score`, `completed_at`, with
+  `(state = 'done') = (completed_at IS NOT NULL)` check and partial `completed_at` index) with CRUD endpoints under
+  `/api/plans/{pid}/risks/{risk_pid}/mitigations` (omitted `PUT` fields preserved, explicit `null` clears optional
+  fields) and `GET /api/risks/flat-findings` (`?days=90&min_mitigations=2`, calendar days, returning `window_start`,
+  `baseline_backfilled`, and `without_score_history` per OF-P1/OF-P2; stating the rule, period, and question; never
+  refusing writes; excluding private and soft-deleted plans). Mapped `risk_mitigation_{created,updated,deleted}` in
+  `audit-view.ts` under `risk_mitigation` (`p.risk_edit.f_mitigation`). Updated `spec/outcome-follow-through.md`,
+  `governance/personal-data-inventory.csv`, `domain/src/subjects.rs`, `plan-guard-census.txt`, `api-routes.txt`, and
+  `openapi.json`. Not built: web UI screens (other than the `audit-view.ts` label mapping) and mobile screens. Verified
+  locally against PostgreSQL 19 (`requests::governance`, `private_aggregates`, `finance_gate`, `list_paging`, plus
+  `fmt`, `clippy`, `doc`, `--workspace --lib`, `--test main`, `audit-view.test.ts`, and `docs` smoke checks). Not
+  verified: full CI DB matrix and full UI/Playwright suite.
 
 ## 27 December (release 0.4.4)
 

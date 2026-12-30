@@ -30,6 +30,29 @@ pub const DECISIONS: &[&str] = &["approved", "approved_with_conditions", "hold",
 /// Risk statuses (PPM-12).
 pub const RISK_STATUSES: &[&str] = &["open", "mitigating", "closed", "materialized"];
 
+/// Risk mitigation action states (OF-3c).
+pub const MITIGATION_STATES: &[&str] = &["open", "in_progress", "done", "cancelled"];
+
+/// Whether an open risk with `done_mitigations_in_window` completed mitigations over the review
+/// window counts as a flat-risk finding (OF-3c): at least `min_mitigations` mitigations finished
+/// in the period, and the current exposure score is no lower than the baseline score at or before
+/// the start of the window (or, when no earlier score exists, the earliest recorded score).
+#[must_use]
+pub const fn is_flat_risk(
+    done_mitigations_in_window: usize,
+    min_mitigations: usize,
+    baseline_score: Option<i32>,
+    current_score: i32,
+) -> bool {
+    if done_mitigations_in_window < min_mitigations || min_mitigations == 0 {
+        return false;
+    }
+    match baseline_score {
+        Some(baseline) => current_score >= baseline,
+        None => false,
+    }
+}
+
 /// Budget-line categories (PPM-10).
 pub const BUDGET_CATEGORIES: &[&str] = &["capex", "opex"];
 
@@ -355,5 +378,15 @@ mod tests {
                 "proposal_promoted"
             ]
         );
+    }
+
+    #[test]
+    fn flat_risk_finding_detects_unmoved_or_rising_score_after_mitigations() {
+        assert!(is_flat_risk(2, 2, Some(12), 12));
+        assert!(is_flat_risk(3, 2, Some(12), 15));
+        assert!(!is_flat_risk(2, 2, Some(12), 9));
+        assert!(!is_flat_risk(1, 2, Some(12), 12));
+        assert!(!is_flat_risk(2, 2, None, 12));
+        assert!(!is_flat_risk(2, 0, Some(12), 12));
     }
 }

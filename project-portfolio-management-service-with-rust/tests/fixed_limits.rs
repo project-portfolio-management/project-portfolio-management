@@ -318,6 +318,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ("GET /api/proposals", "", 1, Says::Word("say_cut(")),
     (
         "controllers/governance.rs",
+        "flat_risk_findings",
+        1,
+        Says::Word("say_cut("),
+    ),
+    (
+        "controllers/governance.rs",
         "proposal_duplicates",
         2,
         Says::Word("say_cut("),

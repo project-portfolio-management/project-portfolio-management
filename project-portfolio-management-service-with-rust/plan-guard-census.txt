@@ -344,6 +344,7 @@ GET /api/public/roadmaps/{slug}	checks
 GET /api/public-roadmaps	filters
 GET /api/public-roadmaps/stale	filters
 GET /api/risk/heatmap	filters
+GET /api/risks/flat-findings	filters
 GET /api/roadmap-categories	no-plan
 POST /api/roadmap-categories	no-plan
 PUT /api/roadmap-categories/{pid}	no-plan

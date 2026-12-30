@@ -718,3 +718,246 @@ async fn gate_approval_and_phase_change_leave_the_record_verifiable() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// OF-3c: risk mitigations as structured rows (owner, due date, state, target score) and the
+// flat-risk finding when several mitigations finish without lowering the risk score.
+async fn risk_mitigations_and_flat_risk_findings_flag_unmoved_scores() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "OF-3c Mitigation Plan" }))
+            .await
+            .json();
+        let plan_pid = plan["pid"].as_str().expect("plan pid").to_string();
+
+        let risk: Value = request
+            .post(&format!("/api/plans/{plan_pid}/risks"))
+            .json(&json!({
+                "title": "Database failover lag",
+                "probability": 4,
+                "impact": 4
+            }))
+            .await
+            .json();
+        let risk_pid = risk["pid"].as_str().expect("risk pid").to_string();
+        let base = format!("/api/plans/{plan_pid}/risks/{risk_pid}/mitigations");
+
+        // Validation: blank title, invalid state, out-of-range target_score, bad owner_ref -> 422.
+        for bad in [
+            json!({ "title": "   " }),
+            json!({ "title": "Add replica", "state": "bogus" }),
+            json!({ "title": "Add replica", "target_score": 26 }),
+            json!({ "title": "Add replica", "owner_ref": "not-a-urn" }),
+        ] {
+            request
+                .post(&base)
+                .json(&bad)
+                .await
+                .assert_status_unprocessable_entity();
+        }
+
+        // Create two mitigations; only one completed initially -> no flat-risk finding yet.
+        let m1: Value = request
+            .post(&base)
+            .json(&json!({
+                "title": "Tune WAL compression",
+                "owner_ref": format!("person:{}", uuid::Uuid::new_v4()),
+                "due_date": "2026-11-15",
+                "state": "done",
+                "target_score": 9
+            }))
+            .await
+            .json();
+        let m1_pid = m1["pid"].as_str().expect("m1 pid").to_string();
+        assert_eq!(m1["state"], "done");
+        assert!(m1["completed_at"].is_string(), "{m1}");
+        assert_eq!(m1["target_score"], 9);
+
+        let m2: Value = request
+            .post(&base)
+            .json(&json!({
+                "title": "Upgrade standby NIC",
+                "due_date": "2026-11-30",
+                "state": "in_progress",
+                "target_score": 6
+            }))
+            .await
+            .json();
+        let m2_pid = m2["pid"].as_str().expect("m2 pid").to_string();
+        assert!(m2["completed_at"].is_null(), "{m2}");
+
+        let list: Value = request.get(&base).await.json();
+        assert_eq!(list.as_array().unwrap().len(), 2, "{list}");
+
+        // Paging contract (`?limit=1` + `Link: <...>; rel="next"`).
+        let page1 = request.get(&format!("{base}?limit=1")).await;
+        page1.assert_status_ok();
+        let page1_rows = page1.json::<Vec<Value>>();
+        assert_eq!(page1_rows.len(), 1);
+        let next_url = super::next_page(&page1).expect("next page link");
+        let page2 = request.get(&next_url).await;
+        page2.assert_status_ok();
+        assert_eq!(page2.json::<Vec<Value>>().len(), 1);
+        assert!(super::next_page(&page2).is_none());
+
+        // `flat-findings` query validation -> 422.
+        for bad_q in [
+            "/api/risks/flat-findings?days=0",
+            "/api/risks/flat-findings?days=3651",
+            "/api/risks/flat-findings?min_mitigations=0",
+            "/api/risks/flat-findings?min_mitigations=101",
+        ] {
+            request
+                .get(bad_q)
+                .await
+                .assert_status_unprocessable_entity();
+        }
+
+        let before: Value = request.get("/api/risks/flat-findings").await.json();
+        assert_eq!(before["duration_unit"], "calendar_days");
+        assert_eq!(before["window_days"], 90);
+        assert!(before["window_start"].is_string(), "{before}");
+        assert_eq!(before["without_score_history"], 0, "{before}");
+        assert_eq!(before["total"], 0, "{before}");
+
+        // Complete the second mitigation with the risk score still at 16 -> flat-risk finding fires.
+        let m2_done: Value = request
+            .put(&format!("{base}/{m2_pid}"))
+            .json(&json!({ "state": "done" }))
+            .await
+            .json();
+        assert_eq!(m2_done["state"], "done");
+        let m2_completed_at = m2_done["completed_at"]
+            .as_str()
+            .expect("completed_at")
+            .to_string();
+        assert_eq!(m2_done["target_score"], 6, "omitted field preserved");
+
+        // Re-updating a `done` mitigation keeps `completed_at` and supports explicit `null` clearing.
+        let m1_cleared: Value = request
+            .put(&format!("{base}/{m1_pid}"))
+            .json(&json!({
+                "owner_ref": null,
+                "due_date": null,
+                "target_score": null
+            }))
+            .await
+            .json();
+        assert_eq!(m1_cleared["state"], "done");
+        assert_eq!(m1_cleared["completed_at"], m1["completed_at"]);
+        assert!(m1_cleared["owner_ref"].is_null(), "{m1_cleared}");
+        assert!(m1_cleared["due_date"].is_null(), "{m1_cleared}");
+        assert!(m1_cleared["target_score"].is_null(), "{m1_cleared}");
+
+        // PUT validation errors -> 422.
+        for bad in [
+            json!({ "title": "  " }),
+            json!({ "state": "bogus" }),
+            json!({ "target_score": 0 }),
+            json!({ "owner_ref": "bad" }),
+        ] {
+            request
+                .put(&format!("{base}/{m2_pid}"))
+                .json(&bad)
+                .await
+                .assert_status_unprocessable_entity();
+        }
+
+        // Cross-plan and cross-risk spoofing -> 404.
+        let other_plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "OF-3c Other Plan" }))
+            .await
+            .json();
+        let other_plan_pid = other_plan["pid"].as_str().expect("other plan pid");
+        request
+            .get(&format!(
+                "/api/plans/{other_plan_pid}/risks/{risk_pid}/mitigations"
+            ))
+            .await
+            .assert_status_not_found();
+
+        let flat: Value = request.get("/api/risks/flat-findings").await.json();
+        assert_eq!(flat["total"], 1, "{flat}");
+        let finding = &flat["findings"][0];
+        assert_eq!(finding["risk_pid"], risk_pid);
+        assert_eq!(finding["baseline_score"], 16);
+        assert_eq!(finding["baseline_backfilled"], false);
+        assert_eq!(finding["current_score"], 16);
+        assert_eq!(finding["completed_mitigations"], 2);
+        assert!(
+            finding["mitigations"][0].get("owner_ref").is_none(),
+            "OF-P4"
+        );
+        assert!(flat["rule"].as_str().unwrap().contains("calendar days"));
+        assert!(flat["question"].as_str().unwrap().contains('?'));
+
+        // Reopening `m2` clears `completed_at` and drops the risk from `flat-findings`; re-completing restores it.
+        let m2_reopened: Value = request
+            .put(&format!("{base}/{m2_pid}"))
+            .json(&json!({ "state": "in_progress" }))
+            .await
+            .json();
+        assert!(m2_reopened["completed_at"].is_null(), "{m2_reopened}");
+        assert_eq!(
+            request
+                .get("/api/risks/flat-findings")
+                .await
+                .json::<Value>()["total"],
+            0
+        );
+        let m2_done_again: Value = request
+            .put(&format!("{base}/{m2_pid}"))
+            .json(&json!({ "state": "done" }))
+            .await
+            .json();
+        assert!(m2_done_again["completed_at"].is_string());
+        let _ = m2_completed_at;
+        assert_eq!(
+            request
+                .get("/api/risks/flat-findings")
+                .await
+                .json::<Value>()["total"],
+            1
+        );
+
+        // Lowering the risk score clears the flat-risk finding (and writes are never refused).
+        request
+            .put(&format!("/api/plans/{plan_pid}/risks/{risk_pid}"))
+            .json(&json!({
+                "probability": 2,
+                "impact": 4,
+                "reason": "Failover drill confirmed lower lag"
+            }))
+            .await
+            .assert_status_ok();
+        let after_drop: Value = request.get("/api/risks/flat-findings").await.json();
+        assert_eq!(after_drop["total"], 0, "{after_drop}");
+
+        // Soft-deleting a mitigation removes it from the list, and subsequent PUT/DELETE return 404.
+        request
+            .delete(&format!("{base}/{m2_pid}"))
+            .await
+            .assert_status_ok();
+        request
+            .put(&format!("{base}/{m2_pid}"))
+            .json(&json!({ "title": "After delete" }))
+            .await
+            .assert_status_not_found();
+        request
+            .delete(&format!("{base}/{m2_pid}"))
+            .await
+            .assert_status_not_found();
+        let list_after_del: Value = request.get(&base).await.json();
+        assert_eq!(
+            list_after_del.as_array().unwrap().len(),
+            1,
+            "{list_after_del}"
+        );
+    })
+    .await;
+}

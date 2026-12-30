@@ -25601,6 +25601,260 @@
         ]
       }
     },
+    "/api/plans/{pid}/risks/{risk_pid}/mitigations": {
+      "get": {
+        "description": "`GET /api/plans/{pid}/risks/{risk_pid}/mitigations` — list active mitigation rows on a risk (OF-3c).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "risk_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque: copy it from the previous page's Link header; a made-up, edited or moved one is a 422",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet.",
+            "headers": {
+              "Link": {
+                "description": "<next page>; rel=\"next\" while more rows follow, absent on the last page. There is no total: it would count rows the caller may not see",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "`GET /api/plans/{pid}/risks/{risk_pid}/mitigations` — list active mitigation rows on a risk (OF-3c)",
+        "tags": [
+          "governance"
+        ]
+      },
+      "post": {
+        "description": "`POST /api/plans/{pid}/risks/{risk_pid}/mitigations` — add a mitigation row to a risk (OF-3c).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "risk_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /api/plans/{pid}/risks/{risk_pid}/mitigations` body (OF-3c).",
+                "properties": {
+                  "due_date": {
+                    "default": null,
+                    "description": "Target completion date; absent means unscheduled.",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_ref": {
+                    "default": null,
+                    "description": "Mitigation owner as a `worker:` / `person:` URN; absent means unowned.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "state": {
+                    "default": null,
+                    "description": "Lifecycle state (`open`, `in_progress`, `done`, `cancelled`); defaults to `\"open\"`.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "target_score": {
+                    "default": null,
+                    "description": "Target exposure score after mitigation (1–25); absent means unstated.",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "title": {
+                    "description": "Action title; required (non-blank) and length-capped.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/risks/{risk_pid}/mitigations` — add a mitigation row to a risk (OF-3c)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}": {
+      "delete": {
+        "description": "`DELETE /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — soft-delete a mitigation row (OF-3c).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "risk_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mitigation_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`DELETE /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — soft-delete a mitigation row (OF-3c)",
+        "tags": [
+          "governance"
+        ]
+      },
+      "put": {
+        "description": "`PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — update a mitigation row (OF-3c).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "risk_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mitigation_pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` body (OF-3c).",
+                "properties": {
+                  "due_date": {
+                    "description": "Replacement due date; absent keeps the stored value, `null` clears it.",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_ref": {
+                    "description": "Replacement owner URN (`worker:` / `person:`); absent keeps the stored value, `null` clears it.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "state": {
+                    "default": null,
+                    "description": "Replacement state (`open`, `in_progress`, `done`, `cancelled`); absent keeps the stored value.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "target_score": {
+                    "description": "Replacement target exposure score (1–25); absent keeps the stored value, `null` clears it.",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "title": {
+                    "default": null,
+                    "description": "Replacement title; absent keeps the stored value.",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — update a mitigation row (OF-3c)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
     "/api/plans/{pid}/risks/{risk_pid}/scores": {
       "get": {
         "description": "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first known score, not its past. A page is the most recent entries (500 unless `limit` says fewer), and the `Link` header leads to the older ones, a page at a time; `truncated` says that there are some.",
@@ -34524,6 +34778,43 @@
         "summary": "CRO heatmap: probability x impact cells, the ten top risks, posture, concentration, hygiene (ten reviews that are overdue, and how many there are), declared appetite + breaches",
         "tags": [
           "oversight"
+        ]
+      }
+    },
+    "/api/risks/flat-findings": {
+      "get": {
+        "description": "`GET /api/risks/flat-findings` — open or mitigating risks where at least `min_mitigations` mitigations were completed over the last `days` calendar days without the risk score falling below its baseline score (from `risk_scores`, OF-3a/OF-3c). States the rule, period, and question; never refuses any write and excludes private and soft-deleted plans (OF-P1..OF-P4).",
+        "parameters": [
+          {
+            "description": "Look-back period in whole calendar days (1–3650; default 90).",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Minimum completed mitigations in the window before flagging (1–100; default 2).",
+            "in": "query",
+            "name": "min_mitigations",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/risks/flat-findings` — open or mitigating risks where at least `min_mitigations` mitigations were completed over the last `days` calendar days without the risk score falling below its baseline score (from `risk_scores`, OF-3a/OF-3c)",
+        "tags": [
+          "governance"
         ]
       }
     },

@@ -83,6 +83,7 @@ pub const PAGED_LISTS: &[&str] = &[
     "/api/plans/{pid}/milestones",
     "/api/plans/{pid}/objectives",
     "/api/plans/{pid}/risks",
+    "/api/plans/{pid}/risks/{risk_pid}/mitigations",
     "/api/proposals",
     "/api/proposals/{pid}/duplicates",
     "/api/reports",
@@ -2744,6 +2745,7 @@ mod tests {
         "/api/plans/{pid}/links",
         "/api/plans/{pid}/tasks/{tpid}/links",
         "/api/plans/{pid}/goals",
+        "/api/plans/{pid}/risks/{risk_pid}/mitigations",
     ];
 
     /// Words and phrases this family's response conventions actually use

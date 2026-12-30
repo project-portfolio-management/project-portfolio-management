@@ -60,7 +60,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | CQ | 24 | 1 |
 | SQ | 1 | 0 |
 | CF | 8 | 0 |
-| WW | 0 | 1 |
+| WW | 1 | 0 |
 | NC | 13 | 4 |
 | BR | 15 | 2 |
 | FB | 6 | 2 |
@@ -83,7 +83,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | TA | 7 | 0 |
 | AG | 24 | 7 |
 | REL | 2 | 6 |
-| **Total** | **578** | **153** |
+| **Total** | **579** | **152** |
 
 <!-- generated:end -->
 

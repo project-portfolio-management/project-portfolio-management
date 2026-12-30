@@ -2862,7 +2862,7 @@ can give a wrong answer ([plan.md §66](plan.md)).
 From [plan.md §67](plan.md). Ranked. Sources are cited there; most were read
 only as search snippets.
 
-- [ ] **WW-1 (M) — Audit for worldwide equity (spec §2.0).** Walk the code, spec and docs for anything that treats one
+- [x] **WW-1 (M) — Audit for worldwide equity (spec §2.0).** Walk the code, spec and docs for anything that treats one
   country or region as the default or the only supported case: currency and number defaults, calendars and public
   holidays, date and name formats, address fields, the compliance mapping (`spec/12-compliance.md` names UK and EU law
   only), the ten supported locales, the identity and federation options, and any rule tied to one law (small-cell
@@ -2928,6 +2928,12 @@ only as search snippets.
   **WW-1.25 done 2026-10-31:** the accessibility statement maps the common national laws to the standards they cite.
   **WW-1.4 done in the UI 2026-10-31:** calendars start the week on the locale's day or the person's Display choice;
   ISO weeks stay the stated default elsewhere. Every WW-1 finding now has a status.
+  **Closed 2026-12-30:** all 25 findings (`WW-1.1`–`WW-1.25`) in `governance/worldwide-equity-audit.md` have accepted
+  decisions, delivered statuses or stated limits, and tests where defaults were made configurable. Stated limits
+  (unreviewed machine-drafted translations, Latin-1 director-pack PDFs, fixed `,` and `.` in service text outputs)
+  remain recorded in `governance/worldwide-equity-audit.md`, `governance/translation-reviews/`, and
+  `spec/07-non-functional-requirements.md` (NFR-19, NFR-19a). Remaining partial gap under `WW-1.3` ("fixed in part"):
+  OKR currency minor-unit scaling in `ObjectiveCard.svelte` is still not done.
 - [ ] **NC-1 (L, in slices) — Screens for features built only at the API.**
   About 98 backlog notes say "no screen". Slice order: issues raise and edit,
   plus raise-from-risk (IR-2, IR-3); change-request drafting and deciding

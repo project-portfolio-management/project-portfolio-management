@@ -28,4 +28,10 @@ pub struct Model {
     pub external_ask: bool,
     /// What the ask displaces.
     pub tradeoff: Option<String>,
+    /// Expected effect on quality, or `not_assessed` (OF-14).
+    pub quality_effect: String,
+    /// Expected effect on safety, or `not_assessed` (OF-14).
+    pub safety_effect: String,
+    /// Expected effect on equality, or `not_assessed` (OF-14).
+    pub equality_effect: String,
 }

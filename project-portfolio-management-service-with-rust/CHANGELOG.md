@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Add `quality_effect`, `safety_effect`, and `equality_effect` (defaulting to `not_assessed` on create, preserving
+  stored values when omitted on `PUT`, non-blank CHECK constraints) to `proposals` via migration
+  `20261230000149_proposal_effects`, accepted on `POST`/`PUT /api/proposals` and returned beside
+  `requested_minor`/`currency` on proposal reads and `GET /api/board/investments` (`OF-14`). Added PostgreSQL 19
+  integration test `proposals_record_quality_safety_and_equality_beside_money` in `tests/requests/governance.rs` and
+  unit tests in `src/controllers/governance.rs`. Not built: web UI `/proposals` form/table columns and `/board`
+  investments table columns. Verified locally against PostgreSQL 19 plus `fmt`, `clippy`, `doc`, `--workspace --lib`,
+  and `--test main`; full CI DB matrix not run locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

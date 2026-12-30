@@ -88,8 +88,11 @@ export interface CreateProposalBody {
   title: string;
   kind_target: string;
   currency?: string | null;
+  equality_effect?: string | null;
   external_ask?: boolean;
+  quality_effect?: string | null;
   requested_minor?: number | null;
+  safety_effect?: string | null;
   sponsor_ref?: string | null;
   strategic_rationale?: string | null;
   summary?: string | null;
@@ -252,6 +255,12 @@ export interface Proposal {
   external_ask: boolean;
   /** What the ask displaces; `null` when none is named. */
   tradeoff: string | null;
+  /** Expected effect on quality, or `"not_assessed"` (OF-14). */
+  quality_effect?: string;
+  /** Expected effect on safety, or `"not_assessed"` (OF-14). */
+  safety_effect?: string;
+  /** Expected effect on equality, or `"not_assessed"` (OF-14). */
+  equality_effect?: string;
 }
 
 export interface DemandHit {
@@ -2755,6 +2764,12 @@ export interface Investment {
   requested_minor?: number | null;
   budget_cap_minor?: number | null;
   currency?: string | null;
+  /** Expected quality effect on proposal entries (OF-14). */
+  quality_effect?: string;
+  /** Expected safety effect on proposal entries (OF-14). */
+  safety_effect?: string;
+  /** Expected equality effect on proposal entries (OF-14). */
+  equality_effect?: string;
   item?: InsightItemRef | null;
 }
 

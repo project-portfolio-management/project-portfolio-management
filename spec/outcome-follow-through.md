@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, OF-14 (service), steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -151,7 +151,7 @@ A **stop checklist** on the DP-5 stop decision: who is told and by when; plans, 
 | OF-11 | **What we heard, what we decided.** A consultation record on a plan: the question, who was asked (by group), the themes raised, and for each theme an answer (`changed`, `not_changed_because`, `still_open`). Closing it with an unanswered theme is refused. Counts by group follow the small-group rules (FR-36). |
 | OF-12 | **Forums, papers and follow-through.** Tie a meeting to a forum. Ask a paper for five short parts: the decision wanted, the options, the exposure, confidence in the evidence, and what happens if nothing is decided. Report items with no conclusion, actions still open from earlier meetings, and the same item considered in several forums. |
 | OF-13 | **The team's view beside the lead's.** A periodic, anonymous confidence answer from the people doing the work, as a distribution with a minimum group size, shown beside the lead's and the independent view, never blended with them (EX-9; FR-36's rule of storing a role, never an identity). See OF-D4. |
-| OF-14 | **Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality, or says `not_assessed`. Both columns appear wherever the money does. The PE-8 assessment templates can carry the long form. |
+| OF-14 | **Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality, or says `not_assessed`. Both columns appear wherever the money does. The PE-8 assessment templates can carry the long form. **Built in service (2026-12-30):** migration `20261230000149_proposal_effects` adds non-blank `quality_effect`, `safety_effect`, and `equality_effect` (defaulting to `not_assessed` on create; omitted on `PUT` preserves stored values) to `proposals`, accepted on `POST /api/proposals` and `PUT /api/proposals/{pid}` and returned beside `requested_minor`/`currency` on proposal reads and `GET /api/board/investments`. *Not built:* web UI `/proposals` form/table columns, `/board` investments table columns, and weighting of columns (weighting is out of scope). |
 | OF-15 | **Good practice that spreads.** A plan records that it adopted a lesson (`adopted`, `adapted`, `not_suitable_because`), so the register shows which lessons travelled. |
 | OF-16 | **Change load on a unit.** Initiatives that reach the same unit in the same months. The workforce service owns the measure; here it is a read over FB-4 and stays hidden when that bridge is off. |
 

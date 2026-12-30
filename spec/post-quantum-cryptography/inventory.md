@@ -79,7 +79,25 @@ the maintainers say otherwise:
 | Tokens to ML-DSA | Wait until the token format and every verifier support it |
 | Who reviews | Nobody yet |
 
-## How to check a hop
+## How to check and measure every hop (PQC-8)
 
-`scripts/check-tls-group.sh host:port` (or `host:port postgres`, `host:port smtp`) with OpenSSL 3.5 or later says
-whether **that server** agrees the hybrid. It does not say what a client offers.
+Neither `reqwest`/`sqlx` (`rustls` behind high-level pools) nor Node 26 `fetch` exposes a per-connection negotiated
+key-exchange group metric inside the application processes. Per-hop measurement therefore runs as a periodic active
+check using OpenSSL 3.5 or later via `scripts/check-tls-group.sh` (which offers `X25519MLKEM768` alongside classical
+fallbacks so it reports both agreement and the actual fallback version/group):
+
+```sh
+# Single hop:
+scripts/check-tls-group.sh proxy.example.org:443
+scripts/check-tls-group.sh db.example.org:5432 postgres
+scripts/check-tls-group.sh mail.example.org:587 smtp
+
+# Periodic deployment audit across every TLS hop (reverse proxy, PostgreSQL, Redis TLS, Fluvio TLS, IdP, webhooks, SMTP)
+# exporting Prometheus textfile metrics (`ppm_tls_hop_hybrid_agreed` and `ppm_tls_hop_checked_timestamp_seconds`):
+scripts/check-tls-group.sh --audit /etc/ppm/tls-hops.txt --prom-out /var/lib/node_exporter/textfile_collector/ppm_tls_hops.prom
+```
+
+A hop list contains one `host:port [protocol]` per line (`tls` default, `postgres` or `smtp` for STARTTLS). The script
+checks what **each server** agrees with an OpenSSL 3.5+ client; client-side offers are verified separately by `PQC-2`
+(a bare `rustls` client test, not `reqwest`/`redis`/`lettre` directly), `PQC-3`, and `PQC-6` unit/integration tests.
+Live SMTP relays and production external peers are measured per deployment and were not observed in CI.

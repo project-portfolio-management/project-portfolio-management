@@ -24,6 +24,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Per-hop TLS group measurement (`PQC-8`):** extended `scripts/check-tls-group.sh` to report the actual negotiated
+  TLS version and key-exchange group (including `postgres` and `smtp` STARTTLS, handling OpenSSL 3.5+ `Peer Temp Key`
+  ordering and failed-handshake detection) and export Prometheus textfile metrics via `--audit <hops-file> --prom-out
+  <path>`, added `scripts/test-check-tls-group.sh` (wired into CI `docs` and `scripts/ci-local.sh`), and documented the
+  periodic check in `spec/post-quantum-cryptography/inventory.md`. Not verified: verification used stubbed OpenSSL 3.5+
+  and 3.0 outputs only; no live peer or real OpenSSL 3.5+ `s_client` handshake (HTTPS, PostgreSQL, Redis TLS, Fluvio
+  TLS, or SMTP) was probed here.
 
 ## 27 December (release 0.4.4)
 

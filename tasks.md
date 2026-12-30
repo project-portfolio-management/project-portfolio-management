@@ -4381,8 +4381,15 @@ outbound TLS on `aws-lc-rs`, `ssl_groups` on the Compose database, a check scrip
   `authentication-verifier` not turning on `rustls`'s `ring`, and moving to `jsonwebtoken` 10 or later (which can use
   `aws-lc-rs`) with this crate's own use of it; `rusty_paseto`'s `v4_public` without the `ring` dependency; `axum-keycloak-auth` likewise.
   Then ban the crate in `deny.toml`.
-- [ ] **PQC-8 (S) — Measure what each hop agrees** in a deployment (guidance rule 9): a metric where a library tells,
-  else a documented periodic check. Includes SMTP, which was not observed on the wire.
+- [x] **PQC-8 (S) — Measure what each hop agrees** in a deployment (guidance rule 9): a metric where a library tells,
+  else a documented periodic check. Includes SMTP, which was not observed on the wire. **Done 2026-12-30:** extended
+  `scripts/check-tls-group.sh` to offer classical fallbacks alongside `X25519MLKEM768` so it prints the actual
+  negotiated TLS version and group, added `--audit <hops-file>` and `--prom-out <file>` for periodic Prometheus
+  textfile metrics (`ppm_tls_hop_hybrid_agreed` across HTTPS, `postgres`, `smtp`, Redis TLS, Fluvio TLS), added
+  `scripts/test-check-tls-group.sh` (wired into CI `docs` and `scripts/ci-local.sh`), and documented the periodic
+  procedure in `spec/post-quantum-cryptography/inventory.md`. Not verified: verification used stubbed OpenSSL outputs
+  only; no live peer or real OpenSSL 3.5+ `s_client` handshake (HTTPS, PostgreSQL, Redis TLS, Fluvio TLS, or SMTP) was
+  probed in this workspace.
 - [ ] **PQC-9 (S, needs devices) — The apps.** Capture the groups `URLSession` and OkHttp offer on the supported
   iOS and Android versions, and state them in the inventory.
 - [x] **PQC-10 (S) — Signatures replaceable.** Check that every signed or MACed value names its algorithm and key and

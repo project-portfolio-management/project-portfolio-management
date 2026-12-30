@@ -7,9 +7,10 @@ use uuid::Uuid;
 
 use super::_entities::{allocations, milestones, plan_dependencies, report_definitions};
 
-/// Every dependency edge between live endpoints (the cycle check and the schedule view both
-/// want the full set — edge volume is operator-scale). Edges touching a soft-deleted plan
-/// or a soft-deleted task (or a task of a soft-deleted plan) are excluded (AU-66, spec §10.3).
+/// Every dependency edge not touching a soft-deleted endpoint (the cycle check and the schedule
+/// view both want the full set — edge volume is operator-scale). Edges touching a soft-deleted
+/// plan, a soft-deleted task, or a task whose plan is soft-deleted (or absent) are excluded
+/// (AU-66, spec §10.3).
 ///
 /// # Errors
 ///
@@ -17,12 +18,20 @@ use super::_entities::{allocations, milestones, plan_dependencies, report_defini
 pub async fn all_dependencies(ctx: &AppContext) -> Result<Vec<plan_dependencies::Model>> {
     Ok(sqlx::query_as(
         "SELECT d.* FROM plan_dependencies d
-         WHERE (EXISTS (SELECT 1 FROM plans p WHERE p.pid = d.predecessor_pid AND p.deleted_at IS NULL)
-                OR EXISTS (SELECT 1 FROM tasks t JOIN plans p ON p.pid = t.plan_pid
-                           WHERE t.pid = d.predecessor_pid AND t.deleted_at IS NULL AND p.deleted_at IS NULL))
-           AND (EXISTS (SELECT 1 FROM plans p WHERE p.pid = d.successor_pid AND p.deleted_at IS NULL)
-                OR EXISTS (SELECT 1 FROM tasks t JOIN plans p ON p.pid = t.plan_pid
-                           WHERE t.pid = d.successor_pid AND t.deleted_at IS NULL AND p.deleted_at IS NULL))
+         WHERE NOT EXISTS (SELECT 1 FROM plans p WHERE p.pid = d.predecessor_pid AND p.deleted_at IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.pid = d.successor_pid AND p.deleted_at IS NOT NULL)
+           AND NOT EXISTS (
+               SELECT 1 FROM tasks t
+               LEFT JOIN plans p ON p.pid = t.plan_pid
+               WHERE t.pid = d.predecessor_pid
+                 AND (t.deleted_at IS NOT NULL OR p.pid IS NULL OR p.deleted_at IS NOT NULL)
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM tasks t
+               LEFT JOIN plans p ON p.pid = t.plan_pid
+               WHERE t.pid = d.successor_pid
+                 AND (t.deleted_at IS NOT NULL OR p.pid IS NULL OR p.deleted_at IS NOT NULL)
+           )
          ORDER BY d.id",
     )
     .fetch_all(crate::db::pool(ctx))

@@ -1132,3 +1132,351 @@ async fn a_deleted_plan_is_in_no_total() {
     })
     .await;
 }
+
+/// AU-66 (spec §10.3): the code-leakage half — soft-deleting a plan removes its bookings from
+/// levelling background load, its overdue milestones from the `milestone_due` sweep (including
+/// `already_claimed`), its completed milestones and released budget tranches from `/api/board/pack`,
+/// its time entries from `/api/timesheets` (including `omitted_unreadable` and weekly submission),
+/// and its plan- and task-level dependency edges from `/api/dependencies`.
+/// Historical records and the owner-decision half (documents, reviews, compliance findings,
+/// board-pack decisions) are intentionally left untouched.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main private_aggregates:: -- --ignored`"]
+async fn deleted_plan_leaves_no_remnants_in_leveling_sweeps_board_pack_timesheets_or_dependencies()
+{
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: the tests here are `#[serial]`, and each writes the same values.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+    }
+    let admin = hdr(&kid, ADMIN, &["admin"]);
+    let alice = hdr(&kid, ALICE, &["write", "people"]);
+    let alice_ref = format!("person:{ALICE}");
+    request::<App, _, _>(|request, ctx| async move {
+        let kept: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "kind": "Project",
+                "name": "AU-66 Kept Plan",
+                "start_date": "2026-10-05",
+                "target_date": "2026-10-30"
+            }))
+            .await
+            .json();
+        let kept_pid = kept["pid"].as_str().unwrap().to_string();
+
+        let gone: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "kind": "Project",
+                "name": "AU-66 Deleted Plan",
+                "start_date": "2026-10-05",
+                "target_date": "2026-10-30"
+            }))
+            .await
+            .json();
+        let gone_pid = gone["pid"].as_str().unwrap().to_string();
+
+        let partner: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "kind": "Project",
+                "name": "AU-66 Partner Plan",
+                "start_date": "2026-11-02",
+                "target_date": "2026-11-20"
+            }))
+            .await
+            .json();
+        let partner_pid = partner["pid"].as_str().unwrap().to_string();
+
+        // 1. Levelling: a task on `kept` and a committed booking on `gone` for the same person.
+        request
+            .post(&format!("/api/plans/{kept_pid}/tasks"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "title": "Levelled work",
+                "assignee_ref": alice_ref,
+                "start_date": "2026-10-05",
+                "duration_days": 5,
+                "units_percent": 100
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/plans/{gone_pid}/allocations"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "person_ref": alice_ref,
+                "percent": 100,
+                "role": "Engineer",
+                "start_date": "2026-10-05",
+                "end_date": "2026-10-09",
+                "booking": "committed"
+            }))
+            .await
+            .assert_status_ok();
+        let lvl_before: Value = request
+            .get(&format!(
+                "/api/plans/{kept_pid}/leveling?allow_critical=true"
+            ))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert!(
+            !lvl_before["moves"].as_array().unwrap().is_empty(),
+            "non-vacuous: committed booking on live plan must cause a levelling move: {lvl_before}"
+        );
+
+        // 2. Milestone-due sweep: overdue milestones on both `kept` (positive control) and `gone`,
+        // plus an enabled portfolio-wide rule.
+        let kept_ms: Value = request
+            .post(&format!("/api/plans/{kept_pid}/milestones"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "name": "Overdue on kept plan", "due": "2020-01-01" }))
+            .await
+            .json();
+        let kept_ms_pid: uuid::Uuid = kept_ms["pid"].as_str().unwrap().parse().unwrap();
+        let gone_ms: Value = request
+            .post(&format!("/api/plans/{gone_pid}/milestones"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "name": "Overdue on deleted plan", "due": "2020-01-01" }))
+            .await
+            .json();
+        let gone_ms_pid: uuid::Uuid = gone_ms["pid"].as_str().unwrap().parse().unwrap();
+        request
+            .post("/api/automations")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "name": "AU-66 milestone due rule",
+                "trigger_kind": "milestone_due",
+                "actions": [{ "kind": "notify", "value": { "recipient_ref": alice_ref } }]
+            }))
+            .await
+            .assert_status_ok();
+
+        // 3. Board pack: completed milestone & released budget tranche on `gone`.
+        // Use Postgres `now() - interval '1 hour'` so host-clock vs DB-clock skew never excludes them.
+        let done_ms: Value = request
+            .post(&format!("/api/plans/{gone_pid}/milestones"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "name": "Completed on deleted plan", "due": "2026-10-20" }))
+            .await
+            .json();
+        let done_ms_pid: uuid::Uuid = done_ms["pid"].as_str().unwrap().parse().unwrap();
+        sqlx::query(
+            "UPDATE milestones SET done = true, done_at = now() - interval '1 hour' WHERE pid = $1",
+        )
+        .bind(done_ms_pid)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let bl: Value = request
+            .post(&format!("/api/plans/{gone_pid}/budget-lines"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "category": "capex",
+                "description": "Tranche on deleted plan",
+                "currency": "GBP",
+                "planned_minor": 50_000
+            }))
+            .await
+            .json();
+        let bl_pid: uuid::Uuid = bl["pid"].as_str().unwrap().parse().unwrap();
+        sqlx::query(
+            "UPDATE budget_lines SET released_at = now() - interval '1 hour' WHERE pid = $1",
+        )
+        .bind(bl_pid)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let pack_before: Value = request
+            .get("/api/board/pack")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert_eq!(pack_before["milestones_completed"], 1, "{pack_before}");
+        assert_eq!(
+            pack_before["tranches_released"]["count"], 1,
+            "{pack_before}"
+        );
+
+        // 4. Weekly timesheet: Alice logs time on `gone` in 2026-W41.
+        request
+            .post(&format!("/api/plans/{gone_pid}/time-entries"))
+            .add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({
+                "actor_ref": alice_ref,
+                "spent_on": "2026-10-05",
+                "minutes": 60,
+                "category": "work"
+            }))
+            .await
+            .assert_status_ok();
+        let ts_before: Value = request
+            .get("/api/timesheets?week=2026-W41")
+            .add_header(alice.0.clone(), alice.1.clone())
+            .await
+            .json();
+        assert_eq!(ts_before["omitted_unreadable"], 0, "{ts_before}");
+        assert_eq!(ts_before["grid"]["total"], 60, "{ts_before}");
+
+        // 5. Dependency edges: link a second soon-to-be-soft-deleted plan — and one of its tasks —
+        // to `partner` so we verify `/api/dependencies` drops both plan-level and task-of-deleted-plan
+        // edges (never turning them into phantom `"external dependency (restricted)"` entries).
+        let gone_dep: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "kind": "Project", "name": "AU-66 Dep Plan" }))
+            .await
+            .json();
+        let gone_dep_pid = gone_dep["pid"].as_str().unwrap().to_string();
+        let gone_dep_task: Value = request
+            .post(&format!("/api/plans/{gone_dep_pid}/tasks"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "title": "Task on deleted dep plan" }))
+            .await
+            .json();
+        let gone_dep_task_pid = gone_dep_task["pid"].as_str().unwrap().to_string();
+        request
+            .post("/api/dependencies")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "predecessor_pid": gone_dep_pid,
+                "successor_pid": partner_pid
+            }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/dependencies")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({
+                "predecessor_pid": gone_dep_task_pid,
+                "successor_pid": partner_pid
+            }))
+            .await
+            .assert_status_ok();
+        let deps_before: Value = request
+            .get("/api/dependencies")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert_eq!(deps_before.as_array().unwrap().len(), 2, "{deps_before}");
+
+        // Soft-delete `gone` through the API, and soft-delete `gone_dep` directly in SQL to
+        // simulate pre-existing linked soft-deleted rows.
+        request
+            .delete(&format!("/api/plans/{gone_pid}"))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .assert_status_ok();
+        let gone_dep_uuid: uuid::Uuid = gone_dep_pid.parse().unwrap();
+        sqlx::query("UPDATE plans SET deleted_at = now() WHERE pid = $1")
+            .bind(gone_dep_uuid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+
+        // Check 1: Levelling no longer shifts the task on `kept`.
+        let lvl_after: Value = request
+            .get(&format!(
+                "/api/plans/{kept_pid}/leveling?allow_critical=true"
+            ))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert!(
+            lvl_after["moves"].as_array().unwrap().is_empty(),
+            "deleted plan's committed booking must not act as background load: {lvl_after}"
+        );
+
+        // Check 2: Milestone-due sweep fires only on `kept`'s overdue milestone, ignoring `gone`'s.
+        let sweep: Value = request
+            .post("/api/automations/milestones/sweep")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert_eq!(
+            sweep["fired"], 1,
+            "milestone-due sweep must fire for live plan and ignore deleted plan: {sweep}"
+        );
+        let fired_milestones: Vec<uuid::Uuid> =
+            sqlx::query_scalar("SELECT milestone_pid FROM automation_milestone_fires")
+                .fetch_all(project_portfolio_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        assert_eq!(
+            fired_milestones,
+            vec![kept_ms_pid],
+            "only the live plan's milestone must fire (not deleted {gone_ms_pid})"
+        );
+        // If `kept` is later soft-deleted after its milestone already fired, `already_claimed`
+        // must not count the deleted plan's previously fired milestone.
+        let kept_uuid: uuid::Uuid = kept_pid.parse().unwrap();
+        sqlx::query("UPDATE plans SET deleted_at = now() WHERE pid = $1")
+            .bind(kept_uuid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let sweep_after_kept_deleted: Value = request
+            .post("/api/automations/milestones/sweep")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert_eq!(
+            sweep_after_kept_deleted["already_claimed"], 0,
+            "already_claimed must ignore milestones of soft-deleted plans: {sweep_after_kept_deleted}"
+        );
+        sqlx::query("UPDATE plans SET deleted_at = NULL WHERE pid = $1")
+            .bind(kept_uuid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+
+        // Check 3: Board pack omits the deleted plan's completed milestone and released tranche.
+        let pack_after: Value = request
+            .get("/api/board/pack")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert_eq!(pack_after["milestones_completed"], 0, "{pack_after}");
+        assert_eq!(pack_after["tranches_released"]["count"], 0, "{pack_after}");
+
+        // Check 4: Weekly timesheet drops the deleted plan's entries without counting them as
+        // unreadable, and submitting the now-empty week is refused (422).
+        let ts_after: Value = request
+            .get("/api/timesheets?week=2026-W41")
+            .add_header(alice.0.clone(), alice.1.clone())
+            .await
+            .json();
+        assert_eq!(ts_after["omitted_unreadable"], 0, "{ts_after}");
+        assert!(ts_after["grid"]["total"].is_null(), "{ts_after}");
+        assert!(
+            ts_after["grid"]["rows"].as_array().unwrap().is_empty(),
+            "{ts_after}"
+        );
+        request
+            .post("/api/timesheets/submit")
+            .add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({ "week": "2026-W41" }))
+            .await
+            .assert_status_unprocessable_entity();
+
+        // Check 5: Dependencies omit edges touching a soft-deleted plan (not shown as restricted).
+        let deps_after: Value = request
+            .get("/api/dependencies")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .json();
+        assert!(
+            deps_after.as_array().unwrap().is_empty(),
+            "deleted plan's dependency edge must not leak: {deps_after}"
+        );
+    })
+    .await;
+}

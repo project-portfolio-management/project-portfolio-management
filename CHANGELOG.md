@@ -24,6 +24,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Exclude soft-deleted plans from levelling, sweeps, board pack, timesheets, and dependencies (`AU-66`, code-leakage half):**
+  `all_allocations*` and `all_dependencies` (`src/models/visibility.rs`) now exclude soft-deleted plans (and tasks of
+  soft-deleted plans), `due_milestones` and `sweep_milestone_due` (`src/controllers/automation.rs`) join live plans,
+  `board_pack_body` (`src/controllers/oversight.rs`) excludes deleted plans' risks, completed milestones, and released
+  budget tranches, and `week_entries` / `get_week` (`src/controllers/timesheets.rs`) exclude soft-deleted plans and
+  filter via `HiddenScope::of_totals` so deleted-plan entries do not inflate `omitted_unreadable` or keep an empty week
+  submittable. Updated `spec/10-persistence.md` §10.3 and added a PostgreSQL 19 regression test in
+  `tests/private_aggregates.rs`. Not changed: documents, reviews, compliance/auditor findings, and board-pack decisions
+  remain open for the owner decision in `AU-66`. Verified locally against PostgreSQL 19 (`private_aggregates`,
+  `timesheets`, `capabilities`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`). Not verified:
+  the full CI DB matrix and UI tests.
 
 ## 27 December (release 0.4.4)
 

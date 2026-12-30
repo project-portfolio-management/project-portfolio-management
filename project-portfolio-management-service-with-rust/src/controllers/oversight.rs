@@ -193,9 +193,22 @@ async fn board_pack_body(
 ) -> Result<serde_json::Value> {
     let (from, to) = window(query);
     let items = live!(plans, ctx, scope);
-    let risk_rows = live!(risks, ctx, scope);
-    let budget_rows = live!(budget_lines, ctx, scope);
-    let milestone_rows = live!(milestones, ctx, scope);
+    let live_plans: std::collections::HashSet<Uuid> = items.iter().map(|i| i.pid).collect();
+    // Soft-deleted plans' sub-resources do not enter active portfolio health, completed
+    // milestones, or released tranches (AU-66, spec §10.3). Decisions and historical
+    // benefit-realized audit rows stay on record pending the owner decision in AU-66.
+    let risk_rows: Vec<_> = live!(risks, ctx, scope)
+        .into_iter()
+        .filter(|r| live_plans.contains(&r.plan_pid))
+        .collect();
+    let budget_rows: Vec<_> = live!(budget_lines, ctx, scope)
+        .into_iter()
+        .filter(|b| live_plans.contains(&b.plan_pid))
+        .collect();
+    let milestone_rows: Vec<_> = live!(milestones, ctx, scope)
+        .into_iter()
+        .filter(|m| live_plans.contains(&m.plan_pid))
+        .collect();
     let benefit_rows = live!(benefits, ctx, &scope);
     let dependency_rows = scope.keep_edges(vis_models::all_dependencies(ctx).await?, |e| {
         (e.predecessor_pid, e.successor_pid)

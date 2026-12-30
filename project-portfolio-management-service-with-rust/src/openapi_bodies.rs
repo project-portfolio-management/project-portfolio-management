@@ -575,6 +575,10 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("put", "/api/plans/{pid}/risks/{r_pid}/schedule-impact", "schedule_risk", "`PUT /api/plans/{pid}/risks/{r_pid}/schedule-impact` — make a register risk a schedule event: which task, how many business days, how likely. Any field left out stays unset, and a risk missing one is skipped (and named) by the simulation."),
     ("put", "/api/plans/{pid}/risks/{risk_pid}", "governance", "`PUT /api/plans/{pid}/risks/{risk_pid}` handler: validates the changed fields (the exposure is re-checked against the merged scores), refuses a risk that belongs to another plan with `404`, and audits `risk_updated`."),
     ("post", "/api/plans/{pid}/risks/{risk_pid}/escalate", "governance", "`POST /api/plans/{pid}/risks/{risk_pid}/escalate` — a materialized risk: status → `materialized`, stamped. (Conversion into a tracked issue arrives with the issues sub-resource.)"),
+    ("get", "/api/plans/{pid}/risks/{risk_pid}/mitigations", "governance", "`GET /api/plans/{pid}/risks/{risk_pid}/mitigations` — list active mitigation rows on a risk (OF-3c)."),
+    ("post", "/api/plans/{pid}/risks/{risk_pid}/mitigations", "governance", "`POST /api/plans/{pid}/risks/{risk_pid}/mitigations` — add a mitigation row to a risk (OF-3c)."),
+    ("delete", "/api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}", "governance", "`DELETE /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — soft-delete a mitigation row (OF-3c)."),
+    ("put", "/api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}", "governance", "`PUT /api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}` — update a mitigation row (OF-3c)."),
     ("get", "/api/plans/{pid}/risks/{risk_pid}/scores", "governance", "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first known score, not its past. A page is the most recent entries (500 unless `limit` says fewer), and the `Link` header leads to the older ones, a page at a time; `truncated` says that there are some."),
     ("get", "/api/plans/{pid}/roadmap", "public_roadmaps", "`GET /api/plans/{pid}/roadmap`"),
     ("put", "/api/plans/{pid}/roadmap", "public_roadmaps", "`PUT /api/plans/{pid}/roadmap`"),
@@ -739,6 +743,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/reviews/{pid}/respond", "collaboration", "`POST /api/reviews/{pid}/respond` — the reviewer accepts or declines the invitation."),
     ("post", "/api/reviews/{pid}/submit", "collaboration", "`POST /api/reviews/{pid}/submit` — record the verdict. Only a reviewer who accepted may submit, so an unanswered invitation never becomes evidence. Submitting fires any `review_submitted` automations."),
     ("get", "/api/risk/heatmap", "oversight", "`GET /api/risk/heatmap` — the CRO view: probability×impact matrix over open risks, top exposures, per-portfolio posture, concentration (disclosed 25% threshold), review hygiene, and the declared risk appetite (or an honest \"not configured\")."),
+    ("get", "/api/risks/flat-findings", "governance", "`GET /api/risks/flat-findings` — open or mitigating risks where at least `min_mitigations` mitigations were completed over the last `days` calendar days without the risk score falling below its baseline score (from `risk_scores`, OF-3a/OF-3c). States the rule, period, and question; never refuses any write and excludes private and soft-deleted plans (OF-P1..OF-P4)."),
     ("get", "/api/roadmap-categories", "roadmap_categories", "`GET /api/roadmap-categories` — every category, active first, then by name."),
     ("post", "/api/roadmap-categories", "roadmap_categories", "`POST /api/roadmap-categories`"),
     ("put", "/api/roadmap-categories/{pid}", "roadmap_categories", "`PUT /api/roadmap-categories/{pid}` — rename, translate, retire or restore."),
@@ -986,6 +991,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/resource-plan/role-tasks", crate::controllers::role_tasks::Params),
         query!("get", "/api/reviews", crate::controllers::collaboration::ReviewParams),
         query!("get", "/api/reviews/consensus", crate::controllers::collaboration::ConsensusParams),
+        query!("get", "/api/risks/flat-findings", crate::controllers::governance::FlatFindingsQuery),
         query!("get", "/api/saved-views", crate::controllers::saved_views::ListParams),
         query!("get", "/api/scenarios/compare", crate::controllers::strategy::CompareQuery),
         query!("get", "/api/scenarios/frontier", crate::controllers::strategy::FrontierQuery),
@@ -1221,6 +1227,8 @@ pub fn attach(paths: &mut Value) {
     body!("put", "/api/plans/{pid}/risks/{r_pid}/cost-impact", crate::controllers::cost_risk::CostImpactBody);
     body!("put", "/api/plans/{pid}/risks/{r_pid}/schedule-impact", crate::controllers::schedule_risk::ImpactBody);
     body!("put", "/api/plans/{pid}/risks/{risk_pid}", crate::controllers::governance::RiskUpdate);
+    body!("post", "/api/plans/{pid}/risks/{risk_pid}/mitigations", crate::controllers::governance::RiskMitigationPayload);
+    body!("put", "/api/plans/{pid}/risks/{risk_pid}/mitigations/{mitigation_pid}", crate::controllers::governance::RiskMitigationUpdate);
     body!("put", "/api/plans/{pid}/roadmap", crate::controllers::public_roadmaps::RoadmapPayload);
     body!("put", "/api/plans/{pid}/roadmap-family", crate::controllers::roadmap_families::FamilyPayload);
     body!("post", "/api/plans/{pid}/roadmap/items", crate::controllers::public_roadmaps::ItemPayload);

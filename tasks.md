@@ -4211,10 +4211,17 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   softening; rewriting any text.
   **Done 2026-12-19:** `risk_pid` on an escalation, the risk as it stood on each `raised` and `level_raised` event (migration `20261219000130_escalation_risk`),
   the risk chosen and shown on the plan's escalations page. Not in the two phone apps, and not on the register page.
-- [ ] **OF-3c (M) — Mitigations as rows, and the flat-risk finding.** Mitigations with an owner, due date, state and target
+- [x] **OF-3c (M) — Mitigations as rows, and the flat-risk finding.** Mitigations with an owner, due date, state and target
   score, and a finding for several mitigations done with no change in score over a stated period (OF-3a gives the history).
   **Acceptance:** the finding shows its rule and period and asks a question; it never refuses a write. **Not covered:** a risk
   appetite threshold; any aggregate of scores.
+  **Done in service 2026-12-30:** migration `20261230000152_risk_mitigations`, CRUD routes
+  `POST`/`GET /api/plans/{pid}/risks/{risk_pid}/mitigations` and `PUT`/`DELETE …/mitigations/{mitigation_pid}`, and
+  `GET /api/risks/flat-findings` (calendar days, states rule/period/question/`window_start`/`without_score_history`,
+  excludes private/deleted plans). Verified against PostgreSQL 19 by
+  `risk_mitigations_and_flat_risk_findings_flag_unmoved_scores`, `private_aggregates`, `finance_gate`, and
+  `list_paging`, plus unit tests in `domain/src/governance.rs` and `audit-view.test.ts`. **Not built:** web UI screens
+  (beyond `audit-view.ts` action labels) and mobile screens.
 - [ ] **OF-1 (L) — A recommendations register.** Sources, recommendations with a response (`accepted`, `accepted_in_part`,
   `not_accepted` with a reason), an owner, a due date, links to plans, tasks and control actions, dependencies with a finding
   (never a refusal), the states `open`, `in_progress`, `done`, `verified`, `sustained`, `relapsed`, a theme vocabulary, and a

@@ -362,6 +362,7 @@ macro_rules! scoped_by_plan_pid {
 }
 scoped_by_plan_pid!(
     risks,
+    risk_mitigations,
     budget_lines,
     milestones,
     tasks,
@@ -719,6 +720,7 @@ static_pid_queries!(
         "programme_triages",
         "public_roadmaps",
         "raci_assignments",
+        "risk_mitigations",
         "risks",
         "satisfaction_responses",
         "schedule_baselines",

@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Added `OF-3c` (migration `20261230000152_risk_mitigations`): structured risk mitigation rows
+  (`POST`/`GET /api/plans/{pid}/risks/{risk_pid}/mitigations`, `PUT`/`DELETE …/mitigations/{mitigation_pid}`, with
+  omitted `PUT` fields preserved and explicit `null` clearing optional fields) and `GET /api/risks/flat-findings`
+  (`?days=90&min_mitigations=2`, calendar days, disclosing `window_start`, `baseline_backfilled`, and
+  `without_score_history`; excludes private and soft-deleted plans). Added PostgreSQL 19 integration test
+  `risk_mitigations_and_flat_risk_findings_flag_unmoved_scores`, seeded `private_aggregates`, updated `finance_gate`,
+  and added domain unit tests in `domain/src/governance.rs`. Not built: web UI screens (other than `audit-view.ts`
+  labels) and mobile screens. Verified locally against PostgreSQL 19 (`requests::governance`, `private_aggregates`,
+  `finance_gate`, `list_paging`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`); full CI DB
+  matrix not run locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

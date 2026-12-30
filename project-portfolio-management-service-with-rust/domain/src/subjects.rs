@@ -110,6 +110,7 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("review_queue_items", "resolved_by"),
     ("reviews", "invited_by"),
     ("reviews", "reviewer_ref"),
+    ("risk_mitigations", "owner_ref"),
     ("risks", "owner_ref"),
     ("saved_views", "sub"),
     ("schedule_baselines", "created_by"),

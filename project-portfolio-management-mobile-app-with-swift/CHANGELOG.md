@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Added — record-privacy tests (MA-8.8, 2026-12-29)
+
+Exposed `URLSessionTransport.sessionConfiguration` and added `PortfolioAPITests/RecordPrivacyTests` and `PortfolioUITests/RecordPrivacyTests` asserting an ephemeral `URLSessionConfiguration` with no URL cache or cookies, canary plan/draft text absent from stores and `UserDefaults`, and sign-out clearing in-memory moves and rotating `sessionID`. **Not verified:** physical-device screen-recording/app-switcher blanking, live Keychain/app-container disk scans on a device, or a UI long-press test checking no Copy menu appears.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

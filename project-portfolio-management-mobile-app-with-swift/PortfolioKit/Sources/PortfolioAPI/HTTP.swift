@@ -64,6 +64,9 @@ public struct URLSessionTransport: HTTPTransport {
     private let session: URLSession
     private let noRedirect = NoRedirectDelegate()
 
+    /// MA-8.8: exposed for tests asserting the session is ephemeral with no URL cache or cookies.
+    public var sessionConfiguration: URLSessionConfiguration { session.configuration }
+
     public init(timeout: TimeInterval = 20) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = timeout

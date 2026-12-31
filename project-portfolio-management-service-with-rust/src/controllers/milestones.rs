@@ -6,13 +6,20 @@
 //! * `GET /api/milestones/{pid}` — one, with its linked tasks and slip history;
 //! * `PUT …/milestones/{m_pid}/tasks` — the tasks a milestone waits for, and
 //!   whether it completes from them (`linked`) or by hand (`manual`);
+//! * `PUT …/milestones/{m_pid}/ownership` — accountable owner, role, post
+//!   status and authority declaration (OF-6);
+//! * `GET /api/milestones/authority-findings` — open milestones where
+//!   `authority_held = "no"` (OF-6);
+//! * `GET /api/milestones/owner-role-load` — alphabetical, non-ranked count of
+//!   open milestones per owner role (OF-6);
 //! * `POST …/milestones/{m_pid}/reopen` — reopen a milestone marked done, with a
 //!   reason. (Completing and rescheduling stay where they were, in
 //!   `visibility.rs`, and now write the completion reason and the slip history.)
 //!
-//! Everything shown here is **derived on read** from the milestone, its linked
-//! tasks and the critical-path analysis; the only stored facts are the links, the
-//! manual completion and the append-only reschedule history.
+//! Schedule, status, slip, authority findings and role load are **derived on read**
+//! from the milestone, its linked tasks and the critical-path analysis; the stored
+//! facts are the links, ownership/authority fields, manual completion and the
+//! append-only reschedule history.
 
 use super::conflict;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -32,10 +39,49 @@ use crate::workflow::{Category, work_category};
 
 /// Most tasks one milestone may wait for.
 const MAX_LINKS: usize = 100;
+/// Most findings listed in one `GET /api/milestones/authority-findings` answer; `truncated` says when there were more.
+const MAX_FINDINGS: usize = 500;
 /// Default "due soon" window, in calendar days.
 const DUE_SOON_DAYS: i64 = 14;
 /// Default risk window, in business days between the forecast and the due date.
 const AT_RISK_DAYS: i64 = 5;
+
+/// Optional patch field distinguishing omitted (keep existing) from explicit JSON `null` (clear).
+#[derive(Debug, Default)]
+enum PatchOpt<T> {
+    /// Field omitted from JSON: preserve existing stored value.
+    #[default]
+    Missing,
+    /// Explicit JSON `null`: clear stored value to `None`.
+    Null,
+    /// Explicit non-null value.
+    Set(T),
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for PatchOpt<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        Option::<T>::deserialize(deserializer).map(|opt| match opt {
+            Some(v) => Self::Set(v),
+            None => Self::Null,
+        })
+    }
+}
+
+impl<T: schemars::JsonSchema> schemars::JsonSchema for PatchOpt<T> {
+    fn inline_schema() -> bool {
+        Option::<T>::inline_schema()
+    }
+
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        Option::<T>::schema_name()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        Option::<T>::json_schema(generator)
+    }
+}
 
 /// The tasks each milestone waits for, as pids.
 async fn links_of(ctx: &AppContext, milestone_pids: &[Uuid]) -> Result<HashMap<Uuid, Vec<Uuid>>> {
@@ -302,6 +348,11 @@ pub(crate) async fn derive(
             "open_tasks": open.len(),
             "links": link_view.into_values().collect::<Vec<_>>(),
             "slip": summary,
+            "owner_ref": m.owner_ref,
+            "owner_role": m.owner_role,
+            "owner_status": m.owner_status,
+            "authority_held": m.authority_held,
+            "authority_missing": m.authority_missing,
         });
         if with_history {
             v["history"] = serde_json::json!(
@@ -650,12 +701,364 @@ async fn reopen(
     format::json(serde_json::json!({ "pid": row.pid, "done": row.done, "achieved": still }))
 }
 
+/// `PUT /api/plans/{pid}/milestones/{m_pid}/ownership` body (OF-6).
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct OwnershipBody {
+    /// Accountable owner (`person:` / `worker:` URN); omit to keep, `null` to clear.
+    #[serde(default)]
+    owner_ref: PatchOpt<String>,
+    /// Owner role label for non-ranked role load views; omit to keep, `null` to clear.
+    #[serde(default)]
+    owner_role: PatchOpt<String>,
+    /// Owner post state: `confirmed`, `interim`, or `vacant`; omit to keep (`null` refused).
+    #[serde(default)]
+    owner_status: PatchOpt<String>,
+    /// Owner's authority declaration: `yes`, `in_part`, `no`, or `not_asked`; omit to keep (`null` refused).
+    #[serde(default)]
+    authority_held: PatchOpt<String>,
+    /// What authority is missing (required for `no`, optional for `in_part`, refused for `yes`/`not_asked`).
+    /// Omit to keep (automatically cleared when `authority_held` changes to `yes` or `not_asked`), `null` to clear.
+    #[serde(default)]
+    authority_missing: PatchOpt<String>,
+}
+
+/// JSON snapshot of a milestone's ownership fields for auditing and responses.
+fn ownership_snapshot(m: &milestones::Model) -> serde_json::Value {
+    serde_json::json!({
+        "owner_ref": m.owner_ref,
+        "owner_role": m.owner_role,
+        "owner_status": m.owner_status,
+        "authority_held": m.authority_held,
+        "authority_missing": m.authority_missing,
+    })
+}
+
+/// Resolve and validate an `OwnershipBody` against a locked milestone row.
+fn resolve_ownership(
+    m: &milestones::Model,
+    b: OwnershipBody,
+) -> Result<(Option<String>, rules::ValidatedOwnership)> {
+    let next_owner_ref = match b.owner_ref {
+        PatchOpt::Missing => m.owner_ref.clone(),
+        PatchOpt::Null => None,
+        PatchOpt::Set(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty()
+                || trimmed.chars().count() > 200
+                || !super::governance::valid_ref(trimmed, &["person", "worker"])
+            {
+                return Err(unprocessable(
+                    "owner_ref must be a person:/worker: URN (at most 200 characters)",
+                ));
+            }
+            Some(trimmed.to_string())
+        }
+    };
+    let next_role_raw: Option<String> = match b.owner_role {
+        PatchOpt::Missing => m.owner_role.clone(),
+        PatchOpt::Null => None,
+        PatchOpt::Set(s) => Some(s),
+    };
+    let next_status: String = match b.owner_status {
+        PatchOpt::Missing => m.owner_status.clone(),
+        PatchOpt::Null => return Err(unprocessable("owner_status cannot be null")),
+        PatchOpt::Set(s) => s,
+    };
+    let next_authority: String = match b.authority_held {
+        PatchOpt::Missing => m.authority_held.clone(),
+        PatchOpt::Null => return Err(unprocessable("authority_held cannot be null")),
+        PatchOpt::Set(s) => s,
+    };
+    let next_missing_raw: Option<String> = match b.authority_missing {
+        PatchOpt::Missing => {
+            if matches!(next_authority.as_str(), "yes" | "not_asked") {
+                None
+            } else {
+                m.authority_missing.clone()
+            }
+        }
+        PatchOpt::Null => None,
+        PatchOpt::Set(s) => Some(s),
+    };
+    let validated = rules::validate_ownership(
+        next_role_raw.as_deref(),
+        &next_status,
+        &next_authority,
+        next_missing_raw.as_deref(),
+    )
+    .map_err(|msg| unprocessable(&msg))?;
+    Ok((next_owner_ref, validated))
+}
+
+/// `PUT /api/plans/{pid}/milestones/{m_pid}/ownership` — set or update a milestone's accountable owner,
+/// role, post status, and authority declaration (OF-6). Locks the milestone row `FOR UPDATE` inside
+/// the transaction and audits `from` and `to`.
+#[debug_handler]
+async fn set_ownership(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path((pid, m_pid)): Path<(String, String)>,
+    Json(b): Json<OwnershipBody>,
+) -> Result<Response> {
+    let plan = super::governance::find_item(&ctx, &pid).await?;
+    let m_pid = super::parse_pid(&m_pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let m: milestones::Model = sqlx::query_as(
+        "SELECT * FROM milestones
+         WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL
+         FOR UPDATE",
+    )
+    .bind(m_pid)
+    .bind(plan.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+
+    let (next_owner_ref, validated) = resolve_ownership(&m, b)?;
+    let from_snapshot = ownership_snapshot(&m);
+    let row: milestones::Model = sqlx::query_as(
+        "UPDATE milestones
+         SET owner_ref = $1,
+             owner_role = $2,
+             owner_status = $3,
+             authority_held = $4,
+             authority_missing = $5,
+             updated_at = now()
+         WHERE id = $6
+         RETURNING *",
+    )
+    .bind(next_owner_ref.as_deref())
+    .bind(validated.owner_role.as_deref())
+    .bind(validated.owner_status)
+    .bind(validated.authority_held)
+    .bind(validated.authority_missing.as_deref())
+    .bind(m.id)
+    .fetch_one(tx.conn())
+    .await?;
+    AuditModel::record_on(
+        tx.conn(),
+        row.pid,
+        "milestone_ownership_updated",
+        caller.actor(),
+        Some(serde_json::json!({ "from": from_snapshot, "to": ownership_snapshot(&row) })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
+
+    format::json(serde_json::json!({
+        "pid": row.pid,
+        "plan_pid": row.plan_pid,
+        "owner_ref": row.owner_ref,
+        "owner_role": row.owner_role,
+        "owner_status": row.owner_status,
+        "authority_held": row.authority_held,
+        "authority_missing": row.authority_missing,
+    }))
+}
+
+/// Optional plan filter for portfolio milestone ownership reads (OF-6).
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct OwnershipQuery {
+    /// Only this plan's milestones.
+    #[serde(default)]
+    plan: Option<Uuid>,
+}
+
+/// Load open (not achieved, non-deleted) milestones on live plans the caller can read.
+async fn open_readable_milestones(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: Option<Uuid>,
+) -> Result<Vec<milestones::Model>> {
+    let mut rows: Vec<milestones::Model> = sqlx::query_as(
+        "SELECT m.* FROM milestones m
+         WHERE m.deleted_at IS NULL
+           AND NOT m.done
+           AND ($1::uuid IS NULL OR m.plan_pid = $1)
+           AND EXISTS (SELECT 1 FROM plans p WHERE p.pid = m.plan_pid AND p.deleted_at IS NULL)
+         ORDER BY m.due, m.id",
+    )
+    .bind(plan)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let mut plans: Vec<Uuid> = rows.iter().map(|m| m.plan_pid).collect();
+    plans.sort();
+    plans.dedup();
+    let readable = super::plan_access::readable_plans(ctx, caller, &plans).await;
+    rows.retain(|m| readable.contains(&m.plan_pid));
+    let achieved = achieved_by_tasks(ctx, &rows).await?;
+    rows.retain(|m| !achieved.contains(&m.pid));
+    Ok(rows)
+}
+
+/// `GET /api/milestones/authority-findings` — open milestones where the accountable owner declared
+/// `authority_held = "no"` (OF-6). A finding for whoever set the work, never for the owner (OF-P4).
+#[debug_handler]
+async fn authority_findings(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Query(q): Query<OwnershipQuery>,
+) -> Result<Response> {
+    let rows = open_readable_milestones(&ctx, &caller, q.plan).await?;
+    let today = crate::tz::deployment_today();
+    let mut yes_count = 0usize;
+    let mut in_part_count = 0usize;
+    let mut findings_count = 0usize;
+    let mut not_asked_count = 0usize;
+    let mut confirmed_count = 0usize;
+    let mut interim_count = 0usize;
+    let mut vacant_count = 0usize;
+    let mut findings = Vec::new();
+    for m in &rows {
+        match m.authority_held.as_str() {
+            "yes" => yes_count += 1,
+            "in_part" => in_part_count += 1,
+            "no" => findings_count += 1,
+            _ => not_asked_count += 1,
+        }
+        match m.owner_status.as_str() {
+            "interim" => interim_count += 1,
+            "vacant" => vacant_count += 1,
+            _ => confirmed_count += 1,
+        }
+        if rules::is_authority_finding(false, &m.authority_held) {
+            findings.push(serde_json::json!({
+                "pid": m.pid,
+                "plan_pid": m.plan_pid,
+                "name": m.name,
+                "kind": m.kind.as_deref().unwrap_or("milestone"),
+                "due": m.due,
+                "owner_role": m.owner_role,
+                "owner_status": m.owner_status,
+                "authority_held": m.authority_held,
+                "authority_missing": m.authority_missing,
+            }));
+        }
+    }
+    let truncated = super::cut(&mut findings, MAX_FINDINGS);
+    format::json(serde_json::json!({
+        "as_of": today,
+        "rule": {
+            "finding_when": "milestone is open (not achieved) and authority_held == \"no\"",
+            "addressed_to": "whoever_set_the_work",
+            "order": "due_date_ascending",
+        },
+        "counts": {
+            "open_milestones": rows.len(),
+            "findings": findings_count,
+            "in_part": in_part_count,
+            "yes": yes_count,
+            "not_asked": not_asked_count,
+            "by_owner_status": {
+                "confirmed": confirmed_count,
+                "interim": interim_count,
+                "vacant": vacant_count,
+            },
+        },
+        "findings": findings,
+        "truncated": truncated,
+        "note": "An authority_held value of \"no\" on an open milestone is a finding for whoever set the work, not for the owner (OF-6). Milestones whose owner has not been asked are counted separately as not_asked, never as yes or zero (OF-P2). No person identifier is included (OF-P4). Ordered by due date; at most 500 findings are listed (truncated says when there were more).",
+    }))
+}
+
+/// Counts of open milestones for one owner role (OF-6).
+#[derive(Default)]
+struct RoleCounts {
+    open_milestones: usize,
+    confirmed: usize,
+    interim: usize,
+    vacant: usize,
+    yes: usize,
+    in_part: usize,
+    no: usize,
+    not_asked: usize,
+}
+
+/// `GET /api/milestones/owner-role-load` — open milestones grouped by `owner_role`, sorted
+/// alphabetically by role name (never ranked; OF-6, OF-P4).
+#[debug_handler]
+async fn owner_role_load(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Query(q): Query<OwnershipQuery>,
+) -> Result<Response> {
+    let rows = open_readable_milestones(&ctx, &caller, q.plan).await?;
+    let today = crate::tz::deployment_today();
+    let mut by_role: BTreeMap<String, RoleCounts> = BTreeMap::new();
+    let mut without_owner_role = 0usize;
+    for m in &rows {
+        let Some(role) = m.owner_role.as_deref() else {
+            without_owner_role += 1;
+            continue;
+        };
+        let entry = by_role.entry(role.to_string()).or_default();
+        entry.open_milestones += 1;
+        match m.owner_status.as_str() {
+            "interim" => entry.interim += 1,
+            "vacant" => entry.vacant += 1,
+            _ => entry.confirmed += 1,
+        }
+        match m.authority_held.as_str() {
+            "yes" => entry.yes += 1,
+            "in_part" => entry.in_part += 1,
+            "no" => entry.no += 1,
+            _ => entry.not_asked += 1,
+        }
+    }
+    let mut role_entries: Vec<(String, RoleCounts)> = by_role.into_iter().collect();
+    role_entries.sort_by(|(a, _), (b, _)| {
+        a.to_lowercase()
+            .cmp(&b.to_lowercase())
+            .then_with(|| a.cmp(b))
+    });
+    let roles: Vec<serde_json::Value> = role_entries
+        .into_iter()
+        .map(|(role, c)| {
+            serde_json::json!({
+                "owner_role": role,
+                "open_milestones": c.open_milestones,
+                "by_owner_status": {
+                    "confirmed": c.confirmed,
+                    "interim": c.interim,
+                    "vacant": c.vacant,
+                },
+                "by_authority": {
+                    "yes": c.yes,
+                    "in_part": c.in_part,
+                    "no": c.no,
+                    "not_asked": c.not_asked,
+                },
+            })
+        })
+        .collect();
+    format::json(serde_json::json!({
+        "as_of": today,
+        "rule": {
+            "scope": "open (not achieved) milestones on live plans the caller can read",
+            "order": "alphabetical_by_owner_role",
+            "ranked": false,
+        },
+        "total_open_milestones": rows.len(),
+        "without_owner_role": without_owner_role,
+        "recommendations_included": false,
+        "roles": roles,
+        "note": "Counts open milestones per owner role in alphabetical order, never ranked and never broken down by person (OF-6, OF-P4). Milestones without an owner_role are counted separately in without_owner_role (OF-P2). Recommendations are not yet included because OF-1 is not built. Vacancy and interim cover are stored as states without names; workforce-service bridge sync is not yet wired.",
+    }))
+}
+
 /// The milestone routes.
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
         .add("/milestones", get(list))
+        .add("/milestones/authority-findings", get(authority_findings))
+        .add("/milestones/owner-role-load", get(owner_role_load))
         .add("/milestones/{pid}", get(get_one))
         .add("/plans/{pid}/milestones/{m_pid}/tasks", put(set_links))
+        .add(
+            "/plans/{pid}/milestones/{m_pid}/ownership",
+            put(set_ownership),
+        )
         .add("/plans/{pid}/milestones/{m_pid}/reopen", post(reopen))
 }

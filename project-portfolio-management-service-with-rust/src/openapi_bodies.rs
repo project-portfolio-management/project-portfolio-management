@@ -320,6 +320,8 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/milestone-signoffs", "milestone_signoffs", "`GET /api/milestone-signoffs` — for the plans you can read."),
     ("get", "/api/milestone-slips", "milestone_slips", "`GET /api/milestone-slips` — milestones moved later more than once, in the plans you can read."),
     ("get", "/api/milestones", "milestones", "`GET /api/milestones` — the portfolio view."),
+    ("get", "/api/milestones/authority-findings", "milestones", "`GET /api/milestones/authority-findings` — open milestones where the accountable owner declared `authority_held = \"no\"` (OF-6). A finding for whoever set the work, never for the owner (OF-P4)."),
+    ("get", "/api/milestones/owner-role-load", "milestones", "`GET /api/milestones/owner-role-load` — open milestones grouped by `owner_role`, sorted alphabetically by role name (never ranked; OF-6, OF-P4)."),
     ("get", "/api/milestones/{pid}", "milestones", "`GET /api/milestones/{pid}` — one milestone, its linked tasks and its slip history."),
     ("post", "/api/non-working", "effort", "`POST /api/non-working` — record leave or other non-working time.  This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness."),
     ("post", "/api/notification-sinks/dispatch", "sinks", "`POST /api/notification-sinks/dispatch` — send what is due now. Admin only (the ticker does this on its own; this is for operators and tests)."),
@@ -540,10 +542,11 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/meetings/{mid}/pdf", "meetings", "`GET /api/plans/{pid}/meetings/{mid}/pdf`: the meeting as a PDF: agenda, and once held the minutes and outcomes. It states the meeting's own dates and not the moment of rendering, so two renders are byte-identical."),
     ("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/commit", "meeting_actions", "`POST …/task-proposals/commit`: create every proposed task in one transaction, or none (audited). A proposal that is not ready, or an outcome that already has a task, is `422` and nothing is written."),
     ("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/preview", "meeting_actions", "`POST …/task-proposals/preview`: judge each proposal against the minutes and the plan; nothing is written."),
-    ("get", "/api/plans/{pid}/milestones", "visibility", "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags."),
-    ("post", "/api/plans/{pid}/milestones", "visibility", "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name and kind, and audits `milestone_added` in the same transaction."),
+    ("get", "/api/plans/{pid}/milestones", "visibility", "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags and ownership / authority fields (OF-6)."),
+    ("post", "/api/plans/{pid}/milestones", "visibility", "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name, kind and optional ownership fields (OF-6), and audits `milestone_added` in the same transaction."),
     ("put", "/api/plans/{pid}/milestones/{m_pid}", "visibility", "`PUT /api/plans/{pid}/milestones/{m_pid}` — reschedule a milestone's `due` date.  Added for T-28g: the `milestone_due_changed` trigger needs a real write path, and none existed before this — a milestone could be created and completed, never moved. Fires the trigger only when `due` actually changes, mirroring `plans::update`'s `plan_timeframe_changed` firing."),
     ("post", "/api/plans/{pid}/milestones/{m_pid}/complete", "visibility", "`POST /api/plans/{pid}/milestones/{m_pid}/complete` — mark a milestone done. The body is optional; a linked milestone with open tasks needs a `reason`."),
+    ("put", "/api/plans/{pid}/milestones/{m_pid}/ownership", "milestones", "`PUT /api/plans/{pid}/milestones/{m_pid}/ownership` — set or update a milestone's accountable owner, role, post status, and authority declaration (OF-6). Locks the milestone row `FOR UPDATE` inside the transaction and audits `from` and `to`."),
     ("post", "/api/plans/{pid}/milestones/{m_pid}/reopen", "milestones", "`POST /api/plans/{pid}/milestones/{m_pid}/reopen` — undo a manual completion. A reason is required and audited. A milestone achieved only because its linked tasks are done cannot be reopened here: reopen a task."),
     ("put", "/api/plans/{pid}/milestones/{m_pid}/signoff-required", "milestone_signoffs", "`PUT /api/plans/{pid}/milestones/{m_pid}/signoff-required`"),
     ("post", "/api/plans/{pid}/milestones/{m_pid}/signoffs", "milestone_signoffs", "`POST /api/plans/{pid}/milestones/{m_pid}/signoffs`"),
@@ -918,6 +921,8 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/me/tasks", crate::controllers::my_work::MyTasksParams),
         query!("get", "/api/milestone-slips", crate::controllers::milestone_slips::SlipParams),
         query!("get", "/api/milestones", crate::controllers::milestones::ListParams),
+        query!("get", "/api/milestones/authority-findings", crate::controllers::milestones::OwnershipQuery),
+        query!("get", "/api/milestones/owner-role-load", crate::controllers::milestones::OwnershipQuery),
         query!("get", "/api/notifications", crate::controllers::collaboration::NotificationParams),
         query!("get", "/api/okrs", crate::controllers::okr::OkrParams),
         query!("get", "/api/organization-roles", crate::controllers::issue_configuration::ListParams),
@@ -1204,6 +1209,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/preview", crate::controllers::meeting_actions::ProposalsBody);
     body!("post", "/api/plans/{pid}/milestones", crate::controllers::visibility::MilestonePayload);
     body!("put", "/api/plans/{pid}/milestones/{m_pid}", crate::controllers::visibility::MilestoneReschedulePayload);
+    body!("put", "/api/plans/{pid}/milestones/{m_pid}/ownership", crate::controllers::milestones::OwnershipBody);
     body!("post", "/api/plans/{pid}/milestones/{m_pid}/reopen", crate::controllers::milestones::ReopenBody);
     body!("put", "/api/plans/{pid}/milestones/{m_pid}/signoff-required", crate::controllers::milestone_signoffs::Required_);
     body!("post", "/api/plans/{pid}/milestones/{m_pid}/signoffs", crate::controllers::milestone_signoffs::Act);

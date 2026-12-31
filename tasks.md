@@ -4180,7 +4180,7 @@ field is optional or a finding (OF-P5). The ids equal the idea numbers in
 [spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
 OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
 OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
-not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7.
+not cover. Built so far: OF-8, OF-6, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7.
 
 - [x] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
   original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second
@@ -4235,11 +4235,7 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   milestones per plan with EX-8's shape (a refusal or a recorded override), a rank without ties for objectives kept by a person,
   and the question *what does it replace?* on each new objective. **Acceptance:** unset means no limit; overrides are listed
   with reasons; the limit never hides an item. **Not covered:** automatic re-ranking.
-- [ ] **OF-6 (M) — A named owner, with the authority to act.** One accountable owner on a milestone, an owner status
-  (`confirmed`, `interim`, `vacant`), the owner's declaration of authority (`yes`, `in_part`, `no`, `not_asked`) with what is
-  missing, and a count of open milestones and recommendations per owner **role**. **Acceptance:** a `no` on an item in delivery
-  is a finding for whoever set the work; the load count is shown to the owner and to those who assign work, not as a ranking;
-  vacancy and interim cover arrive from the workforce service as a state, never a name. **Not covered:** any person ranking.
+- [x] **OF-6 (M) — A named owner, with the authority to act.** **Built 2026-12-31.** Migration `20261230000154_milestone_owner_authority` adds `owner_ref`, `owner_role`, `owner_status` (`confirmed`, `interim`, `vacant`), `authority_held` (`yes`, `in_part`, `no`, `not_asked`) and `authority_missing` to `milestones` (`owner_ref` registered in `domain/src/subjects.rs`). Pure rules in `domain/src/milestones.rs` (`validate_ownership`, `is_authority_finding` + unit tests); `POST /api/plans/{pid}/milestones` accepts optional ownership fields; `PUT /api/plans/{pid}/milestones/{m_pid}/ownership` updates them (omitted preserves, `null` clears, audited `milestone_ownership_updated`); `GET /api/milestones/authority-findings` lists open `authority_held = "no"` milestones without `owner_ref` (OF-P4) and counts `not_asked` separately (OF-P2); `GET /api/milestones/owner-role-load` groups open milestones alphabetically by `owner_role` (never ranked, OF-P4) with `without_owner_role` (OF-P2). Request tests in `tests/requests/milestone_slips.rs` and differential private/deleted-plan coverage in `tests/private_aggregates.rs`. **Not built:** recommendations in role load (blocked on OF-1 / OF-D1–D2); workforce-service bridge sync for vacancy/interim cover (state stored locally without names); web/mobile UI screens. **Not verified:** live workforce-service bridge sync.
 - [ ] **OF-7b (M) — Line of sight to benefits and between plans.** A benefit-to-objective link and an `enables` link from one
   plan to another recording the version of the parent it was written against, with `parent not approved` and `parent changed
   since`, and one read from objective to plan, milestone, benefit and effect check with every gap shown as a gap. **Not

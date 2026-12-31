@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Milestone accountable owner, post status and authority declarations (`OF-6`):** migration `20261230000154_milestone_owner_authority` adds optional `owner_ref`, `owner_role`, `owner_status` (`confirmed`, `interim`, `vacant`), `authority_held` (`yes`, `in_part`, `no`, `not_asked`) and `authority_missing` to `milestones` (`owner_ref` registered in `domain/src/subjects.rs`). Adds `PUT /api/plans/{pid}/milestones/{m_pid}/ownership` (audited `milestone_ownership_updated`), `GET /api/milestones/authority-findings` (open `authority_held = "no"` findings without `owner_ref`, with `not_asked` counted separately), and `GET /api/milestones/owner-role-load` (alphabetical non-ranked open-milestone counts per `owner_role` with `without_owner_role` separate). **Not built / not verified:** recommendations in role load (blocked on `OF-1` / `OF-D1`–`OF-D2`), workforce-service bridge sync for vacancy/interim cover, and web/mobile UI screens.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

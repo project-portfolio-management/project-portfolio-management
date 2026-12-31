@@ -163,6 +163,109 @@ pub const REPEATED_MOVES: usize = 2;
 /// decision (OF-8, EX-6). A decision names no milestone, so the plan and the time are what there is to go by.
 pub const SAFETY_DELAY_DAYS: i64 = 14;
 
+/// Allowed owner post states on a milestone (OF-6).
+pub const OWNER_STATUSES: &[&str] = &["confirmed", "interim", "vacant"];
+
+/// Allowed authority declarations by a milestone's accountable owner (OF-6).
+pub const AUTHORITY_DECLARATIONS: &[&str] = &["yes", "in_part", "no", "not_asked"];
+
+/// Maximum length of a milestone's `owner_role` label, in Unicode scalar values.
+pub const MAX_OWNER_ROLE_LEN: usize = 120;
+
+/// Maximum length of `authority_missing`, in Unicode scalar values.
+pub const MAX_AUTHORITY_MISSING_LEN: usize = 1_000;
+
+/// Validated ownership fields ready for persistence (OF-6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValidatedOwnership {
+    /// Trimmed `owner_role`, if present.
+    pub owner_role: Option<String>,
+    /// Validated `owner_status` (`confirmed`, `interim`, or `vacant`).
+    pub owner_status: &'static str,
+    /// Validated `authority_held` (`yes`, `in_part`, `no`, or `not_asked`).
+    pub authority_held: &'static str,
+    /// Trimmed `authority_missing`, if present.
+    pub authority_missing: Option<String>,
+}
+
+/// Validate a milestone's owner role, owner status and authority declaration (OF-6).
+///
+/// - `owner_status` must be one of [`OWNER_STATUSES`].
+/// - `authority_held` must be one of [`AUTHORITY_DECLARATIONS`].
+/// - `owner_role`, when given, must be non-blank and at most [`MAX_OWNER_ROLE_LEN`] characters.
+/// - `authority_missing` is required (non-blank, at most [`MAX_AUTHORITY_MISSING_LEN`] characters) when
+///   `authority_held` is `"no"`, optional when `"in_part"`, and refused when `"yes"` or `"not_asked"`.
+///
+/// # Errors
+/// Returns a human-readable validation message when any rule is violated.
+pub fn validate_ownership(
+    owner_role: Option<&str>,
+    owner_status: &str,
+    authority_held: &str,
+    authority_missing: Option<&str>,
+) -> Result<ValidatedOwnership, String> {
+    let Some(&status) = OWNER_STATUSES.iter().find(|&&s| s == owner_status) else {
+        return Err(format!("owner_status must be one of {OWNER_STATUSES:?}"));
+    };
+    let Some(&authority) = AUTHORITY_DECLARATIONS
+        .iter()
+        .find(|&&a| a == authority_held)
+    else {
+        return Err(format!(
+            "authority_held must be one of {AUTHORITY_DECLARATIONS:?}"
+        ));
+    };
+    let clean_role = match owner_role {
+        None => None,
+        Some(raw) => {
+            let t = raw.trim();
+            if t.is_empty() || t.chars().count() > MAX_OWNER_ROLE_LEN {
+                return Err(format!(
+                    "owner_role must be non-blank and at most {MAX_OWNER_ROLE_LEN} characters"
+                ));
+            }
+            Some(t.to_string())
+        }
+    };
+    let clean_missing = match authority_missing {
+        None => None,
+        Some(raw) => {
+            let t = raw.trim();
+            if t.is_empty() || t.chars().count() > MAX_AUTHORITY_MISSING_LEN {
+                return Err(format!(
+                    "authority_missing must be non-blank and at most {MAX_AUTHORITY_MISSING_LEN} characters"
+                ));
+            }
+            Some(t.to_string())
+        }
+    };
+    match authority {
+        "no" if clean_missing.is_none() => {
+            return Err("authority_missing is required when authority_held is no".to_string());
+        }
+        "yes" | "not_asked" if clean_missing.is_some() => {
+            return Err(
+                "authority_missing may only be set when authority_held is no or in_part"
+                    .to_string(),
+            );
+        }
+        _ => {}
+    }
+    Ok(ValidatedOwnership {
+        owner_role: clean_role,
+        owner_status: status,
+        authority_held: authority,
+        authority_missing: clean_missing,
+    })
+}
+
+/// Whether a milestone raises an authority finding (OF-6): an item still in delivery (not achieved) whose owner
+/// declared `authority_held == "no"`. This is a finding for whoever set the work, never for the owner.
+#[must_use]
+pub fn is_authority_finding(is_achieved: bool, authority_held: &str) -> bool {
+    !is_achieved && authority_held == "no"
+}
+
 /// What one recorded move counts as, when asking whether a milestone slips repeatedly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -366,5 +469,63 @@ mod tests {
         ] {
             assert_eq!(move_count(later, on, open, &[decided]), counts, "{decided}");
         }
+    }
+
+    #[test]
+    fn ownership_validation_checks_enums_lengths_and_missing_authority() {
+        let ok = validate_ownership(
+            Some("  Delivery Lead  "),
+            "interim",
+            "in_part",
+            Some("  budget sign-off "),
+        )
+        .expect("valid");
+        assert_eq!(ok.owner_role.as_deref(), Some("Delivery Lead"));
+        assert_eq!(ok.owner_status, "interim");
+        assert_eq!(ok.authority_held, "in_part");
+        assert_eq!(ok.authority_missing.as_deref(), Some("budget sign-off"));
+
+        assert!(validate_ownership(None, "confirmed", "not_asked", None).is_ok());
+        assert!(validate_ownership(None, "vacant", "yes", None).is_ok());
+        assert!(validate_ownership(None, "confirmed", "in_part", None).is_ok());
+        assert!(validate_ownership(None, "confirmed", "no", Some("supplier change")).is_ok());
+
+        // Bad enum values.
+        assert!(validate_ownership(None, "acting", "not_asked", None).is_err());
+        assert!(validate_ownership(None, "confirmed", "maybe", None).is_err());
+        // Blank or over-long role / missing text.
+        assert!(validate_ownership(Some("   "), "confirmed", "not_asked", None).is_err());
+        assert!(
+            validate_ownership(
+                Some(&"a".repeat(MAX_OWNER_ROLE_LEN + 1)),
+                "confirmed",
+                "not_asked",
+                None
+            )
+            .is_err()
+        );
+        assert!(validate_ownership(None, "confirmed", "no", Some("   ")).is_err());
+        assert!(
+            validate_ownership(
+                None,
+                "confirmed",
+                "no",
+                Some(&"x".repeat(MAX_AUTHORITY_MISSING_LEN + 1))
+            )
+            .is_err()
+        );
+        // Cross-field authority rules.
+        assert!(validate_ownership(None, "confirmed", "no", None).is_err());
+        assert!(validate_ownership(None, "confirmed", "yes", Some("not allowed")).is_err());
+        assert!(validate_ownership(None, "confirmed", "not_asked", Some("not allowed")).is_err());
+    }
+
+    #[test]
+    fn authority_finding_only_fires_for_open_milestones_with_no_authority() {
+        assert!(is_authority_finding(false, "no"));
+        assert!(!is_authority_finding(true, "no"));
+        assert!(!is_authority_finding(false, "in_part"));
+        assert!(!is_authority_finding(false, "yes"));
+        assert!(!is_authority_finding(false, "not_asked"));
     }
 }

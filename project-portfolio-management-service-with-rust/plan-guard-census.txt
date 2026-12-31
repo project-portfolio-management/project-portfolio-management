@@ -223,6 +223,8 @@ GET /api/me/watching	own
 GET /api/milestone-signoffs	filters
 GET /api/milestone-slips	filters
 GET /api/milestones	filters
+GET /api/milestones/authority-findings	filters
+GET /api/milestones/owner-role-load	filters
 GET /api/milestones/{pid}	checks
 POST /api/non-working	no-plan
 POST /api/notification-sinks/dispatch	admin

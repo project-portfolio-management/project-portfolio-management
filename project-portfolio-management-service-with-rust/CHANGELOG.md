@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — milestone ownership and authority declarations (`OF-6`)
+
+- Migration `20261230000154_milestone_owner_authority` adds `owner_ref`, `owner_role`, `owner_status` (`confirmed` / `interim` / `vacant`), `authority_held` (`yes` / `in_part` / `no` / `not_asked`) and `authority_missing` to `milestones` with `CHECK` constraints and partial index `milestones_authority_no`; `owner_ref` is registered in `domain/src/subjects.rs` and `governance/personal-data-inventory.csv`.
+- Pure domain rules in `domain/src/milestones.rs` (`OWNER_STATUSES`, `AUTHORITY_DECLARATIONS`, `validate_ownership`, `is_authority_finding` + unit tests).
+- `POST /api/plans/{pid}/milestones` accepts optional ownership/authority fields; `GET /api/plans/{pid}/milestones`, `GET /api/milestones` and `GET /api/milestones/{pid}` include them.
+- `PUT /api/plans/{pid}/milestones/{m_pid}/ownership` updates ownership fields (omitted fields preserved, explicit `null` clears nullable fields, audited as `milestone_ownership_updated`).
+- `GET /api/milestones/authority-findings` lists open milestones with `authority_held = "no"` without `owner_ref` (`OF-P4`) and counts `not_asked` separately (`OF-P2`); `GET /api/milestones/owner-role-load` counts open milestones per `owner_role` alphabetically (never ranked, `OF-P4`) with `without_owner_role` separate (`OF-P2`).
+- **Not built / not verified:** recommendations in role load (blocked on `OF-1` / `OF-D1`–`OF-D2`), workforce-service bridge sync for vacancy/interim cover, and web/mobile UI screens.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

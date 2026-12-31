@@ -131,6 +131,8 @@ const AGGREGATES: &[&str] = &[
     "/api/kpis",
     "/api/lifecycle",
     "/api/milestones",
+    "/api/milestones/authority-findings",
+    "/api/milestones/owner-role-load",
     "/api/okrs",
     "/api/objectives",
     "/api/prioritization",
@@ -515,7 +517,15 @@ async fn seed(
     post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} compliance risk"), "probability": 3, "impact": 3, "category": "compliance" })).await;
     post(
         format!("/api/plans/{p}/milestones"),
-        json!({ "name": format!("{name} milestone"), "due": "2026-10-20" }),
+        json!({
+            "name": format!("{name} milestone"),
+            "due": "2026-10-20",
+            "owner_ref": PERSON,
+            "owner_role": "Delivery Lead",
+            "owner_status": "interim",
+            "authority_held": "no",
+            "authority_missing": "Budget sign-off"
+        }),
     )
     .await;
     // Waiting, for /api/approval-waits.
@@ -1092,6 +1102,8 @@ async fn a_deleted_plan_is_in_no_total() {
             "/api/controls/coverage",
             "/api/executive/benefits",
             "/api/milestone-slips",
+            "/api/milestones/authority-findings",
+            "/api/milestones/owner-role-load",
             "/api/technology/debt",
             "/api/technology/flow",
             "/api/time-reports?group_by=plan",

@@ -257,6 +257,7 @@ const ACTIONS: Record<string, Record<string, string>> = {
   milestone: {
     milestone_added: "added",
     milestone_completed: "completed",
+    milestone_ownership_updated: "changed",
     milestone_reopened: "reopened",
     milestone_rescheduled: "moved",
     milestone_signed_off: "signed_off",

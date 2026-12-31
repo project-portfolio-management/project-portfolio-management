@@ -208,6 +208,8 @@ GET /api/me/watching
 GET /api/milestone-signoffs
 GET /api/milestone-slips
 GET /api/milestones
+GET /api/milestones/authority-findings
+GET /api/milestones/owner-role-load
 GET /api/milestones/{pid}
 POST /api/non-working
 POST /api/notification-sinks/dispatch
@@ -434,6 +436,7 @@ GET /api/plans/{pid}/milestones
 POST /api/plans/{pid}/milestones
 PUT /api/plans/{pid}/milestones/{m_pid}
 POST /api/plans/{pid}/milestones/{m_pid}/complete
+PUT /api/plans/{pid}/milestones/{m_pid}/ownership
 POST /api/plans/{pid}/milestones/{m_pid}/reopen
 PUT /api/plans/{pid}/milestones/{m_pid}/signoff-required
 POST /api/plans/{pid}/milestones/{m_pid}/signoffs

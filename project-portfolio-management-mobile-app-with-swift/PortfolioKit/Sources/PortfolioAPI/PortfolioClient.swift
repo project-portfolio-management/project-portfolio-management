@@ -47,13 +47,13 @@ public struct PortfolioClient: Sendable {
 
     public func tasks(planPID: String) async throws(APIError) -> TaskList {
         let token = try await bearer()
-        return try decode(TaskList.self, try await send(Endpoints.tasks(base: baseURL, planPID: planPID, token: token)))
+        return try decode(TaskList.self, try await send(Endpoints.tasks(base: baseURL, planPID: planPID, token: token), taskRequest: true))
     }
 
     public func moveTask(planPID: String, taskPID: String, to status: TaskStatus) async throws(APIError) -> PlanTask {
         let token = try await bearer()
         let request = Endpoints.moveTask(base: baseURL, planPID: planPID, taskPID: taskPID, to: status, token: token)
-        return try decode(PlanTask.self, try await send(request))
+        return try decode(PlanTask.self, try await send(request, taskRequest: true))
     }
 
     /// `idempotencyKey`: the same for the same plan sent again, another for another (AU-146).
@@ -67,10 +67,10 @@ public struct PortfolioClient: Sendable {
         do { return try await token() } catch let error as APIError { throw error } catch is CancellationError { throw .cancelled } catch { throw .unauthorized }
     }
 
-    private func send(_ request: HTTPRequest) async throws(APIError) -> HTTPResponse {
+    private func send(_ request: HTTPRequest, taskRequest: Bool = false) async throws(APIError) -> HTTPResponse {
         let response: HTTPResponse
         do { response = try await transport.send(request) } catch { throw APIError.from(transportError: error) }
-        if let error = APIError.from(response) { throw error }
+        if let error = APIError.from(response, taskRequest: taskRequest) { throw error }
         return response
     }
 

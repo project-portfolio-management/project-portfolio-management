@@ -31,6 +31,22 @@ import Testing
         #expect(await failure(status: 404, body: #"{"detail":"Resource was not found","code":"not_found"}"#) == .notFound)
     }
 
+    @Test func disabledTasksRequireBothTheCodeAndATaskRequest() async {
+        let body = #"{"code":"module_disabled"}"#
+        #expect(await failure(status: 404, body: body) == .notFound)
+        let client = PortfolioClient(baseURL: base, transport: ScriptedTransport(status: 404, json: body))
+        do {
+            _ = try await client.moveTask(planPID: "p", taskPID: "t", to: .done)
+            Issue.record("unexpected success")
+        } catch {
+            #expect(error == .tasksDisabled)
+        }
+        let missing = HTTPResponse(status: 404, body: Data(#"{"detail":"module_disabled"}"#.utf8))
+        #expect(APIError.from(missing, taskRequest: true) == .notFound)
+        let forbidden = HTTPResponse(status: 403, body: Data(body.utf8))
+        #expect(APIError.from(forbidden, taskRequest: true) == .forbidden(rule: nil))
+    }
+
     @Test func row409() async {
         #expect(await failure(status: 409, body: #"{"code":"duplicate","detail":"That name is taken"}"#)
             == .conflict(detail: "That name is taken"))

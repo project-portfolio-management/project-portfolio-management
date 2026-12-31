@@ -23,6 +23,9 @@ public sealed interface ApiError {
     /** `404`: the plan or task is not there (deleted or merged). */
     public data object NotFound : ApiError
 
+    /** The tasks module is turned off for this plan. */
+    public data object TasksDisabled : ApiError
+
     /** `409` on create: a plan like this already exists. */
     public data object Duplicate : ApiError
 
@@ -61,12 +64,13 @@ public sealed interface ApiResult<out T> {
 
 public object ErrorMapping {
     /** Maps a non-2xx answer. [isCreate] is true for `POST /api/plans`, the one call whose `409` means a duplicate. */
-    public fun fromResponse(status: Int, body: String, isCreate: Boolean = false): ApiError {
+    public fun fromResponse(status: Int, body: String, isCreate: Boolean = false, taskRequest: Boolean = false): ApiError {
         val problem = parseObject(body)
         val detail = problem?.string("detail")
         return when {
             status == 401 -> ApiError.Unauthorized
             status == 403 -> ApiError.Forbidden(detail ?: problem?.string("code"))
+            status == 404 && taskRequest && problem?.string("code") == "module_disabled" -> ApiError.TasksDisabled
             status == 404 -> ApiError.NotFound
             status == 409 && isCreate -> when (problem?.string("code")) {
                 "idempotency_in_progress" -> ApiError.StillRunning

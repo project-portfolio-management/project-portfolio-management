@@ -72,6 +72,7 @@ public enum Copy: String, CaseIterable, Sendable {
     case planNoChildren = "plan.noChildren"
     case planChildrenCut = "plan.childrenCut"
     case planTasks = "plan.tasks"
+    case planTasksDisabled = "plan.tasksDisabled"
     case planNoTasks = "plan.noTasks"
     case planTasksTruncated = "plan.tasksTruncated"
     case planStatusTagLabel = "plan.statusTag"

@@ -31,6 +31,8 @@ public enum APIError: Error, Sendable, Hashable {
     case forbidden(rule: String?)
     /// `404`: the plan or task is not there.
     case notFound
+    /// The tasks module is turned off for this plan.
+    case tasksDisabled
     /// `409`: a plan like this one already exists.
     case conflict(detail: String?)
     /// `409` on create, about its `Idempotency-Key`: an earlier try at the same plan ended, and its answer was not kept. It
@@ -86,13 +88,14 @@ extension APIError {
     ]
 
     /// The error an answer stands for, or nil for a success (`2xx`).
-    public static func from(_ response: HTTPResponse) -> APIError? {
+    public static func from(_ response: HTTPResponse, taskRequest: Bool = false) -> APIError? {
         let status = response.status
         if (200..<300).contains(status) { return nil }
         let problem = ProblemDetails.read(response.body)
         switch status {
         case 401: return .unauthorized
         case 403: return .forbidden(rule: nonBlank(problem?.detail))
+        case 404 where taskRequest && problem?.code == "module_disabled": return .tasksDisabled
         case 404: return .notFound
         case 409 where problem?.code == "idempotency_in_progress": return .stillRunning
         case 409 where problem?.code == "idempotency_answer_not_kept": return .earlierTry

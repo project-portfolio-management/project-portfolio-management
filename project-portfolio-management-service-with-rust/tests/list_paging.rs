@@ -113,6 +113,10 @@ const UNREACHED: &[(&str, &str)] = &[
         "one escalation with its history (an object, not a list); needs an escalation this census does not create",
     ),
     (
+        "/api/plans/{pid}/consultations/{c_pid}",
+        "one consultation record with its themes (an object, not a list); needs a consultation this census does not create",
+    ),
+    (
         "/api/plans/{pid}/escalations/{epid}/acknowledgement",
         "one acknowledgement (an object, not a list); needs an escalation this census does not create",
     ),

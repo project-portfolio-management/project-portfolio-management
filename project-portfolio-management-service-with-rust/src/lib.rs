@@ -42,9 +42,9 @@
 pub use project_portfolio_management_domain::{
     access_review, announcements, approvals, artifacts, automation, availability, baselines,
     benefit_validation, break_glass, buffer_management, buffers, bulk, calendars, canvas,
-    capacity_heatmap, ccpm_estimates, change_requests, collaboration, components, controls,
-    cost_rates, cost_risk, cpm, critical_chain, csv_cell, currency, custom_fields, cutover,
-    deescalation, delivery_confidence, delivery_model, deployment_moves, dhcw_import,
+    capacity_heatmap, ccpm_estimates, change_requests, collaboration, components, consultations,
+    controls, cost_rates, cost_risk, cpm, critical_chain, csv_cell, currency, custom_fields,
+    cutover, deescalation, delivery_confidence, delivery_model, deployment_moves, dhcw_import,
     director_pack, director_pack_text, director_summary, discussion, distribution, documents, drum,
     earned_value, effort, engineering, escalations, evm, exceptions_digest, extract, feeds, fever,
     financial_year, financials, frameworks, gate_decisions, governance, guests, hammock, inherit,

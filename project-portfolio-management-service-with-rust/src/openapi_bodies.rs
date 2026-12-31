@@ -51,6 +51,7 @@ pub const TAKES_NO_BODY: &[&str] = &[
     "post /api/plans/{pid}/change-requests/{cr}/implement",
     "post /api/plans/{pid}/change-requests/{cr}/review",
     "post /api/plans/{pid}/change-requests/{cr}/withdraw",
+    "post /api/plans/{pid}/consultations/{c_pid}/close",
     "post /api/plans/{pid}/cutover-decisions/{did}/new-version",
     "post /api/plans/{pid}/cutover-decisions/{did}/open",
     "post /api/plans/{pid}/cutover-decisions/{did}/publish",
@@ -436,6 +437,12 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("delete", "/api/plans/{pid}/components/{c_pid}", "components", "`DELETE /api/plans/{pid}/components/{c_pid}` — refused (409) while any live task still names it."),
     ("put", "/api/plans/{pid}/components/{c_pid}", "components", "`PUT /api/plans/{pid}/components/{c_pid}` — rename / change the lead."),
     ("get", "/api/plans/{pid}/constraints", "tba", "`GET /api/plans/{pid}/constraints` — the ranked constraints (spec §8)."),
+    ("get", "/api/plans/{pid}/consultations", "consultations", "`GET /api/plans/{pid}/consultations` — list consultation records on a plan with FR-36 small-group masking applied to group counts (OF-11)."),
+    ("post", "/api/plans/{pid}/consultations", "consultations", "`POST /api/plans/{pid}/consultations` — open a consultation record on a plan (OF-11)."),
+    ("get", "/api/plans/{pid}/consultations/{c_pid}", "consultations", "`GET /api/plans/{pid}/consultations/{c_pid}` — read one consultation record with FR-36 small-group masking applied (OF-11)."),
+    ("post", "/api/plans/{pid}/consultations/{c_pid}/close", "consultations", "`POST /api/plans/{pid}/consultations/{c_pid}/close` — close an open consultation once every theme has an answer (OF-11). Refuses `409` if any theme is unanswered."),
+    ("post", "/api/plans/{pid}/consultations/{c_pid}/themes", "consultations", "`POST /api/plans/{pid}/consultations/{c_pid}/themes` — add a theme to an open consultation (OF-11)."),
+    ("put", "/api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}", "consultations", "`PUT /api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}` — answer one theme on an open consultation (OF-11)."),
     ("get", "/api/plans/{pid}/controls", "controls", "`GET /api/plans/{pid}/controls` — the register for one plan."),
     ("post", "/api/plans/{pid}/controls", "controls", "`POST /api/plans/{pid}/controls` — register a control."),
     ("get", "/api/plans/{pid}/controls/coverage", "controls", "`GET /api/plans/{pid}/controls/coverage` — what is **not** being controlled on one plan."),
@@ -1167,6 +1174,9 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/change-requests/{cr}/submit", crate::controllers::change_requests::SubmitBody);
     body!("post", "/api/plans/{pid}/components", crate::controllers::components::ComponentPayload);
     body!("put", "/api/plans/{pid}/components/{c_pid}", crate::controllers::components::ComponentPayload);
+    body!("post", "/api/plans/{pid}/consultations", crate::controllers::consultations::CreateConsultationBody);
+    body!("post", "/api/plans/{pid}/consultations/{c_pid}/themes", crate::controllers::consultations::AddThemeBody);
+    body!("put", "/api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}", crate::controllers::consultations::AnswerThemeBody);
     body!("post", "/api/plans/{pid}/controls", crate::controllers::controls::ControlPayload);
     body!("post", "/api/plans/{pid}/controls/register-standard", crate::controllers::controls::RegisterStandardPayload);
     body!("post", "/api/plans/{pid}/cutover-decisions", crate::controllers::cutover::New);

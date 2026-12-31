@@ -684,6 +684,8 @@ static_pid_queries!(
         "capacity_commitments",
         "change_requests",
         "components",
+        "consultation_themes",
+        "consultations",
         "controls",
         "cutover_decisions",
         "delivery_confidence_assessments",

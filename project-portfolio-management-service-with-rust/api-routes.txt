@@ -324,6 +324,12 @@ GET /api/plans/{pid}/components/summary
 DELETE /api/plans/{pid}/components/{c_pid}
 PUT /api/plans/{pid}/components/{c_pid}
 GET /api/plans/{pid}/constraints
+GET /api/plans/{pid}/consultations
+POST /api/plans/{pid}/consultations
+GET /api/plans/{pid}/consultations/{c_pid}
+POST /api/plans/{pid}/consultations/{c_pid}/close
+POST /api/plans/{pid}/consultations/{c_pid}/themes
+PUT /api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}
 GET /api/plans/{pid}/controls
 POST /api/plans/{pid}/controls
 GET /api/plans/{pid}/controls/coverage

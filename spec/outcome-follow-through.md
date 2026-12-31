@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, OF-11, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -148,7 +148,7 @@ A **stop checklist** on the DP-5 stop decision: who is told and by when; plans, 
 | Id | Requirement |
 | --- | --- |
 | OF-10 | **Phase entry criteria.** Extend EX-6's frozen, co-signed criteria from cutovers to entry into a phase, and schedule a follow-up review at the transition. The result is a readiness **finding**; phase never gates an operational write, and that stays. |
-| OF-11 | **What we heard, what we decided.** A consultation record on a plan: the question, who was asked (by group), the themes raised, and for each theme an answer (`changed`, `not_changed_because`, `still_open`). Closing it with an unanswered theme is refused. Counts by group follow the small-group rules (FR-36). |
+| OF-11 | **What we heard, what we decided.** A consultation record on a plan: the question, who was asked (by group), the themes raised, and for each theme an answer (`changed`, `not_changed_because`, `still_open`). Closing it with an unanswered theme is refused. Counts by group follow the small-group rules (FR-36). **Built 2026-12-31:** migration `20261230000157_consultations` (`consultations`, `consultation_themes` with DB immutability triggers once closed); `POST`/`GET /api/plans/{pid}/consultations`, `GET …/{c_pid}`, `POST …/themes`, `PUT …/themes/{t_pid}` (`not_changed_because` requires `detail`), and `POST …/close` (`409` if any theme is unanswered). Group counts `< min_group_people` (FR-36) and `total_asked` whenever any group is suppressed are withheld on read. Not built: web/mobile UI screens. |
 | OF-12 | **Forums, papers and follow-through.** Tie a meeting to a forum. Ask a paper for five short parts: the decision wanted, the options, the exposure, confidence in the evidence, and what happens if nothing is decided. Report items with no conclusion, actions still open from earlier meetings, and the same item considered in several forums. |
 | OF-13 | **The team's view beside the lead's.** A periodic, anonymous confidence answer from the people doing the work, as a distribution with a minimum group size, shown beside the lead's and the independent view, never blended with them (EX-9; FR-36's rule of storing a role, never an identity). See OF-D4. |
 | OF-14 | **Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality, or says `not_assessed`. Both columns appear wherever the money does. The PE-8 assessment templates can carry the long form. |

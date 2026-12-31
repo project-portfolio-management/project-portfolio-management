@@ -324,6 +324,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/plans/{pid}/access-records",
         "/api/plans/{pid}/benefits/{benefit}/validations",
         "/api/plans/{pid}/burndown",
+        "/api/plans/{pid}/consultations/{c_pid}",
         "/api/plans/{pid}/cost-risk",
         "/api/plans/{pid}/escalations/{epid}",
         "/api/plans/{pid}/escalations/{epid}/acknowledgement",

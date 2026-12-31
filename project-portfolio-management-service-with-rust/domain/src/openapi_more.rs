@@ -2341,6 +2341,40 @@ fn milestone_paths() -> Value {
             "post": op("milestones", "Reopen a milestone marked done",
                 "Body: reason (required, up to 500 characters). Clears the manual completion; audited. A milestone achieved only because its linked tasks are all done cannot be reopened here (409): reopen a task instead.",
                 vec![uuid_param("pid"), uuid_param("m_pid")], &[("200", "done and whether it is still achieved by its tasks"), ("404", "Unknown plan or milestone"), ("409", "Not marked done, or achieved by its tasks"), ("422", "No reason")])
+        },
+        "/api/plans/{pid}/consultations": {
+            "post": op("governance", "Open a consultation record on a plan (OF-11)",
+                "Records the question, who was asked by group (masked under FR-36 small-group rules on read), and optional initial themes (at most 200). At most 500 consultations per plan. Audited as consultation_opened.",
+                vec![uuid_param("pid")],
+                &[("200", "The consultation record with FR-36 masked group counts and themes"), ("404", "Unknown plan"), ("422", "Blank/over-long question or theme, negative count, duplicate group, or cap reached")]),
+            "get": op("governance", "List consultation records on a plan with FR-36 small-group masking (OF-11)",
+                "Derived on read from stored consultations and their themes on this plan, applying PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE (FR-36) to every group count and withholding total_asked whenever any group is suppressed so subtraction cannot recover a small cell. At most 500 returned (truncated says when there were more).",
+                vec![uuid_param("pid")],
+                &[("200", "plan_pid, min_group_people, total, truncated, consultations, note"), ("404", "Unknown plan")])
+        },
+        "/api/plans/{pid}/consultations/{c_pid}": {
+            "get": op("governance", "Read one consultation record on a plan with FR-36 small-group masking (OF-11)",
+                "Derived on read from the stored consultation and its themes, applying FR-36 small-group suppression to group counts and withholding total_asked when any group is suppressed.",
+                vec![uuid_param("pid"), uuid_param("c_pid")],
+                &[("200", "The consultation record with masked groups_summary and themes"), ("404", "Unknown plan or consultation")])
+        },
+        "/api/plans/{pid}/consultations/{c_pid}/themes": {
+            "post": op("governance", "Add a theme raised in an open consultation (OF-11)",
+                "Body: theme (required, up to 500 chars; at most 200 themes per consultation). Refused (409) once closed. Audited as consultation_theme_added.",
+                vec![uuid_param("pid"), uuid_param("c_pid")],
+                &[("200", "The created theme"), ("404", "Unknown plan or consultation"), ("409", "Consultation is closed"), ("422", "Blank/over-long theme or cap reached")])
+        },
+        "/api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}": {
+            "put": op("governance", "Answer one theme on an open consultation (OF-11)",
+                "Body: answer (changed, not_changed_because, or still_open) and detail (required when answer is not_changed_because, optional otherwise, up to 2000 chars). Refused (409) once closed. Audited as consultation_theme_answered.",
+                vec![uuid_param("pid"), uuid_param("c_pid"), uuid_param("t_pid")],
+                &[("200", "The answered theme"), ("404", "Unknown plan, consultation or theme"), ("409", "Consultation is closed"), ("422", "Unknown answer or missing/bad detail")])
+        },
+        "/api/plans/{pid}/consultations/{c_pid}/close": {
+            "post": op("governance", "Close a consultation record once every theme is answered (OF-11)",
+                "Refuses (409 unanswered_themes) while any theme has no answer. Marks the consultation closed and immutable; audited as consultation_closed.",
+                vec![uuid_param("pid"), uuid_param("c_pid")],
+                &[("200", "The closed consultation record"), ("404", "Unknown plan or consultation"), ("409", "Already closed or unanswered themes remain")])
         }
     })
 }

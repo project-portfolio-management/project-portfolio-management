@@ -2466,6 +2466,7 @@ mod tests {
             crate::controllers::tpc::routes(),
             crate::controllers::financials::routes(),
             crate::controllers::controls::routes(),
+            crate::controllers::consultations::routes(),
             crate::controllers::phase::routes(),
             crate::controllers::distribution::routes(),
             crate::controllers::workflow::routes(),

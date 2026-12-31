@@ -456,6 +456,7 @@ impl App {
             .add_route(controllers::tpc::routes())
             .add_route(controllers::financials::routes())
             .add_route(controllers::controls::routes())
+            .add_route(controllers::consultations::routes())
             .add_route(controllers::phase::routes())
             .add_route(controllers::distribution::routes())
             .add_route(controllers::workflow::routes())

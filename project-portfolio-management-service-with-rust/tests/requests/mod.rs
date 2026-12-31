@@ -13,6 +13,7 @@ mod canvas;
 mod capabilities;
 mod change_requests;
 mod components;
+mod consultations;
 mod coverage_gaps;
 mod coverage_wave10;
 mod coverage_wave2;

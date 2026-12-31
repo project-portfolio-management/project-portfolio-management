@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Consultation records on a plan (`OF-11`):** migration `20261230000157_consultations` adds `consultations` and `consultation_themes` (with DB immutability triggers once closed). Adds `POST`/`GET /api/plans/{pid}/consultations`, `GET …/{c_pid}`, `POST …/themes`, `PUT …/themes/{t_pid}` (`changed`, `not_changed_because` with required `detail`, `still_open`), and `POST …/close` (`409` while any theme is unanswered). Group headcounts below `PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE` (FR-36) and `total_asked` whenever any group is suppressed are withheld on read. **Not built / not verified:** response collection and web/mobile UI screens.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

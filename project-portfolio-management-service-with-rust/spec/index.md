@@ -176,10 +176,10 @@ is expressed by `parent_ref`, never by a collection boundary.
 7. `POST /api/plans/check-duplicates` — match a query against stored
    active plans; return those above threshold, ranked. The 200 candidates
    scored are the search index's first 200 **that the caller can see**: a
-   hidden one takes no place (AU-58). It reads at most 2,000 of the index's
-   candidates to find them, so a duplicate behind more hidden ones than
+   hidden one takes no place (AU-58). It reads at most 2,000 candidates of each
+   of the index's routes to find them, so a duplicate behind more hidden ones than
    that is not found, and the answer does not say so. A keyless row of a bulk import is checked the same way, against
-   the first 50 candidates that are not private or marked out of the importer's reach, of at most 2,000 read (AU-70). `POST
+   the first 50 candidates that are not private or marked out of the importer's reach, of at most 2,000 read from each route (AU-70). `POST
    /api/plans/deduplicate` — batch scan of active plans into the review
    queue (status `Pending`/`Confirmed`/`Rejected`/`AutoMerged`).
 8. `POST /api/plans/merge` — fold a duplicate into **any** survivor
@@ -1933,9 +1933,19 @@ layout is not done: it is the named limit, and the HTML view is the route for ev
 
 ## Search and matching across scripts (WW-1.10, limits)
 
-The search index tokenizes on any non-alphanumeric character with Unicode's default lower-casing (`search/mod.rs`
-`tokenize`): there is no word segmentation for Chinese, Japanese or Thai (a run of such text is one token, so a word
-inside it is found only by a fuzzy or whole-run query) and no locale-aware case folding (Turkish `İ`/`ı`). Its phonetic
+The search index tokenizes on any non-alphanumeric character with Unicode's default lower-casing (`search/index.rs`,
+`search/mod.rs` `tokenize`), and keeps a token of any length (AU-253: the index's default tokenizer dropped one of 40
+bytes or more, so a Chinese name of 14 characters was neither found nor a duplicate candidate). There is no word
+segmentation for Chinese, Japanese or Thai: a run of such text is one token, so the search finds it by the whole run (a
+fuzzy search allows two edits), not by a word inside it. Duplicate candidates have a second route for Han, kana, Thai,
+Lao, Khmer and Myanmar text: a stored plan whose names hold at least half of the pairs of adjacent characters of one of
+the query's names or alternate names (`name_grams`). The candidates are, first, the plans that hold every word of one of
+the query's identifier values; then those that the fuzzy, phonetic and identifier-word routes find together, with every
+fourth place for the next plan the pairs find. So of the places that no identifier takes, a quarter is the pairs' (50 of
+the 200 that check-duplicates scores, 12 of the 50 of a bulk import row), from the beginning of the list, and a route
+with no more plans leaves its places to the other. Hidden plans are taken out of each route before
+the places are shared, so they take none (AU-58, AU-70). Search does not use the pairs. There is no locale-aware case folding
+(Turkish `İ`/`ı`). The index's phonetic
 field uses the matcher's Soundex, which is Latin script only. These are stated limits. The matcher's Unicode `code()`
 and Latin-only Soundex (matcher spec §8 and §9, 2026-10-31) are not yet in the released crate this service depends on
 (0.2.1).
@@ -2194,6 +2204,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   write, so a fill ends however many plans are being created. Plans are read by id, a page after the last id of the
   page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. The `search_reindex`
   task clears it first and needs the service stopped, as the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
+- **An index of another shape is made again.** Opening an index whose fields or tokenizer are not those of the running version removes
+  the `complete` file and makes an empty index in its place, so the start fills it; until then search and the duplicate check find only
+  what is written meanwhile. It is not done while another process holds the index for writing, and it replaces only Tantivy's own files
+  (AU-253). With `SEARCH_BOOT_REINDEX` off, run `search_reindex`. Tests: `search/mod.rs`.
 - **The search index follows every change of a plan, whoever made it.** A trigger gives each plan the number of the transaction that last
   wrote it (`plans.changed_in`, migration `20261223000146`). A start, and then every `SEARCH_FOLLOW_SECS` seconds a look, writes to the index each plan
   changed since the look before: one saved, changed or deleted through another replica, and one whose own write to this index failed or

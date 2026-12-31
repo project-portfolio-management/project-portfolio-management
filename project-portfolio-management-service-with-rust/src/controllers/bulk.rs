@@ -1514,21 +1514,19 @@ async fn duplicate_hits(
         ));
     };
     // A title must not find a hidden plan here either: held or created, the answer is the one no match gives. They
-    // are dropped before the limit, so they take no place from a duplicate that is visible (AU-70).
-    let candidates = index
-        // Hidden plans can take at most as many places as there are of them.
-        .candidates(
+    // are dropped before the places are shared and limited, so they take none from a visible duplicate (AU-70).
+    let mut routes = index
+        // Hidden plans can take at most as many places of a route as there are of them.
+        .candidate_routes(
             plan,
             super::plans::CHECK_DUPLICATES_CANDIDATE_SCAN
                 .min(IMPORT_CANDIDATE_LIMIT + run.hidden.len()),
         )
         .map_err(|e| RowErr::SearchUnavailable(e.to_string()))?;
-    let pids: Vec<Uuid> = candidates
-        .iter()
-        .filter_map(|s| Uuid::parse_str(s).ok())
-        .filter(|pid| !run.hidden.contains(pid))
-        .take(IMPORT_CANDIDATE_LIMIT)
-        .collect();
+    for route in routes.each_mut() {
+        route.retain(|pid| !run.hidden.contains(pid));
+    }
+    let pids = routes.share(IMPORT_CANDIDATE_LIMIT);
     Ok(matches_among(
         plan,
         &PlanModel::find_by_pids(ctx, &pids).await?,

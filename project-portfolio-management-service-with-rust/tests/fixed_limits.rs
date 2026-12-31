@@ -121,14 +121,6 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/bulk.rs",
-        "duplicate_hits",
-        1,
-        Says::NotCut(
-            "the nearest 50 of the search index are compared; the best match decides, not the number",
-        ),
-    ),
-    (
-        "controllers/bulk.rs",
         "export",
         1,
         Says::Word("narrow the filter"),
@@ -836,6 +828,14 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         "path_area",
         1,
         Says::NotCut("the first two parts of a path, for a log label"),
+    ),
+    (
+        "search/mod.rs",
+        "shared_places",
+        2,
+        Says::Described(
+            "the caller gives the number of candidates: check-duplicates says it scores the nearest 200, and an import row is compared with 50, where the best match decides, not the number; identifiers come first and every fourth place after them is for the character pairs",
+        ),
     ),
     (
         "streaming.rs",

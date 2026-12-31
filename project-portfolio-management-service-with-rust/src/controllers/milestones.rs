@@ -81,12 +81,33 @@ pub(crate) async fn achieved_by_tasks(
     ctx: &AppContext,
     rows: &[milestones::Model],
 ) -> Result<HashSet<Uuid>> {
+    achieved_by_tasks_on(&mut crate::db::pool(ctx), rows).await
+}
+
+/// [`achieved_by_tasks`] over any database session (`db::pool` or an open transaction), so callers
+/// inside a transaction never acquire a second pool connection (safe under `max_connections = 1`).
+pub(crate) async fn achieved_by_tasks_on(
+    db: &mut impl crate::db::Session,
+    rows: &[milestones::Model],
+) -> Result<HashSet<Uuid>> {
     let linked: Vec<&milestones::Model> = rows
         .iter()
         .filter(|m| m.completion_mode == "linked")
         .collect();
     let pids: Vec<Uuid> = linked.iter().map(|m| m.pid).collect();
-    let links = links_of(ctx, &pids).await?;
+    if pids.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let link_rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT milestone_pid, task_pid FROM milestone_tasks WHERE milestone_pid = ANY($1) ORDER BY id",
+    )
+    .bind(&pids)
+    .fetch_all(db.ex())
+    .await?;
+    let mut links: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    for (milestone_pid, task_pid) in link_rows {
+        links.entry(milestone_pid).or_default().push(task_pid);
+    }
     if links.is_empty() {
         return Ok(HashSet::new());
     }
@@ -95,7 +116,7 @@ pub(crate) async fn achieved_by_tasks(
         "SELECT pid, status FROM tasks WHERE pid = ANY($1) AND deleted_at IS NULL",
     )
     .bind(tasks)
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_all(db.ex())
     .await?
     .into_iter()
     .collect();
@@ -106,7 +127,7 @@ pub(crate) async fn achieved_by_tasks(
             continue;
         };
         if let std::collections::hash_map::Entry::Vacant(slot) = workflows.entry(m.plan_pid) {
-            slot.insert(super::workflow::in_force(ctx, m.plan_pid, "task").await?);
+            slot.insert(super::workflow::in_force_on(db, m.plan_pid, "task").await?);
         }
         let progress: Vec<bool> = waits_for
             .iter()
@@ -594,6 +615,9 @@ async fn set_links(
 pub(crate) struct ReopenBody {
     /// Why it is being reopened (required).
     reason: String,
+    /// Optional reason (10–2000 characters) to override a configured open-milestones limit (OF-5).
+    #[serde(default)]
+    override_reason: Option<String>,
 }
 
 /// `POST /api/plans/{pid}/milestones/{m_pid}/reopen` — undo a manual completion.
@@ -608,34 +632,55 @@ async fn reopen(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let m_pid = super::parse_pid(&m_pid)?;
-    let m = vis_models::find_milestone(&ctx, m_pid).await?;
-    if m.plan_pid != plan.pid {
-        return Err(Error::NotFound);
-    }
     let reason = b.reason.trim();
     if reason.is_empty() || reason.chars().count() > 500 {
         return Err(unprocessable("a reason is required (up to 500 characters)"));
     }
-    let progress = linked_progress(&ctx, &m).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    super::advisory_lock_on(&mut tx, "milestone-limit", plan.pid).await?;
+    let m: milestones::Model = sqlx::query_as(
+        "SELECT * FROM milestones WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(m_pid)
+    .bind(plan.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    let achieved_set = achieved_by_tasks_on(&mut tx, std::slice::from_ref(&m)).await?;
     let mode = Mode::parse(&m.completion_mode).unwrap_or(Mode::Manual);
+    let still = mode == Mode::Linked && achieved_set.contains(&m.pid);
     if !m.done {
-        return Err(conflict(
-            if rules::achieved(mode, false, &progress) == Achieved::Tasks {
-                "this milestone is achieved because its linked tasks are done; reopen a task instead"
-            } else {
-                "this milestone is not marked done"
-            },
-        ));
+        return Err(conflict(if still {
+            "this milestone is achieved because its linked tasks are done; reopen a task instead"
+        } else {
+            "this milestone is not marked done"
+        }));
     }
     let was = (m.done_at, m.done_reason.clone());
     let row_pid = m.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
+    let pending = if still {
+        None
+    } else {
+        match super::work_limits::gate_milestone_in_tx(
+            &mut tx,
+            plan.pid,
+            b.override_reason.as_deref(),
+        )
+        .await
+        {
+            Ok(p) => p,
+            Err(resp) => return Ok(resp),
+        }
+    };
     let row: milestones::Model = sqlx::query_as(
-        "UPDATE milestones SET done = FALSE, done_at = NULL, done_reason = NULL WHERE id = $1 RETURNING *",
+        "UPDATE milestones SET done = FALSE, done_at = NULL, done_reason = NULL WHERE id = $1 AND done = TRUE RETURNING *",
     )
     .bind(m.id)
     .fetch_one(tx.conn())
     .await?;
+    if let Some(ovr) = pending {
+        super::work_limits::record_override_in_tx(&mut tx, &caller, row_pid, ovr).await?;
+    }
     AuditModel::record_on(
         tx.conn(),
         row_pid,
@@ -646,7 +691,6 @@ async fn reopen(
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    let still = rules::achieved(mode, false, &progress) == Achieved::Tasks;
     format::json(serde_json::json!({ "pid": row.pid, "done": row.done, "achieved": still }))
 }
 

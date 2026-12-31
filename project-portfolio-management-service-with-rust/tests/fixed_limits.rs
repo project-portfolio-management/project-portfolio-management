@@ -317,6 +317,18 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     ("GET /api/proposals", "", 1, Says::Word("say_cut(")),
     (
+        "controllers/work_limits.rs",
+        "list_objective_limits",
+        1,
+        Says::Word("\"truncated\""),
+    ),
+    (
+        "controllers/work_limits.rs",
+        "list_overrides",
+        1,
+        Says::Word("say_cut("),
+    ),
+    (
         "controllers/governance.rs",
         "proposal_duplicates",
         2,

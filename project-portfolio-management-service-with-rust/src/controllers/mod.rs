@@ -898,6 +898,8 @@ pub mod tracker_import;
 pub mod unserved_objectives;
 pub mod watchers;
 pub mod webhook_deliveries;
+/// Optional priority and deliverable limits and override trail (OF-5).
+pub mod work_limits;
 
 #[cfg(test)]
 mod helper_census {

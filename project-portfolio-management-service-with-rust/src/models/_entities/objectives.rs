@@ -17,4 +17,6 @@ pub struct Model {
     pub description: Option<String>,
     pub period: Option<String>,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    pub rank: Option<i32>,
+    pub replaces: Option<String>,
 }

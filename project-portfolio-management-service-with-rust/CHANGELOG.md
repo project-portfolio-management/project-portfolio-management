@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Added `OF-5` (migration `20261230000153_priority_deliverable_limits`): optional limits on open objectives per period
+  (`GET`/`PUT /api/objectives/limits`) and open milestones per plan (`GET`/`PUT /api/plans/{pid}/milestone-limit`) with
+  EX-8 refusal/override gating (`override_reason`, 10–2000 characters) and `GET /api/limit-overrides` (excluding
+  private and soft-deleted plans); unique non-tied `rank` per period and `replaces` on `objectives` (with `PatchOpt`
+  preservation on `PUT`). Added `domain/src/work_limits.rs` unit tests, PostgreSQL 19 integration test
+  `priority_and_deliverable_limits_enforce_caps_overrides_and_unique_ranks`, and `private_aggregates` seeding. Not
+  built: web UI screens (beyond `audit-view.ts` labels) and mobile screens. Verified locally against PostgreSQL 19
+  (`requests::strategy`, `private_aggregates`, `finance_gate`, plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and
+  `--test main`); full CI DB matrix not run locally.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

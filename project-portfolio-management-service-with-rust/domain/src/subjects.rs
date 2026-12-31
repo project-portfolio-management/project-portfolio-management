@@ -89,6 +89,8 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("scoring_inputs", "set_by"),
     ("axa_idempotency", "caller"),
     ("lessons", "recorded_by"),
+    ("limit_overrides", "decided_by"),
+    ("work_limits", "updated_by"),
     ("meetings", "created_by"),
     ("meetings", "held_by"),
     ("plan_status_cadences", "set_by"),

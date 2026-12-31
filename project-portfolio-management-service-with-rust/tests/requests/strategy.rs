@@ -1201,3 +1201,333 @@ async fn a_commit_waits_for_a_budget_change_and_refuses_the_new_cost() {
         assert_eq!(state, ("draft".to_string(), 0));
     }).await;
 }
+
+/// OF-5: optional limits on open objectives per period and open milestones per plan (EX-8 shape),
+/// unique non-tied objective ranks per period, `replaces` field, and override listing.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn priority_and_deliverable_limits_enforce_caps_overrides_and_unique_ranks() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        // 1. Unset means no limit: create two objectives in 2026-Q3 with ranks and `replaces`.
+        let o1: Value = request
+            .post("/api/objectives")
+            .json(&json!({
+                "title": "Cut unplanned outages",
+                "period": "2026-Q3",
+                "rank": 1,
+                "replaces": "Legacy telemetry refresh"
+            }))
+            .await
+            .json();
+        let o1_pid = o1["pid"].as_str().expect("o1 pid").to_string();
+
+        // Duplicate rank in the same period -> 409 (no ties, never auto-reranks).
+        let tie = request
+            .post("/api/objectives")
+            .json(&json!({
+                "title": "Tied priority",
+                "period": "2026-Q3",
+                "rank": 1
+            }))
+            .await;
+        assert_eq!(tie.status_code(), 409, "{}", tie.text());
+        assert_eq!(tie.json::<Value>()["code"], "objective_rank_taken");
+
+        let o2: Value = request
+            .post("/api/objectives")
+            .json(&json!({
+                "title": "Shorten onboarding lead time",
+                "period": "2026-Q3",
+                "rank": 2
+            }))
+            .await
+            .json();
+        let o2_pid = o2["pid"].as_str().expect("o2 pid").to_string();
+
+        // Same rank in another period is allowed.
+        request
+            .post("/api/objectives")
+            .json(&json!({
+                "title": "Q4 top priority",
+                "period": "2026-Q4",
+                "rank": 1
+            }))
+            .await
+            .assert_status_ok();
+
+        // PUT preserves rank/replaces when omitted, clears when explicit null, refuses ties.
+        let preserved: Value = request
+            .put(&format!("/api/objectives/{o1_pid}"))
+            .json(&json!({ "title": "Cut unplanned outages (edited)", "period": "2026-Q3" }))
+            .await
+            .json();
+        assert_eq!(preserved["rank"], 1);
+        assert_eq!(preserved["replaces"], "Legacy telemetry refresh");
+
+        let tie_put = request
+            .put(&format!("/api/objectives/{o2_pid}"))
+            .json(&json!({
+                "title": "Shorten onboarding lead time",
+                "period": "2026-Q3",
+                "rank": 1
+            }))
+            .await;
+        assert_eq!(tie_put.status_code(), 409, "{}", tie_put.text());
+
+        let cleared: Value = request
+            .put(&format!("/api/objectives/{o1_pid}"))
+            .json(&json!({
+                "title": "Cut unplanned outages (edited)",
+                "period": "2026-Q3",
+                "replaces": null
+            }))
+            .await
+            .json();
+        assert!(cleared["replaces"].is_null(), "{cleared}");
+        assert_eq!(cleared["rank"], 1);
+
+        // 2. Set objective limit = 2 for 2026-Q3; existing items stay visible (limit never hides).
+        request
+            .put("/api/objectives/limits")
+            .json(&json!({ "period": "2026-Q3", "max_open": 2 }))
+            .await
+            .assert_status_ok();
+        let listed_before: Value = request.get("/api/objectives").await.json();
+        assert_eq!(
+            listed_before.as_array().unwrap().len(),
+            3,
+            "{listed_before}"
+        );
+
+        // 3rd objective in 2026-Q3 without override_reason -> 409.
+        let refused = request
+            .post("/api/objectives")
+            .json(&json!({ "title": "Over limit", "period": "2026-Q3", "rank": 3 }))
+            .await;
+        assert_eq!(refused.status_code(), 409, "{}", refused.text());
+        assert_eq!(refused.json::<Value>()["code"], "objective_limit_reached");
+
+        // Short override_reason (< 10 chars) -> 422.
+        request
+            .post("/api/objectives")
+            .json(&json!({
+                "title": "Over limit",
+                "period": "2026-Q3",
+                "override_reason": "too short"
+            }))
+            .await
+            .assert_status_unprocessable_entity();
+
+        // Valid override_reason -> 200 and recorded in /api/limit-overrides.
+        request
+            .post("/api/objectives")
+            .json(&json!({
+                "title": "Statutory audit remediation",
+                "period": "2026-Q3",
+                "rank": 3,
+                "replaces": "Deferred portal redesign",
+                "override_reason": "Mandatory statutory compliance deadline in Q3"
+            }))
+            .await
+            .assert_status_ok();
+
+        // Lowering limit to 1 never hides existing objectives; unsetting restores unlimited.
+        request
+            .put("/api/objectives/limits")
+            .json(&json!({ "period": "2026-Q3", "max_open": 1 }))
+            .await
+            .assert_status_ok();
+        let still_visible: Value = request.get("/api/objectives").await.json();
+        assert_eq!(still_visible.as_array().unwrap().len(), 4);
+        request
+            .put("/api/objectives/limits")
+            .json(&json!({ "period": "2026-Q3", "max_open": null }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/objectives")
+            .json(&json!({ "title": "Unlimited again", "period": "2026-Q3" }))
+            .await
+            .assert_status_ok();
+
+        // 3. Plan milestone limits: limit = 1 -> 2nd open milestone refused without override_reason,
+        // allowed with override_reason, and completing a milestone frees a slot.
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "OF-5 Milestone Limit Plan" }))
+            .await
+            .json();
+        let plan_pid = plan["pid"].as_str().expect("plan pid").to_string();
+
+        request
+            .put(&format!("/api/plans/{plan_pid}/milestone-limit"))
+            .json(&json!({ "max_open": 1 }))
+            .await
+            .assert_status_ok();
+        let m1: Value = request
+            .post(&format!("/api/plans/{plan_pid}/milestones"))
+            .json(&json!({ "name": "Phase 1 sign-off", "due": "2026-10-15" }))
+            .await
+            .json();
+        let m1_pid = m1["pid"].as_str().expect("m1 pid").to_string();
+
+        let ml_info: Value = request
+            .get(&format!("/api/plans/{plan_pid}/milestone-limit"))
+            .await
+            .json();
+        assert_eq!(ml_info["effective_max_open"], 1);
+        assert_eq!(ml_info["open_milestones"], 1);
+
+        let m_refused = request
+            .post(&format!("/api/plans/{plan_pid}/milestones"))
+            .json(&json!({ "name": "Second milestone", "due": "2026-10-20" }))
+            .await;
+        assert_eq!(m_refused.status_code(), 409, "{}", m_refused.text());
+        assert_eq!(m_refused.json::<Value>()["code"], "milestone_limit_reached");
+
+        request
+            .post(&format!("/api/plans/{plan_pid}/milestones"))
+            .json(&json!({
+                "name": "Emergency security milestone",
+                "due": "2026-10-18",
+                "override_reason": "External penetration test remediation window"
+            }))
+            .await
+            .assert_status_ok();
+
+        // Completing m1 lowers open count; reopening at cap is gated; unsetting limit allows freely.
+        request
+            .post(&format!(
+                "/api/plans/{plan_pid}/milestones/{m1_pid}/complete"
+            ))
+            .await
+            .assert_status_ok();
+        let ml_after: Value = request
+            .get(&format!("/api/plans/{plan_pid}/milestone-limit"))
+            .await
+            .json();
+        assert_eq!(ml_after["open_milestones"], 1);
+        // Reopening m1 when open=1 and max_open=1 is refused without override_reason.
+        let reopen_blocked = request
+            .post(&format!("/api/plans/{plan_pid}/milestones/{m1_pid}/reopen"))
+            .json(&json!({ "reason": "Re-checking sign-off" }))
+            .await;
+        assert_eq!(
+            reopen_blocked.status_code(),
+            409,
+            "{}",
+            reopen_blocked.text()
+        );
+        // Unsetting the milestone limit allows creating freely again.
+        request
+            .put(&format!("/api/plans/{plan_pid}/milestone-limit"))
+            .json(&json!({ "max_open": null }))
+            .await
+            .assert_status_ok();
+        let linked_m: Value = request
+            .post(&format!("/api/plans/{plan_pid}/milestones"))
+            .json(&json!({ "name": "Linked milestone", "due": "2026-10-25" }))
+            .await
+            .json();
+        let linked_pid = linked_m["pid"].as_str().unwrap();
+        let task: Value = request
+            .post(&format!("/api/plans/{plan_pid}/tasks"))
+            .json(&json!({ "title": "Complete linked milestone" }))
+            .await
+            .json();
+        let task_pid = task["pid"].as_str().unwrap();
+        request
+            .put(&format!(
+                "/api/plans/{plan_pid}/milestones/{linked_pid}/tasks"
+            ))
+            .json(&json!({ "task_pids": [task_pid], "completion_mode": "linked" }))
+            .await
+            .assert_status_ok();
+        request
+            .patch(&format!("/api/plans/{plan_pid}/tasks/{task_pid}"))
+            .json(&json!({ "status": "done" }))
+            .await
+            .assert_status_ok();
+        // Set limit to 2: emergency milestone is open (1), linked_m is achieved via its done task (not counted),
+        // so creating one more milestone succeeds without hitting the cap or deadlocking the 1-connection pool.
+        request
+            .put(&format!("/api/plans/{plan_pid}/milestone-limit"))
+            .json(&json!({ "max_open": 2 }))
+            .await
+            .assert_status_ok();
+        let ml_linked: Value = request
+            .get(&format!("/api/plans/{plan_pid}/milestone-limit"))
+            .await
+            .json();
+        assert_eq!(ml_linked["open_milestones"], 1, "{ml_linked}");
+        request
+            .post(&format!("/api/plans/{plan_pid}/milestones"))
+            .json(&json!({ "name": "Fits because linked is achieved", "due": "2026-10-28" }))
+            .await
+            .assert_status_ok();
+
+        // Re-set a 2026-Q3 limit so GET /api/objectives/limits and PUT period-move gating are exercised.
+        request
+            .put("/api/objectives/limits")
+            .json(&json!({ "period": "2026-Q3", "max_open": 2 }))
+            .await
+            .assert_status_ok();
+
+        // GET /api/objectives/limits lists configured limits with total/truncated, and rejects literal "default".
+        let obj_limits: Value = request.get("/api/objectives/limits").await.json();
+        assert_eq!(obj_limits["truncated"], false);
+        assert!(obj_limits["total"].as_u64().unwrap() >= 1, "{obj_limits}");
+        request
+            .put("/api/objectives/limits")
+            .json(&json!({ "period": "default", "max_open": 2 }))
+            .await
+            .assert_status_unprocessable_entity();
+
+        // Moving an objective into a capped period via PUT is also gated by the limit.
+        let other_obj: Value = request
+            .post("/api/objectives")
+            .json(&json!({ "title": "Q4 objective", "period": "2026-Q4" }))
+            .await
+            .json();
+        let other_pid = other_obj["pid"].as_str().unwrap();
+        let move_blocked = request
+            .put(&format!("/api/objectives/{other_pid}"))
+            .json(&json!({ "title": "Q4 objective", "period": "2026-Q3" }))
+            .await;
+        assert_eq!(move_blocked.status_code(), 409, "{}", move_blocked.text());
+        // Deleting the Q4 objective frees its slot and rank.
+        request
+            .delete(&format!("/api/objectives/{other_pid}"))
+            .await
+            .assert_status_ok();
+
+        // 4. Overrides list shows both overrides with their reasons, filterable by kind.
+        let all_ovr: Value = request.get("/api/limit-overrides").await.json();
+        assert_eq!(all_ovr["total"], 2, "{all_ovr}");
+        let obj_ovr: Value = request
+            .get("/api/limit-overrides?kind=objectives_per_period")
+            .await
+            .json();
+        assert_eq!(obj_ovr["total"], 1, "{obj_ovr}");
+        assert_eq!(
+            obj_ovr["overrides"][0]["reason"],
+            "Mandatory statutory compliance deadline in Q3"
+        );
+        let ms_ovr: Value = request
+            .get("/api/limit-overrides?kind=milestones_per_plan")
+            .await
+            .json();
+        assert_eq!(ms_ovr["total"], 1, "{ms_ovr}");
+        assert_eq!(
+            ms_ovr["overrides"][0]["reason"],
+            "External penetration test remediation window"
+        );
+        request
+            .get("/api/limit-overrides?kind=bogus")
+            .await
+            .assert_status_unprocessable_entity();
+    })
+    .await;
+}

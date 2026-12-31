@@ -1249,9 +1249,35 @@ pub(crate) struct ObjectivePayload {
     /// Optional free-text period label (for example a quarter); not parsed.
     #[serde(default)]
     period: Option<String>,
+    /// Optional priority rank within the period (1 or greater, unique without ties; OF-5).
+    #[serde(default)]
+    rank: Option<i32>,
+    /// Optional statement of what this objective replaces or what gives way (OF-5).
+    #[serde(default)]
+    replaces: Option<String>,
+    /// Reason (10–2000 characters) to override a configured open-objectives limit (OF-5, EX-8 shape).
+    #[serde(default)]
+    override_reason: Option<String>,
 }
 
-/// `POST /api/objectives` — register an OKR-level objective.
+/// Map a unique-rank violation on `objectives_rank_per_period` to `409 Conflict` (OF-5: no ties,
+/// never auto-reranks).
+pub(crate) fn map_rank_conflict(err: sqlx::Error) -> Error {
+    if let sqlx::Error::Database(ref db) = err
+        && db.code().as_deref() == Some("23505")
+        && db.constraint() == Some("objectives_rank_per_period")
+    {
+        return super::refuse(
+            axum::http::StatusCode::CONFLICT,
+            "objective_rank_taken",
+            "another live objective in this period already holds that rank; choose another rank or move the existing objective first (no ties, no automatic re-ranking)",
+        );
+    }
+    err.into()
+}
+
+/// `POST /api/objectives` — register an OKR-level objective. Checks any configured open-objectives
+/// limit for the period (OF-5) and enforces unique non-tied `rank` per period.
 #[debug_handler]
 async fn create_objective(
     State(ctx): State<AppContext>,
@@ -1262,18 +1288,47 @@ async fn create_objective(
     {
         return Err(unprocessable("title is required (and capped)"));
     }
+    let period = crate::work_limits::normalize_period(payload.period.as_deref(), MAX_TEXT_LEN)
+        .map_err(|e| unprocessable(&e))?;
+    let rank = crate::work_limits::validate_rank(payload.rank).map_err(|e| unprocessable(&e))?;
+    let replaces = payload
+        .replaces
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(r) = replaces
+        && crate::validation::too_long(r, MAX_TEXT_LEN)
+    {
+        return Err(unprocessable("replaces is too long"));
+    }
     let row_pid = Uuid::new_v4();
     let mut tx = crate::db::begin(&ctx).await?;
-    // The columns the insert set before SQ-1, no more.
+    let pending = match super::work_limits::gate_objective_in_tx(
+        &mut tx,
+        period.as_deref(),
+        payload.override_reason.as_deref(),
+    )
+    .await
+    {
+        Ok(p) => p,
+        Err(resp) => return Ok(resp),
+    };
     sqlx::query(
-        "INSERT INTO objectives (pid, title, description, period, deleted_at) VALUES ($1, $2, $3, $4, NULL)",
+        "INSERT INTO objectives (pid, title, description, period, deleted_at, rank, replaces)
+         VALUES ($1, $2, $3, $4, NULL, $5, $6)",
     )
     .bind(row_pid)
     .bind(&payload.title)
     .bind(&payload.description)
-    .bind(&payload.period)
+    .bind(period.as_deref())
+    .bind(rank)
+    .bind(replaces)
     .execute(tx.conn())
-    .await?;
+    .await
+    .map_err(map_rank_conflict)?;
+    if let Some(ovr) = pending {
+        super::work_limits::record_override_in_tx(&mut tx, &caller, row_pid, ovr).await?;
+    }
     AuditModel::record_on(
         tx.conn(),
         row_pid,
@@ -1287,13 +1342,14 @@ async fn create_objective(
     format::json(serde_json::json!({ "pid": row_pid.to_string() }))
 }
 
-/// `GET /api/objectives`.
+/// `GET /api/objectives` — live objectives, ranked ones first in rank order, unranked by id.
 #[debug_handler]
 async fn list_objectives(State(ctx): State<AppContext>) -> Result<Response> {
-    let rows: Vec<objectives::Model> =
-        sqlx::query_as("SELECT * FROM objectives WHERE deleted_at IS NULL ORDER BY id")
-            .fetch_all(crate::db::pool(&ctx))
-            .await?;
+    let rows: Vec<objectives::Model> = sqlx::query_as(
+        "SELECT * FROM objectives WHERE deleted_at IS NULL ORDER BY rank ASC NULLS LAST, id ASC",
+    )
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
     format::json(rows)
 }
 

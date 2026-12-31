@@ -423,6 +423,9 @@ pub(crate) struct PromotePayload {
     /// Risk only — why it was scored so; kept with the first score in the history (OF-3), at most 500 characters.
     #[serde(default)]
     reason: Option<String>,
+    /// Objective only — reason (10–2000 characters) to override a configured default open-objectives limit (OF-5).
+    #[serde(default)]
+    override_reason: Option<String>,
 }
 
 /// `POST /api/canvases/{pid}/items/{item_pid}/promote` — turn an item
@@ -466,6 +469,16 @@ async fn promote_item(
             .await?;
         }
         PromoteTarget::Objective => {
+            let pending = match super::work_limits::gate_objective_in_tx(
+                &mut tx,
+                None,
+                payload.override_reason.as_deref(),
+            )
+            .await
+            {
+                Ok(p) => p,
+                Err(resp) => return Ok(resp),
+            };
             sqlx::query(
                 "INSERT INTO objectives (pid, title, description, period, deleted_at)
                  VALUES ($1, $2, $3, NULL, NULL)",
@@ -475,6 +488,9 @@ async fn promote_item(
             .bind(&item.body)
             .execute(tx.conn())
             .await?;
+            if let Some(ovr) = pending {
+                super::work_limits::record_override_in_tx(&mut tx, &caller, new_pid, ovr).await?;
+            }
         }
         PromoteTarget::Risk => {
             let plan_pid = canvas.plan_pid.ok_or_else(|| {

@@ -73,7 +73,7 @@ pub const MODULES: &[ModuleDef] = &[
     },
     ModuleDef {
         key: "milestones",
-        segments: &["milestones", "schedule", "calendar"],
+        segments: &["milestones", "milestone-limit", "schedule", "calendar"],
     },
     ModuleDef {
         key: "governance",

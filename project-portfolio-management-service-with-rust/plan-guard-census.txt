@@ -199,6 +199,7 @@ GET /api/kpis/{pid}/readings	checks
 POST /api/kpis/{pid}/readings	checks
 POST /api/ledger/reconcile	checks
 GET /api/lifecycle	filters
+GET /api/limit-overrides	filters
 GET /api/me/calendar	own
 PUT /api/me/calendar	own
 DELETE /api/me/feed-token	own
@@ -230,6 +231,8 @@ GET /api/notifications	own
 POST /api/notifications/{pid}/read	own
 GET /api/objectives	no-plan
 POST /api/objectives	no-plan
+GET /api/objectives/limits	no-plan
+PUT /api/objectives/limits	no-plan
 DELETE /api/objectives/{pid}	no-plan
 PUT /api/objectives/{pid}	no-plan
 GET /api/objectives/{pid}/alignment	filters

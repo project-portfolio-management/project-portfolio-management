@@ -504,7 +504,46 @@ async fn list_okrs(
     }))
 }
 
-/// `PUT /api/objectives/{pid}` body: replaces title, description and period.
+/// Tri-state JSON patch field so callers that predate OF-5 keep stored `rank` / `replaces`
+/// when omitted, while explicit `null` clears them.
+#[derive(Debug, Default, PartialEq, Eq)]
+enum PatchOpt<T> {
+    #[default]
+    Keep,
+    Clear,
+    Set(T),
+}
+
+impl<T> PatchOpt<T> {
+    fn as_set(&self) -> Option<&T> {
+        match self {
+            Self::Set(v) => Some(v),
+            Self::Keep | Self::Clear => None,
+        }
+    }
+
+    fn resolve<'a>(&'a self, current: Option<&'a T>) -> Option<&'a T> {
+        match self {
+            Self::Set(v) => Some(v),
+            Self::Clear => None,
+            Self::Keep => current,
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for PatchOpt<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        Ok(match Option::<T>::deserialize(deserializer)? {
+            Some(v) => Self::Set(v),
+            None => Self::Clear,
+        })
+    }
+}
+
+/// `PUT /api/objectives/{pid}` body: replaces title, description and period, and optionally
+/// sets or clears `rank` (unique per period, no ties) and `replaces` (OF-5).
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ObjectiveUpdate {
@@ -516,9 +555,22 @@ pub(crate) struct ObjectiveUpdate {
     #[serde(default)]
     /// Planning period label (for example a quarter) the objective belongs to.
     period: Option<String>,
+    /// Priority rank within the period (1 or greater, unique without ties); absent keeps stored value, `null` clears it.
+    #[serde(default)]
+    #[schemars(with = "Option<i32>")]
+    rank: PatchOpt<i32>,
+    /// What this objective replaces or what gives way; absent keeps stored value, `null` clears it.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    replaces: PatchOpt<String>,
+    /// Optional reason (10–2000 characters) to override an open-objectives limit when moving into a capped period (OF-5).
+    #[serde(default)]
+    override_reason: Option<String>,
 }
 
-/// `PUT /api/objectives/{pid}` — edit an objective's title, description, period.
+/// `PUT /api/objectives/{pid}` — edit an objective's title, description, period, rank and replaces.
+/// Locks the objective row `FOR UPDATE` inside the transaction and gates period changes against any
+/// configured open-objectives limit (OF-5).
 #[debug_handler]
 async fn update_objective(
     Path(pid): Path<String>,
@@ -526,31 +578,87 @@ async fn update_objective(
     caller: MaybeAuthUser,
     Json(b): Json<ObjectiveUpdate>,
 ) -> Result<Response> {
-    let objective = find_objective(&ctx, &pid).await?;
+    let pid = super::parse_pid(&pid)?;
     if b.title.trim().is_empty()
         || crate::validation::too_long(&b.title, crate::validation::MAX_TEXT_LEN)
     {
         return Err(unprocessable("title is required (and capped)"));
     }
-    let was = serde_json::json!({ "title": objective.title, "description": objective.description,
-                                   "period": objective.period });
+    let next_period =
+        crate::work_limits::normalize_period(b.period.as_deref(), crate::validation::MAX_TEXT_LEN)
+            .map_err(|e| unprocessable(&e))?;
+    crate::work_limits::validate_rank(b.rank.as_set().copied()).map_err(|e| unprocessable(&e))?;
+    if let Some(r) = b.replaces.as_set()
+        && crate::validation::too_long(r.trim(), crate::validation::MAX_TEXT_LEN)
+    {
+        return Err(unprocessable("replaces is too long"));
+    }
     let mut tx = crate::db::begin(&ctx).await?;
+    let objective: objectives::Model =
+        sqlx::query_as("SELECT * FROM objectives WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(pid)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+
+    let prev_period = objective
+        .period
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let pending = if next_period.as_deref() == prev_period {
+        None
+    } else {
+        match super::work_limits::gate_objective_in_tx(
+            &mut tx,
+            next_period.as_deref(),
+            b.override_reason.as_deref(),
+        )
+        .await
+        {
+            Ok(p) => p,
+            Err(resp) => return Ok(resp),
+        }
+    };
+
+    let next_rank = b.rank.resolve(objective.rank.as_ref()).copied();
+    let next_replaces = match &b.replaces {
+        PatchOpt::Set(v) => {
+            let t = v.trim();
+            (!t.is_empty()).then_some(t)
+        }
+        PatchOpt::Clear => None,
+        PatchOpt::Keep => objective.replaces.as_deref(),
+    };
+    let was = serde_json::json!({ "title": objective.title, "description": objective.description,
+                                   "period": objective.period, "rank": objective.rank,
+                                   "replaces": objective.replaces });
     let row: objectives::Model = sqlx::query_as(
-        "UPDATE objectives SET title = $1, description = $2, period = $3 WHERE id = $4 RETURNING *",
+        "UPDATE objectives
+         SET title = $1, description = $2, period = $3, rank = $4, replaces = $5
+         WHERE id = $6 AND deleted_at IS NULL
+         RETURNING *",
     )
     .bind(b.title.trim())
     .bind(&b.description)
-    .bind(&b.period)
+    .bind(next_period.as_deref())
+    .bind(next_rank)
+    .bind(next_replaces)
     .bind(objective.id)
     .fetch_one(tx.conn())
-    .await?;
+    .await
+    .map_err(super::strategy::map_rank_conflict)?;
+    if let Some(ovr) = pending {
+        super::work_limits::record_override_in_tx(&mut tx, &caller, row.pid, ovr).await?;
+    }
     AuditModel::record_on(
         tx.conn(),
         row.pid,
         "objective_updated",
         caller.actor(),
         Some(serde_json::json!({ "from": was, "to": { "title": row.title,
-            "description": row.description, "period": row.period } })),
+            "description": row.description, "period": row.period,
+            "rank": row.rank, "replaces": row.replaces } })),
     )
     .await
     .map_err(super::audit_failed)?;

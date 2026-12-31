@@ -183,6 +183,7 @@ pub mod viability;
 /// Pure PPM visibility rules (schedule math, RAG, capacity, CSV).
 pub mod visibility;
 pub mod watermelon;
+pub mod work_limits;
 pub mod work_profile;
 /// Working-day length and the default working week, per deployment (WW-1.4).
 pub mod working_time;

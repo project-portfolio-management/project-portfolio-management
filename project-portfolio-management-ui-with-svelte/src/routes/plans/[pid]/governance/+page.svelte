@@ -58,6 +58,7 @@
 
   // Add-form state (one small form per section).
   let gateDecision = $state("approved");
+  let gateReturnReason = $state("");
   let riskTitle = $state("");
   let riskProbability = $state(3);
   let riskImpact = $state(3);
@@ -285,12 +286,18 @@
         class="row"
         onsubmit={(e) => {
           e.preventDefault();
+          const sent = gateReturnReason;
           act(() =>
             ppm.reviewGate(pid, {
               gate: journey?.next_gate ?? "",
               decision: gateDecision,
+              ...(gateDecision === "returned"
+                ? { return_reason: sent.trim() }
+                : {}),
             }),
-          );
+          ).then((saved) => {
+            if (saved) gateReturnReason = rebased(sent, gateReturnReason, "");
+          });
         }}
       >
         <span class="small">{t("p.plans.pid.governance.review")} <strong>{enumLabel("pk_gate", journey.next_gate)}</strong>:</span>
@@ -298,8 +305,18 @@
           <option value="approved">{t("p.plans.pid.governance.approved")}</option>
           <option value="approved_with_conditions">{t("p.plans.pid.governance.approved_with_conditions")}</option>
           <option value="hold">{t("p.plans.pid.governance.hold")}</option>
+          <option value="returned">{t("p.audit.did.returned_to_draft")}</option>
           <option value="rejected">{t("p.plans.pid.governance.rejected")}</option>
         </select>
+        {#if gateDecision === "returned"}
+          <input
+            type="text"
+            bind:value={gateReturnReason}
+            required
+            aria-label={t("p.director_pack.c_reason")}
+            placeholder={t("p.director_pack.c_reason")}
+          />
+        {/if}
         <button class="button primary small" type="submit">{t("ppm.gov.recordDecision")}</button>
       </form>
     {:else}

@@ -117,6 +117,7 @@ const AGGREGATES: &[&str] = &[
     "/api/portfolio-pipeline",
     "/api/milestone-signoffs",
     "/api/milestone-slips",
+    "/api/limit-overrides",
     "/api/start-queue",
     "/api/deescalation",
     "/api/funding-allocations",
@@ -224,6 +225,10 @@ const NOT_AGGREGATE: &[(&str, &str)] = &[
     (
         "/api/issue-types",
         "a deployment catalogue of issue types; it reads no plan",
+    ),
+    (
+        "/api/objectives/limits",
+        "configured optional limits on open objectives per period (OF-5); it reads no plan",
     ),
     (
         "/api/organization-roles",
@@ -525,10 +530,21 @@ async fn seed(
     )
     .await
     .assert_status_ok();
+    // Set a plan milestone limit of 2 so the 3rd milestone records an override for /api/limit-overrides (OF-5).
+    request
+        .put(&format!("/api/plans/{p}/milestone-limit"))
+        .add_header(who.0.clone(), who.1.clone())
+        .json(&json!({ "max_open": 2 }))
+        .await
+        .assert_status_ok();
     // Moved later twice, for /api/milestone-slips.
     let slipping: Value = post(
         format!("/api/plans/{p}/milestones"),
-        json!({ "name": format!("{name} slipping"), "due": "2026-10-20" }),
+        json!({
+            "name": format!("{name} slipping"),
+            "due": "2026-10-20",
+            "override_reason": "Seeded override for privacy aggregate verification"
+        }),
     )
     .await
     .json();

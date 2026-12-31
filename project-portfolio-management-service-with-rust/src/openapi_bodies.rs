@@ -296,6 +296,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/kpis/{pid}/readings", "kpis", "`POST /api/kpis/{pid}/readings` — append a reading. The latest by observed day (then by entry order) is the one the status rests on, so a correction is simply a newer reading for the same day."),
     ("post", "/api/ledger/reconcile", "ledger", "`POST /api/ledger/reconcile` — body: a CSV export (`cost_code,amount_minor,currency`). Writes nothing."),
     ("get", "/api/lifecycle", "prioritization", "`GET /api/lifecycle` — the bird's-eye funnel: how much sits in each phase of the challenge lifecycle and how much of it has stalled."),
+    ("get", "/api/limit-overrides", "work_limits", "`GET /api/limit-overrides` — list recorded priority and deliverable limit overrides with their reasons, newest first (OF-5). Milestone overrides belonging to private, policy-denied, or soft-deleted plans are omitted so hidden plans never leak."),
     ("get", "/api/me/calendar", "calendars", "`GET /api/me/calendar` — the caller's own calendar."),
     ("put", "/api/me/calendar", "calendars", "`PUT /api/me/calendar` — set the caller's own working weekdays and holidays. Recorded absences already count automatically; this is for the weekly pattern."),
     ("delete", "/api/me/feed-token", "feeds", "`DELETE /api/me/feed-token` — revoke **all** of the caller's tokens."),
@@ -325,10 +326,12 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/notification-sinks/dispatch", "sinks", "`POST /api/notification-sinks/dispatch` — send what is due now. Admin only (the ticker does this on its own; this is for operators and tests)."),
     ("get", "/api/notifications", "collaboration", "`GET /api/notifications?recipient=&unread=&limit=&cursor=` — the caller's own inbox, newest first. Paged by cursor (agents/restful.md): `Link: rel=\"next\"` while more rows follow, and no total.  # Errors  `403` when the inbox is not the caller's; `422` when `recipient` is not a valid actor ref; `422` for a bad `limit` or `cursor`, and `400` for a cursor past [`super::pagination::MAX_OFFSET`]; a DB error when the query fails."),
     ("post", "/api/notifications/{pid}/read", "collaboration", "`POST /api/notifications/{pid}/read` — mark one of the caller's own notifications read (idempotent: the first stamp stands). Someone else's is `404`, the same as one that does not exist."),
-    ("get", "/api/objectives", "strategy", "`GET /api/objectives`."),
-    ("post", "/api/objectives", "strategy", "`POST /api/objectives` — register an OKR-level objective."),
+    ("get", "/api/objectives", "strategy", "`GET /api/objectives` — live objectives, ranked ones first in rank order, unranked by id."),
+    ("post", "/api/objectives", "strategy", "`POST /api/objectives` — register an OKR-level objective. Checks any configured open-objectives limit for the period (OF-5) and enforces unique non-tied `rank` per period."),
+    ("get", "/api/objectives/limits", "work_limits", "`GET /api/objectives/limits` — configured optional limits on open objectives per period (OF-5). Absence of a row means no limit; setting a limit never hides existing objectives."),
+    ("put", "/api/objectives/limits", "work_limits", "`PUT /api/objectives/limits` — set or unset (`max_open: null`) the optional limit on open objectives per period (OF-5)."),
     ("delete", "/api/objectives/{pid}", "okr", "`DELETE /api/objectives/{pid}` — soft-delete an objective. Its key results go with it (they are read through it), and plans stop counting it."),
-    ("put", "/api/objectives/{pid}", "okr", "`PUT /api/objectives/{pid}` — edit an objective's title, description, period."),
+    ("put", "/api/objectives/{pid}", "okr", "`PUT /api/objectives/{pid}` — edit an objective's title, description, period, rank and replaces. Locks the objective row `FOR UPDATE` inside the transaction and gates period changes against any configured open-objectives limit (OF-5)."),
     ("get", "/api/objectives/{pid}/alignment", "strategy", "`GET /api/objectives/{pid}/alignment` — which items serve the objective, with weights and per-kind totals. A plan the caller cannot read, or that was deleted, is left out of the items and of every total."),
     ("get", "/api/objectives/{pid}/key-results", "okr", "`GET /api/objectives/{pid}/key-results` — with each one's derived progress and, where absent, the reason."),
     ("post", "/api/objectives/{pid}/key-results", "okr", "`POST /api/objectives/{pid}/key-results` — declare a key result.  `current_value` starts **at the baseline**, not at zero: a key result running from 100 defects down to 0 is 0% done at 100, and seeding it at zero would report it complete on the day it was created."),
@@ -540,8 +543,10 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/meetings/{mid}/pdf", "meetings", "`GET /api/plans/{pid}/meetings/{mid}/pdf`: the meeting as a PDF: agenda, and once held the minutes and outcomes. It states the meeting's own dates and not the moment of rendering, so two renders are byte-identical."),
     ("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/commit", "meeting_actions", "`POST …/task-proposals/commit`: create every proposed task in one transaction, or none (audited). A proposal that is not ready, or an outcome that already has a task, is `422` and nothing is written."),
     ("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/preview", "meeting_actions", "`POST …/task-proposals/preview`: judge each proposal against the minutes and the plan; nothing is written."),
+    ("get", "/api/plans/{pid}/milestone-limit", "work_limits", "`GET /api/plans/{pid}/milestone-limit` — read the optional open-milestones limit for a plan alongside its current open milestone count (OF-5)."),
+    ("put", "/api/plans/{pid}/milestone-limit", "work_limits", "`PUT /api/plans/{pid}/milestone-limit` — set or unset (`max_open: null`) the optional limit on open milestones for a plan (OF-5)."),
     ("get", "/api/plans/{pid}/milestones", "visibility", "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags."),
-    ("post", "/api/plans/{pid}/milestones", "visibility", "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name and kind, and audits `milestone_added` in the same transaction."),
+    ("post", "/api/plans/{pid}/milestones", "visibility", "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name, kind, and any configured open-milestones limit (OF-5), and audits `milestone_added` in the same transaction."),
     ("put", "/api/plans/{pid}/milestones/{m_pid}", "visibility", "`PUT /api/plans/{pid}/milestones/{m_pid}` — reschedule a milestone's `due` date.  Added for T-28g: the `milestone_due_changed` trigger needs a real write path, and none existed before this — a milestone could be created and completed, never moved. Fires the trigger only when `due` actually changes, mirroring `plans::update`'s `plan_timeframe_changed` firing."),
     ("post", "/api/plans/{pid}/milestones/{m_pid}/complete", "visibility", "`POST /api/plans/{pid}/milestones/{m_pid}/complete` — mark a milestone done. The body is optional; a linked milestone with open tasks needs a `reason`."),
     ("post", "/api/plans/{pid}/milestones/{m_pid}/reopen", "milestones", "`POST /api/plans/{pid}/milestones/{m_pid}/reopen` — undo a manual completion. A reason is required and audited. A milestone achieved only because its linked tasks are done cannot be reopened here: reopen a task."),
@@ -911,6 +916,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/issue-types", crate::controllers::issue_configuration::ListParams),
         query!("get", "/api/issues", crate::controllers::issues::RegisterParams),
         query!("get", "/api/kpis", crate::controllers::kpis::ListParams),
+        query!("get", "/api/limit-overrides", crate::controllers::work_limits::OverridesQuery),
         query!("post", "/api/me/feed-token", crate::controllers::feeds::IssueParams),
         query!("get", "/api/me/inbox", crate::controllers::notification_prefs::InboxParams),
         query!("delete", "/api/me/notification-prefs", crate::controllers::notification_prefs::ResetParams),
@@ -1126,6 +1132,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/me/planned-slots", crate::controllers::planner::SlotBody);
     body!("post", "/api/non-working", crate::controllers::effort::NonWorkingPayload);
     body!("post", "/api/objectives", crate::controllers::strategy::ObjectivePayload);
+    body!("put", "/api/objectives/limits", crate::controllers::work_limits::ObjectiveLimitPayload);
     body!("put", "/api/objectives/{pid}", crate::controllers::okr::ObjectiveUpdate);
     body!("post", "/api/objectives/{pid}/key-results", crate::controllers::okr::KeyResultPayload);
     body!("put", "/api/objectives/{pid}/strategic-aim", crate::controllers::confidence::AimBody);
@@ -1202,6 +1209,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/meetings/{mid}/held", crate::controllers::meetings::HeldBody);
     body!("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/commit", crate::controllers::meeting_actions::ProposalsBody);
     body!("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/preview", crate::controllers::meeting_actions::ProposalsBody);
+    body!("put", "/api/plans/{pid}/milestone-limit", crate::controllers::work_limits::MilestoneLimitPayload);
     body!("post", "/api/plans/{pid}/milestones", crate::controllers::visibility::MilestonePayload);
     body!("put", "/api/plans/{pid}/milestones/{m_pid}", crate::controllers::visibility::MilestoneReschedulePayload);
     body!("post", "/api/plans/{pid}/milestones/{m_pid}/reopen", crate::controllers::milestones::ReopenBody);

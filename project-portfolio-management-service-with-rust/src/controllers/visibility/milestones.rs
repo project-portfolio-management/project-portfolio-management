@@ -22,9 +22,14 @@ pub(crate) struct MilestonePayload {
     /// absent reads as `milestone`.
     #[serde(default)]
     kind: Option<String>,
+    /// Reason (10–2000 characters) to override a configured open-milestones limit (OF-5, EX-8 shape).
+    #[serde(default)]
+    override_reason: Option<String>,
 }
 
-/// `POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name and kind, and audits `milestone_added` in the same transaction.
+/// `POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating
+/// name, kind, and any configured open-milestones limit (OF-5), and audits `milestone_added` in the
+/// same transaction.
 #[debug_handler]
 pub(super) async fn create_milestone(
     State(ctx): State<AppContext>,
@@ -46,6 +51,16 @@ pub(super) async fn create_milestone(
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     let row_pid = Uuid::new_v4();
     let mut tx = crate::db::begin(&ctx).await?;
+    let pending = match super::super::work_limits::gate_milestone_in_tx(
+        &mut tx,
+        item.pid,
+        payload.override_reason.as_deref(),
+    )
+    .await
+    {
+        Ok(p) => p,
+        Err(resp) => return Ok(resp),
+    };
     // The columns the insert set before SQ-1, no more (`completion_mode`, `done_at` and `done_reason` are the table's
     // defaults).
     sqlx::query(
@@ -59,6 +74,9 @@ pub(super) async fn create_milestone(
     .bind(&payload.kind)
     .execute(tx.conn())
     .await?;
+    if let Some(ovr) = pending {
+        super::super::work_limits::record_override_in_tx(&mut tx, &caller, row_pid, ovr).await?;
+    }
     AuditModel::record_on(tx.conn(), row_pid, "milestone_added", caller.actor(), None)
         .await
         .map_err(super::super::audit_failed)?;

@@ -6497,6 +6497,12 @@
                     "nullable": true,
                     "type": "integer"
                   },
+                  "override_reason": {
+                    "default": null,
+                    "description": "Objective only — reason (10–2000 characters) to override a configured default open-objectives limit (OF-5).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "probability": {
                     "default": null,
                     "description": "Risk only — 1–5. Never defaulted: the author must say.",
@@ -11819,6 +11825,31 @@
         ]
       }
     },
+    "/api/limit-overrides": {
+      "get": {
+        "description": "`GET /api/limit-overrides` — list recorded priority and deliverable limit overrides with their reasons, newest first (OF-5). Milestone overrides belonging to private, policy-denied, or soft-deleted plans are omitted so hidden plans never leak.",
+        "parameters": [
+          {
+            "description": "Filter to `objectives_per_period` or `milestones_per_plan`.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/limit-overrides` — list recorded priority and deliverable limit overrides with their reasons, newest first (OF-5)",
+        "tags": [
+          "work_limits"
+        ]
+      }
+    },
     "/api/me/calendar": {
       "get": {
         "description": "Your weekly pattern and holidays. Recorded absences (POST /api/non-working) count as your holidays automatically. A task is scheduled on its plan's calendar and yours narrows it: your work happens only on days both work.",
@@ -12951,7 +12982,7 @@
     },
     "/api/objectives": {
       "get": {
-        "description": "`GET /api/objectives`.",
+        "description": "`GET /api/objectives` — live objectives, ranked ones first in rank order, unranked by id.",
         "parameters": [
           {
             "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
@@ -12985,13 +13016,13 @@
             }
           }
         },
-        "summary": "`GET /api/objectives`",
+        "summary": "`GET /api/objectives` — live objectives, ranked ones first in rank order, unranked by id",
         "tags": [
           "strategy"
         ]
       },
       "post": {
-        "description": "`POST /api/objectives` — register an OKR-level objective.",
+        "description": "`POST /api/objectives` — register an OKR-level objective. Checks any configured open-objectives limit for the period (OF-5) and enforces unique non-tied `rank` per period.",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -13005,9 +13036,28 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "override_reason": {
+                    "default": null,
+                    "description": "Reason (10–2000 characters) to override a configured open-objectives limit (OF-5, EX-8 shape).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "period": {
                     "default": null,
                     "description": "Optional free-text period label (for example a quarter); not parsed.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "rank": {
+                    "default": null,
+                    "description": "Optional priority rank within the period (1 or greater, unique without ties; OF-5).",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "replaces": {
+                    "default": null,
+                    "description": "Optional statement of what this objective replaces or what gives way (OF-5).",
                     "nullable": true,
                     "type": "string"
                   },
@@ -13033,6 +13083,61 @@
         "summary": "`POST /api/objectives` — register an OKR-level objective",
         "tags": [
           "strategy"
+        ]
+      }
+    },
+    "/api/objectives/limits": {
+      "get": {
+        "description": "`GET /api/objectives/limits` — configured optional limits on open objectives per period (OF-5). Absence of a row means no limit; setting a limit never hides existing objectives.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/objectives/limits` — configured optional limits on open objectives per period (OF-5)",
+        "tags": [
+          "work_limits"
+        ]
+      },
+      "put": {
+        "description": "`PUT /api/objectives/limits` — set or unset (`max_open: null`) the optional limit on open objectives per period (OF-5).",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`PUT /api/objectives/limits` body (OF-5).",
+                "properties": {
+                  "max_open": {
+                    "default": null,
+                    "description": "Maximum open objectives (1–10000); `null` removes the limit (unset = no limit).",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "period": {
+                    "default": null,
+                    "description": "Period label to configure; absent sets the portfolio-wide default limit.",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`PUT /api/objectives/limits` — set or unset (`max_open: null`) the optional limit on open objectives per period (OF-5)",
+        "tags": [
+          "work_limits"
         ]
       }
     },
@@ -13081,7 +13186,7 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
-                "description": "`PUT /api/objectives/{pid}` body: replaces title, description and period.",
+                "description": "`PUT /api/objectives/{pid}` body: replaces title, description and period, and optionally\nsets or clears `rank` (unique per period, no ties) and `replaces` (OF-5).",
                 "properties": {
                   "description": {
                     "default": null,
@@ -13089,9 +13194,26 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "override_reason": {
+                    "default": null,
+                    "description": "Optional reason (10–2000 characters) to override an open-objectives limit when moving into a capped period (OF-5).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "period": {
                     "default": null,
                     "description": "Planning period label (for example a quarter) the objective belongs to.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "rank": {
+                    "description": "Priority rank within the period (1 or greater, unique without ties); absent keeps stored value, `null` clears it.",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "replaces": {
+                    "description": "What this objective replaces or what gives way; absent keeps stored value, `null` clears it.",
                     "nullable": true,
                     "type": "string"
                   },
@@ -23807,6 +23929,73 @@
         ]
       }
     },
+    "/api/plans/{pid}/milestone-limit": {
+      "get": {
+        "description": "`GET /api/plans/{pid}/milestone-limit` — read the optional open-milestones limit for a plan alongside its current open milestone count (OF-5).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/plans/{pid}/milestone-limit` — read the optional open-milestones limit for a plan alongside its current open milestone count (OF-5)",
+        "tags": [
+          "work_limits"
+        ]
+      },
+      "put": {
+        "description": "`PUT /api/plans/{pid}/milestone-limit` — set or unset (`max_open: null`) the optional limit on open milestones for a plan (OF-5).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`PUT /api/plans/{pid}/milestone-limit` body (OF-5).",
+                "properties": {
+                  "max_open": {
+                    "default": null,
+                    "description": "Maximum open milestones on this plan (1–10000); `null` removes the limit (unset = no limit).",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`PUT /api/plans/{pid}/milestone-limit` — set or unset (`max_open: null`) the optional limit on open milestones for a plan (OF-5)",
+        "tags": [
+          "work_limits"
+        ]
+      }
+    },
     "/api/plans/{pid}/milestones": {
       "get": {
         "description": "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags.",
@@ -23857,7 +24046,7 @@
         ]
       },
       "post": {
-        "description": "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name and kind, and audits `milestone_added` in the same transaction.",
+        "description": "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name, kind, and any configured open-milestones limit (OF-5), and audits `milestone_added` in the same transaction.",
         "parameters": [
           {
             "in": "path",
@@ -23887,6 +24076,12 @@
                   },
                   "name": {
                     "description": "Milestone name; required and capped at `MAX_TEXT_LEN`.",
+                    "type": "string"
+                  },
+                  "override_reason": {
+                    "default": null,
+                    "description": "Reason (10–2000 characters) to override a configured open-milestones limit (OF-5, EX-8 shape).",
+                    "nullable": true,
                     "type": "string"
                   }
                 },
@@ -24043,6 +24238,12 @@
               "schema": {
                 "description": "`POST …/milestones/{m_pid}/reopen` body.",
                 "properties": {
+                  "override_reason": {
+                    "default": null,
+                    "description": "Optional reason (10–2000 characters) to override a configured open-milestones limit (OF-5).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "reason": {
                     "description": "Why it is being reopened (required).",
                     "type": "string"

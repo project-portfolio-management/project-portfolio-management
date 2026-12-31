@@ -24,6 +24,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Priority and deliverable limits, non-tied objective ranks, and `replaces` (`OF-5`):** migration
+  `20261230000153_priority_deliverable_limits` adds optional `rank` (positive integer, unique per period with no ties
+  and no automatic re-ranking) and `replaces` on `objectives`, `work_limits` (`GET`/`PUT /api/objectives/limits`,
+  `GET`/`PUT /api/plans/{pid}/milestone-limit`; unset means no limit; limits never hide items), and `limit_overrides`
+  (`GET /api/limit-overrides`, private and soft-deleted plans excluded). Adding or reopening an objective or milestone
+  past an active limit (`POST /api/objectives`, `PUT /api/objectives/{pid}` period moves, canvas promote to objective,
+  `POST /api/plans/{pid}/milestones`, `POST /api/plans/{pid}/milestones/{m_pid}/reopen`) returns `409 Conflict`
+  (`objective_limit_reached` / `milestone_limit_reached`, RFC 9457) unless
+  `override_reason` (10–2000 characters) is supplied. Mapped `objective_limit_{set,removed,override}` and
+  `milestone_limit_{set,removed,override}` in `audit-view.ts`. Updated `spec/outcome-follow-through.md`,
+  `governance/personal-data-inventory.csv`, `domain/src/subjects.rs`, `plan-guard-census.txt`, `api-routes.txt`, and
+  `openapi.json`. Not built: web UI screens (other than `audit-view.ts` action labels) and mobile screens.
 
 ## 27 December (release 0.4.4)
 

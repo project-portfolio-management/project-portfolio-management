@@ -26,17 +26,20 @@ use crate::models::_entities::{workflow_states, workflow_transitions, workflows}
 use crate::models::audit_logs::Model as AuditModel;
 use crate::workflow as rules;
 
-/// Rebuild the pure definition from stored rows.
-async fn definition_of(ctx: &AppContext, workflow_pid: Uuid) -> Result<rules::WorkflowDef> {
+/// Rebuild the pure definition from stored rows on any executor/session (`db::pool` or `tx`).
+async fn definition_of_on(
+    db: &mut impl crate::db::Session,
+    workflow_pid: Uuid,
+) -> Result<rules::WorkflowDef> {
     let states: Vec<workflow_states::Model> =
         sqlx::query_as("SELECT * FROM workflow_states WHERE workflow_pid = $1 ORDER BY position")
             .bind(workflow_pid)
-            .fetch_all(crate::db::pool(ctx))
+            .fetch_all(db.ex())
             .await?;
     let transitions: Vec<workflow_transitions::Model> =
         sqlx::query_as("SELECT * FROM workflow_transitions WHERE workflow_pid = $1")
             .bind(workflow_pid)
-            .fetch_all(crate::db::pool(ctx))
+            .fetch_all(db.ex())
             .await?;
 
     Ok(rules::WorkflowDef {
@@ -70,6 +73,11 @@ async fn definition_of(ctx: &AppContext, workflow_pid: Uuid) -> Result<rules::Wo
             })
             .collect(),
     })
+}
+
+/// Rebuild the pure definition from stored rows.
+async fn definition_of(ctx: &AppContext, workflow_pid: Uuid) -> Result<rules::WorkflowDef> {
+    definition_of_on(&mut crate::db::pool(ctx), workflow_pid).await
 }
 
 /// The task workflow a plan **owns**, if it has one (never the default or the
@@ -138,12 +146,31 @@ pub async fn in_force(
     plan_pid: Uuid,
     applies_to: &str,
 ) -> Result<rules::WorkflowDef> {
-    if let Some(workflow) = plan_own(ctx, plan_pid, applies_to).await? {
-        return definition_of(ctx, workflow).await;
+    in_force_on(&mut crate::db::pool(ctx), plan_pid, applies_to).await
+}
+
+/// [`in_force`] on an existing database session (`db::pool` or an open transaction), so callers
+/// inside a transaction never acquire a second pool connection.
+pub(crate) async fn in_force_on(
+    db: &mut impl crate::db::Session,
+    plan_pid: Uuid,
+    applies_to: &str,
+) -> Result<rules::WorkflowDef> {
+    let own: Option<Uuid> = sqlx::query_scalar(
+        "SELECT pid FROM workflows
+         WHERE plan_pid = $1 AND applies_to = $2 AND issue_type IS NULL AND deleted_at IS NULL
+         LIMIT 1",
+    )
+    .bind(plan_pid)
+    .bind(applies_to)
+    .fetch_optional(db.ex())
+    .await?;
+    if let Some(workflow) = own {
+        return definition_of_on(db, workflow).await;
     }
 
-    if let Some(workflow) = deployment_default(crate::db::pool(ctx), applies_to, None).await? {
-        return definition_of(ctx, workflow).await;
+    if let Some(workflow) = deployment_default(db.ex(), applies_to, None).await? {
+        return definition_of_on(db, workflow).await;
     }
 
     Ok(if applies_to == "issue" {

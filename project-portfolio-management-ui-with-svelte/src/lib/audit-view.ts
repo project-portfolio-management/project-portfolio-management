@@ -260,6 +260,9 @@ const ACTIONS: Record<string, Record<string, string>> = {
     milestone_reopened: "reopened",
     milestone_rescheduled: "moved",
     milestone_signed_off: "signed_off",
+    milestone_limit_set: "set",
+    milestone_limit_removed: "withdrawn",
+    milestone_limit_override: "allowed_over_limit",
   },
   milestone_signoff: {
     milestone_signoff_required_set: "set",
@@ -283,6 +286,9 @@ const ACTIONS: Record<string, Record<string, string>> = {
     objective_linked: "linked",
     objective_deleted: "removed",
     objective_from_canvas_item: "from_canvas",
+    objective_limit_set: "set",
+    objective_limit_removed: "withdrawn",
+    objective_limit_override: "allowed_over_limit",
   },
   onboarding: {
     onboarding_case_opened: "opened",

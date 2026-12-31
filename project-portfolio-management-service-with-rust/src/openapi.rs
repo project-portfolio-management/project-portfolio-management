@@ -2571,6 +2571,7 @@ mod tests {
             crate::controllers::milestone_signoffs::routes(),
             crate::controllers::milestone_slips::routes(),
             crate::controllers::unserved_objectives::routes(),
+            crate::controllers::work_limits::routes(),
             crate::controllers::leveling::routes(),
             crate::controllers::milestones::routes(),
             crate::controllers::portfolio_resources::routes(),
@@ -2744,6 +2745,9 @@ mod tests {
         "/api/plans/{pid}/links",
         "/api/plans/{pid}/tasks/{tpid}/links",
         "/api/plans/{pid}/goals",
+        "/api/objectives/limits",
+        "/api/plans/{pid}/milestone-limit",
+        "/api/limit-overrides",
     ];
 
     /// Words and phrases this family's response conventions actually use

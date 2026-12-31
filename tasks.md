@@ -4231,10 +4231,17 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   proposals and gate reviews with an overdue list; a `returned` outcome with a reason and a count (a rejected proposal cannot
   go back to draft today); and, only if OF-D3 says yes, a register of standing decision limits that a finding can check.
   **Acceptance:** as OF-4a. **Not covered:** a target duration; the limits are not built without OF-D3.
-- [ ] **OF-5 (M) — A limit on priorities and deliverables.** Optional limits on open objectives per period and on open
+- [x] **OF-5 (M) — A limit on priorities and deliverables.** Optional limits on open objectives per period and on open
   milestones per plan with EX-8's shape (a refusal or a recorded override), a rank without ties for objectives kept by a person,
   and the question *what does it replace?* on each new objective. **Acceptance:** unset means no limit; overrides are listed
   with reasons; the limit never hides an item. **Not covered:** automatic re-ranking.
+  **Done in service 2026-12-30:** migration `20261230000153_priority_deliverable_limits`, `rank` (unique per period, no ties)
+  and `replaces` on `objectives`, optional limits (`GET`/`PUT /api/objectives/limits`, `GET`/`PUT /api/plans/{pid}/milestone-limit`),
+  `override_reason` refusal/override gating on `POST /api/objectives` and `POST /api/plans/{pid}/milestones`, and
+  `GET /api/limit-overrides` (private/deleted plans excluded). Verified against PostgreSQL 19 by
+  `priority_and_deliverable_limits_enforce_caps_overrides_and_unique_ranks`, `private_aggregates`, and `finance_gate`, plus
+  unit tests in `domain/src/work_limits.rs` and `audit-view.test.ts`. **Not built:** web UI screens (beyond `audit-view.ts`
+  action labels) and mobile screens.
 - [ ] **OF-6 (M) — A named owner, with the authority to act.** One accountable owner on a milestone, an owner status
   (`confirmed`, `interim`, `vacant`), the owner's declaration of authority (`yes`, `in_part`, `no`, `not_asked`) with what is
   missing, and a count of open milestones and recommendations per owner **role**. **Acceptance:** a `no` on an item in delivery

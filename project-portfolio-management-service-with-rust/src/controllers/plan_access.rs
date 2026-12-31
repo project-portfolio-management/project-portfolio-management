@@ -414,6 +414,13 @@ impl PlanScoped for crate::models::_entities::proposals::Model {
         self.promoted_plan_pid
     }
 }
+impl PlanScoped for crate::models::_entities::limit_overrides::Model {
+    /// A milestone-limit override belongs to its plan and is hidden with it; an objective-limit
+    /// override is portfolio-wide.
+    fn scope_plan(&self) -> Option<Uuid> {
+        self.plan_pid
+    }
+}
 impl PlanScoped for crate::models::_entities::plans::Model {
     fn scope_plan(&self) -> Option<Uuid> {
         Some(self.pid)
@@ -697,6 +704,7 @@ static_pid_queries!(
         "issues",
         "kpis",
         "lessons",
+        "limit_overrides",
         "meetings",
         "milestones",
         "objective_links",
@@ -747,6 +755,7 @@ static_pid_queries!(
         "comments",
         "custom_field_values",
         "guest_grants",
+        "limit_overrides",
         "notifications",
         "process_executions",
         "reactions",

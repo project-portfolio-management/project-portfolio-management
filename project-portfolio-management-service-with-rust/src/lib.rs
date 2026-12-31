@@ -56,7 +56,7 @@ pub use project_portfolio_management_domain::{
     saved_views, schedule_health, schedule_risk, scheduling_rules, scoring_models, sinks,
     start_control, status_evidence, status_updates, strategy, subjects, task_relations,
     task_rollup, thresholds, timesheets, tolerances, tpc, tracker_import, tz, validation, value,
-    viability, visibility, watermelon, work_profile, working_time,
+    viability, visibility, watermelon, work_limits, work_profile, working_time,
 };
 pub mod allocator;
 pub mod app;

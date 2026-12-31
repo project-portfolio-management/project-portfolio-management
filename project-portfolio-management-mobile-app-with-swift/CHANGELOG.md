@@ -9,6 +9,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — returning from Server settings (AU-230, 2026-12-29)
+
+Cancel discards edits and returns to Plans or Sign in. Saving the same settings keeps the session.
+First setup still requires a server and changing settings still sends the person to Sign in.
+No Android changes. Testing uses a stub service and in-memory stores, without a live identity provider.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

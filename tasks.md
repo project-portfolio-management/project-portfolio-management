@@ -5554,7 +5554,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-227 (S, service, low) — Milestone-due rule after rescheduling, BOM-prefixed ledger CSV refusal reason, and duplicate scorecard template measure names.**
 - [ ] **AU-228 (S, web, low) — S-curve tooltips display raw minor units instead of formatted currency.**
 - [ ] **AU-229 (S, matcher, low) — `Uri` identifiers match case-insensitively unlike `same_as` (AU-97).**
-- [ ] **AU-230 (S, iOS, low) — Server settings screen has no back action, and saving unchanged settings signs the user out.**
+- [x] **AU-230 (S, iOS, low) — Server settings screen has no back action, and saving unchanged settings signs the user out.** Cancel and an unchanged save return to Plans or Sign in. Swift tests cover managed settings, development mode, refused writes, pending sign-in and a session ending during editing.
 - [ ] **AU-231 (S, operations, low) — `load-test.mjs run --slo-p95-ms` passes with 0 requests.** Release evidence for v0.4.1 and the untagged 0.4.2 was added on 27 December. The zero-request check remains open.
 - [ ] **AU-232 (M, containerization) — Optional Fluvio broker source `Containerfile`.** Build from source if a deployment requires a self-hosted Fluvio broker image inside the Podman stack.
 - [ ] **AU-233 (S, operations, owner/maintainer) — Configure `PPM_RELEASE_SIGNING_KEY` secret in GitHub Actions.** Required for maintainer-signed release artifacts.

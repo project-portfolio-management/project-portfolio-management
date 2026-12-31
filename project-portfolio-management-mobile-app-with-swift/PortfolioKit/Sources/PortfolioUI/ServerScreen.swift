@@ -111,5 +111,13 @@ struct ServerScreen: View {
         }
         }
         .navigationTitle(Copy.serverTitle.text)
+        .toolbar {
+            if app.canCancelServer {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(Copy.serverCancel.text) { app.cancelServer() }
+                        .accessibilityIdentifier("server-cancel")
+                }
+            }
+        }
     }
 }

@@ -205,9 +205,25 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No plans match “quayzzz”."].waitForExistence(timeout: 10))
     }
 
+    @MainActor func testServerSettingsReturnToPlans() throws {
+        let app = launchStub()
+        let plan = app.buttons["plan-row-\(Fixture.harbour)"]
+        for action in ["server-cancel", "server-save"] {
+            XCTAssertTrue(plan.waitForExistence(timeout: 10))
+            app.buttons["account-menu"].tap()
+            app.buttons["Server settings"].tap()
+            XCTAssertTrue(app.navigationBars["Server"].waitForExistence(timeout: 10))
+            let button = app.buttons[action]
+            reveal(button, in: app)
+            button.tap()
+            XCTAssertTrue(plan.waitForExistence(timeout: 10))
+        }
+    }
+
     @MainActor func testTheServerScreenRefusesPlainHTTPToAnotherHost() throws {
         let app = launchStub(start: "-stub-server-screen")
         XCTAssertTrue(app.navigationBars["Server"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["server-cancel"].exists)
         let address = app.field("server-service-url")
         address.tap()
         address.typeText("http://portfolio.example.org")

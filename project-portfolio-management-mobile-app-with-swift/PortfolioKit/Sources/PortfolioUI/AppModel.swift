@@ -85,6 +85,9 @@ public final class AppModel {
     }
 
     public private(set) var phase: Phase
+    /// Where to return after looking at settings. Initial setup has no previous screen.
+    private var serverOrigin: Phase?
+    public var canCancelServer: Bool { serverOrigin != nil }
     public private(set) var settings: ServerSettings?
     /// Why the sign-in screen is showing, when it is not the first sign-in.
     public var signInNotice: String?
@@ -178,11 +181,16 @@ public final class AppModel {
         settings.map { ServerAddress.isDevelopment($0.serviceURL) } ?? false
     }
 
-    /// Stores new settings, forgetting any tokens for the old ones, and goes to the sign-in screen. False, with
-    /// nothing changed, when the settings could not be stored: going on would use settings that are gone at the next
-    /// launch (S-5).
+    /// Unchanged settings return to the previous screen. Storing new settings forgets the old tokens
+    /// and goes to sign-in. A failed write leaves the current settings and session intact (S-5).
     @discardableResult
     public func save(_ new: ServerSettings) -> Bool {
+        // The form edits the server and sign-in fields. The choice to continue without signing in
+        // belongs to the existing session and is not a field on the form.
+        if canCancelServer, let settings, settings.serviceURL == new.serviceURL, settings.oidc == new.oidc {
+            cancelServer()
+            return true
+        }
         var new = new
         new.withoutSignIn = false
         do { try storedSettings.save(new) } catch { return false }
@@ -197,11 +205,21 @@ public final class AppModel {
     }
 
     public func changeServer() {
-        supersedeSession()
+        guard phase != .server else { return }
+        // Stop a pending browser flow, but leave a running plans session and its moves intact.
+        if phase == .signIn { supersedeSession() }
+        serverOrigin = phase
         phase = .server
     }
 
+    public func cancelServer() {
+        guard let serverOrigin else { return }
+        self.serverOrigin = nil
+        phase = serverOrigin
+    }
+
     private func supersedeSession() {
+        serverOrigin = nil
         sessionID = UUID()
         auth?.invalidatePending()
         signingIn = false

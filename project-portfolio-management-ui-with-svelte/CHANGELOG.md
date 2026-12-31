@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- The image has no health check, and never had one: the OCI build drops `HEALTHCHECK` (AU-281). Pass
+  `--health-cmd` as in `operations/deployment.md`. The Containerfile's probe now quotes its URL with double quotes, so
+  that the documented command can be the same argument for argument.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

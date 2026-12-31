@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **The images carry no health check, and now say so (AU-281).** `podman build --format oci` drops `HEALTHCHECK`, so
+  no built or published image ever had one, although the service changelog said it did. Kept OCI (the release
+  archives and the containerization spec need it; a Docker-format build would lose the line again in
+  `podman save --format oci-archive`). `operations/deployment.md` gives the `--health-cmd` to pass, the smoke runs the
+  service and web images with it, and `check-containerization.py` fails if the service or web command differs from its
+  Containerfile's line. The Redis image's command is documented too, but nothing compares or runs it. Not done: the `HEALTHCHECK` lines stay (the check requires them, and a Docker-format build uses them), so the builds
+  still warn that they are ignored. Not verified: a build of the images from this change, and a hosted run.
+
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

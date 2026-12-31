@@ -21,6 +21,7 @@ Checks:
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -46,6 +47,7 @@ REQUIRED_FILES = (
     "governance/vulnerability-exceptions.toml",
     ".containerignore",
 )
+DEPLOYMENT_GUIDE = "operations/deployment.md"
 PRODUCTION_CONTAINERFILES = (
     "project-portfolio-management-service-with-rust/Containerfile",
     "project-portfolio-management-ui-with-svelte/Containerfile",
@@ -89,6 +91,23 @@ def check_containerfile(name: str, text: str, *, is_prod: bool) -> list[str]:
                 if not im or im.group(1) != "[":
                     bad.append(f"{name}: {instr} must use executable JSON array form")
     return bad
+
+
+def check_health_documented(name: str, text: str, doc: str) -> list[str]:
+    """An OCI image has no health check: the build drops `HEALTHCHECK` (AU-281). The operator passes the same probe
+    with `podman run --health-cmd`, so the deployment guide must give it, argument for argument."""
+    joined = re.sub(r"\\\n\s*", " ", strip_comments(text))
+    m = re.search(r"^HEALTHCHECK\b.*?\bCMD\s+(\[.*\])\s*$", joined, re.M)
+    if not m:
+        return []  # check_containerfile refuses a production image without one
+    want = ["CMD", *json.loads(m.group(1))]
+    for flag in re.finditer(r"--health-cmd '([^']*)'", doc):
+        try:
+            if json.loads(flag.group(1)) == want:
+                return []
+        except json.JSONDecodeError:
+            continue
+    return [f"{DEPLOYMENT_GUIDE}: no `--health-cmd '{json.dumps(want, separators=(',', ':'))}'` for {name}"]
 
 
 def parse_compose_services(text: str) -> dict[str, str]:
@@ -210,6 +229,9 @@ def self_test() -> int:
         'CMD ["start"]\n'
     )
     assert check_containerfile("Containerfile", good_cf, is_prod=True) == []
+    assert check_health_documented("Containerfile", good_cf, "no flag"), "an undocumented probe"
+    assert check_health_documented("Containerfile", good_cf, """--health-cmd '["CMD","/app/bin"]'"""), "another probe"
+    assert check_health_documented("Containerfile", good_cf, """--health-cmd '["CMD","/app/bin","health"]'""") == []
 
     bad_compose = (
         "services:\n  api:\n    image: foo:local\n    ports:\n      - \"1241:1241\"\n"
@@ -288,6 +310,10 @@ def main() -> int:
             bad.extend(check_compose(name, text, require_limits=False))
         elif name.startswith(".github/workflows/") or name.startswith("scripts/"):
             bad.extend(check_workflow_or_script(name, text))
+
+    guide = (ROOT / DEPLOYMENT_GUIDE).read_text(encoding="utf-8")
+    for name in PRODUCTION_CONTAINERFILES:
+        bad.extend(check_health_documented(name, files_text.get(name, ""), guide))
 
     if (ROOT / ".containerignore").is_file():
         bad.extend(check_containerignore((ROOT / ".containerignore").read_text(encoding="utf-8")))

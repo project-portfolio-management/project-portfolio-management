@@ -287,6 +287,21 @@ its `_FILE` pair are set, or if the file is empty or unreadable. See
 [`spec/containerization-with-podman/index.md`](../spec/containerization-with-podman/index.md) and
 [`operations/oci-registry-with-zot.md`](oci-registry-with-zot.md).
 
+## Health checks
+
+The published images, and those `scripts/container-build.sh` builds, carry **no health check**: they are OCI images,
+whose format has no field for one, so the `HEALTHCHECK` line in each Containerfile is dropped. `compose.yaml` declares
+its own. With `podman run`, pass the probe, in the JSON form (the images have no shell):
+
+```sh
+# API (compose.yaml probes /_health/ready instead: add "--ready")
+--health-cmd '["CMD","/app/project-portfolio-management","health"]' --health-interval 30s --health-retries 3
+# Web front-end
+--health-cmd '["CMD","/usr/local/bin/node","-e","fetch(\"http://127.0.0.1:3000/\").then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]' --health-interval 5s --health-retries 20
+# Redis image (ci/redis)
+--health-cmd '["CMD","/usr/local/bin/redis-healthcheck.sh"]' --health-interval 5s --health-retries 20
+```
+
 ## Persistence
 
 The service container runs `start --all` by default (AU-212), serving HTTP requests **and** running the PostgreSQL-backed

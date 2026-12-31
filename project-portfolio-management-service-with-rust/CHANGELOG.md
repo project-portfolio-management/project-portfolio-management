@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- The image has no health check, and never had one: the OCI build drops `HEALTHCHECK` (AU-281). Pass
+  `--health-cmd` as in `operations/deployment.md`, or use `compose.yaml`.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at
@@ -103,7 +108,8 @@ Released together with web client `0.4.2` and `project-portfolio-management-doma
 ### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
 
 - Replaced `Dockerfile` / `Dockerfile.fluvio-cli` with `Containerfile` / `Containerfile.fluvio-cli` building a minimal
-  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`,
+  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`
+  (corrected 2026-12-31, AU-281: the OCI build drops it, so the image has none),
   exact `ldd`-resolved loader/libraries, CA certs, zoneinfo, minimal `/etc/{passwd,group,nsswitch.conf}`, sliced
   `/var/lib/dpkg/status`, and embedded CycloneDX 1.5 SBOM).
 - Added `src/secret_file.rs` (`read_env_or_file`) accepting `PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE`,

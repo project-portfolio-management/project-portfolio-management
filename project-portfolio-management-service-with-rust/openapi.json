@@ -28741,6 +28741,316 @@
         ]
       }
     },
+    "/api/plans/{pid}/stop-checklist": {
+      "get": {
+        "description": "Derived view over the stored checklist, its dependants, the plan's recorded lessons, and completion blockers (unanswered_dependants, thanks_not_recorded, lessons_not_reviewed). Returns 404 when no stop checklist has been opened.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checklist, dependants, lessons, counts, ready_to_complete, blockers"
+          },
+          "404": {
+            "description": "Unknown plan or no stop checklist"
+          }
+        },
+        "summary": "Read a stopped programme's stop checklist (OF-9)",
+        "tags": [
+          "gates"
+        ]
+      },
+      "post": {
+        "description": "Requires a recorded DP-5 stopped decision on this programme (409 otherwise or if already opened). Snapshots waiting child plans, planned gates and outgoing dependencies without deleting anything. Body (optional): notify_list (audience, by, done), thanks_note, lessons_reviewed, workforce_hold_ref. Audited as stop_checklist_opened.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /api/plans/{pid}/stop-checklist` body.",
+                "properties": {
+                  "lessons_reviewed": {
+                    "default": false,
+                    "description": "Whether lessons learned have been reviewed/recorded.",
+                    "type": "boolean"
+                  },
+                  "notify_list": {
+                    "default": [],
+                    "description": "Who needs to be told and by when (shown, never auto-sent).",
+                    "items": {
+                      "description": "One entry in the stop checklist's \"who is told and by when\" list (shown, never auto-sent).",
+                      "properties": {
+                        "audience": {
+                          "description": "Who needs to be told (a team, forum, stakeholder group or role).",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Calendar date by which they should be told.",
+                          "format": "date",
+                          "type": "string"
+                        },
+                        "done": {
+                          "default": false,
+                          "description": "Whether someone has recorded that they were told.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "audience",
+                        "by"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "thanks_note": {
+                    "default": null,
+                    "description": "Optional note of thanks to the people who worked on the programme.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "workforce_hold_ref": {
+                    "default": null,
+                    "description": "Optional reference to a hold owned by the workforce service (e.g. recruitment freeze).",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The stop checklist with snapshotted dependants, lessons and blockers"
+          },
+          "404": {
+            "description": "Unknown plan"
+          },
+          "409": {
+            "description": "Programme is not stopped or checklist already exists"
+          },
+          "422": {
+            "description": "Invalid notify_list or text field"
+          }
+        },
+        "summary": "Open a stop checklist on a stopped programme (OF-9)",
+        "tags": [
+          "gates"
+        ]
+      },
+      "put": {
+        "description": "Updates notify_list, thanks_note (omit to keep, null to clear), lessons_reviewed, or workforce_hold_ref (omit to keep, null to clear). Refused (409) once completed. Audited as stop_checklist_updated.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/stop-checklist` body.",
+                "properties": {
+                  "lessons_reviewed": {
+                    "default": null,
+                    "description": "Whether lessons have been reviewed; omit to keep.",
+                    "nullable": true,
+                    "type": "boolean"
+                  },
+                  "notify_list": {
+                    "default": null,
+                    "description": "Replace the \"who is told and by when\" list; omit to keep.",
+                    "items": {
+                      "description": "One entry in the stop checklist's \"who is told and by when\" list (shown, never auto-sent).",
+                      "properties": {
+                        "audience": {
+                          "description": "Who needs to be told (a team, forum, stakeholder group or role).",
+                          "type": "string"
+                        },
+                        "by": {
+                          "description": "Calendar date by which they should be told.",
+                          "format": "date",
+                          "type": "string"
+                        },
+                        "done": {
+                          "default": false,
+                          "description": "Whether someone has recorded that they were told.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "audience",
+                        "by"
+                      ],
+                      "type": "object"
+                    },
+                    "nullable": true,
+                    "type": "array"
+                  },
+                  "thanks_note": {
+                    "description": "Thanks note; omit to keep, `null` to clear.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "workforce_hold_ref": {
+                    "description": "Workforce-service hold reference; omit to keep, `null` to clear.",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated checklist view"
+          },
+          "404": {
+            "description": "Unknown plan or checklist"
+          },
+          "409": {
+            "description": "Checklist already completed"
+          },
+          "422": {
+            "description": "Invalid field"
+          }
+        },
+        "summary": "Update an open stop checklist (OF-9)",
+        "tags": [
+          "gates"
+        ]
+      }
+    },
+    "/api/plans/{pid}/stop-checklist/complete": {
+      "post": {
+        "description": "Marks the checklist completed once every waiting dependant is answered and thanks and lessons review are recorded. Refuses (409) with blockers if any dependant is unanswered, thanks are missing, or lessons are unreviewed. Deletes nothing; audited as stop_checklist_completed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed checklist view"
+          },
+          "404": {
+            "description": "Unknown plan or checklist"
+          },
+          "409": {
+            "description": "Already completed or blockers remain"
+          }
+        },
+        "summary": "Complete a stop checklist (OF-9)",
+        "tags": [
+          "gates"
+        ]
+      }
+    },
+    "/api/plans/{pid}/stop-checklist/dependants/{dep_pid}": {
+      "put": {
+        "description": "Body: answer (released, re_pointed, or closed) and optional note (up to 1000 chars). Refused (409) once completed. Audited as stop_dependant_answered.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dep_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/stop-checklist/dependants/{dep_pid}` body.",
+                "properties": {
+                  "answer": {
+                    "description": "Disposition of the waiting item: `released`, `re_pointed`, or `closed`.",
+                    "type": "string"
+                  },
+                  "note": {
+                    "default": null,
+                    "description": "Optional note explaining the disposition (up to 1000 characters).",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated dependant row"
+          },
+          "404": {
+            "description": "Unknown plan, checklist or dependant"
+          },
+          "409": {
+            "description": "Checklist already completed"
+          },
+          "422": {
+            "description": "Unknown answer or bad note"
+          }
+        },
+        "summary": "Answer one waiting dependant on an open stop checklist (OF-9)",
+        "tags": [
+          "gates"
+        ]
+      }
+    },
     "/api/plans/{pid}/summary.pdf": {
       "get": {
         "description": "Read-checked like the plan itself (record-level policy, private plans). Rendered from the MASKED record and counts only: no lead, owner organization, assignee or risk owner ever reaches the text layer. Shows kind, status, phase, stage, dates, keywords, goals, task counts by status, the number of risks recorded and the milestones. A PDF is never more permissive than its JSON, is deterministic when stamped (pass as_of and two renders of unchanged data are byte-identical), and is NOT signed: signing needs a named signer and a key policy, which is an open decision. Text outside WinAnsi (Latin-1) is written as a question mark rather than guessed, and the last line then counts how many were replaced and points to the JSON and the interface's view (a stated limit, WW-1.9: no Unicode font is embedded).",
@@ -32619,6 +32929,43 @@
         "summary": "Run a process on a subject",
         "tags": [
           "processes"
+        ]
+      }
+    },
+    "/api/programmes/long-pauses": {
+      "get": {
+        "description": "Derived on read across live readable Program plans whose recorded DP-5 status at as_of is paused for at least threshold_days calendar days (default 90, 1..=3650). Ordered oldest pause first; at most 500 listed (truncated says when there were more). Each entry lists still-waiting readable child plans, planned gates, outgoing dependencies and flagged allocations. A finding only: nothing stops or deletes automatically (OF-P6). Carries as_of and the rule.",
+        "parameters": [
+          {
+            "description": "calendar days paused (1..=3650, default 90)",
+            "in": "query",
+            "name": "threshold_days",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "date today means (default today)",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "as_of, rule, counts, programmes, truncated, note"
+          },
+          "422": {
+            "description": "threshold_days out of range or bad as_of"
+          }
+        },
+        "summary": "Programmes paused past a calendar-day threshold, with what is still waiting (OF-9)",
+        "tags": [
+          "gates"
         ]
       }
     },

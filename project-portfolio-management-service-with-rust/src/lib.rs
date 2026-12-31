@@ -54,9 +54,9 @@ pub use project_portfolio_management_domain::{
     plan_roles, planner, portfolio_resources, prioritization, privacy, processes, product_flow,
     public_roadmap, query_count, raci, register_completeness, report_schedules, sandbox,
     saved_views, schedule_health, schedule_risk, scheduling_rules, scoring_models, sinks,
-    start_control, status_evidence, status_updates, strategy, subjects, task_relations,
-    task_rollup, thresholds, timesheets, tolerances, tpc, tracker_import, tz, validation, value,
-    viability, visibility, watermelon, work_profile, working_time,
+    start_control, status_evidence, status_updates, stop_checklist, strategy, subjects,
+    task_relations, task_rollup, thresholds, timesheets, tolerances, tpc, tracker_import, tz,
+    validation, value, viability, visibility, watermelon, work_profile, working_time,
 };
 pub mod allocator;
 pub mod app;

@@ -78,6 +78,7 @@ mod smaller_faults;
 mod starter_templates;
 mod status_evidence;
 mod status_updates;
+mod stop_checklist;
 mod strategy;
 mod subjects;
 mod task_bulk;

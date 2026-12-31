@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Stop checklists on DP-5 stop decisions and long-pause findings (`OF-9`):** migration `20261230000156_stop_checklists` adds `stop_checklists` and `stop_checklist_dependants`. Adds `POST`/`GET`/`PUT /api/plans/{pid}/stop-checklist`, `PUT …/dependants/{dep_pid}` (`released` / `re_pointed` / `closed`), `POST …/complete` (refusing completion while any dependant is unanswered, thanks are missing, or lessons are unreviewed, without deleting anything), and `GET /api/programmes/long-pauses` listing readable programmes paused past a calendar-day threshold with waiting child plans, gates, dependencies and allocations (`automatic_stop: false`). **Not built / not verified:** live dispatch of `workforce_hold_ref` over `wpm_bridge` and web/mobile UI screens.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

@@ -511,6 +511,11 @@ GET /api/plans/{pid}/status-cadence
 PUT /api/plans/{pid}/status-cadence
 GET /api/plans/{pid}/status-updates
 POST /api/plans/{pid}/status-updates
+GET /api/plans/{pid}/stop-checklist
+POST /api/plans/{pid}/stop-checklist
+PUT /api/plans/{pid}/stop-checklist
+POST /api/plans/{pid}/stop-checklist/complete
+PUT /api/plans/{pid}/stop-checklist/dependants/{dep_pid}
 GET /api/plans/{pid}/summary.pdf
 GET /api/plans/{pid}/task-link-counts
 PUT /api/plans/{pid}/task-order
@@ -585,6 +590,7 @@ DELETE /api/processes/{pid}
 GET /api/processes/{pid}
 PUT /api/processes/{pid}
 POST /api/processes/{pid}/start
+GET /api/programmes/long-pauses
 GET /api/proposals
 POST /api/proposals
 GET /api/proposals/forecast

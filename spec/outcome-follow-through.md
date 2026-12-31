@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, OF-9, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -142,6 +142,14 @@ A read listing milestones moved later more than once, with the original date, ne
 
 A **stop checklist** on the DP-5 stop decision: who is told and by when; plans, gates and dependencies that were waiting on it, each given an answer (`released`, `re_pointed`, `closed`); thanks to the people who worked on it; and the lessons recorded. A hold that belongs to the workforce service, such as a recruitment freeze, is sent as a reference for that service to act on. A **long pause** finding covers the opposite case: paused past a stated period, with the list of what is still waiting.
 **Acceptance.** A stop is never automatic (OF-P6). Nothing is deleted. An unanswered dependant keeps the checklist open.
+
+**Built** (2026-12-31): migration `20261230000156_stop_checklists` adds `stop_checklists` and `stop_checklist_dependants`.
+
+- `POST /api/plans/{pid}/stop-checklist` opens a stop checklist on a programme with a recorded DP-5 `stopped` decision (`409` otherwise or if already opened), snapshotting waiting child plans, planned gates and outgoing cross-plan dependencies without deleting anything.
+- `GET` / `PUT /api/plans/{pid}/stop-checklist` reads and updates `notify_list` (who is told and by when — shown, never auto-sent), `thanks_note`, `lessons_reviewed` and `workforce_hold_ref`, alongside the plan's recorded lessons and completion blockers.
+- `PUT /api/plans/{pid}/stop-checklist/dependants/{dep_pid}` records each dependant's disposition (`released`, `re_pointed`, `closed`); `POST /api/plans/{pid}/stop-checklist/complete` refuses (`409`) if any dependant is unanswered, thanks are not recorded, or lessons are not reviewed.
+- `GET /api/programmes/long-pauses` (`?threshold_days=`, default 90 calendar days, `?as_of=`) lists readable programmes paused past the threshold, oldest pause first, with readable child plans, planned gates, outgoing dependencies and flagged allocations still waiting. Never stops or deletes anything automatically (OF-P6).
+- **Not built:** live dispatch of `workforce_hold_ref` over `wpm_bridge` (`workforce_hold_forwarded: false`); web or mobile UI screens.
 
 ## Later: when a deployment asks
 

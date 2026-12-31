@@ -337,6 +337,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/plans/{pid}/roadmap",
         "/api/plans/{pid}/sprints/{s_pid}/notes",
         "/api/plans/{pid}/status-cadence",
+        "/api/plans/{pid}/stop-checklist",
         "/api/plans/{pid}/template-diff",
         "/api/plans/{pid}/thresholds",
         "/api/plans/{pid}/triage",

@@ -2455,6 +2455,7 @@ mod tests {
             crate::controllers::scoring::routes(),
             crate::controllers::lessons::routes(),
             crate::controllers::status_updates::routes(),
+            crate::controllers::stop_checklist::routes(),
             crate::controllers::exceptions_digest::routes(),
             crate::controllers::compliance::routes(),
             crate::controllers::governance::routes(),

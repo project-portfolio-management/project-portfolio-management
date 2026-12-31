@@ -67,6 +67,7 @@ pub const TAKES_NO_BODY: &[&str] = &[
     "post /api/plans/{pid}/roadmap/items/{ipid}/delete",
     "post /api/plans/{pid}/sprints/{s_pid}/notes/{n_pid}/convert",
     "post /api/plans/{pid}/start-queue/withdraw",
+    "post /api/plans/{pid}/stop-checklist/complete",
     "post /api/plans/{pid}/tasks/{tpid}/links/{lpid}/delete",
     "post /api/plans/{pid}/tolerances/escalate",
     "post /api/plans/{pid}/tolerances/{dimension}/delete",
@@ -621,6 +622,11 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("put", "/api/plans/{pid}/status-cadence", "status_updates", "`PUT /api/plans/{pid}/status-cadence`."),
     ("get", "/api/plans/{pid}/status-updates", "status_updates", "`GET /api/plans/{pid}/status-updates`: the history, newest first."),
     ("post", "/api/plans/{pid}/status-updates", "status_updates", "`POST /api/plans/{pid}/status-updates`."),
+    ("get", "/api/plans/{pid}/stop-checklist", "stop_checklist", "`GET /api/plans/{pid}/stop-checklist` — read a stopped programme's stop checklist."),
+    ("post", "/api/plans/{pid}/stop-checklist", "stop_checklist", "`POST /api/plans/{pid}/stop-checklist` — open a stop checklist on a stopped programme, snapshotting every waiting child plan, unsettled planned gate and live outgoing dependency without deleting any record (OF-9)."),
+    ("put", "/api/plans/{pid}/stop-checklist", "stop_checklist", "`PUT /api/plans/{pid}/stop-checklist` — update notify list, thanks, lessons flag or workforce hold reference while the checklist is open (OF-9)."),
+    ("post", "/api/plans/{pid}/stop-checklist/complete", "stop_checklist", "`POST /api/plans/{pid}/stop-checklist/complete` — complete a stop checklist once every dependant is answered and thanks and lessons review are recorded (OF-9)."),
+    ("put", "/api/plans/{pid}/stop-checklist/dependants/{dep_pid}", "stop_checklist", "`PUT /api/plans/{pid}/stop-checklist/dependants/{dep_pid}` — answer one waiting dependant on an open stop checklist (OF-9)."),
     ("get", "/api/plans/{pid}/summary.pdf", "pdf", "`GET /api/plans/{pid}/summary.pdf` — a one-plan summary, masked, as a document."),
     ("get", "/api/plans/{pid}/task-link-counts", "plan_links", "`GET /api/plans/{pid}/task-link-counts`: how many live links each of the plan's tasks has, so a list of tasks can say which ones link out without asking for every task's links. Tasks with none are absent."),
     ("put", "/api/plans/{pid}/task-order", "task_tree", "`PUT /api/plans/{pid}/task-order`: set the order of one parent's children.  The body must name **exactly** the live children of the parent, so two people reordering at once cannot silently drop or resurrect a task: whoever is second sees a `409` and reloads."),
@@ -693,6 +699,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/processes/{pid}", "processes", "`GET /api/processes/{pid}` — a definition with every version."),
     ("put", "/api/processes/{pid}", "processes", "`PUT /api/processes/{pid}` — edit: adds a **new version**; running executions keep theirs. Only the definer or an admin."),
     ("post", "/api/processes/{pid}/start", "processes", "`POST /api/processes/{pid}/start` — run a process on a subject, pinned to its current version. The caller must be able to read the subject."),
+    ("get", "/api/programmes/long-pauses", "stop_checklist", "`GET /api/programmes/long-pauses` — finding listing programmes paused past `threshold_days` calendar days, with what is still waiting on them (OF-9). Never stops anything automatically."),
     ("get", "/api/proposals", "governance", "`GET /api/proposals` handler: lists non-deleted proposals, newest first, at most 200; the header `x-list-truncated: true` says that there are more. Read-only, so nothing is audited."),
     ("post", "/api/proposals", "governance", "`POST /api/proposals` — open a demand record (status `draft`)."),
     ("get", "/api/proposals/forecast", "governance", "`GET /api/proposals/forecast` — \"how many approved proposals in the next N periods?\" (T-28i), reusing the exact throughput Monte-Carlo behind `GET /plans/{pid}/forecast` ([`crate::tba::forecast_items`]) over the **intake pipeline** instead of a plan's task board: the history it samples is `proposal_approved` events per period, read from the audit trail (`proposals` itself carries no `approved_at` column — the audit row's own timestamp is the only record of when a proposal actually became approved). `arrivals_per_period` (from `proposals.created_at` directly) rides alongside for context; it does not feed the forecast, which answers the *approved* question, not the *submitted* one."),
@@ -976,6 +983,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/portfolio-pipeline", crate::controllers::drum::Window),
         query!("get", "/api/prioritization", crate::controllers::prioritization::RankParams),
         query!("get", "/api/process-executions", crate::controllers::processes::ListParams),
+        query!("get", "/api/programmes/long-pauses", crate::controllers::stop_checklist::LongPauseParams),
         query!("get", "/api/proposals", crate::controllers::governance::ListParams),
         query!("get", "/api/proposals/forecast", crate::controllers::governance::IntakeForecastQuery),
         query!("delete", "/api/reactions", crate::controllers::discussion::RemoveParams),
@@ -1242,6 +1250,9 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/sprints/{s_pid}/notes", crate::controllers::engineering::NotePayload);
     body!("put", "/api/plans/{pid}/status-cadence", crate::controllers::status_updates::CadenceBody);
     body!("post", "/api/plans/{pid}/status-updates", crate::controllers::status_updates::UpdateBody);
+    body!("post", "/api/plans/{pid}/stop-checklist", crate::controllers::stop_checklist::OpenChecklistBody);
+    body!("put", "/api/plans/{pid}/stop-checklist", crate::controllers::stop_checklist::UpdateChecklistBody);
+    body!("put", "/api/plans/{pid}/stop-checklist/dependants/{dep_pid}", crate::controllers::stop_checklist::AnswerDependantBody);
     body!("put", "/api/plans/{pid}/task-order", crate::controllers::task_tree::OrderBody);
     body!("post", "/api/plans/{pid}/tasks", crate::controllers::engineering::TaskPayload);
     body!("patch", "/api/plans/{pid}/tasks/{t_pid}", crate::controllers::engineering::MovePayload);

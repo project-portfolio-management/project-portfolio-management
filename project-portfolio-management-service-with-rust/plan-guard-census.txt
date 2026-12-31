@@ -298,6 +298,7 @@ DELETE /api/processes/{pid}	no-plan
 GET /api/processes/{pid}	no-plan
 PUT /api/processes/{pid}	no-plan
 POST /api/processes/{pid}/start	checks
+GET /api/programmes/long-pauses	filters
 GET /api/proposals	checks
 POST /api/proposals	no-plan
 GET /api/proposals/forecast	checks

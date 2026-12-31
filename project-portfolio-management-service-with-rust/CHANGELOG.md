@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — stop checklists and long-pause findings (`OF-9`)
+
+- Migration `20261230000156_stop_checklists` adds `stop_checklists` and `stop_checklist_dependants` (registered in `domain/src/subjects.rs`, `PLAN_OWNED_TABLES`, `app::truncate`, and `governance/personal-data-inventory.csv`).
+- Pure domain rules in `domain/src/stop_checklist.rs` (`validate_notify_list`, `validate_dependant_answer`, `completion_blockers`, `paused_calendar_days`, `is_long_pause` + unit tests).
+- `POST`/`GET`/`PUT /api/plans/{pid}/stop-checklist`, `PUT /api/plans/{pid}/stop-checklist/dependants/{dep_pid}`, and `POST /api/plans/{pid}/stop-checklist/complete` snapshot waiting child plans, planned gates and outgoing dependencies on a DP-5 stopped programme without deleting anything, and refuse completion (`409`) while any dependant is unanswered, thanks are missing, or lessons are unreviewed.
+- `GET /api/programmes/long-pauses` lists readable programmes paused at or past `threshold_days` calendar days (default 90) with still-waiting child plans, planned gates, outgoing dependencies and flagged allocations (`automatic_stop: false`).
+- **Not built / not verified:** live dispatch of `workforce_hold_ref` over `wpm_bridge` (`workforce_hold_forwarded: false`) and web/mobile UI screens.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

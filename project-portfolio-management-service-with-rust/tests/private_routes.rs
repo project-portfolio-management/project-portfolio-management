@@ -1310,6 +1310,112 @@ async fn the_okr_and_skill_gap_reads_keep_a_private_plan_out() {
                 "{url} answers a member and a non-member alike"
             );
         }
+
+        // OF-9: a private paused programme stays out of /api/programmes/long-pauses for a non-member,
+        // and a private child plan stays out of a public stopped programme's stop checklist for a non-member.
+        let secret_prog: Value = with!(request.post("/api/plans"), who.admin)
+            .json(&json!({ "kind": "Program", "name": "Secret paused programme" }))
+            .await
+            .json();
+        let secret_prog = secret_prog["pid"].as_str().expect("secret prog");
+        with!(
+            request.put(&format!("/api/plans/{secret_prog}/access")),
+            who.admin
+        )
+        .json(&json!({ "private": true, "members": [] }))
+        .await
+        .assert_status_ok();
+        with!(
+            request.post(&format!("/api/plans/{secret_prog}/programme-status")),
+            who.admin
+        )
+        .json(&json!({ "status": "paused", "reason": "Confidential funding review" }))
+        .await
+        .assert_status_ok();
+        let later = project_portfolio_management::tz::deployment_today()
+            .checked_add_days(project_portfolio_management::datetime::Days::new(120))
+            .unwrap();
+        let outsider_pauses = with!(
+            request.get(&format!("/api/programmes/long-pauses?as_of={later}")),
+            who.outsider
+        )
+        .await
+        .text();
+        assert!(!outsider_pauses.contains(secret_prog), "{outsider_pauses}");
+        let admin_pauses = with!(
+            request.get(&format!("/api/programmes/long-pauses?as_of={later}")),
+            who.admin
+        )
+        .await
+        .text();
+        assert!(admin_pauses.contains(secret_prog), "{admin_pauses}");
+
+        let pub_prog: Value = with!(request.post("/api/plans"), who.admin)
+            .json(&json!({ "kind": "Program", "name": "Public stopped programme" }))
+            .await
+            .json();
+        let pub_prog = pub_prog["pid"].as_str().expect("pub prog");
+        let priv_child: Value = with!(request.post("/api/plans"), who.admin)
+            .json(&json!({
+                "kind": "Project",
+                "name": "Classified child workstream",
+                "parent_ref": pub_prog
+            }))
+            .await
+            .json();
+        let priv_child = priv_child["pid"].as_str().expect("priv child");
+        with!(
+            request.put(&format!("/api/plans/{priv_child}/access")),
+            who.admin
+        )
+        .json(&json!({ "private": true, "members": [] }))
+        .await
+        .assert_status_ok();
+        with!(
+            request.post(&format!("/api/plans/{pub_prog}/programme-status")),
+            who.admin
+        )
+        .json(&json!({ "status": "stopped", "reason": "Public programme wound down" }))
+        .await
+        .assert_status_ok();
+        with!(
+            request.post(&format!("/api/plans/{pub_prog}/stop-checklist")),
+            who.admin
+        )
+        .json(&json!({}))
+        .await
+        .assert_status_ok();
+        let outsider_cl = with!(
+            request.get(&format!("/api/plans/{pub_prog}/stop-checklist")),
+            who.outsider
+        )
+        .await
+        .text();
+        assert!(!outsider_cl.contains(priv_child), "{outsider_cl}");
+        assert!(
+            !outsider_cl.contains("Classified child workstream"),
+            "{outsider_cl}"
+        );
+        let admin_cl: Value = with!(
+            request.get(&format!("/api/plans/{pub_prog}/stop-checklist")),
+            who.admin
+        )
+        .await
+        .json();
+        let priv_dep_pid = admin_cl["dependants"][0]["pid"].as_str().expect("dep pid");
+        assert_eq!(admin_cl["dependants"][0]["dependant_pid"], priv_child);
+        assert_eq!(
+            with!(
+                request.put(&format!(
+                    "/api/plans/{pub_prog}/stop-checklist/dependants/{priv_dep_pid}"
+                )),
+                who.outsider
+            )
+            .json(&json!({ "answer": "released" }))
+            .await
+            .status_code(),
+            404
+        );
     })
     .await;
 }

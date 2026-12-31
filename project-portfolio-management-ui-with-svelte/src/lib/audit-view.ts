@@ -347,6 +347,10 @@ const ACTIONS: Record<string, Record<string, string>> = {
     programme_paused: "paused",
     programme_resumed: "resumed",
     programme_stopped: "stopped",
+    stop_checklist_opened: "opened",
+    stop_checklist_updated: "changed",
+    stop_checklist_completed: "completed",
+    stop_dependant_answered: "resolved",
   },
   proposal: {
     proposal_created: "created",

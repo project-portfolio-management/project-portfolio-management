@@ -9,33 +9,43 @@ final class ProminentButtonTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    @MainActor func testProminentButtonLabelsCanBeReadInLightAndDark() {
-        // The app is told its appearance: CI's simulator stayed light when the device was set to dark (AG-28).
-        for name in ["light", "dark"] {
-            let scheme = "-stub-\(name)", dark = name == "dark"
+    @MainActor func testProminentButtonLabelsInLight() {
+        checkFlow(dark: false)
+    }
 
-            let server = launchStub(start: "-stub-server-screen", scheme: scheme)
-            let save = server.buttons["server-save"]
-            reveal(save, in: server)
-            check(save, "server save, \(name)", dark: dark)
-            server.terminate()
+    @MainActor func testProminentButtonLabelsInDark() {
+        checkFlow(dark: true)
+    }
 
-            let signIn = launchStub(start: "-stub-sign-in-screen", scheme: scheme)
-            let go = signIn.buttons["sign-in"]
-            XCTAssertTrue(go.waitForExistence(timeout: 10))
-            reveal(go, in: signIn)
-            check(go, "sign in, \(name)", dark: dark)
-            signIn.terminate()
+    @MainActor private func checkFlow(dark: Bool) {
+        // CI has failed to terminate the app between screenshots (AG-28). Follow the stub's loopback
+        // sign-in flow in one launch and let XCTest manage the app between independent tests.
+        let name = dark ? "dark" : "light"
+        let app = launchStub(start: "-stub-sign-in-screen", scheme: "-stub-\(name)")
+        let change = app.buttons["change-server"]
+        XCTAssertTrue(change.waitForExistence(timeout: 10))
+        reveal(change, in: app)
+        change.tap()
 
-            let app = launchStub(scheme: scheme)
-            let new = app.buttons["new-plan"]
-            XCTAssertTrue(new.waitForExistence(timeout: 10))
-            new.tap()
-            let create = app.buttons["new-plan-save"]
-            reveal(create, in: app)
-            check(create, "new plan save, \(name)", dark: dark)
-            app.terminate()
-        }
+        let save = app.buttons["server-save"]
+        reveal(save, in: app)
+        check(save, "server save, \(name)", dark: dark)
+        save.tap()
+
+        let go = app.buttons["sign-in"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10))
+        reveal(go, in: app)
+        check(go, "sign in, \(name)", dark: dark)
+        let proceed = app.buttons["continue-without-sign-in"]
+        reveal(proceed, in: app)
+        proceed.tap()
+
+        let new = app.buttons["new-plan"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        let create = app.buttons["new-plan-save"]
+        reveal(create, in: app)
+        check(create, "new plan save, \(name)", dark: dark)
     }
 
     /// The element is the whole form row, with the button's capsule at its leading end. The capsule's fill is the

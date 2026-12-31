@@ -88,7 +88,9 @@ saved; the app does not go on with settings that would be gone at the next launc
 - A screen's main action is drawn with `prominentButton()` (AU-61): the system's bordered-prominent button, its label in
   Lily's base colour. Lily tints with the link colour, pale in the dark theme, where the system's white label cannot be
   read; Lily holds link on base at 4.5:1 or better. A disabled button's label is the system's faint style. The platform audit does
-  not report this fault, so `ProminentButtonTests` measures the buttons' pixels in light and dark.
+  not report this fault, so `ProminentButtonTests` measures the buttons' pixels in light and dark. Each appearance has
+  its own test. In one launch it checks the actual appearance and label contrast on the server, sign-in and new plan
+  screens. XCTest reports the two results separately (AG-28).
 - A `422` on a move (a WIP limit, a workflow refusal) is shown in a `LilyAlert` on the move sheet with the service's
   reason; any other answer the app does not expect, including a success it cannot read, says so with the HTTP status.
 - Lists show the first page the service returns only (plans: its default page; tasks: up to 2,000), with a note when there is more

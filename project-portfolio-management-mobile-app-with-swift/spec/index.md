@@ -139,6 +139,10 @@ In a Debug build the launch argument `-stub` runs the app on `PortfolioStub` (fi
 Release build ignores them all. The stub answers `422` for a blank name, `409` for a name already used and `404` for an unknown plan or task,
 and adds an unknown field to every record.
 
+Run the phone and tablet UI tests and accessibility audits in both orientations (MD-4, MA-8.7):
+`sh scripts/test-phone-and-tablet.sh` (override `IOS_PHONE_DESTINATION` and `IOS_TABLET_DESTINATION` for other simulators;
+uses `PPM_UI_ORIENTATION=portrait|landscape`). Any failing UI test or accessibility audit fails the command.
+
 ## S-8 Not built on iOS beyond MA-7
 
 No app icon, no launch screen beyond the generated one, no widget, no Handoff, no state restoration of the navigation

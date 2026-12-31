@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Added — phone and tablet UI/accessibility test runner (MD-4 / MA-8.7, 2026-12-29)
+
+Added `PPM_UI_ORIENTATION` (`portrait` / `landscape`) handling in `PortfolioMobileUITests/Support.swift` and `scripts/test-phone-and-tablet.sh` (documented in `spec/index.md`) to run `PortfolioMobile` UI tests and `AccessibilityAuditTests` on one phone simulator and one iPad simulator in both orientations. **Not verified:** live Xcode simulator execution of the full 4-pass phone+tablet matrix or CI tablet jobs.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

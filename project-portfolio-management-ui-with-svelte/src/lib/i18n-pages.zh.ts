@@ -5888,9 +5888,13 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.commitments.committed_hint":
     "0 到 1000 之间的数字，按你平时的数字写法填写。零会撤回已发送到劳动力服务的需求数据。",
   "p.commitments.delivered": "已交付（全职当量，可选）",
-  "p.commitments.delivered_hint": "实际交付的数量（如已知）。",
+  "p.commitments.delivered_hint":
+    "实际交付的数量（如已知）。留空则保留已保存的数值。",
   "p.commitments.fte_invalid": "0 到 1000 之间的数字，按你平时的数字写法填写。",
   "p.commitments.note": "备注（可选）",
+  "p.commitments.note_hint": "留空则保留已保存的备注。",
+  "p.commitments.clear_delivered": "删除已保存的交付数值",
+  "p.commitments.clear_note": "删除已保存的备注",
   "p.commitments.save": "保存承诺",
   "p.commitments.saved": "已保存：{pool}，{plan}，{month}。",
   "p.commitments.not_found": "未找到该项目群，或你无权读取。",

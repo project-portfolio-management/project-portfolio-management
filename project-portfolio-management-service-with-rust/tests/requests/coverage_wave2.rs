@@ -738,3 +738,64 @@ async fn bulk_reject_sweep_automation_edges_plan_model_and_datetime_text_decode(
     })
     .await;
 }
+
+/// AU-255: setting a commitment again must not erase a delivered figure or a note that the request leaves
+/// out, and `null` (or a blank note) is how a person removes one on purpose.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn saving_a_commitment_again_keeps_the_delivered_figure_and_note_it_leaves_out() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let prog = create_plan(&request, "Program", "Care Programme").await;
+        let pool: Value = request
+            .post("/api/skill-pools")
+            .json(&json!({ "name": "Kept Figures", "roles": ["kept-figures"] }))
+            .await
+            .json();
+        let pool_pid = pool["pid"].as_str().expect("pool pid").to_string();
+        let base = json!({ "pool_pid": pool_pid, "plan_pid": prog, "kind": "supply", "month": "2027-03", "committed_fte": 2.0 });
+        let save = |extra: Value| {
+            let request = &request;
+            let mut body = base.clone();
+            body.as_object_mut()
+                .expect("object")
+                .extend(extra.as_object().expect("object").clone());
+            async move {
+                let r = request.put("/api/capacity-commitments").json(&body).await;
+                r.assert_status_ok();
+                let saved: Value = r.json();
+                let listed: Value = request.get("/api/capacity-commitments").await.json();
+                let row = listed["commitments"]
+                    .as_array()
+                    .expect("commitments")
+                    .iter()
+                    .find(|c| c["pid"] == saved["pid"])
+                    .expect("listed")
+                    .clone();
+                assert_eq!(
+                    (&row["delivered_fte"], &row["note"]),
+                    (&saved["delivered_fte"], &saved["note"])
+                );
+                (saved["delivered_fte"].clone(), saved["note"].clone())
+            }
+        };
+
+        // The first save of a commitment has nothing to keep.
+        assert_eq!(save(json!({})).await, (Value::Null, Value::Null));
+        let both = (json!(0.75), json!("agreed"));
+        assert_eq!(save(json!({ "delivered_fte": 0.75, "note": "agreed" })).await, both);
+        // Left out: both are kept.
+        assert_eq!(save(json!({})).await, both);
+        // One given, the other kept.
+        assert_eq!(save(json!({ "delivered_fte": 1.0 })).await, (json!(1.0), json!("agreed")));
+        assert_eq!(save(json!({ "note": "revised" })).await, (json!(1.0), json!("revised")));
+        // `null` removes on purpose, one at a time.
+        assert_eq!(save(json!({ "delivered_fte": null })).await, (Value::Null, json!("revised")));
+        assert_eq!(save(json!({ "note": null })).await, (Value::Null, Value::Null));
+        // A blank note removes it too.
+        assert_eq!(save(json!({ "note": "again" })).await, (Value::Null, json!("again")));
+        assert_eq!(save(json!({ "note": "  " })).await, (Value::Null, Value::Null));
+    })
+    .await;
+}

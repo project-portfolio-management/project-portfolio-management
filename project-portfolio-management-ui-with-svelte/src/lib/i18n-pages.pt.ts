@@ -6489,10 +6489,14 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.commitments.delivered":
     "Entregue (equivalente de tempo integral, opcional)",
   "p.commitments.delivered_hint":
-    "O que foi efetivamente entregue, se conhecido.",
+    "O que foi efetivamente entregue, se conhecido. Se ficar em branco, o valor já guardado é mantido.",
   "p.commitments.fte_invalid":
     "Um número de 0 a 1000, escrito como você escreve números.",
   "p.commitments.note": "Nota (opcional)",
+  "p.commitments.note_hint":
+    "Se ficar em branco, a nota já guardada é mantida.",
+  "p.commitments.clear_delivered": "Remover o valor entregue guardado",
+  "p.commitments.clear_note": "Remover a nota guardada",
   "p.commitments.save": "Salvar o compromisso",
   "p.commitments.saved": "Salvo: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

@@ -323,7 +323,8 @@ pub fn schemas() -> Value {
             "organization": { "type": "string", "nullable": true, "description": "A partner's name as a label; omit for the organization's own." },
             "kind": en(&["supply", "demand"]), "month": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
             "committed_fte": { "type": "number", "minimum": 0, "maximum": 1000 },
-            "delivered_fte": { "type": "number", "nullable": true, "minimum": 0, "maximum": 1000 }, "note": s_null() })),
+            "delivered_fte": { "type": "number", "nullable": true, "minimum": 0, "maximum": 1000, "description": "Left out keeps what is stored; null removes it (AU-255)." },
+            "note": { "type": "string", "nullable": true, "description": "Left out keeps what is stored; null or blank removes it (AU-255)." } })),
         "CapacityCommitment": obj(&["pid", "pool_pid", "plan_pid", "kind", "month", "committed_fte"], json!({
             "pid": uuid(), "pool_pid": uuid(), "plan_pid": uuid(), "organization": s_null(),
             "kind": en(&["supply", "demand"]), "month": s(), "committed_fte": num(),

@@ -6232,10 +6232,14 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.commitments.committed_hint":
     "0에서 1000 사이의 숫자로, 평소 숫자를 쓰는 방식대로 입력합니다. 0은 인력 서비스로 보낸 수요 수치를 철회합니다.",
   "p.commitments.delivered": "납품 (상근 환산 인원, 선택 사항)",
-  "p.commitments.delivered_hint": "알고 있다면 실제로 납품된 양입니다.",
+  "p.commitments.delivered_hint":
+    "알고 있다면 실제로 납품된 양입니다. 비워 두면 이미 저장된 수치가 유지됩니다.",
   "p.commitments.fte_invalid":
     "0에서 1000 사이의 숫자로, 평소 숫자를 쓰는 방식대로 입력해 주세요.",
   "p.commitments.note": "메모 (선택 사항)",
+  "p.commitments.note_hint": "비워 두면 이미 저장된 메모가 유지됩니다.",
+  "p.commitments.clear_delivered": "저장된 납품 수치 삭제",
+  "p.commitments.clear_note": "저장된 메모 삭제",
   "p.commitments.save": "약정 저장",
   "p.commitments.saved": "저장했습니다: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

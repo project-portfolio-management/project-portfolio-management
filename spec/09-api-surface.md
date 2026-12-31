@@ -535,7 +535,7 @@ query parameter that it does not know; it does not refuse it.
 | `GET` | `/api/skill-pools` | each pool's `peer_pool_ref` (FB-1) |
 | `PUT` | `/api/skill-pools/{pid}/peer-link` | link or clear (`{peer_pool_ref: <uuid> \| null}`; `409` already linked, `422` not a lower-case UUID); clearing withdraws what was sent (FB-1, FB-5) |
 | `GET` | `/api/capacity-heatmap` | a linked pool's supply from WPM, `supply_source: "wpm"`, `peer_supply` reading (FB-2) |
-| `PUT` | `/api/capacity-commitments` | a demand commitment on a linked pool sends the programme's total to WPM (`peer_demand_send`, FB-3, FB-5) |
+| `PUT` | `/api/capacity-commitments` | sets a commitment; a left-out `delivered_fte` or `note` keeps the stored one, `null` removes it (AU-255). A demand commitment on a linked pool sends the programme's total to WPM (`peer_demand_send`, FB-3, FB-5) |
 | `GET` | `/api/capacity-commitments` | the latest send per demand commitment (`peer_demand_send`) |
 | `GET` | `/api/plans/{pid}/people-impact` | WPM's people impact for the plan, `?months=1..36` (FB-4) |
 

@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Saving a capacity commitment again no longer erases its delivered figure or note (AU-255).** `PUT
+  /api/capacity-commitments` keeps either one when the body leaves it out; `null` removes it. `/capacity-commitments`
+  has a box to remove each, unticked when the form names another commitment, and empties the delivered and note boxes
+  after every save so that neither is written to the next one. A client that removed one by leaving it out must now
+  send `null`. The page still does not show what is saved: a figure or note typed there replaces the saved one, and
+  `committed_fte` is replaced as before. Anything already erased is not restored. The new strings are machine-written
+  and not reviewed.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

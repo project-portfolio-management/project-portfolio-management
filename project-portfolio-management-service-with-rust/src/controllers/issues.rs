@@ -220,7 +220,7 @@ pub(crate) struct Input {
 }
 
 /// Tells a field sent as `null` from one left out, so a screen that does not know a field cannot clear it by saving.
-fn present<'de, T, D>(d: D) -> std::result::Result<Option<T>, D::Error>
+pub(super) fn present<'de, T, D>(d: D) -> std::result::Result<Option<T>, D::Error>
 where
     T: Deserialize<'de>,
     D: serde::Deserializer<'de>,

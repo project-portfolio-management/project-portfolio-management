@@ -28,4 +28,12 @@ pub struct Model {
     pub external_ask: bool,
     /// What the ask displaces.
     pub tradeoff: Option<String>,
+    /// Date by which a decision is expected (OF-4b).
+    pub decide_by: Option<crate::datetime::Date>,
+    /// Named deciding role or forum (OF-4b; never a person's name for OF-P4).
+    pub deciding_forum: Option<String>,
+    /// Why the proposal was last returned for rework (OF-4b).
+    pub return_reason: Option<String>,
+    /// How many times the proposal has been returned for rework (OF-4b).
+    pub return_count: i32,
 }

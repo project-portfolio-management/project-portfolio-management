@@ -207,6 +207,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/custom-fields/values", "custom_fields", "`GET /api/custom-fields/values` — a subject's values, withdrawn definitions included, and the required fields still unset."),
     ("put", "/api/custom-fields/values", "custom_fields", "`PUT /api/custom-fields/values` — set (or, with `null`, clear) values. Atomic: any invalid value refuses the whole call."),
     ("delete", "/api/custom-fields/{pid}", "custom_fields", "`DELETE /api/custom-fields/{pid}` — withdraw a definition. Stored values are kept and stay readable."),
+    ("get", "/api/decisions/overdue", "governance", "`GET /api/decisions/overdue` — proposals awaiting decision (`submitted` / `in_review`) and held or returned gate reviews whose `decide_by` date has passed, measured in calendar days (OF-4b, OF-P1, OF-P2, OF-P4). Private and soft-deleted plans are excluded; open decisions without `decide_by` are counted separately (`*_without_decide_by`); no person-level breakdown is returned."),
     ("get", "/api/deescalation", "deescalation", "`GET /api/deescalation`"),
     ("post", "/api/deescalation/criteria", "deescalation", "`POST /api/deescalation/criteria`"),
     ("put", "/api/deescalation/criteria/{pid}/evidence", "deescalation", "`PUT /api/deescalation/criteria/{pid}/evidence` — record whether the criterion was met in a finished quarter."),
@@ -697,12 +698,13 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/proposals", "governance", "`POST /api/proposals` — open a demand record (status `draft`)."),
     ("get", "/api/proposals/forecast", "governance", "`GET /api/proposals/forecast` — \"how many approved proposals in the next N periods?\" (T-28i), reusing the exact throughput Monte-Carlo behind `GET /plans/{pid}/forecast` ([`crate::tba::forecast_items`]) over the **intake pipeline** instead of a plan's task board: the history it samples is `proposal_approved` events per period, read from the audit trail (`proposals` itself carries no `approved_at` column — the audit row's own timestamp is the only record of when a proposal actually became approved). `arrivals_per_period` (from `proposals.created_at` directly) rides alongside for context; it does not feed the forecast, which answers the *approved* question, not the *submitted* one."),
     ("get", "/api/proposals/{pid}", "governance", "`GET /api/proposals/{pid}`."),
-    ("put", "/api/proposals/{pid}", "governance", "`PUT /api/proposals/{pid}` — edit; drafts only (the pipeline owns everything after submission)."),
+    ("put", "/api/proposals/{pid}", "governance", "`PUT /api/proposals/{pid}` — edit; `draft` or `returned` proposals only (the pipeline owns everything while in review or once decided)."),
     ("post", "/api/proposals/{pid}/approve", "governance", ""),
     ("get", "/api/proposals/{pid}/duplicates", "governance", "`GET /api/proposals/{pid}/duplicates` — duplicate-demand check (the registry heritage applied at intake): match the proposal's title against the live plans of its target collection **and** the other open proposals. A plan the caller cannot read is not a hit: a title must not be a way of finding one. The newest 1,000 plans are compared, and the header `x-list-truncated: true` says that there are more."),
     ("get", "/api/proposals/{pid}/lessons", "lessons", "`GET /api/proposals/{pid}/lessons` — the proposal's title is matched, by the same engine as the duplicate check, against the plans that have lessons; each probable match is returned with its score, confidence and per-component breakdown (the evidence) and that plan's lessons. Plans the caller may not read are not compared. Only plans with lessons are compared, whether or not they are closed: the 500 with the latest ones, and the header `x-list-truncated: true` says that there are more."),
     ("post", "/api/proposals/{pid}/promote", "governance", "`POST /api/proposals/{pid}/promote` — mint the plan from an approved proposal (`provenance` recorded in the audit trail) and mark the proposal `promoted`."),
     ("post", "/api/proposals/{pid}/reject", "governance", ""),
+    ("post", "/api/proposals/{pid}/return", "governance", "`POST /api/proposals/{pid}/return` — return a `submitted` or `in_review` proposal for rework with a required reason, incrementing `return_count`. The proposal becomes editable again and may be re-submitted (`OF-4b`)."),
     ("post", "/api/proposals/{pid}/review", "governance", ""),
     ("post", "/api/proposals/{pid}/submit", "governance", ""),
     ("put", "/api/proposals/{pid}/tradeoff", "governance", "`PUT /api/proposals/{pid}/tradeoff` — name what an external ask displaces (EX-13). Allowed until the proposal is decided, so a reviewer can record it without reopening the draft. Audited."),
@@ -1273,6 +1275,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/processes/{pid}/start", crate::controllers::processes::StartBody);
     body!("post", "/api/proposals", crate::controllers::governance::ProposalPayload);
     body!("put", "/api/proposals/{pid}", crate::controllers::governance::ProposalPayload);
+    body!("post", "/api/proposals/{pid}/return", crate::controllers::governance::ReturnProposalPayload);
     body!("put", "/api/proposals/{pid}/tradeoff", crate::controllers::governance::TradeoffBody);
     body!("post", "/api/reactions", crate::controllers::discussion::ReactionPayload);
     body!("post", "/api/reactions/remove", crate::controllers::discussion::ReactionPayload);

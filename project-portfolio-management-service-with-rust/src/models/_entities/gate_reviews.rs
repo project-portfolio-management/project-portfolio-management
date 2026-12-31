@@ -19,4 +19,10 @@ pub struct Model {
     pub conditions: Option<String>,
     pub approver_ref: Option<String>,
     pub decided_at: DateTimeWithTimeZone,
+    /// Date by which a decision on this gate review is expected (OF-4b).
+    pub decide_by: Option<crate::datetime::Date>,
+    /// Named deciding role or forum (OF-4b).
+    pub deciding_forum: Option<String>,
+    /// Why a `returned` gate review was sent back for rework (OF-4b).
+    pub return_reason: Option<String>,
 }

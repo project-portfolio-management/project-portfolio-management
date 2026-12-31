@@ -3,11 +3,12 @@
 //! arithmetic — DB-free, exhaustively unit-tested (the patient-flow
 //! `flow/` posture applied here).
 
-/// Proposal pipeline statuses (PPM-1), in lifecycle order.
+/// Proposal pipeline statuses (PPM-1, OF-4b), in lifecycle order.
 pub const PROPOSAL_STATUSES: &[&str] = &[
     "draft",
     "submitted",
     "in_review",
+    "returned",
     "approved",
     "rejected",
     "promoted",
@@ -24,8 +25,14 @@ pub const GATES: &[&str] = &[
     "g5_benefits",
 ];
 
-/// Gate-review decisions. Only the approving decisions advance stage.
-pub const DECISIONS: &[&str] = &["approved", "approved_with_conditions", "hold", "rejected"];
+/// Gate-review decisions (PPM-3, OF-4b). Only the approving decisions advance stage.
+pub const DECISIONS: &[&str] = &[
+    "approved",
+    "approved_with_conditions",
+    "hold",
+    "returned",
+    "rejected",
+];
 
 /// Risk statuses (PPM-12).
 pub const RISK_STATUSES: &[&str] = &["open", "mitigating", "closed", "materialized"];
@@ -64,10 +71,12 @@ pub fn is_token(set: &[&str], value: &str) -> bool {
 /// The proposal pipeline actions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProposalAction {
-    /// draft → submitted.
+    /// draft or returned → submitted.
     Submit,
     /// submitted → `in_review`.
     Review,
+    /// submitted or `in_review` → returned for rework (OF-4b).
+    Return,
     /// `in_review` → approved.
     Approve,
     /// `in_review` → rejected.
@@ -83,6 +92,7 @@ impl ProposalAction {
         match self {
             Self::Submit => "proposal_submitted",
             Self::Review => "proposal_in_review",
+            Self::Return => "proposal_returned",
             Self::Approve => "proposal_approved",
             Self::Reject => "proposal_rejected",
             Self::Promote => "proposal_promoted",
@@ -100,8 +110,9 @@ impl ProposalAction {
 /// `status`.
 pub fn proposal_transition(status: &str, action: ProposalAction) -> Result<&'static str, String> {
     match (status, action) {
-        ("draft", ProposalAction::Submit) => Ok("submitted"),
+        ("draft" | "returned", ProposalAction::Submit) => Ok("submitted"),
         ("submitted", ProposalAction::Review) => Ok("in_review"),
+        ("submitted" | "in_review", ProposalAction::Return) => Ok("returned"),
         ("in_review", ProposalAction::Approve) => Ok("approved"),
         ("in_review", ProposalAction::Reject) => Ok("rejected"),
         ("approved", ProposalAction::Promote) => Ok("promoted"),
@@ -116,10 +127,10 @@ pub fn needs_named_tradeoff(external_ask: bool, tradeoff: Option<&str>) -> bool 
     external_ask && tradeoff.is_none_or(|t| t.trim().chars().count() < 10)
 }
 
-/// Whether a proposal may still be edited (only before submission).
+/// Whether a proposal may still be edited (before submission, or after being returned for rework per OF-4b).
 #[must_use]
 pub fn proposal_editable(status: &str) -> bool {
-    status == "draft"
+    matches!(status, "draft" | "returned")
 }
 
 /// The next gate an item at `stage` may be reviewed at: the first
@@ -138,8 +149,8 @@ pub fn next_gate(stage: Option<&str>) -> Option<&'static str> {
 
 /// Apply a gate review: the gate must be the item's [`next_gate`]
 /// (gates cannot be skipped or repeated), and only an approving
-/// decision advances the stage — `hold` / `rejected` record the
-/// review and leave the stage unchanged.
+/// decision advances the stage — `hold`, `returned` and `rejected`
+/// record the review and leave the stage unchanged.
 ///
 /// Returns the item's new stage.
 ///
@@ -216,7 +227,10 @@ mod tests {
     fn proposal_pipeline_is_total() {
         let legal = [
             ("draft", ProposalAction::Submit, "submitted"),
+            ("returned", ProposalAction::Submit, "submitted"),
             ("submitted", ProposalAction::Review, "in_review"),
+            ("submitted", ProposalAction::Return, "returned"),
+            ("in_review", ProposalAction::Return, "returned"),
             ("in_review", ProposalAction::Approve, "approved"),
             ("in_review", ProposalAction::Reject, "rejected"),
             ("approved", ProposalAction::Promote, "promoted"),
@@ -227,6 +241,7 @@ mod tests {
         let actions = [
             ProposalAction::Submit,
             ProposalAction::Review,
+            ProposalAction::Return,
             ProposalAction::Approve,
             ProposalAction::Reject,
             ProposalAction::Promote,
@@ -242,7 +257,11 @@ mod tests {
             }
         }
         assert!(proposal_editable("draft"));
+        assert!(proposal_editable("returned"));
         assert!(!proposal_editable("submitted"));
+        assert!(!proposal_editable("in_review"));
+        assert!(!proposal_editable("approved"));
+        assert!(!proposal_editable("rejected"));
         assert!(!proposal_editable("promoted"));
     }
 
@@ -266,9 +285,14 @@ mod tests {
             "journey complete"
         );
 
-        // Hold records but does not advance; the same gate stays next.
+        // Hold and returned record but do not advance; the same gate stays next.
         let held = apply_gate_review(None, "g0_concept", "hold").unwrap();
         assert_eq!(held, None);
+        let returned = apply_gate_review(None, "g0_concept", "returned").unwrap();
+        assert_eq!(returned, None);
+        let returned_later =
+            apply_gate_review(Some("g0_concept"), "g1_feasibility", "returned").unwrap();
+        assert_eq!(returned_later.as_deref(), Some("g0_concept"));
         // Skipping refuses and names the expected gate.
         let err = apply_gate_review(None, "g2_definition", "approved").unwrap_err();
         assert!(err.contains("g0_concept"), "{err}");
@@ -342,6 +366,7 @@ mod tests {
             [
                 ProposalAction::Submit,
                 ProposalAction::Review,
+                ProposalAction::Return,
                 ProposalAction::Approve,
                 ProposalAction::Reject,
                 ProposalAction::Promote
@@ -350,6 +375,7 @@ mod tests {
             [
                 "proposal_submitted",
                 "proposal_in_review",
+                "proposal_returned",
                 "proposal_approved",
                 "proposal_rejected",
                 "proposal_promoted"

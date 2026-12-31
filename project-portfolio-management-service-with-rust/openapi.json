@@ -7964,6 +7964,21 @@
         ]
       }
     },
+    "/api/decisions/overdue": {
+      "get": {
+        "description": "`GET /api/decisions/overdue` — proposals awaiting decision (`submitted` / `in_review`) and held or returned gate reviews whose `decide_by` date has passed, measured in calendar days (OF-4b, OF-P1, OF-P2, OF-P4). Private and soft-deleted plans are excluded; open decisions without `decide_by` are counted separately (`*_without_decide_by`); no person-level breakdown is returned.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/decisions/overdue` — proposals awaiting decision (`submitted` / `in_review`) and held or returned gate reviews whose `decide_by` date has passed, measured in calendar days (OF-4b, OF-P1, OF-P2, OF-P4)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
     "/api/deescalation": {
       "get": {
         "description": "Inputs: the escalation level as the sponsor last set it (never computed), the criteria with the evidence recorded per finished quarter, and the KPIs of the scorecard marked for de-escalation that the caller may read. A quarter is met when every KPI is met and every criterion is marked met; a quarter with a missing reading or evidence is missing and breaks the run, and by_quarter says why. consecutive_quarters_met counts back from the last finished quarter; rule_satisfied says it has reached required_quarters (PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS, default 2). It is offered to the person who decides; it moves no level. The level and each level_history entry carry set_by, and each criterion's quarter carries recorded_by and recorded_on: references to people as stored (token subjects), not names; a director pack's copy leaves the people out.",
@@ -20908,12 +20923,31 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "decide_by": {
+                    "default": null,
+                    "description": "Date by which a decision on this gate review is expected (OF-4b); absent means no deadline is recorded.",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "deciding_forum": {
+                    "default": null,
+                    "description": "Named deciding role or forum (OF-4b); never a person's name for overdue summaries (OF-P4).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "decision": {
                     "description": "The gate decision token; only an approving decision advances the stage.",
                     "type": "string"
                   },
                   "gate": {
                     "description": "Gate being decided; must be the next gate in order, checked by `rules::apply_gate_review`.",
+                    "type": "string"
+                  },
+                  "return_reason": {
+                    "default": null,
+                    "description": "Why a `returned` gate review was sent back for rework (OF-4b); required when `decision == \"returned\"`.",
+                    "nullable": true,
                     "type": "string"
                   }
                 },
@@ -32687,6 +32721,19 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "decide_by": {
+                    "default": null,
+                    "description": "Date by which a decision is expected (OF-4b); absent means no deadline is recorded.",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "deciding_forum": {
+                    "default": null,
+                    "description": "Named deciding role or forum (OF-4b, e.g. `\"Investment Committee\"`); never a person's name (OF-P4).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "external_ask": {
                     "default": false,
                     "description": "An external ask from the sponsor (EX-13).",
@@ -32847,7 +32894,7 @@
         ]
       },
       "put": {
-        "description": "`PUT /api/proposals/{pid}` — edit; drafts only (the pipeline owns everything after submission).",
+        "description": "`PUT /api/proposals/{pid}` — edit; `draft` or `returned` proposals only (the pipeline owns everything while in review or once decided).",
         "parameters": [
           {
             "in": "path",
@@ -32867,6 +32914,19 @@
                   "currency": {
                     "default": null,
                     "description": "ISO 4217 currency code for `requested_minor`; ignored unless an amount is given.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "decide_by": {
+                    "default": null,
+                    "description": "Date by which a decision is expected (OF-4b); absent means no deadline is recorded.",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "deciding_forum": {
+                    "default": null,
+                    "description": "Named deciding role or forum (OF-4b, e.g. `\"Investment Committee\"`); never a person's name (OF-P4).",
                     "nullable": true,
                     "type": "string"
                   },
@@ -32930,7 +32990,7 @@
             "description": "OK; the response shape is not documented yet."
           }
         },
-        "summary": "`PUT /api/proposals/{pid}` — edit; drafts only (the pipeline owns everything after submission)",
+        "summary": "`PUT /api/proposals/{pid}` — edit; `draft` or `returned` proposals only (the pipeline owns everything while in review or once decided)",
         "tags": [
           "governance"
         ]
@@ -33110,6 +33170,50 @@
           }
         },
         "summary": "POST /api/proposals/{pid}/reject",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/proposals/{pid}/return": {
+      "post": {
+        "description": "`POST /api/proposals/{pid}/return` — return a `submitted` or `in_review` proposal for rework with a required reason, incrementing `return_count`. The proposal becomes editable again and may be re-submitted (`OF-4b`).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /api/proposals/{pid}/return` body (OF-4b): why the proposal is returned for rework.",
+                "properties": {
+                  "reason": {
+                    "description": "Why the proposal is returned for rework; required (non-blank) and length-capped.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/proposals/{pid}/return` — return a `submitted` or `in_review` proposal for rework with a required reason, incrementing `return_count`",
         "tags": [
           "governance"
         ]

@@ -88,6 +88,7 @@ GET /api/custom-fields/search
 GET /api/custom-fields/values
 PUT /api/custom-fields/values
 DELETE /api/custom-fields/{pid}
+GET /api/decisions/overdue
 GET /api/deescalation
 POST /api/deescalation/criteria
 PUT /api/deescalation/criteria/{pid}/evidence
@@ -595,6 +596,7 @@ GET /api/proposals/{pid}/duplicates
 GET /api/proposals/{pid}/lessons
 POST /api/proposals/{pid}/promote
 POST /api/proposals/{pid}/reject
+POST /api/proposals/{pid}/return
 POST /api/proposals/{pid}/review
 POST /api/proposals/{pid}/submit
 PUT /api/proposals/{pid}/tradeoff

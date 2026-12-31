@@ -4180,7 +4180,7 @@ field is optional or a finding (OF-P5). The ids equal the idea numbers in
 [spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
 OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
 OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
-not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7.
+not cover. Built so far: OF-8, steps 1 and 2 of OF-3, steps 1 to 3 of OF-4, and step 1 of OF-7.
 
 - [x] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
   original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second
@@ -4231,6 +4231,14 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   proposals and gate reviews with an overdue list; a `returned` outcome with a reason and a count (a rejected proposal cannot
   go back to draft today); and, only if OF-D3 says yes, a register of standing decision limits that a finding can check.
   **Acceptance:** as OF-4a. **Not covered:** a target duration; the limits are not built without OF-D3.
+  **Steps 2 and 3 built 2026-12-30** (stays open only for step 4 decision limits pending OF-D3): migration
+  `20261230000151_decision_deadlines_and_returns`, `decide_by`/`deciding_forum`/`return_reason` on proposals and gate
+  reviews plus `return_count` on `proposals` (gate returns counted from `decision = 'returned'` rows), `returned`
+  proposal transition (`POST /api/proposals/{pid}/return`, editable and re-submittable) and gate decision, and
+  `GET /api/decisions/overdue` (calendar days, separate `*_without_decide_by` counts, no person breakdown,
+  private/deleted plans excluded). Verified by `decisions_track_deadlines_returns_and_overdue_list` in
+  `tests/requests/governance.rs` and domain tests in `domain/src/governance.rs` and `domain/src/gate_decisions.rs`.
+  Not built: standing decision limits (step 4, gated on `OF-D3`), UI wire types/screens, and mobile apps.
 - [ ] **OF-5 (M) — A limit on priorities and deliverables.** Optional limits on open objectives per period and on open
   milestones per plan with EX-8's shape (a refusal or a recorded override), a rank without ties for objectives kept by a person,
   and the question *what does it replace?* on each new objective. **Acceptance:** unset means no limit; overrides are listed

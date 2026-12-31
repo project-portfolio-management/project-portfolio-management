@@ -22,7 +22,7 @@ pub fn outcome(decision: &str) -> Option<&'static str> {
     match decision {
         "approved" | "approved_with_conditions" => Some("passed"),
         "rejected" => Some("failed"),
-        "hold" => Some("deferred"),
+        "hold" | "returned" => Some("deferred"),
         _ => None,
     }
 }
@@ -112,14 +112,19 @@ pub fn classify(reviews: &[Review], planned: &[Planned], period: &str, cut_off: 
             .any(|r| matches!(outcome(&r.decision), Some("passed" | "failed")));
         let last = mine.last();
         let plan = planned_on(g);
-        if let Some(r) = last.filter(|r| r.decision == "hold") {
-            // The latest word on this gate is a hold.
+        if let Some(r) = last.filter(|r| matches!(r.decision.as_str(), "hold" | "returned")) {
+            // The latest word on this gate is a hold or a return for rework.
+            let reason = if r.decision == "returned" {
+                "returned for rework"
+            } else {
+                "reviewed as hold"
+            };
             v.deferred.push(Line {
                 gate: g.to_string(),
                 outcome: "deferred",
                 decided_on: Some(r.decided_on),
                 planned_on: plan,
-                reason: Some("reviewed as hold"),
+                reason: Some(reason),
                 days_late: plan.map(|p| (cut_off - p).num_days()).filter(|d| *d > 0),
             });
             continue;
@@ -354,5 +359,19 @@ mod tests {
             .collect();
         assert!(late.contains(&("g1_feasibility", None)), "{late:?}");
         assert!(late.contains(&("g2_definition", Some(10))), "{late:?}");
+    }
+
+    #[test]
+    fn returned_gate_review_is_deferred_with_rework_reason() {
+        assert_eq!(outcome("returned"), Some("deferred"));
+        let r = [rev("g1_feasibility", "returned", "2026-10-05")];
+        let p = [plan("g1_feasibility", "2026-10-20")];
+        let v = classify(&r, &p, "2026-10", d("2026-10-31"));
+        assert!(v.passed.is_empty() && v.failed.is_empty());
+        assert_eq!(v.deferred.len(), 1);
+        assert_eq!(v.deferred[0].gate, "g1_feasibility");
+        assert_eq!(v.deferred[0].reason, Some("returned for rework"));
+        assert_eq!(v.deferred[0].decided_on, Some(d("2026-10-05")));
+        assert_eq!(v.deferred[0].days_late, Some(11));
     }
 }

@@ -79,6 +79,7 @@ const SAME_AS: Partial<Record<EnumGroup, Record<string, StringKey>>> = {
     approved: "p.plans.pid.governance.approved",
     approved_with_conditions: "p.plans.pid.governance.approved_with_conditions",
     hold: "p.plans.pid.governance.hold",
+    returned: "p.audit.did.returned_to_draft",
     rejected: "p.plans.pid.governance.rejected",
     promoted: "l.enum.proposal_status.promoted",
     committed: "p.frontier.status_committed",

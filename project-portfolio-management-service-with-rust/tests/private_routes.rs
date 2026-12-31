@@ -254,12 +254,16 @@ async fn proposals_and_objectives_keep_a_private_plan_out() {
                 .iter()
                 .any(|r| r["pid"] == proposal)
         };
-        for tail in ["/submit", "/lessons"] {
+        for tail in ["/submit", "/return", "/lessons"] {
             let url = format!("/api/proposals/{proposal}{tail}");
-            let answer = if tail == "/submit" {
-                with!(request.post(&url), who.outsider).json(&json!({})).await
-            } else {
-                with!(request.get(&url), who.outsider).await
+            let answer = match tail {
+                "/submit" => with!(request.post(&url), who.outsider).json(&json!({})).await,
+                "/return" => {
+                    with!(request.post(&url), who.outsider)
+                        .json(&json!({ "reason": "needs detail" }))
+                        .await
+                }
+                _ => with!(request.get(&url), who.outsider).await,
             };
             assert_eq!(answer.status_code(), 404, "{url}");
         }

@@ -161,6 +161,12 @@ pub(crate) struct ProposalPayload {
     /// What the ask displaces; needed to approve an external ask.
     #[serde(default)]
     tradeoff: Option<String>,
+    /// Date by which a decision is expected (OF-4b); absent means no deadline is recorded.
+    #[serde(default)]
+    decide_by: Option<crate::datetime::Date>,
+    /// Named deciding role or forum (OF-4b, e.g. `"Investment Committee"`); never a person's name (OF-P4).
+    #[serde(default)]
+    deciding_forum: Option<String>,
 }
 
 /// Collects every validation problem for a proposal body (blank title, length caps, trade-off length, kind label, sponsor URN, currency with amount) so the caller gets one `422` listing them all.
@@ -182,6 +188,7 @@ fn validate_proposal(p: &ProposalPayload) -> Vec<String> {
         "strategic_rationale",
         p.strategic_rationale.as_deref(),
     );
+    cap_opt(&mut problems, "deciding_forum", p.deciding_forum.as_deref());
     // `kind_target` is now an optional descriptive label for the plan a
     // promoted proposal mints. Blank means "no kind"; a non-blank value
     // must be a recognized kind label.
@@ -221,8 +228,8 @@ async fn create_proposal(
     let (row_pid, status): (Uuid, String) = sqlx::query_as(
         "INSERT INTO proposals
              (pid, title, summary, kind_target, sponsor_ref, strategic_rationale, requested_minor, currency, status,
-              promoted_plan_pid, deleted_at, external_ask, tradeoff)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', NULL, NULL, $9, $10)
+              promoted_plan_pid, deleted_at, external_ask, tradeoff, decide_by, deciding_forum)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', NULL, NULL, $9, $10, $11, $12)
          RETURNING pid, status",
     )
     .bind(Uuid::new_v4())
@@ -235,6 +242,14 @@ async fn create_proposal(
     .bind(payload.currency.as_deref())
     .bind(payload.external_ask)
     .bind(payload.tradeoff.as_deref().filter(|t| !t.trim().is_empty()))
+    .bind(payload.decide_by)
+    .bind(
+        payload
+            .deciding_forum
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    )
     .fetch_one(tx.conn())
     .await?;
     AuditModel::record_on(tx.conn(), row_pid, "proposal_created", caller.actor(), None)
@@ -306,8 +321,8 @@ async fn get_proposal(
     format::json(readable_proposal(&ctx, &caller, &pid).await?)
 }
 
-/// `PUT /api/proposals/{pid}` — edit; drafts only (the pipeline owns
-/// everything after submission).
+/// `PUT /api/proposals/{pid}` — edit; `draft` or `returned` proposals only (the pipeline owns
+/// everything while in review or once decided).
 #[debug_handler]
 async fn update_proposal(
     State(ctx): State<AppContext>,
@@ -336,12 +351,26 @@ async fn update_proposal(
             row.status
         )));
     }
+    // Preserve stored decision-deadline metadata when omitted by callers that predate OF-4b.
+    let decide_by = payload.decide_by.or(row.decide_by);
+    let deciding_forum = match payload.deciding_forum.as_deref() {
+        Some(s) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            }
+        }
+        None => row.deciding_forum.clone(),
+    };
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     let row: proposals::Model = sqlx::query_as(
         "UPDATE proposals
          SET title = $1, summary = $2, kind_target = $3, sponsor_ref = $4, strategic_rationale = $5,
-             requested_minor = $6, currency = $7, external_ask = $8, tradeoff = $9
-         WHERE id = $10
+             requested_minor = $6, currency = $7, external_ask = $8, tradeoff = $9,
+             decide_by = $10, deciding_forum = $11
+         WHERE id = $12
          RETURNING *",
     )
     .bind(payload.title.as_str())
@@ -353,6 +382,8 @@ async fn update_proposal(
     .bind(payload.currency.as_deref())
     .bind(payload.external_ask)
     .bind(payload.tradeoff.as_deref().filter(|t| !t.trim().is_empty()))
+    .bind(decide_by)
+    .bind(deciding_forum.as_deref())
     .bind(row.id)
     .fetch_one(tx.conn())
     .await?;
@@ -442,7 +473,7 @@ async fn set_tradeoff(
             "only an external ask has a trade-off: tag the proposal as one first",
         ));
     }
-    if !["draft", "submitted", "in_review"].contains(&row.status.as_str()) {
+    if !["draft", "submitted", "in_review", "returned"].contains(&row.status.as_str()) {
         return Err(refuse(&format!(
             "a {} proposal's trade-off can no longer be changed",
             row.status
@@ -526,6 +557,252 @@ pipeline_handler!(submit_proposal, rules::ProposalAction::Submit);
 pipeline_handler!(review_proposal, rules::ProposalAction::Review);
 pipeline_handler!(approve_proposal, rules::ProposalAction::Approve);
 pipeline_handler!(reject_proposal, rules::ProposalAction::Reject);
+
+/// `POST /api/proposals/{pid}/return` body (OF-4b): why the proposal is returned for rework.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub(crate) struct ReturnProposalPayload {
+    /// Why the proposal is returned for rework; required (non-blank) and length-capped.
+    reason: String,
+}
+
+/// `POST /api/proposals/{pid}/return` — return a `submitted` or `in_review` proposal for rework
+/// with a required reason, incrementing `return_count`. The proposal becomes editable again and
+/// may be re-submitted (`OF-4b`).
+#[debug_handler]
+async fn return_proposal(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+    Json(payload): Json<ReturnProposalPayload>,
+) -> Result<Response> {
+    let mut problems = Vec::new();
+    let trimmed = payload.reason.trim();
+    if trimmed.is_empty() {
+        problems.push("reason is required when returning a proposal".to_string());
+    }
+    cap(&mut problems, "reason", &payload.reason);
+    if !problems.is_empty() {
+        return Err(unprocessable(&problems));
+    }
+    let row = readable_proposal(&ctx, &caller, &pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row: proposals::Model =
+        sqlx::query_as("SELECT * FROM proposals WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(row.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+    let next = rules::proposal_transition(&row.status, rules::ProposalAction::Return)
+        .map_err(|e| refuse_as("proposal_status_refused", &e))?;
+    let row_pid = row.pid;
+    let row: proposals::Model = sqlx::query_as(
+        "UPDATE proposals
+         SET status = $1, return_reason = $2, return_count = return_count + 1
+         WHERE id = $3
+         RETURNING *",
+    )
+    .bind(next)
+    .bind(trimmed)
+    .bind(row.id)
+    .fetch_one(tx.conn())
+    .await?;
+    AuditModel::record_on(
+        tx.conn(),
+        row_pid,
+        rules::ProposalAction::Return.token(),
+        caller.actor(),
+        Some(serde_json::json!({
+            "reason": trimmed,
+            "return_count": row.return_count,
+        })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
+    format::json(row)
+}
+
+/// The most overdue proposals or gate reviews one overdue-decisions response lists per section.
+const OVERDUE_CAP: usize = 500;
+
+async fn overdue_proposals_for(
+    ctx: &AppContext,
+    scope: &super::plan_access::HiddenScope,
+    today: crate::datetime::Date,
+) -> Result<(usize, usize, bool, Vec<serde_json::Value>)> {
+    let proposal_rows: Vec<proposals::Model> = sqlx::query_as(
+        "SELECT * FROM proposals
+         WHERE deleted_at IS NULL
+           AND status IN ('submitted', 'in_review')
+         ORDER BY decide_by ASC NULLS LAST, id ASC",
+    )
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let visible = scope.keep(proposal_rows);
+    let without_decide_by = visible.iter().filter(|p| p.decide_by.is_none()).count();
+    let mut overdue: Vec<(proposals::Model, crate::datetime::Date)> = visible
+        .into_iter()
+        .filter_map(|p| {
+            let decide_by = p.decide_by?;
+            (decide_by < today).then_some((p, decide_by))
+        })
+        .collect();
+    let total = overdue.len();
+    let truncated = super::cut(&mut overdue, OVERDUE_CAP);
+    let items = overdue
+        .iter()
+        .map(|(p, decide_by)| {
+            serde_json::json!({
+                "pid": p.pid.to_string(),
+                "title": p.title,
+                "status": p.status,
+                "decide_by": decide_by,
+                "deciding_forum": p.deciding_forum,
+                "days_overdue_calendar": (today - *decide_by).num_days(),
+                "return_count": p.return_count,
+            })
+        })
+        .collect();
+    Ok((total, without_decide_by, truncated, items))
+}
+
+async fn overdue_gate_reviews_for(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    scope: &super::plan_access::HiddenScope,
+    today: crate::datetime::Date,
+) -> Result<(usize, usize, bool, Vec<serde_json::Value>)> {
+    let candidate_pids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT plan_pid FROM gate_reviews WHERE decision IN ('hold', 'returned')",
+    )
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    if candidate_pids.is_empty() {
+        return Ok((0, 0, false, Vec::new()));
+    }
+    let live_plans: Vec<plans::Model> = scope.keep(
+        sqlx::query_as(
+            "SELECT * FROM plans WHERE deleted_at IS NULL AND pid = ANY($1) ORDER BY id",
+        )
+        .bind(&candidate_pids)
+        .fetch_all(crate::db::pool(ctx))
+        .await?,
+    );
+    let live_pids: Vec<Uuid> = live_plans.iter().map(|p| p.pid).collect();
+    let readable = super::plan_access::readable_plans(ctx, caller, &live_pids).await;
+    let plan_by_pid: std::collections::HashMap<Uuid, &plans::Model> = live_plans
+        .iter()
+        .filter(|p| readable.contains(&p.pid))
+        .map(|p| (p.pid, p))
+        .collect();
+    if plan_by_pid.is_empty() {
+        return Ok((0, 0, false, Vec::new()));
+    }
+    let visible_pids: Vec<Uuid> = plan_by_pid.keys().copied().collect();
+    let reviews: Vec<gate_reviews::Model> =
+        sqlx::query_as("SELECT * FROM gate_reviews WHERE plan_pid = ANY($1) ORDER BY id ASC")
+            .bind(&visible_pids)
+            .fetch_all(crate::db::pool(ctx))
+            .await?;
+    let mut latest_by_gate: std::collections::HashMap<
+        (Uuid, String),
+        (&gate_reviews::Model, usize),
+    > = std::collections::HashMap::new();
+    for review in &reviews {
+        let entry = latest_by_gate
+            .entry((review.plan_pid, review.gate.clone()))
+            .or_insert((review, 0));
+        entry.0 = review;
+        if review.decision == "returned" {
+            entry.1 += 1;
+        }
+    }
+    let mut without_decide_by = 0usize;
+    let mut overdue: Vec<(
+        &gate_reviews::Model,
+        &plans::Model,
+        crate::datetime::Date,
+        usize,
+    )> = Vec::new();
+    for (review, returns) in latest_by_gate.into_values() {
+        let Some(plan) = plan_by_pid.get(&review.plan_pid).copied() else {
+            continue;
+        };
+        if rules::gate_reached(plan.stage.as_deref(), &review.gate)
+            || !matches!(review.decision.as_str(), "hold" | "returned")
+        {
+            continue;
+        }
+        match review.decide_by {
+            None => without_decide_by += 1,
+            Some(decide_by) if decide_by < today => {
+                overdue.push((review, plan, decide_by, returns));
+            }
+            Some(_) => {}
+        }
+    }
+    overdue.sort_by_key(|(review, _, decide_by, _)| (*decide_by, review.id));
+    let total = overdue.len();
+    let truncated = super::cut(&mut overdue, OVERDUE_CAP);
+    let items = overdue
+        .iter()
+        .map(|(review, plan, decide_by, returns)| {
+            serde_json::json!({
+                "pid": review.pid.to_string(),
+                "plan_pid": plan.pid.to_string(),
+                "plan_name": plan.name,
+                "gate": review.gate,
+                "decision": review.decision,
+                "decide_by": decide_by,
+                "deciding_forum": review.deciding_forum,
+                "return_reason": review.return_reason,
+                "days_overdue_calendar": (today - *decide_by).num_days(),
+                "return_count": returns,
+            })
+        })
+        .collect();
+    Ok((total, without_decide_by, truncated, items))
+}
+
+/// `GET /api/decisions/overdue` — proposals awaiting decision (`submitted` / `in_review`) and
+/// held or returned gate reviews whose `decide_by` date has passed, measured in calendar days
+/// (OF-4b, OF-P1, OF-P2, OF-P4). Private and soft-deleted plans are excluded; open decisions
+/// without `decide_by` are counted separately (`*_without_decide_by`); no person-level
+/// breakdown is returned.
+#[debug_handler]
+async fn overdue_decisions(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    let today = crate::tz::deployment_today();
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
+    let (proposals_total, proposals_without_decide_by, proposals_truncated, overdue_proposals) =
+        overdue_proposals_for(&ctx, &scope, today).await?;
+    let (
+        gate_reviews_total,
+        gate_reviews_without_decide_by,
+        gate_reviews_truncated,
+        gate_review_items,
+    ) = overdue_gate_reviews_for(&ctx, &caller, &scope, today).await?;
+    let body = serde_json::json!({
+        "as_of": today,
+        "duration_unit": "calendar_days",
+        "rule": "Proposals in submitted or in_review status and held or returned gate reviews whose decide_by date is before as_of, measured in calendar days; open decisions without decide_by are counted separately (OF-P1, OF-P2, OF-P4); no person-level breakdown.",
+        "total_overdue": proposals_total + gate_reviews_total,
+        "proposals_total": proposals_total,
+        "proposals_without_decide_by": proposals_without_decide_by,
+        "proposals_truncated": proposals_truncated,
+        "proposals": overdue_proposals,
+        "gate_reviews_total": gate_reviews_total,
+        "gate_reviews_without_decide_by": gate_reviews_without_decide_by,
+        "gate_reviews_truncated": gate_reviews_truncated,
+        "gate_reviews": gate_review_items,
+    });
+    Ok(super::say_cut(
+        format::json(body)?,
+        proposals_truncated || gate_reviews_truncated,
+    ))
+}
 
 /// `POST /api/proposals/{pid}/promote` — mint the plan from an
 /// approved proposal (`provenance` recorded in the audit trail) and
@@ -816,6 +1093,54 @@ pub(crate) struct GateReviewPayload {
     /// Approver as a `worker:` / `person:` URN; absent means the decision is recorded without a named approver.
     #[serde(default)]
     approver_ref: Option<String>,
+    /// Date by which a decision on this gate review is expected (OF-4b); absent means no deadline is recorded.
+    #[serde(default)]
+    decide_by: Option<crate::datetime::Date>,
+    /// Named deciding role or forum (OF-4b); never a person's name for overdue summaries (OF-P4).
+    #[serde(default)]
+    deciding_forum: Option<String>,
+    /// Why a `returned` gate review was sent back for rework (OF-4b); required when `decision == "returned"`.
+    #[serde(default)]
+    return_reason: Option<String>,
+}
+
+fn validate_gate_review_payload(payload: &GateReviewPayload) -> Result<()> {
+    let mut problems = Vec::new();
+    cap_opt(&mut problems, "conditions", payload.conditions.as_deref());
+    cap_opt(
+        &mut problems,
+        "deciding_forum",
+        payload.deciding_forum.as_deref(),
+    );
+    cap_opt(
+        &mut problems,
+        "return_reason",
+        payload.return_reason.as_deref(),
+    );
+    if payload.decision == "returned" {
+        if payload
+            .return_reason
+            .as_deref()
+            .is_none_or(|r| r.trim().is_empty())
+        {
+            problems.push("return_reason is required when decision is returned".to_string());
+        }
+    } else if payload
+        .return_reason
+        .as_deref()
+        .is_some_and(|r| !r.trim().is_empty())
+    {
+        problems.push("return_reason is only allowed when decision is returned".to_string());
+    }
+    if let Some(approver) = payload.approver_ref.as_deref()
+        && !valid_ref(approver, &["worker", "person"])
+    {
+        problems.push("approver_ref must be a worker:/person: URN".to_string());
+    }
+    if !problems.is_empty() {
+        return Err(unprocessable(&problems));
+    }
+    Ok(())
 }
 
 /// `POST /api/plans/{pid}/gate-reviews` — record a phase-gate
@@ -829,16 +1154,7 @@ async fn create_gate_review(
     Path(pid): Path<String>,
     Json(payload): Json<GateReviewPayload>,
 ) -> Result<Response> {
-    let mut problems = Vec::new();
-    cap_opt(&mut problems, "conditions", payload.conditions.as_deref());
-    if let Some(approver) = payload.approver_ref.as_deref()
-        && !valid_ref(approver, &["worker", "person"])
-    {
-        problems.push("approver_ref must be a worker:/person: URN".to_string());
-    }
-    if !problems.is_empty() {
-        return Err(unprocessable(&problems));
-    }
+    validate_gate_review_payload(&payload)?;
     let item = find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
     // Lock the plan row inside the tx so concurrent gate reviews cannot skip or regress stages.
@@ -859,9 +1175,21 @@ async fn create_gate_review(
     let new_stage =
         rules::apply_gate_review(item.stage.as_deref(), &payload.gate, &payload.decision)
             .map_err(|e| refuse(&e))?;
+    let deciding_forum = payload
+        .deciding_forum
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let return_reason = payload
+        .return_reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     let (review_pid, review_gate, review_decision): (Uuid, String, String) = sqlx::query_as(
-        "INSERT INTO gate_reviews (pid, plan_pid, gate, decision, conditions, approver_ref, decided_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        "INSERT INTO gate_reviews
+             (pid, plan_pid, gate, decision, conditions, approver_ref, decided_at,
+              decide_by, deciding_forum, return_reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING pid, gate, decision",
     )
     .bind(Uuid::new_v4())
@@ -871,6 +1199,9 @@ async fn create_gate_review(
     .bind(payload.conditions.as_deref())
     .bind(payload.approver_ref.as_deref())
     .bind(now())
+    .bind(payload.decide_by)
+    .bind(deciding_forum)
+    .bind(return_reason)
     .fetch_one(tx.conn())
     .await?;
     let item_pid = item.pid;
@@ -882,6 +1213,9 @@ async fn create_gate_review(
         "from_stage": old_stage,
         "to_stage": new_stage,
         "approver_ref": payload.approver_ref,
+        "decide_by": payload.decide_by,
+        "deciding_forum": deciding_forum,
+        "return_reason": return_reason,
     });
     AuditModel::record_on(
         tx.conn(),
@@ -898,6 +1232,9 @@ async fn create_gate_review(
         "gate": review_gate,
         "decision": review_decision,
         "stage": new_stage,
+        "decide_by": payload.decide_by,
+        "deciding_forum": deciding_forum,
+        "return_reason": return_reason,
     }))
 }
 
@@ -909,9 +1246,11 @@ async fn list_gate_reviews(
 ) -> Result<Response> {
     let item = find_item(&ctx, &pid).await?;
     let reviews = gate_reviews_for(&ctx, item.pid).await?;
+    let return_count = reviews.iter().filter(|r| r.decision == "returned").count();
     format::json(serde_json::json!({
         "stage": item.stage,
         "next_gate": rules::next_gate(item.stage.as_deref()),
+        "return_count": return_count,
         "reviews": reviews,
     }))
 }
@@ -1562,10 +1901,12 @@ pub fn routes() -> Routes {
         .add("/proposals/{pid}/tradeoff", put(set_tradeoff))
         .add("/proposals/{pid}/submit", post(submit_proposal))
         .add("/proposals/{pid}/review", post(review_proposal))
+        .add("/proposals/{pid}/return", post(return_proposal))
         .add("/proposals/{pid}/approve", post(approve_proposal))
         .add("/proposals/{pid}/reject", post(reject_proposal))
         .add("/proposals/{pid}/promote", post(promote_proposal))
         .add("/proposals/{pid}/duplicates", get(proposal_duplicates))
+        .add("/decisions/overdue", get(overdue_decisions))
         .add("/plans/{pid}/gate-reviews", post(create_gate_review))
         .add("/plans/{pid}/gate-reviews", get(list_gate_reviews))
         .add("/plans/{pid}/risks", post(create_risk))
@@ -1587,4 +1928,34 @@ pub fn routes() -> Routes {
             post(release_budget_line),
         )
         .add("/plans/{pid}/governance", get(governance_summary))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate_payload(decision: &str, return_reason: Option<&str>) -> GateReviewPayload {
+        GateReviewPayload {
+            gate: "g0_concept".to_string(),
+            decision: decision.to_string(),
+            conditions: None,
+            approver_ref: None,
+            decide_by: None,
+            deciding_forum: Some("Design Authority".to_string()),
+            return_reason: return_reason.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn gate_review_payload_requires_reason_only_when_returned() {
+        assert!(validate_gate_review_payload(&gate_payload("returned", None)).is_err());
+        assert!(validate_gate_review_payload(&gate_payload("returned", Some("   \t\n "))).is_err());
+        assert!(
+            validate_gate_review_payload(&gate_payload("returned", Some("Needs costed options")))
+                .is_ok()
+        );
+        assert!(validate_gate_review_payload(&gate_payload("hold", Some("extra note"))).is_err());
+        assert!(validate_gate_review_payload(&gate_payload("hold", None)).is_ok());
+        assert!(validate_gate_review_payload(&gate_payload("approved", Some("  "))).is_ok());
+    }
 }

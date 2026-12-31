@@ -144,6 +144,9 @@ export interface ReviewGateBody {
   decision: string;
   approver_ref?: string | null;
   conditions?: string | null;
+  decide_by?: string | null;
+  deciding_forum?: string | null;
+  return_reason?: string | null;
 }
 
 /** `POST /api/objectives`. */

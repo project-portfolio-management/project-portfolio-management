@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **Smart Score strategic alignment (AU-254).** The heaviest objective link's weight is now divided by 5, the greatest
+  weight the API accepts, not by 100. A link of weight 5 is full marks and never lowers a score. Scores, bands, the
+  ranked queue, generated scenario drafts and frontier values change for plans with a link. A link below weight 5 can
+  still lower a score that is otherwise higher, as any weak evidence does. Not verified: the effect on a real estate's
+  ranking.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -23,10 +23,14 @@ pub const BENEFIT_CATEGORIES: &[&str] = &[
 /// Benefit statuses (PPM-11).
 pub const BENEFIT_STATUSES: &[&str] = &["planned", "on_track", "realized", "missed"];
 
+/// The greatest weight an OKR mapping takes. The Smart Score reads a link
+/// of this weight as full strategic alignment.
+pub const MAX_OBJECTIVE_WEIGHT: i32 = 5;
+
 /// Whether an OKR mapping weight is in bounds (1–5).
 #[must_use]
 pub fn valid_weight(weight: i32) -> bool {
-    (1..=5).contains(&weight)
+    (1..=MAX_OBJECTIVE_WEIGHT).contains(&weight)
 }
 
 /// One scenario member's prepared facts (aggregated by the caller —

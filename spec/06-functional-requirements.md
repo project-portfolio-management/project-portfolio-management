@@ -252,7 +252,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
 - **FR-16e Smart Score (data-driven prioritization).** A derived,
   renormalized weighted average over ROI, strategic alignment, expert
   review, risk (inverted), demand, MoSCoW priority, and momentum, with a
-  full per-component breakdown. **Absent evidence is dropped and
+  full per-component breakdown. **Strategic alignment** is the weight of
+  the plan's heaviest objective link over the greatest weight a link takes
+  (5), so weight 1 is a fifth and weight 5 is full marks (AU-254). **Absent evidence is dropped and
   disclosed** (`missing` + `coverage`), never scored zero; no evidence at
   all ⇒ `null` / `unscored`, sorted last rather than as a zero. ROI is
   computed only within a single currency (no FX conversion), and only once a

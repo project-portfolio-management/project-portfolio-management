@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Count an objective link out of 5 in the Smart Score (AU-254).** A link of weight 5 scored 0.05 of strategic alignment, so linking a plan lowered its score. Ranked queues, scenario drafts and frontier values change for linked plans. A link below weight 5 can still lower a score, the weight 3 that setting a primary aim gives included. No plan data was migrated, and already saved scenarios keep their members. Not verified: the effect on a real estate's ranking.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

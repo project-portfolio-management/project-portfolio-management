@@ -44,6 +44,8 @@ pub mod change_requests;
 pub mod comment_edits;
 pub mod comments;
 pub mod components;
+pub mod consultation_themes;
+pub mod consultations;
 pub mod contingent_workers;
 pub mod control_actions;
 pub mod control_readings;

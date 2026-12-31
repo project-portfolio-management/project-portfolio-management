@@ -51,6 +51,7 @@ pub mod change_requests;
 /// Pure collaborative-review + assignee-workload rules.
 pub mod collaboration;
 pub mod components;
+pub mod consultations;
 /// Pure rules for the **Controlling process** — set a standard,
 /// measure, compare, act — and the three control timings
 /// (feedforward / concurrent / feedback) that fix what a failing

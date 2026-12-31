@@ -4250,8 +4250,7 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   deleted; an unanswered dependant keeps the checklist open. **Not covered:** notifying people (the list is shown, not sent).
 - [ ] **OF-10 (M) — Phase entry criteria.** EX-6's frozen, co-signed criteria for entry into a phase, and a follow-up review at the
   transition, as a readiness **finding** (phase never gates an operational write). **Not covered:** any refusal.
-- [ ] **OF-11 (M) — What we heard, what we decided.** A consultation record on a plan; closing with an unanswered theme is
-  refused; counts by group follow the small-group rules (FR-36). **Not covered:** collecting the answers.
+- [x] **OF-11 (M) — What we heard, what we decided.** **Built 2026-12-31.** Migration `20261230000157_consultations` adds `consultations` and `consultation_themes` (with closed-record immutability triggers, `subjects::COLUMNS`/`DOCUMENTS`, `PLAN_OWNED_TABLES`, and `personal-data-inventory.csv`). Pure rules in `domain/src/consultations.rs` (`validate_groups`, `validate_theme_answer`, `mask_groups` with FR-36 small-group & total suppression, `check_can_close` + unit tests); `POST`/`GET /api/plans/{pid}/consultations`, `GET …/{c_pid}`, `POST …/themes`, `PUT …/themes/{t_pid}`, and `POST …/close` (refuses `409` if any theme is unanswered; `not_changed_because` requires `detail`). Request tests in `tests/requests/consultations.rs`. **Not built:** collecting responses; web/mobile UI screens. **Not verified:** live UI rendering.
 - [ ] **OF-12 (M) — Forums, papers and follow-through.** A forum on a meeting, a five-part paper, and the reports of items with no
   conclusion, open actions from earlier meetings and one item in several forums. **Not covered:** reading paper text.
 - [ ] **OF-13 (M) — The team's view beside the lead's.** An anonymous periodic confidence answer shown as a distribution with a

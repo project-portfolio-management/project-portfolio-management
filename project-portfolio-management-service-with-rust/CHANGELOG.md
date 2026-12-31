@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — consultation records on a plan (`OF-11`)
+
+- Migration `20261230000157_consultations` adds `consultations` and `consultation_themes` with DB immutability triggers once closed (allowing RG-6 pseudonymisation of actor columns and `groups`), registered in `domain/src/subjects.rs`, `PLAN_OWNED_TABLES`, and `governance/personal-data-inventory.csv`.
+- Pure domain rules in `domain/src/consultations.rs` (`validate_groups`, `validate_theme_answer`, `mask_groups` with FR-36 small-group and total suppression, `check_can_close` + unit tests).
+- `POST`/`GET /api/plans/{pid}/consultations`, `GET …/{c_pid}`, `POST …/themes`, `PUT …/themes/{t_pid}`, and `POST …/close` (refusing `409` if any theme is unanswered).
+- **Not built / not verified:** response collection and web/mobile UI screens.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

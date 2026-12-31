@@ -18328,6 +18328,333 @@
         ]
       }
     },
+    "/api/plans/{pid}/consultations": {
+      "get": {
+        "description": "Derived on read from stored consultations and their themes on this plan, applying PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE (FR-36) to every group count and withholding total_asked whenever any group is suppressed so subtraction cannot recover a small cell. At most 500 returned (truncated says when there were more).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "plan_pid, min_group_people, total, truncated, consultations, note"
+          },
+          "404": {
+            "description": "Unknown plan"
+          }
+        },
+        "summary": "List consultation records on a plan with FR-36 small-group masking (OF-11)",
+        "tags": [
+          "governance"
+        ]
+      },
+      "post": {
+        "description": "Records the question, who was asked by group (masked under FR-36 small-group rules on read), and optional initial themes (at most 200). At most 500 consultations per plan. Audited as consultation_opened.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /api/plans/{pid}/consultations` body.",
+                "properties": {
+                  "groups": {
+                    "default": [],
+                    "description": "Who was asked, by group and headcount (masked under FR-36 on read).",
+                    "items": {
+                      "description": "Stored count of how many people were asked in one group.",
+                      "properties": {
+                        "asked_count": {
+                          "description": "Number of people asked in this group (non-negative).",
+                          "format": "int32",
+                          "type": "integer"
+                        },
+                        "group": {
+                          "description": "Group label (for example a role, unit or stakeholder group — never a person's name).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group",
+                        "asked_count"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "question": {
+                    "description": "The question consulted on (required, up to 1000 characters).",
+                    "type": "string"
+                  },
+                  "themes": {
+                    "default": [],
+                    "description": "Optional initial themes raised (each up to 500 characters; at most 200).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "question"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The consultation record with FR-36 masked group counts and themes"
+          },
+          "404": {
+            "description": "Unknown plan"
+          },
+          "422": {
+            "description": "Blank/over-long question or theme, negative count, duplicate group, or cap reached"
+          }
+        },
+        "summary": "Open a consultation record on a plan (OF-11)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/plans/{pid}/consultations/{c_pid}": {
+      "get": {
+        "description": "Derived on read from the stored consultation and its themes, applying FR-36 small-group suppression to group counts and withholding total_asked when any group is suppressed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "c_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The consultation record with masked groups_summary and themes"
+          },
+          "404": {
+            "description": "Unknown plan or consultation"
+          }
+        },
+        "summary": "Read one consultation record on a plan with FR-36 small-group masking (OF-11)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/plans/{pid}/consultations/{c_pid}/close": {
+      "post": {
+        "description": "Refuses (409 unanswered_themes) while any theme has no answer. Marks the consultation closed and immutable; audited as consultation_closed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "c_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The closed consultation record"
+          },
+          "404": {
+            "description": "Unknown plan or consultation"
+          },
+          "409": {
+            "description": "Already closed or unanswered themes remain"
+          }
+        },
+        "summary": "Close a consultation record once every theme is answered (OF-11)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/plans/{pid}/consultations/{c_pid}/themes": {
+      "post": {
+        "description": "Body: theme (required, up to 500 chars; at most 200 themes per consultation). Refused (409) once closed. Audited as consultation_theme_added.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "c_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /api/plans/{pid}/consultations/{c_pid}/themes` body.",
+                "properties": {
+                  "theme": {
+                    "description": "Theme raised in consultation (required, up to 500 characters).",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "theme"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The created theme"
+          },
+          "404": {
+            "description": "Unknown plan or consultation"
+          },
+          "409": {
+            "description": "Consultation is closed"
+          },
+          "422": {
+            "description": "Blank/over-long theme or cap reached"
+          }
+        },
+        "summary": "Add a theme raised in an open consultation (OF-11)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
+    "/api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}": {
+      "put": {
+        "description": "Body: answer (changed, not_changed_because, or still_open) and detail (required when answer is not_changed_because, optional otherwise, up to 2000 chars). Refused (409) once closed. Audited as consultation_theme_answered.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "c_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "t_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/consultations/{c_pid}/themes/{t_pid}` body.",
+                "properties": {
+                  "answer": {
+                    "description": "Answer: `changed`, `not_changed_because`, or `still_open`.",
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": null,
+                    "description": "Explanation (required when `answer` is `not_changed_because`; optional otherwise, up to 2000 chars).",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The answered theme"
+          },
+          "404": {
+            "description": "Unknown plan, consultation or theme"
+          },
+          "409": {
+            "description": "Consultation is closed"
+          },
+          "422": {
+            "description": "Unknown answer or missing/bad detail"
+          }
+        },
+        "summary": "Answer one theme on an open consultation (OF-11)",
+        "tags": [
+          "governance"
+        ]
+      }
+    },
     "/api/plans/{pid}/controls": {
       "get": {
         "parameters": [

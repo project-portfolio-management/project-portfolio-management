@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Service:** a bulk import row now changes only the columns or keys it has, so a partial file no longer erases the
+  rest of a plan (AU-250). A blank cell or `null` still clears its field. The default masked export still removes
+  the lead of a plan with no owner when imported (AU-252). Fields an earlier import cleared are not
+  restored.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

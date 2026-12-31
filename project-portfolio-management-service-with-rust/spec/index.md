@@ -196,7 +196,7 @@ is expressed by `parent_ref`, never by a collection boundary.
    each check for a containment cycle and write while holding one lock (`plan_reparent`), so two at once cannot link
    plans into a loop; a merge also reads both plans again once it holds the lock (AU-75). The merge record is written
    in the same transaction, and one that cannot be written refuses the merge (AU-80). An edit that keeps the parent it read
-   locks the plan and reads its parent again; a plan moved meanwhile answers `409`, and a bulk-import row for it fails as `moved` (AU-80). `GET /api/plans/merges/recent` — merge history.
+   locks the plan and reads its parent again; a plan moved meanwhile answers `409`, and a bulk-import row that names the parent it read for it fails as `moved` (AU-80); a row that names no parent is applied and the new parent stays (AU-250). `GET /api/plans/merges/recent` — merge history.
 9. Operational sub-resource CRUD on **any** plan (separate tables keyed
    by the parent plan `pid`):
 - **Goals** — `…/plans/{pid}/goals` (also part of the matcher payload
@@ -374,7 +374,7 @@ one. An import job has no token, so the stages whose plans its requester reads i
 queued; any other stage counts as redacted. Outer spaces around a redacted value are ignored (CSV cells are trimmed already). Any other value is stored
 as sent. Not covered: a create; a redacted row that does not find its plan by `pid` or identifier; a body with no
 redacted owner to recognise (no owner, or one too short to redact) sent by a caller who reads in full, which removes
-the lead if it omits it; and a bulk row of a job queued before the stages were recorded.
+the lead if it omits it (a bulk row that found its plan removes it only by naming it empty, AU-250); and a bulk row of a job queued before the stages were recorded.
 
 ### 9.2 Match / dedupe / merge
 
@@ -661,7 +661,8 @@ GET  /api/plans/bulk-jobs       list (filter by kind/status)
 (with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid`, each found by an index
 (AU-136; root spec §10); keyless rows run the
 normal duplicate detection → review queue (`provenance = import`),
-kind-agnostic. CSV flattens every repeated/nested field to a
+kind-agnostic. A row that finds its plan changes only the columns or keys it
+has; one it has and leaves empty clears the field (AU-250; root spec §5). CSV flattens every repeated/nested field to a
 JSON-in-cell. **Every CSV the service writes defuses formulas** (CQ-1,
 `src/csv_cell.rs`): a cell starting with `=`, `+`, `-`, `@`, a tab or a
 carriage return is prefixed with `'`, except a plain signed decimal number;

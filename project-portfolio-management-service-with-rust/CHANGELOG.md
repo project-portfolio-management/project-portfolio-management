@@ -9,6 +9,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A partial import row no longer erases the fields it leaves out** (AU-250). A row that found its plan replaced it,
+  so a CSV of `pid,name,status` cleared the code, owner, lead, dates, goals, keywords, tags and identifiers and
+  reported `updated`. A row now changes only the CSV columns it has a cell for, or the keys of its JSONL object. A
+  field it states as empty (a blank cell, `null`, or `[]`) is still cleared. **To keep a field, leave its column or
+  key out, not its cell blank.** This includes the lead: a row from a caller who reads in full now removes it only by
+  naming it empty, not by leaving it out (the masking test names it so). A full export imported unchanged changes
+  nothing, except that CSV turns a stored empty string into none and a key stored with outer spaces comes back trimmed,
+  as before. **The default masked export is not covered:** importing it still removes the lead of a plan with no owner
+  (AU-252). A row that names no `parent_ref` is now applied when the plan is reparented while the import runs, keeping
+  the new parent, where it failed as `moved`. Not run: the whole request suite, only the database suites that import.
+  Not done: a row still has to carry `name`; nothing restores fields an earlier import already cleared (the audit log
+  and backups are the only record); a row with fewer cells than the header is still accepted. Not verified: two writers
+  at once (the row is applied over the locked plan, but no test races it).
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

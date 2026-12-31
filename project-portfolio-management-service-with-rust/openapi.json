@@ -9790,6 +9790,43 @@
         ]
       }
     },
+    "/api/executive/line-of-sight": {
+      "get": {
+        "description": "Derived on read across live objectives and live plans the caller can read (unreadable plans are omitted without a trace). Traces each objective to its linked plans, their milestones, their benefits (plus any benefit directly linked via objective_pid), their enabling links to parent plans (flagging parent_not_approved and parent_changed_since), and benefit validations. Every missing step is shown explicitly in gaps (no_plan, only_closed_plans, no_milestones, no_benefits, no_effect_check, parent_not_approved, parent_changed_since). OF-2 effect checks are not yet built, so effect_check_status is not_built and no_effect_check stays visible rather than zero (OF-P2). At most 500 objectives are listed (truncated says when there were more); counts cover all. Carries as_of and derivation.",
+        "parameters": [
+          {
+            "description": "only objectives of this period (exact match)",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only this objective pid",
+            "in": "query",
+            "name": "objective",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "as_of, effect_checks_built, counts, objectives, truncated, derivation"
+          },
+          "422": {
+            "description": "Malformed objective pid"
+          }
+        },
+        "summary": "End-to-end line of sight from objective to plan, milestone, benefit and effect check (OF-7b)",
+        "tags": [
+          "executive"
+        ]
+      }
+    },
     "/api/executive/unserved-objectives": {
       "get": {
         "description": "The reverse of /api/executive/alignment. An objective is served when at least one plan that the caller can read, and that is not closed, is linked to it. The others are listed with state no_plan (no plan that the caller can read is linked) or only_closed_plans (with those plans, and closed_by: stopped by a recorded decision, or closeout_completed; a plan in the phase closing, or one that resumed after its closeout, is still under way, and stopping a programme does not close the plans beneath it). At most 500 are listed (truncated says when there were more), and counts covers them all. Plans the caller cannot read are left out without a trace. counts gives the objectives looked at, served, and in each state; derivation states the rule. period filters on the objective's own period.",
@@ -16121,6 +16158,13 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "objective_pid": {
+                    "default": null,
+                    "description": "Optional strategic objective this benefit directly serves (OF-7b).",
+                    "format": "uuid",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "target_minor": {
                     "default": null,
                     "description": "Financial target in minor units; `None` for a non-financial benefit (then `target_note` is needed).",
@@ -16155,6 +16199,66 @@
           }
         },
         "summary": "`POST /api/plans/{pid}/benefits` — declare an expected benefit (financial via minor units, or non-financial via note)",
+        "tags": [
+          "strategy"
+        ]
+      }
+    },
+    "/api/plans/{pid}/benefits/{b_pid}/objective": {
+      "put": {
+        "description": "Body: objective_pid (a live objective pid, or null to clear). Audited as benefit_objective_linked or benefit_objective_unlinked.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "b_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/benefits/{b_pid}/objective` body.",
+                "properties": {
+                  "objective_pid": {
+                    "default": null,
+                    "description": "Live objective pid to link this benefit to, or `null` to clear the link.",
+                    "format": "uuid",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "pid, plan_pid, objective_pid"
+          },
+          "404": {
+            "description": "Unknown plan or benefit"
+          },
+          "422": {
+            "description": "objective_pid is not a live objective"
+          }
+        },
+        "summary": "Link or unlink a benefit to a strategic objective (OF-7b)",
         "tags": [
           "strategy"
         ]
@@ -19940,6 +20044,128 @@
         "summary": "Effort roll-ups per plan, per task and per assignee — every figure labelled asserted",
         "tags": [
           "effort"
+        ]
+      }
+    },
+    "/api/plans/{pid}/enables": {
+      "get": {
+        "description": "Derived on read from plan_enabling_links and each live readable parent plan's current approval state (stage or approved gate review) and content version. Each link carries recorded_version, current_version, status (aligned, parent_not_approved, or parent_changed_since) and flags listing every active condition. Unreadable or deleted parent plans are omitted without a trace.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "plan_pid, enables, counts, derivation"
+          },
+          "404": {
+            "description": "Unknown plan"
+          }
+        },
+        "summary": "Outgoing enabling links from a plan to its parent plans, with approval and version status (OF-7b)",
+        "tags": [
+          "strategy"
+        ]
+      }
+    },
+    "/api/plans/{pid}/enables/{parent_pid}": {
+      "delete": {
+        "description": "Deletes the enabling link and audits plan_enabling_link_removed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parent_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "removed: true"
+          },
+          "404": {
+            "description": "Unknown plan or link"
+          }
+        },
+        "summary": "Remove an enables link from this plan to a parent plan (OF-7b)",
+        "tags": [
+          "strategy"
+        ]
+      },
+      "put": {
+        "description": "Records the parent plan's current content version so later edits to the parent show parent_changed_since until refreshed. Body: optional note (up to 500 characters). Audited as plan_enabling_link_set.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parent_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/enables/{parent_pid}` body.",
+                "properties": {
+                  "note": {
+                    "default": null,
+                    "description": "Optional brief explanation of how this plan enables the parent (up to 500 characters).",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The link and its immediate status/flags"
+          },
+          "404": {
+            "description": "Unknown plan, or unknown/unreadable parent plan"
+          },
+          "422": {
+            "description": "Self-link, blank/over-long note, or per-plan cap of 100 links reached"
+          }
+        },
+        "summary": "Create or refresh an enables link from this plan to a parent plan (OF-7b)",
+        "tags": [
+          "strategy"
         ]
       }
     },

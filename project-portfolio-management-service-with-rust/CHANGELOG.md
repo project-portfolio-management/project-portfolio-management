@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — line of sight to benefits and between plans (`OF-7b`)
+
+- Migration `20261230000155_line_of_sight` adds `benefits.objective_pid` and `plan_enabling_links` (`enabling_plan_pid`, `parent_plan_pid`, `parent_version`, `note`, `created_by`, with `created_by` registered in `domain/src/subjects.rs` and `governance/personal-data-inventory.csv`).
+- Pure domain rules in `domain/src/line_of_sight.rs` (`plan_version_token`, `evaluate_parent_link`, `validate_note`, `plan_chain_gaps` + unit tests).
+- `POST /api/plans/{pid}/benefits` accepts optional `objective_pid`; `PUT /api/plans/{pid}/benefits/{b_pid}/objective` sets or clears it (`benefit_objective_linked` / `benefit_objective_unlinked`).
+- `GET`/`PUT`/`DELETE /api/plans/{pid}/enables[/{parent_pid}]` records the parent plan's current version and reports `aligned`, `parent_not_approved`, or `parent_changed_since` (plus `flags`).
+- `GET /api/executive/line-of-sight` traces objective -> plan -> milestone -> benefit -> effect check across live readable plans, reporting every gap honestly (`effect_checks_built: false` until `OF-2` is built).
+- **Not built / not verified:** `OF-2` effect-check records and web/mobile UI screens.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

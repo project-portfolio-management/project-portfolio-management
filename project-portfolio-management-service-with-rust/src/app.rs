@@ -566,6 +566,7 @@ impl App {
             .add_route(controllers::milestone_signoffs::routes())
             .add_route(controllers::milestone_slips::routes())
             .add_route(controllers::unserved_objectives::routes())
+            .add_route(controllers::line_of_sight::routes())
             .add_route(controllers::leveling::routes())
             .add_route(controllers::milestones::routes())
             .add_route(controllers::portfolio_resources::routes())
@@ -780,6 +781,7 @@ impl App {
             "allocations",
             "milestones",
             "plan_dependencies",
+            "plan_enabling_links",
             "budget_lines",
             "risks",
             "gate_reviews",

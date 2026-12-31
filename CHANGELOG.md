@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **End-to-end line of sight (`OF-7b`):** migration `20261230000155_line_of_sight` adds optional `benefits.objective_pid` and `plan_enabling_links` (capturing the parent plan's content version). Adds `PUT /api/plans/{pid}/benefits/{b_pid}/objective`, `GET`/`PUT`/`DELETE /api/plans/{pid}/enables[/{parent_pid}]` (`aligned`, `parent_not_approved`, `parent_changed_since`), and `GET /api/executive/line-of-sight` tracing objective -> plan -> milestone -> benefit -> effect check with every gap reported explicitly (`effect_checks_built: false` until `OF-2` is built). **Not built / not verified:** `OF-2` effect-check records and web/mobile UI screens.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

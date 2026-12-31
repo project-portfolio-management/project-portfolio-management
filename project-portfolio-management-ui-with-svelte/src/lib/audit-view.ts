@@ -44,6 +44,8 @@ const ACTIONS: Record<string, Record<string, string>> = {
   benefit: {
     benefit_classified: "classified",
     benefit_declared: "added",
+    benefit_objective_linked: "linked",
+    benefit_objective_unlinked: "unlinked",
     benefit_realized: "realized",
     benefit_validated: "validated",
   },
@@ -316,7 +318,12 @@ const ACTIONS: Record<string, Record<string, string>> = {
     exported: "exported",
   },
   plan_access: { plan_access_changed: "changed" },
-  plan_link: { plan_link_added: "added", plan_link_removed: "removed" },
+  plan_link: {
+    plan_link_added: "added",
+    plan_link_removed: "removed",
+    plan_enabling_link_set: "linked",
+    plan_enabling_link_removed: "unlinked",
+  },
   plan_modules: { plan_modules_changed: "changed" },
   plan_role: { plan_role_added: "added", plan_role_removed: "removed" },
   plan_template: {

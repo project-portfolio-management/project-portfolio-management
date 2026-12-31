@@ -270,3 +270,284 @@ async fn a_plan_that_resumes_serves_its_objective_again() {
     })
     .await;
 }
+
+/// OF-7b: benefit-to-objective link, plan `enables` links with parent approval & version tracking,
+/// and the end-to-end line-of-sight read reporting every gap honestly.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn line_of_sight_tracks_benefits_enabling_links_and_gaps() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let obj_served: Value = request
+            .post("/api/objectives")
+            .json(&json!({ "title": "Faster onboarding", "period": "2027-Q1" }))
+            .await
+            .json();
+        let obj_served_pid = obj_served["pid"].as_str().unwrap().to_string();
+        let obj_empty: Value = request
+            .post("/api/objectives")
+            .json(&json!({ "title": "Unplanned aim", "period": "2027-Q2" }))
+            .await
+            .json();
+        let obj_empty_pid = obj_empty["pid"].as_str().unwrap().to_string();
+
+        let parent: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Program", "name": "Core programme" }))
+            .await
+            .json();
+        let parent_pid = parent["pid"].as_str().unwrap().to_string();
+        let enabler: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Identity enabler" }))
+            .await
+            .json();
+        let enabler_pid = enabler["pid"].as_str().unwrap().to_string();
+
+        // Link enabler to objective + add a milestone.
+        request
+            .post(&format!("/api/plans/{enabler_pid}/objectives"))
+            .json(&json!({ "objective_pid": obj_served_pid, "weight": 3 }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/plans/{enabler_pid}/milestones"))
+            .json(&json!({ "name": "SSO live", "due": "2027-03-01" }))
+            .await
+            .assert_status_ok();
+
+        // Benefit creation rejects unknown objective_pid, accepts live objective_pid, and PUT toggles/clears it.
+        let bad_obj = request
+            .post(&format!("/api/plans/{enabler_pid}/benefits"))
+            .json(&json!({
+                "title": "Bad link",
+                "category": "cost_saving",
+                "target_note": "saves effort",
+                "objective_pid": uuid::Uuid::new_v4()
+            }))
+            .await;
+        assert_eq!(bad_obj.status_code(), 422, "{}", bad_obj.text());
+
+        let benefit: Value = request
+            .post(&format!("/api/plans/{enabler_pid}/benefits"))
+            .json(&json!({
+                "title": "Quicker sign-in",
+                "category": "cost_saving",
+                "currency": "GBP",
+                "target_minor": 50_000,
+                "objective_pid": obj_served_pid
+            }))
+            .await
+            .json();
+        let b_pid = benefit["pid"].as_str().unwrap().to_string();
+
+        // Cross-plan benefit link is 404.
+        assert_eq!(
+            request
+                .put(&format!(
+                    "/api/plans/{parent_pid}/benefits/{b_pid}/objective"
+                ))
+                .json(&json!({ "objective_pid": obj_served_pid }))
+                .await
+                .status_code(),
+            404
+        );
+        // Unlink and re-link benefit to objective, checking audit rows.
+        let cleared: Value = request
+            .put(&format!(
+                "/api/plans/{enabler_pid}/benefits/{b_pid}/objective"
+            ))
+            .json(&json!({ "objective_pid": null }))
+            .await
+            .json();
+        assert_eq!(cleared["objective_pid"], Value::Null);
+        let relinked: Value = request
+            .put(&format!(
+                "/api/plans/{enabler_pid}/benefits/{b_pid}/objective"
+            ))
+            .json(&json!({ "objective_pid": obj_served_pid }))
+            .await
+            .json();
+        assert_eq!(relinked["objective_pid"], obj_served_pid);
+
+        // Enabling link validation: self-link and blank note are 422, unknown parent is 404.
+        assert_eq!(
+            request
+                .put(&format!("/api/plans/{enabler_pid}/enables/{enabler_pid}"))
+                .json(&json!({}))
+                .await
+                .status_code(),
+            422
+        );
+        assert_eq!(
+            request
+                .put(&format!("/api/plans/{enabler_pid}/enables/{parent_pid}"))
+                .json(&json!({ "note": "   " }))
+                .await
+                .status_code(),
+            422
+        );
+        assert_eq!(
+            request
+                .put(&format!(
+                    "/api/plans/{enabler_pid}/enables/{}",
+                    uuid::Uuid::new_v4()
+                ))
+                .json(&json!({}))
+                .await
+                .status_code(),
+            404
+        );
+
+        // Create enabling link before parent has any approved gate review -> parent_not_approved.
+        let created_link: Value = request
+            .put(&format!("/api/plans/{enabler_pid}/enables/{parent_pid}"))
+            .json(&json!({ "note": "Provides shared login" }))
+            .await
+            .json();
+        assert_eq!(created_link["status"], "parent_not_approved");
+        assert_eq!(created_link["flags"], json!(["parent_not_approved"]));
+
+        // Approve gate on parent -> parent is now approved, AND its content_hash changed -> parent_changed_since.
+        request
+            .post(&format!("/api/plans/{parent_pid}/gate-reviews"))
+            .json(&json!({ "gate": "g0_concept", "decision": "approved" }))
+            .await
+            .assert_status_ok();
+        let after_gate: Value = request
+            .get(&format!("/api/plans/{enabler_pid}/enables"))
+            .await
+            .json();
+        assert_eq!(
+            after_gate["counts"]["parent_changed_since"], 1,
+            "{after_gate}"
+        );
+        assert_eq!(after_gate["enables"][0]["status"], "parent_changed_since");
+        assert_eq!(
+            after_gate["enables"][0]["flags"],
+            json!(["parent_changed_since"])
+        );
+
+        // Refresh enabling link -> aligned.
+        let refreshed: Value = request
+            .put(&format!("/api/plans/{enabler_pid}/enables/{parent_pid}"))
+            .json(&json!({ "note": "Synced after G0" }))
+            .await
+            .json();
+        assert_eq!(refreshed["status"], "aligned");
+        assert_eq!(refreshed["flags"], json!([]));
+
+        // Edit parent plan -> content_hash changes -> parent_changed_since returns.
+        let parent_get = request.get(&format!("/api/plans/{parent_pid}")).await;
+        let etag = parent_get
+            .maybe_header("etag")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let mut parent_body: Value = parent_get.json();
+        parent_body["name"] = json!("Core programme v2");
+        request
+            .put(&format!("/api/plans/{parent_pid}"))
+            .add_header(axum::http::header::IF_MATCH, etag.as_str())
+            .json(&parent_body)
+            .await
+            .assert_status_ok();
+
+        let after_edit: Value = request
+            .get(&format!("/api/plans/{enabler_pid}/enables"))
+            .await
+            .json();
+        assert_eq!(after_edit["enables"][0]["status"], "parent_changed_since");
+
+        // End-to-end line-of-sight read shows every link and every gap honestly.
+        let los: Value = request.get("/api/executive/line-of-sight").await.json();
+        assert_eq!(los["effect_checks_built"], false);
+        assert_eq!(los["counts"]["objectives"], 2);
+        assert_eq!(los["counts"]["without_plan"], 1);
+        assert_eq!(los["counts"]["enabling_parent_changed_since"], 1);
+        assert_eq!(los["truncated"], false);
+
+        let served_entry = los["objectives"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["objective"]["pid"] == obj_served_pid)
+            .expect("served objective");
+        assert_eq!(served_entry["plans"].as_array().unwrap().len(), 1);
+        assert_eq!(served_entry["plans"][0]["milestones_count"], 1);
+        assert_eq!(served_entry["plans"][0]["benefits_count"], 1);
+        assert_eq!(served_entry["direct_benefits"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            served_entry["plans"][0]["enables"][0]["status"],
+            "parent_changed_since"
+        );
+        let served_gaps: Vec<&str> = served_entry["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert!(served_gaps.contains(&"no_effect_check"), "{served_gaps:?}");
+        assert!(
+            served_gaps.contains(&"parent_changed_since"),
+            "{served_gaps:?}"
+        );
+
+        let empty_entry: Value = request
+            .get(&format!(
+                "/api/executive/line-of-sight?objective={obj_empty_pid}"
+            ))
+            .await
+            .json();
+        assert_eq!(empty_entry["counts"]["objectives"], 1);
+        let empty_gaps: Vec<&str> = empty_entry["objectives"][0]["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert!(empty_gaps.contains(&"no_plan"), "{empty_gaps:?}");
+        assert!(empty_gaps.contains(&"no_milestones"), "{empty_gaps:?}");
+        assert!(empty_gaps.contains(&"no_benefits"), "{empty_gaps:?}");
+
+        // Delete enabling link and verify second delete is 404.
+        request
+            .delete(&format!("/api/plans/{enabler_pid}/enables/{parent_pid}"))
+            .await
+            .assert_status_ok();
+        assert_eq!(
+            request
+                .delete(&format!("/api/plans/{enabler_pid}/enables/{parent_pid}"))
+                .await
+                .status_code(),
+            404
+        );
+
+        // Verify audit actions were written.
+        let actions: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT action FROM audit_logs
+             WHERE action IN (
+                'benefit_objective_linked',
+                'benefit_objective_unlinked',
+                'plan_enabling_link_set',
+                'plan_enabling_link_removed'
+             )
+             ORDER BY action",
+        )
+        .fetch_all(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(
+            actions,
+            vec![
+                "benefit_objective_linked",
+                "benefit_objective_unlinked",
+                "plan_enabling_link_removed",
+                "plan_enabling_link_set",
+            ]
+        );
+    })
+    .await;
+}

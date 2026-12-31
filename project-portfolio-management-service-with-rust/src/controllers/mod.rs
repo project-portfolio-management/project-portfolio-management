@@ -44,6 +44,7 @@ pub mod insights;
 pub mod issue_configuration;
 pub mod issues;
 pub mod lessons;
+pub mod line_of_sight;
 pub mod metrics;
 pub mod modules;
 pub mod my_work;

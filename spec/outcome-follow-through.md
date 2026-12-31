@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, OF-7, steps 1 and 2 of OF-3, and step 1 of OF-4 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -126,6 +126,13 @@ The reverse list first (objectives that no work serves, a query over `objective_
 - Stopping a programme closes the programme only. A plan beneath it is judged by itself, so its objectives still read as served until it is closed too.
 - `counts` gives the objectives looked at, served, and in each state, and `derivation` the rule (OF-P1). At most 500 are listed (`truncated`). A plan the caller cannot read is left out without a trace.
 - Both this view and the alignment view leave out deleted objectives. They differ in two ways: the alignment view counts a closed plan as aligned; and this one also applies the record-level read policy to each plan, as a list of records does. The strategic alignment in the scores and the scenarios leaves deleted objectives out too.
+
+**Second part built** (2026-12-31, `OF-7b`): migration `20261230000155_line_of_sight` adds optional `benefits.objective_pid` and `plan_enabling_links` (`enabling_plan_pid`, `parent_plan_pid`, `parent_version`, optional `note`, `created_by`).
+
+- `POST /api/plans/{pid}/benefits` accepts optional `objective_pid`; `PUT /api/plans/{pid}/benefits/{b_pid}/objective` sets or clears the benefit-to-objective link (audited as `benefit_objective_linked` / `benefit_objective_unlinked`).
+- `PUT /api/plans/{pid}/enables/{parent_pid}` creates or refreshes an `enables` link recording the parent plan's current content version (`content_hash`, or `updated_at` microseconds if unhashed); `DELETE …/enables/{parent_pid}` removes it; `GET /api/plans/{pid}/enables` evaluates each link as `aligned`, `parent_not_approved` (no `stage` and no approved gate review), or `parent_changed_since` (content version moved since recorded), with `flags` listing every condition that holds. Unreadable or deleted parents are omitted without a trace.
+- `GET /api/executive/line-of-sight` (`?period=`, `?objective=`) traces objective -> plan -> milestone -> benefit -> effect check across live readable plans, listing every missing link in `gaps` (`no_plan`, `only_closed_plans`, `no_milestones`, `no_benefits`, `no_effect_check`, `parent_not_approved`, `parent_changed_since`). `effect_checks_built` is `false` until OF-2 is built so `no_effect_check` stays visible rather than zero (OF-P2).
+- **Not built:** OF-2 effect-check rows themselves; web or mobile UI screens.
 
 ### OF-8 Repeated slippage across the portfolio
 

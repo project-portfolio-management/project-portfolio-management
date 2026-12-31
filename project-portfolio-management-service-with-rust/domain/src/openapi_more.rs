@@ -2291,6 +2291,34 @@ fn kpi_okr_paths() -> Value {
                 vec![query("period", false, "only objectives of this period (an exact match)")],
                 &[("200", "The objectives, the counts and the rule")])
         },
+        "/api/executive/line-of-sight": {
+            "get": op("executive", "End-to-end line of sight from objective to plan, milestone, benefit and effect check (OF-7b)",
+                "Derived on read across live objectives and live plans the caller can read (unreadable plans are omitted without a trace). Traces each objective to its linked plans, their milestones, their benefits (plus any benefit directly linked via objective_pid), their enabling links to parent plans (flagging parent_not_approved and parent_changed_since), and benefit validations. Every missing step is shown explicitly in gaps (no_plan, only_closed_plans, no_milestones, no_benefits, no_effect_check, parent_not_approved, parent_changed_since). OF-2 effect checks are not yet built, so effect_check_status is not_built and no_effect_check stays visible rather than zero (OF-P2). At most 500 objectives are listed (truncated says when there were more); counts cover all. Carries as_of and derivation.",
+                vec![query("period", false, "only objectives of this period (exact match)"), query("objective", false, "only this objective pid")],
+                &[("200", "as_of, effect_checks_built, counts, objectives, truncated, derivation"), ("422", "Malformed objective pid")])
+        },
+        "/api/plans/{pid}/benefits/{b_pid}/objective": {
+            "put": op("strategy", "Link or unlink a benefit to a strategic objective (OF-7b)",
+                "Body: objective_pid (a live objective pid, or null to clear). Audited as benefit_objective_linked or benefit_objective_unlinked.",
+                vec![uuid_param("pid"), uuid_param("b_pid")],
+                &[("200", "pid, plan_pid, objective_pid"), ("404", "Unknown plan or benefit"), ("422", "objective_pid is not a live objective")])
+        },
+        "/api/plans/{pid}/enables": {
+            "get": op("strategy", "Outgoing enabling links from a plan to its parent plans, with approval and version status (OF-7b)",
+                "Derived on read from plan_enabling_links and each live readable parent plan's current approval state (stage or approved gate review) and content version. Each link carries recorded_version, current_version, status (aligned, parent_not_approved, or parent_changed_since) and flags listing every active condition. Unreadable or deleted parent plans are omitted without a trace.",
+                vec![uuid_param("pid")],
+                &[("200", "plan_pid, enables, counts, derivation"), ("404", "Unknown plan")])
+        },
+        "/api/plans/{pid}/enables/{parent_pid}": {
+            "put": op("strategy", "Create or refresh an enables link from this plan to a parent plan (OF-7b)",
+                "Records the parent plan's current content version so later edits to the parent show parent_changed_since until refreshed. Body: optional note (up to 500 characters). Audited as plan_enabling_link_set.",
+                vec![uuid_param("pid"), uuid_param("parent_pid")],
+                &[("200", "The link and its immediate status/flags"), ("404", "Unknown plan, or unknown/unreadable parent plan"), ("422", "Self-link, blank/over-long note, or per-plan cap of 100 links reached")]),
+            "delete": op("strategy", "Remove an enables link from this plan to a parent plan (OF-7b)",
+                "Deletes the enabling link and audits plan_enabling_link_removed.",
+                vec![uuid_param("pid"), uuid_param("parent_pid")],
+                &[("200", "removed: true"), ("404", "Unknown plan or link")])
+        },
         "/api/okrs": {
             "get": op("okrs", "Objectives with key results and derived scores",
                 "Every objective (optionally one period) with each key result's derived progress or the reason it has none, its latest check-in with confidence, and the objective's score. Ordered least progressed first; an objective with no measurable key result is unmeasured and sorts last, never as zero. Confidence is shown beside each key result and never blended into a score.",

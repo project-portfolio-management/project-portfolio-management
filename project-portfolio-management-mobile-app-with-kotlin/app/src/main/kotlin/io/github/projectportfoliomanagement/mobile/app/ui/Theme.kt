@@ -36,8 +36,9 @@ fun PpmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
         surfaceContainerHigh = tokens.base200,
         surfaceContainerHighest = tokens.base200,
         onSurfaceVariant = tokens.baseContent,
-        error = tokens.error,
-        onError = tokens.errorContent,
+        // The error role also draws the field outline. Lily's pink is too faint on white (AU-63).
+        error = if (dark) tokens.error else tokens.errorContent,
+        onError = if (dark) tokens.errorContent else tokens.base100,
     )
     LilyTheme(tokens) {
         MaterialTheme(colorScheme = colors) {

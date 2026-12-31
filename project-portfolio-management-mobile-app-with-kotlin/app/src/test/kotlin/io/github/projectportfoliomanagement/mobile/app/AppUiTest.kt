@@ -46,6 +46,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assert
@@ -491,10 +492,10 @@ class AppUiTest {
         rule.onNodeWithText("Create plan").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("There is a problem").assertExists()
-        // In the summary (a button that focuses the field) and beside the field (the field's error).
-        rule.onNode(hasText("code: exceeds 4096 characters") and hasClickAction()).assertExists()
-        rule.onNode(hasText("in_language: \"x\" is not a valid BCP-47 tag") and hasClickAction()).assertExists()
-        rule.onNode(hasSetTextAction() and hasContentDescription("Code", substring = true)).assertExists()
+        // The service also names a field that is absent from this form. Only Code has a focus target.
+        rule.onNodeWithText("in_language: \"x\" is not a valid BCP-47 tag").assert(!hasClickAction())
+        rule.onNode(hasText("code: exceeds 4096 characters") and hasClickAction()).performClick()
+        field("Code").assertIsFocused()
         checkScreen()
     }
 

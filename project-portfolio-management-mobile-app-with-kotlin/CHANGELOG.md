@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-63, 2026-12-29). Text actions and field links are underlined. Error summaries keep Lily's heading and
+focus, with buttons at least 48 dp wide and high for the field links. A problem with no field on the form appears
+as plain text. Light mode uses Lily's dark red for error borders. No changes to Lily. No physical device or
+TalkBack session was used.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

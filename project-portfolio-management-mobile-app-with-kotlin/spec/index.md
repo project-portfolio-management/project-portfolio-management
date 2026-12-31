@@ -80,6 +80,13 @@ move the problems are shown in a `LilyAlert` (there is no form to summarise).
   from the same tokens and Lily its text styles from Material's type scale (sp, so the font size setting applies). In the
   dark theme Material's `primary` is Lily's link colour and `onPrimary` its base colour (AU-62): Material also writes with
   `primary`, and the dark theme's own is about 3.4:1 on the base. `ThemeContrastTest` holds both pairs at 4.5:1.
+- App text buttons and tappable problems in a form's error summary underline their labels in both themes.
+  The summary heading and inline errors stay plain. New Plan shows problems without a field on the
+  form as plain text immediately after the field links. Only a link to a field has a button role.
+  Lily's `ErrorSummary` supplies the heading and focus on arrival. Material buttons below it keep
+  even a short problem label at least 48 dp wide and 48 dp high.
+  An outlined text field's error border must contrast at least 3:1 with its surface. Material uses Lily's
+  dark red error content colour for errors in light mode and its pink error colour in dark mode (AU-63).
 - Lily: `Field` (every text field and choice), `ErrorSummary` (server and new-plan forms), `SummaryList` (plan fields),
   `Tag` (plan and task status), `RecordList` / `RecordListItem` (child plans, tasks), `InsetText`, `LilyAlert`. `LilyCard`
   is not used yet.

@@ -28,7 +28,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.lilydesignsystem.compose.AlertKind
-import io.github.lilydesignsystem.compose.ErrorSummary
 import io.github.lilydesignsystem.compose.InsetText
 import io.github.lilydesignsystem.compose.LilyAlert
 import io.github.lilydesignsystem.compose.Politeness
@@ -144,8 +143,7 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
             if (vm.problems.isNotEmpty()) {
                 // Takes focus when it appears, so each refusal is a new one.
                 key(vm.refusals) {
-                    ErrorSummary(
-                        title = stringResource(R.string.there_is_a_problem),
+                    FormErrorSummary(
                         problems = vm.problems.map { (key, res) -> Problem(stringResource(res)) { focus[key]?.requestFocus() } },
                     )
                 }

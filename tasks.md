@@ -4658,9 +4658,9 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   leveling (a deleted plan's bookings are fixed background load, `controllers/leveling.rs`), the milestone-due sweep
   (selects a deleted plan's overdue milestones, `controllers/automation.rs`), compliance and auditor findings, the board
   pack's releases and completed milestones, the weekly timesheet (a deleted plan's entries count as unreadable), and anything the AU-65 test's data does not reach (dependency edges).
-- [ ] **AU-63 (S, Android) — To look at**: in dark, text buttons are now near the body text's colour (about 1.3:1), with
-  no border or underline; in light, the `error` colour is 2.9:1 on white, below 3:1 for the border of a field in error
-  (the error words use the text colour). Both by calculation; no screen looked at.
+- [x] **AU-63 (S, Android) — Text actions and field errors are distinguishable.** Text buttons and links in an
+  error summary are underlined, and light mode uses a darker error border. Compose tests check the border
+  contrast, underline, button role, minimum target and focus on the named field.
 - [x] **AU-17 (S, iOS) — Dates are encoded from Gregorian components** in the picker's time zone. Done 2026-12-05
   (uncommitted).
 - [x] **AU-18 (S, iOS) — A partial or unreadable plan date does not hide the plan**; keep the text. Update `spec/mobile-apps.md`.

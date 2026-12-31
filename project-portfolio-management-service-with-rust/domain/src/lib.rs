@@ -158,6 +158,7 @@ pub mod sinks;
 pub mod start_control;
 pub mod status_evidence;
 pub mod status_updates;
+pub mod stop_checklist;
 /// Pure PPM strategy rules (scenario evaluation, OKR weights, ROI).
 pub mod strategy;
 pub mod subjects;

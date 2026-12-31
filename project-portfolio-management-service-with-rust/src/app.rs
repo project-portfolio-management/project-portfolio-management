@@ -522,6 +522,7 @@ impl App {
             .add_route(controllers::director_summary::routes())
             .add_route(controllers::confidence::routes())
             .add_route(controllers::programme_gates::routes())
+            .add_route(controllers::stop_checklist::routes())
             .add_route(controllers::funding::routes())
             .add_route(controllers::fever::routes())
             .add_route(controllers::pack_rhythm::routes())
@@ -783,6 +784,8 @@ impl App {
             "budget_lines",
             "risks",
             "gate_reviews",
+            "stop_checklist_dependants",
+            "stop_checklists",
             "proposals",
         ] {
             Self::delete_all(ctx, table).await?;

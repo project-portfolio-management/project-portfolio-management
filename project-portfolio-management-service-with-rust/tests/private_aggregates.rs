@@ -137,6 +137,7 @@ const AGGREGATES: &[&str] = &[
     "/api/prioritization?model=wsjf",
     "/api/scenarios/frontier?currency=GBP&steps=4",
     "/api/prioritization?model=rice",
+    "/api/programmes/long-pauses",
     "/api/proposals",
     "/api/proposals/forecast",
     "/api/reports",

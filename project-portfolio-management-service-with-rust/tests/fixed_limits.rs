@@ -541,6 +541,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     ("GET /api/ideas", "", 1, Says::Word("say_cut(")),
     (
+        "controllers/stop_checklist.rs",
+        "long_pauses",
+        1,
+        Says::Word("\"truncated\""),
+    ),
+    (
         "controllers/subject_documents.rs",
         "export",
         2,

@@ -93,6 +93,9 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("meetings", "held_by"),
     ("plan_status_cadences", "set_by"),
     ("status_updates", "posted_by"),
+    ("stop_checklists", "opened_by"),
+    ("stop_checklists", "completed_by"),
+    ("stop_checklist_dependants", "answered_by"),
     ("escalations", "raised_by"),
     ("escalations", "owner_ref"),
     ("escalation_events", "actor"),
@@ -306,6 +309,7 @@ pub const DOCUMENTS: &[(&str, &str)] = &[
     ("saved_views", "filter"),
     ("scheduled_actions", "payload"),
     ("status_updates", "claims"),
+    ("stop_checklists", "notify_list"),
 ];
 
 /// The JSON columns not in [`DOCUMENTS`], and why.

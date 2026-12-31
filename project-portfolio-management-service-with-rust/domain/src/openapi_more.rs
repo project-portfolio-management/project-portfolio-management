@@ -1222,6 +1222,33 @@ fn programme_gate_paths() -> Value {
             "post": op("gates", "Pause, resume or stop a programme by a recorded decision",
                 "Body: status (active, paused or stopped), reason (at least 10 characters), and optionally gate_review_pid or exception_pid of this programme. Needs access=admin or programme=decider. Only a plan of kind Program. Stopped is terminal; repeating the current status is 409. The decider and the date are recorded and the history cannot be edited. Audited.",
                 vec![pid()], &[("200", "plan_pid, status, decision"), ("403", "Not a decider"), ("409", "Stopped, or already that status"), ("422", "Not a programme, thin reason, or a link that is not this programme's")])
+        },
+        "/api/plans/{pid}/stop-checklist": {
+            "post": op("gates", "Open a stop checklist on a stopped programme (OF-9)",
+                "Requires a recorded DP-5 stopped decision on this programme (409 otherwise or if already opened). Snapshots waiting child plans, planned gates and outgoing dependencies without deleting anything. Body (optional): notify_list (audience, by, done), thanks_note, lessons_reviewed, workforce_hold_ref. Audited as stop_checklist_opened.",
+                vec![pid()], &[("200", "The stop checklist with snapshotted dependants, lessons and blockers"), ("404", "Unknown plan"), ("409", "Programme is not stopped or checklist already exists"), ("422", "Invalid notify_list or text field")]),
+            "get": op("gates", "Read a stopped programme's stop checklist (OF-9)",
+                "Derived view over the stored checklist, its dependants, the plan's recorded lessons, and completion blockers (unanswered_dependants, thanks_not_recorded, lessons_not_reviewed). Returns 404 when no stop checklist has been opened.",
+                vec![pid()], &[("200", "Checklist, dependants, lessons, counts, ready_to_complete, blockers"), ("404", "Unknown plan or no stop checklist")]),
+            "put": op("gates", "Update an open stop checklist (OF-9)",
+                "Updates notify_list, thanks_note (omit to keep, null to clear), lessons_reviewed, or workforce_hold_ref (omit to keep, null to clear). Refused (409) once completed. Audited as stop_checklist_updated.",
+                vec![pid()], &[("200", "Updated checklist view"), ("404", "Unknown plan or checklist"), ("409", "Checklist already completed"), ("422", "Invalid field")])
+        },
+        "/api/plans/{pid}/stop-checklist/dependants/{dep_pid}": {
+            "put": op("gates", "Answer one waiting dependant on an open stop checklist (OF-9)",
+                "Body: answer (released, re_pointed, or closed) and optional note (up to 1000 chars). Refused (409) once completed. Audited as stop_dependant_answered.",
+                vec![pid(), uuid_param("dep_pid")], &[("200", "Updated dependant row"), ("404", "Unknown plan, checklist or dependant"), ("409", "Checklist already completed"), ("422", "Unknown answer or bad note")])
+        },
+        "/api/plans/{pid}/stop-checklist/complete": {
+            "post": op("gates", "Complete a stop checklist (OF-9)",
+                "Marks the checklist completed once every waiting dependant is answered and thanks and lessons review are recorded. Refuses (409) with blockers if any dependant is unanswered, thanks are missing, or lessons are unreviewed. Deletes nothing; audited as stop_checklist_completed.",
+                vec![pid()], &[("200", "Completed checklist view"), ("404", "Unknown plan or checklist"), ("409", "Already completed or blockers remain")])
+        },
+        "/api/programmes/long-pauses": {
+            "get": op("gates", "Programmes paused past a calendar-day threshold, with what is still waiting (OF-9)",
+                "Derived on read across live readable Program plans whose recorded DP-5 status at as_of is paused for at least threshold_days calendar days (default 90, 1..=3650). Ordered oldest pause first; at most 500 listed (truncated says when there were more). Each entry lists still-waiting readable child plans, planned gates, outgoing dependencies and flagged allocations. A finding only: nothing stops or deletes automatically (OF-P6). Carries as_of and the rule.",
+                vec![query("threshold_days", false, "calendar days paused (1..=3650, default 90)"), query("as_of", false, "date today means (default today)")],
+                &[("200", "as_of, rule, counts, programmes, truncated, note"), ("422", "threshold_days out of range or bad as_of")])
         }
     })
 }

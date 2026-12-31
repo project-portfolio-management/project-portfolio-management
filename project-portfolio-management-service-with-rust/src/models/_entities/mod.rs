@@ -172,6 +172,8 @@ pub mod sprints;
 pub mod start_overrides;
 pub mod start_queue_entries;
 pub mod status_updates;
+pub mod stop_checklist_dependants;
+pub mod stop_checklists;
 pub mod strategic_aims;
 pub mod task_ccpm_estimates;
 pub mod task_costs;

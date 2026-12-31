@@ -726,6 +726,8 @@ static_pid_queries!(
         "start_overrides",
         "start_queue_entries",
         "status_updates",
+        "stop_checklist_dependants",
+        "stop_checklists",
         "task_ccpm_estimates",
         "task_transitions",
         "threshold_decisions",

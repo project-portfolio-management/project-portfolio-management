@@ -141,6 +141,10 @@ const UNREACHED: &[(&str, &str)] = &[
         "one plan's cadence (an object, not a list); a 404 until a cadence is set, which this census does not do",
     ),
     (
+        "/api/plans/{pid}/stop-checklist",
+        "one stopped programme's stop checklist (an object, not a list); a 404 until a checklist is opened, which this census does not do",
+    ),
+    (
         "/api/plans/{pid}/score",
         "one plan's score (an object, not a list); needs `?model=` and a plan this census does not create",
     ),

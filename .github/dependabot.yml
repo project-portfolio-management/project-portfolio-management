@@ -1,4 +1,9 @@
 version: 2
+registries:
+  # Dependabot's egress proxy blocks registry.fedoraproject.org unless declared explicitly (26 Dec audit #18).
+  fedora-registry:
+    type: docker-registry
+    url: https://registry.fedoraproject.org
 updates:
   - package-ecosystem: cargo
     # Its fuzz crate has a lockfile of its own, and the two are raised together (AG-16): CI refuses a stale one.
@@ -113,6 +118,8 @@ updates:
       - dependency-name: dtolnay/rust-toolchain
   - package-ecosystem: docker
     directory: /project-portfolio-management-service-with-rust
+    registries:
+      - fedora-registry
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7
@@ -120,6 +127,8 @@ updates:
       interval: weekly
   - package-ecosystem: docker
     directory: /project-portfolio-management-ui-with-svelte
+    registries:
+      - fedora-registry
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7
@@ -127,6 +136,8 @@ updates:
       interval: weekly
   - package-ecosystem: docker
     directory: /ci/postgres-tls
+    registries:
+      - fedora-registry
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7
@@ -134,6 +145,8 @@ updates:
       interval: weekly
   - package-ecosystem: docker
     directory: /ci/postgres-plpgsql-check
+    registries:
+      - fedora-registry
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7
@@ -141,12 +154,16 @@ updates:
       interval: weekly
   - package-ecosystem: docker
     directory: /ci/debian-base
+    registries:
+      - fedora-registry
     cooldown:
       default-days: 7
     schedule:
       interval: weekly
   - package-ecosystem: docker
     directory: /ci/redis
+    registries:
+      - fedora-registry
     cooldown:
       default-days: 7
     schedule:

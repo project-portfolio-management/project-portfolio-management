@@ -24,6 +24,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Dependabot Fedora registry & digest-check error handling (26 Dec audit #18):** declared `fedora-registry`
+  (`https://registry.fedoraproject.org`) in `.github/dependabot.yml` and linked it to all six `docker` update entries
+  to allowlist Fedora tag lookups in Dependabot's egress proxy; updated `scripts/update-image-digests.py` to cache
+  failed lookups and fail non-zero on registry query errors instead of reporting all digests current, and extended its
+  `--self-test` to enforce the Dependabot registry link. Not verified: live GitHub Dependabot execution only runs on
+  GitHub's hosted updater after merge (if GitHub's hosted validator rejects a credential-less in-file `docker-registry`,
+  an organization-level Anonymous registry will be needed in GitHub Settings).
 
 ## 27 December (release 0.4.4)
 

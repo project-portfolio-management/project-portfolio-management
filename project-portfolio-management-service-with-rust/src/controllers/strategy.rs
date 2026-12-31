@@ -1463,6 +1463,9 @@ pub(crate) struct BenefitPayload {
     /// Date the benefit is expected to be realized; `None` when unknown.
     #[serde(default)]
     expected_on: Option<crate::datetime::Date>,
+    /// Optional strategic objective this benefit directly serves (OF-7b).
+    #[serde(default)]
+    objective_pid: Option<Uuid>,
 }
 
 /// `POST /api/plans/{pid}/benefits` — declare an expected
@@ -1498,14 +1501,24 @@ async fn create_benefit(
         return Err(unprocessable(&problems.join("; ")));
     }
     let item = super::governance::find_item(&ctx, &pid).await?;
+    if let Some(obj_pid) = payload.objective_pid {
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM objectives WHERE pid = $1 AND deleted_at IS NULL)",
+        )
+        .bind(obj_pid)
+        .fetch_one(crate::db::pool(&ctx))
+        .await?;
+        if !exists {
+            return Err(unprocessable("objective_pid is not a live objective"));
+        }
+    }
     let row_pid = Uuid::new_v4();
     let mut tx = crate::db::begin(&ctx).await?;
-    // The columns the insert set before SQ-1, no more (`recurrence`, `annualized_minor`, `classification` and `kpi_pid`
-    // are the table's defaults).
+    // The columns the insert set before SQ-1, plus optional `objective_pid` (OF-7b).
     sqlx::query(
         "INSERT INTO benefits (pid, plan_pid, title, category, currency, target_minor, realized_minor, target_note,
-             realized_note, expected_on, status, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 0, $7, NULL, $8, 'planned', NULL)",
+             realized_note, expected_on, status, objective_pid, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 0, $7, NULL, $8, 'planned', $9, NULL)",
     )
     .bind(row_pid)
     .bind(item.pid)
@@ -1515,6 +1528,7 @@ async fn create_benefit(
     .bind(payload.target_minor)
     .bind(&payload.target_note)
     .bind(payload.expected_on)
+    .bind(payload.objective_pid)
     .execute(tx.conn())
     .await?;
     AuditModel::record_on(tx.conn(), row_pid, "benefit_declared", caller.actor(), None)

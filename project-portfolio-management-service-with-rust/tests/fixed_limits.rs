@@ -389,6 +389,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Word("say_cut("),
     ),
     (
+        "controllers/line_of_sight.rs",
+        "line_of_sight",
+        1,
+        Says::Word("\"truncated\""),
+    ),
+    (
         "controllers/meetings.rs",
         "references",
         4,

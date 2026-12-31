@@ -136,6 +136,7 @@ GET /api/executive/alignment
 GET /api/executive/benefits
 GET /api/executive/decisions
 GET /api/executive/health
+GET /api/executive/line-of-sight
 GET /api/executive/unserved-objectives
 GET /api/feeds/calendar.ics
 GET /api/feeds/me.atom
@@ -281,6 +282,7 @@ POST /api/plans/{pid}/allocations/{a_pid}/resolve
 GET /api/plans/{pid}/audit
 GET /api/plans/{pid}/benefits
 POST /api/plans/{pid}/benefits
+PUT /api/plans/{pid}/benefits/{b_pid}/objective
 POST /api/plans/{pid}/benefits/{b_pid}/realize
 PUT /api/plans/{pid}/benefits/{benefit}/classification
 GET /api/plans/{pid}/benefits/{benefit}/validations
@@ -357,6 +359,9 @@ GET /api/plans/{pid}/earned-value/rollup
 GET /api/plans/{pid}/earned-value/series
 POST /api/plans/{pid}/earned-value/snapshot
 GET /api/plans/{pid}/effort
+GET /api/plans/{pid}/enables
+DELETE /api/plans/{pid}/enables/{parent_pid}
+PUT /api/plans/{pid}/enables/{parent_pid}
 GET /api/plans/{pid}/escalations
 POST /api/plans/{pid}/escalations
 GET /api/plans/{pid}/escalations/{epid}

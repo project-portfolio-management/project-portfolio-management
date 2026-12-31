@@ -1310,6 +1310,43 @@ async fn the_okr_and_skill_gap_reads_keep_a_private_plan_out() {
                 "{url} answers a member and a non-member alike"
             );
         }
+
+        // OF-7b: a non-member with write/delete access on a public plan still gets 404 (not 200)
+        // when trying to DELETE an enabling link whose parent is a private plan, leaving the link intact.
+        let open: Value = with!(request.post("/api/plans"), who.outsider)
+            .json(&json!({ "kind": "Project", "name": "Open enabler" }))
+            .await
+            .json();
+        let open = open["pid"].as_str().expect("open plan");
+        with!(
+            request.put(&format!("/api/plans/{open}/enables/{plan}")),
+            who.member
+        )
+        .json(&json!({ "note": "Private parent link" }))
+        .await
+        .assert_status_ok();
+        assert_eq!(
+            with!(
+                request.delete(&format!("/api/plans/{open}/enables/{plan}")),
+                who.outsider
+            )
+            .await
+            .status_code(),
+            404
+        );
+        let still_there = with!(
+            request.get(&format!("/api/plans/{open}/enables")),
+            who.member
+        )
+        .await
+        .text();
+        assert!(still_there.contains(&plan), "{still_there}");
+        with!(
+            request.delete(&format!("/api/plans/{open}/enables/{plan}")),
+            who.member
+        )
+        .await
+        .assert_status_ok();
     })
     .await;
 }

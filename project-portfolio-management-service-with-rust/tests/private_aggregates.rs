@@ -100,6 +100,7 @@ const AGGREGATES: &[&str] = &[
     "/api/executive/benefits",
     "/api/executive/decisions",
     "/api/executive/health",
+    "/api/executive/line-of-sight",
     "/api/executive/unserved-objectives",
     "/api/financials/exposure",
     "/api/financials/variance",
@@ -571,7 +572,22 @@ async fn seed(
     .await;
     post(format!("/api/plans/{p}/time-entries"), json!({ "task_pid": t, "actor_ref": PERSON, "spent_on": project_portfolio_management::tz::deployment_today().to_string(), "minutes": 120 * scale, "category": "work" })).await;
     post("/api/kpis".into(), json!({ "name": format!("{name} kpi"), "direction": "higher_better", "target_value": 90, "red_value": 50, "plan_pid": p })).await;
-    post(format!("/api/plans/{p}/benefits"), json!({ "title": format!("{name} benefit"), "category": "cost_saving", "currency": "GBP", "target_minor": 9000 * scale })).await;
+    post(
+        format!("/api/plans/{p}/benefits"),
+        json!({
+            "title": format!("{name} benefit"),
+            "category": "cost_saving",
+            "currency": "GBP",
+            "target_minor": 9000 * scale,
+            "objective_pid": objective
+        }),
+    )
+    .await;
+    request
+        .put(&format!("/api/plans/{p}/enables/{hub}"))
+        .add_header(who.0.clone(), who.1.clone())
+        .json(&json!({ "note": format!("{name} enables hub") }))
+        .await;
     post(
         format!("/api/plans/{p}/gate-reviews"),
         json!({ "gate": "g0_concept", "decision": "approved" }),
@@ -888,6 +904,46 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
         assert!(!for_rm.text().contains("CF5 secret task") && !for_rm.text().contains(&secret.plan), "{}", for_rm.text());
         let for_admin = request.get("/api/resource-plan/role-tasks?role=cf5-drill").add_header(admin.0.clone(), admin.1.clone()).await.text();
         assert!(for_admin.contains("CF5 secret task"), "{for_admin}");
+
+        // OF-7b: a non-member cannot link to or inspect an enabling link targeting a private parent plan.
+        assert_eq!(
+            request
+                .put(&format!("/api/plans/{}/enables/{}", public.plan, secret.plan))
+                .add_header(bob.0.clone(), bob.1.clone())
+                .json(&json!({}))
+                .await
+                .status_code(),
+            404
+        );
+        request
+            .put(&format!("/api/plans/{}/enables/{}", public.plan, secret.plan))
+            .add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({ "note": "Private parent" }))
+            .await
+            .assert_status_ok();
+        let bob_enables = request
+            .get(&format!("/api/plans/{}/enables", public.plan))
+            .add_header(bob.0.clone(), bob.1.clone())
+            .await
+            .text();
+        assert!(!bob_enables.contains(&secret.plan), "{bob_enables}");
+        let bob_los = request
+            .get("/api/executive/line-of-sight")
+            .add_header(bob.0.clone(), bob.1.clone())
+            .await
+            .text();
+        assert!(!bob_los.contains(&secret.plan), "{bob_los}");
+        let alice_enables = request
+            .get(&format!("/api/plans/{}/enables", public.plan))
+            .add_header(alice.0.clone(), alice.1.clone())
+            .await
+            .text();
+        assert!(alice_enables.contains(&secret.plan), "{alice_enables}");
+        request
+            .delete(&format!("/api/plans/{}/enables/{}", public.plan, secret.plan))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .assert_status_ok();
     })
     .await;
 }
@@ -1091,6 +1147,7 @@ async fn a_deleted_plan_is_in_no_total() {
             "/api/capacity/utilization?by=person",
             "/api/controls/coverage",
             "/api/executive/benefits",
+            "/api/executive/line-of-sight",
             "/api/milestone-slips",
             "/api/technology/debt",
             "/api/technology/flow",

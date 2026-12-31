@@ -255,6 +255,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/executive/benefits", "insights", "`GET /api/executive/benefits` — benefits realization per portfolio bucket: per-currency target vs realized (with a ratio only where a positive target exists) plus non-financial benefit counts by status. Currencies never merge."),
     ("get", "/api/executive/decisions", "insights", "`GET /api/executive/decisions` — the chronological decision log: gate-review verdicts, scenario commits, decided proposals (approved / rejected / promoted), and record merges, newest first. Every entry is already stored by its own subsystem; this is a projection, not a new record type."),
     ("get", "/api/executive/health", "insights", "`GET /api/executive/health` — the CEO portfolio-health briefing: one row per portfolio (plus an `unassigned` bucket) with a derived RAG rollup, overdue milestones, escalated risks, open-risk exposure, overrun currencies, and member counts. The bucket status is the worst member colour. Derivation matches `/api/at-a-glance`."),
+    ("get", "/api/executive/line-of-sight", "line_of_sight", "`GET /api/executive/line-of-sight` — trace objective -> plan -> milestone -> benefit -> effect check across readable plans, showing every gap as a gap (OF-7b)."),
     ("get", "/api/executive/unserved-objectives", "unserved_objectives", "`GET /api/executive/unserved-objectives` — objectives with no live plan linked, over the plans you can read."),
     ("get", "/api/feeds/calendar.ics", "feeds", "`GET /api/feeds/calendar.ics?token=` — the owner's due tasks, plus the milestones and sprint dates of the plans those tasks sit in, as all-day events with stable UIDs."),
     ("get", "/api/feeds/me.atom", "feeds", "`GET /api/feeds/me.atom?token=` — the owner's notifications (newest 100) as an Atom feed. `If-None-Match` returns `304` when nothing changed."),
@@ -393,6 +394,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/audit", "plans", "Audit trail for a single plan, or another record, filtered as the recent entries are. `GET /api/plans/{pid}/audit`.  # Errors  `400` when `pid` is not a UUID."),
     ("get", "/api/plans/{pid}/benefits", "strategy", "`GET /api/plans/{pid}/benefits` — the benefits plus per-currency target/realized totals and a simple ROI against the item's recorded budget actuals (basis points; absent when spend is zero or currencies differ)."),
     ("post", "/api/plans/{pid}/benefits", "strategy", "`POST /api/plans/{pid}/benefits` — declare an expected benefit (financial via minor units, or non-financial via note)."),
+    ("put", "/api/plans/{pid}/benefits/{b_pid}/objective", "line_of_sight", "`PUT /api/plans/{pid}/benefits/{b_pid}/objective` — link or unlink a benefit to an objective (OF-7b)."),
     ("post", "/api/plans/{pid}/benefits/{b_pid}/realize", "strategy", "`POST /api/plans/{pid}/benefits/{b_pid}/realize` — record realized value against a benefit of the plan and optionally move its status; audited as `benefit_realized`. A benefit belonging to another plan is reported as not found."),
     ("put", "/api/plans/{pid}/benefits/{benefit}/classification", "benefit_validation", "`PUT …/benefits/{benefit}/classification` — say whether a benefit recurs, its yearly amount, its classification and, for a non-financial one, the KPI that measures it. Fields left out are cleared."),
     ("get", "/api/plans/{pid}/benefits/{benefit}/validations", "benefit_validation", "`GET …/benefits/{benefit}/validations` — the history, oldest first, and where the benefit stands."),
@@ -469,6 +471,9 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/earned-value/series", "earned_value", "`GET /api/plans/{pid}/earned-value/series[?format=csv]` — the S-curve data: the planned-value curve from the baseline (complete), and earned value and actual cost on the days they were **recorded** (never filled in between)."),
     ("post", "/api/plans/{pid}/earned-value/snapshot", "earned_value", "`POST /api/plans/{pid}/earned-value/snapshot` — record today's figures now."),
     ("get", "/api/plans/{pid}/effort", "effort", "`GET /api/plans/{pid}/effort` — roll-ups per plan, per task and per assignee, every one labelled **asserted**."),
+    ("get", "/api/plans/{pid}/enables", "line_of_sight", "`GET /api/plans/{pid}/enables` — list a plan's outgoing `enables` links with derived `aligned`, `parent_not_approved`, or `parent_changed_since` status (OF-7b)."),
+    ("delete", "/api/plans/{pid}/enables/{parent_pid}", "line_of_sight", "`DELETE /api/plans/{pid}/enables/{parent_pid}` — remove an `enables` link (OF-7b)."),
+    ("put", "/api/plans/{pid}/enables/{parent_pid}", "line_of_sight", "`PUT /api/plans/{pid}/enables/{parent_pid}` — create or refresh an `enables` link from this plan to a parent plan, recording the parent's current content version (OF-7b)."),
     ("get", "/api/plans/{pid}/escalations", "escalations", "`GET /api/plans/{pid}/escalations`: the plan's escalations, newest first, optionally filtered by `?status=`."),
     ("post", "/api/plans/{pid}/escalations", "escalations", "`POST /api/plans/{pid}/escalations`: raise an escalation. Validates the draft, then inserts it (audited, with its first history entry). Reaches the plan only if it is readable; the `Draft` problems come back as one `422`."),
     ("get", "/api/plans/{pid}/escalations/{epid}", "escalations", "`GET /api/plans/{pid}/escalations/{epid}`: one escalation with its full history (`events`, oldest first)."),
@@ -901,6 +906,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/escalations", crate::controllers::escalations::RegisterQuery),
         query!("get", "/api/exceptions", crate::controllers::confidence::ExceptionQuery),
         query!("get", "/api/executive/decisions", crate::controllers::insights::DecisionsQuery),
+        query!("get", "/api/executive/line-of-sight", crate::controllers::line_of_sight::LineOfSightParams),
         query!("get", "/api/executive/unserved-objectives", crate::controllers::unserved_objectives::ObjectiveParams),
         query!("get", "/api/feeds/calendar.ics", crate::controllers::feeds::TokenParams),
         query!("get", "/api/feeds/me.atom", crate::controllers::feeds::TokenParams),
@@ -1147,6 +1153,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/allocations", crate::controllers::visibility::AllocationPayload);
     body!("post", "/api/plans/{pid}/allocations/{a_pid}/resolve", crate::controllers::portfolio_resources::ResolveBody);
     body!("post", "/api/plans/{pid}/benefits", crate::controllers::strategy::BenefitPayload);
+    body!("put", "/api/plans/{pid}/benefits/{b_pid}/objective", crate::controllers::line_of_sight::BenefitObjectiveBody);
     body!("post", "/api/plans/{pid}/benefits/{b_pid}/realize", crate::controllers::strategy::RealizePayload);
     body!("put", "/api/plans/{pid}/benefits/{benefit}/classification", crate::controllers::benefit_validation::ClassifyBody);
     body!("post", "/api/plans/{pid}/benefits/{benefit}/validations", crate::controllers::benefit_validation::ValidateBody);
@@ -1179,6 +1186,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/deployment-moves", crate::controllers::deployment_moves::NewMove);
     body!("post", "/api/plans/{pid}/deployment-moves/{mpid}/decision", crate::controllers::deployment_moves::Decision);
     body!("put", "/api/plans/{pid}/earned-value-settings", crate::controllers::earned_value::SettingsBody);
+    body!("put", "/api/plans/{pid}/enables/{parent_pid}", crate::controllers::line_of_sight::EnablesBody);
     body!("post", "/api/plans/{pid}/escalations", crate::controllers::escalations::Input);
     body!("post", "/api/plans/{pid}/escalations/{epid}/acknowledge", crate::controllers::escalations::NoteBody);
     body!("put", "/api/plans/{pid}/escalations/{epid}/acknowledgement", crate::controllers::escalations::NoteBody);

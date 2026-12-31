@@ -82,6 +82,7 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("onboarding_items", "resolved_by"),
     ("person_availabilities", "person_ref"),
     ("phase_transitions", "actor"),
+    ("plan_enabling_links", "created_by"),
     ("plan_links", "created_by"),
     ("frameworks", "created_by"),
     ("plan_frameworks", "set_by"),

@@ -31,5 +31,7 @@ pub struct Model {
     pub classification: Option<String>,
     /// The KPI that measures a non-financial benefit.
     pub kpi_pid: Option<Uuid>,
+    /// Optional strategic objective this benefit directly serves (OF-7b).
+    pub objective_pid: Option<Uuid>,
     pub deleted_at: Option<DateTimeWithTimeZone>,
 }

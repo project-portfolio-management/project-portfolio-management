@@ -4240,10 +4240,7 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   missing, and a count of open milestones and recommendations per owner **role**. **Acceptance:** a `no` on an item in delivery
   is a finding for whoever set the work; the load count is shown to the owner and to those who assign work, not as a ranking;
   vacancy and interim cover arrive from the workforce service as a state, never a name. **Not covered:** any person ranking.
-- [ ] **OF-7b (M) — Line of sight to benefits and between plans.** A benefit-to-objective link and an `enables` link from one
-  plan to another recording the version of the parent it was written against, with `parent not approved` and `parent changed
-  since`, and one read from objective to plan, milestone, benefit and effect check with every gap shown as a gap. **Not
-  covered:** forcing a parent to exist.
+- [x] **OF-7b (M) — Line of sight to benefits and between plans.** **Built 2026-12-31.** Migration `20261230000155_line_of_sight` adds optional `benefits.objective_pid` and `plan_enabling_links` (recording `parent_version` from `plans.content_hash`, with `created_by` in `domain/src/subjects.rs`). Pure rules in `domain/src/line_of_sight.rs` (`evaluate_parent_link`, `plan_version_token`, `plan_chain_gaps` + unit tests); `POST /api/plans/{pid}/benefits` accepts `objective_pid` and `PUT /api/plans/{pid}/benefits/{b_pid}/objective` sets/clears it; `GET`/`PUT`/`DELETE /api/plans/{pid}/enables[/{parent_pid}]` tracks `aligned`, `parent_not_approved`, and `parent_changed_since`; `GET /api/executive/line-of-sight` traces objective -> plan -> milestone -> benefit -> effect check and reports every gap honestly (`effect_checks_built: false` until OF-2 is built). Request tests in `tests/requests/unserved_objectives.rs` and differential private/deleted-plan coverage in `tests/private_aggregates.rs`. **Not built:** OF-2 effect-check records themselves; web/mobile UI screens. **Not verified:** live UI rendering.
 - [ ] **OF-9 (S to M) — A stop that finishes.** A stop checklist on the DP-5 decision (who is told and by when; each waiting
   plan, gate and dependency answered `released`, `re_pointed` or `closed`; thanks; lessons recorded), a reference sent to the
   workforce service for any hold it owns, and a long-pause finding. **Acceptance:** a stop is never automatic; nothing is

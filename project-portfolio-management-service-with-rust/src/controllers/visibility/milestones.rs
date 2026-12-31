@@ -22,9 +22,24 @@ pub(crate) struct MilestonePayload {
     /// absent reads as `milestone`.
     #[serde(default)]
     kind: Option<String>,
+    /// Optional accountable owner (`person:` / `worker:` URN; OF-6).
+    #[serde(default)]
+    owner_ref: Option<String>,
+    /// Optional owner role label for non-ranked role load views (OF-6, OF-P4).
+    #[serde(default)]
+    owner_role: Option<String>,
+    /// Optional owner post state (`confirmed` default, `interim`, or `vacant`; OF-6).
+    #[serde(default)]
+    owner_status: Option<String>,
+    /// Optional authority declaration (`not_asked` default, `yes`, `in_part`, or `no`; OF-6).
+    #[serde(default)]
+    authority_held: Option<String>,
+    /// What authority is missing (required when `authority_held` is `no`, optional for `in_part`; OF-6).
+    #[serde(default)]
+    authority_missing: Option<String>,
 }
 
-/// `POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name and kind, and audits `milestone_added` in the same transaction.
+/// `POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name, kind and optional ownership fields (OF-6), and audits `milestone_added` in the same transaction.
 #[debug_handler]
 pub(super) async fn create_milestone(
     State(ctx): State<AppContext>,
@@ -43,20 +58,47 @@ pub(super) async fn create_milestone(
             crate::engineering::MILESTONE_KINDS
         )));
     }
+    let owner_ref = match payload.owner_ref.as_deref() {
+        None => None,
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty()
+                || trimmed.chars().count() > 200
+                || !super::super::governance::valid_ref(trimmed, &["person", "worker"])
+            {
+                return Err(unprocessable(
+                    "owner_ref must be a person:/worker: URN (at most 200 characters)",
+                ));
+            }
+            Some(trimmed.to_string())
+        }
+    };
+    let ownership = crate::milestones::validate_ownership(
+        payload.owner_role.as_deref(),
+        payload.owner_status.as_deref().unwrap_or("confirmed"),
+        payload.authority_held.as_deref().unwrap_or("not_asked"),
+        payload.authority_missing.as_deref(),
+    )
+    .map_err(|msg| unprocessable(&msg))?;
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     let row_pid = Uuid::new_v4();
     let mut tx = crate::db::begin(&ctx).await?;
-    // The columns the insert set before SQ-1, no more (`completion_mode`, `done_at` and `done_reason` are the table's
-    // defaults).
     sqlx::query(
-        "INSERT INTO milestones (pid, plan_pid, name, due, kind, done, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, FALSE, NULL)",
+        "INSERT INTO milestones
+            (pid, plan_pid, name, due, kind, done, deleted_at,
+             owner_ref, owner_role, owner_status, authority_held, authority_missing)
+         VALUES ($1, $2, $3, $4, $5, FALSE, NULL, $6, $7, $8, $9, $10)",
     )
     .bind(row_pid)
     .bind(item.pid)
     .bind(&payload.name)
     .bind(payload.due)
     .bind(&payload.kind)
+    .bind(owner_ref.as_deref())
+    .bind(ownership.owner_role.as_deref())
+    .bind(ownership.owner_status)
+    .bind(ownership.authority_held)
+    .bind(ownership.authority_missing.as_deref())
     .execute(tx.conn())
     .await?;
     AuditModel::record_on(tx.conn(), row_pid, "milestone_added", caller.actor(), None)
@@ -67,7 +109,7 @@ pub(super) async fn create_milestone(
 }
 
 /// `GET /api/plans/{pid}/milestones` — due-date order, with
-/// overdue flags.
+/// overdue flags and ownership / authority fields (OF-6).
 #[debug_handler]
 pub(super) async fn list_milestones(
     State(ctx): State<AppContext>,
@@ -83,6 +125,11 @@ pub(super) async fn list_milestones(
                 "pid": m.pid.to_string(), "name": m.name, "due": m.due,
                 "kind": m.kind.as_deref().unwrap_or("milestone"),
                 "done": m.done, "overdue": !m.done && m.due < today,
+                "owner_ref": m.owner_ref,
+                "owner_role": m.owner_role,
+                "owner_status": m.owner_status,
+                "authority_held": m.authority_held,
+                "authority_missing": m.authority_missing,
             })
         })
         .collect();

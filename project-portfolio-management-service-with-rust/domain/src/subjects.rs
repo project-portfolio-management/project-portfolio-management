@@ -71,6 +71,7 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("kpi_readings", "actor"),
     ("kpis", "owner_ref"),
     ("merge_records", "actor"),
+    ("milestones", "owner_ref"),
     ("milestone_slips", "actor"),
     ("non_working_periods", "person_ref"),
     ("notification_prefs", "sub"),

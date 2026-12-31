@@ -12760,6 +12760,62 @@
         ]
       }
     },
+    "/api/milestones/authority-findings": {
+      "get": {
+        "description": "Derived on read over every open (not achieved) milestone on live plans the caller can read (others are left out without a trace). Lists those where authority_held is no — a finding for whoever set the work, never for the owner — with owner_role, owner_status and authority_missing, and no person identifier (OF-P4). counts gives open_milestones, findings, in_part, yes, not_asked (unknown is never zero, OF-P2) and by_owner_status. Ordered by due date; at most 500 findings (truncated says when there were more). Carries as_of and the rule.",
+        "parameters": [
+          {
+            "description": "a plan pid",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "as_of, rule, counts, findings, truncated, note"
+          },
+          "422": {
+            "description": "A malformed plan pid"
+          }
+        },
+        "summary": "Open milestones whose owner declared they do not hold the authority needed (OF-6)",
+        "tags": [
+          "milestones"
+        ]
+      }
+    },
+    "/api/milestones/owner-role-load": {
+      "get": {
+        "description": "Derived on read over every open (not achieved) milestone on live plans the caller can read (others are left out without a trace). Groups by owner_role in alphabetical order — never ranked and never broken down by person (OF-P4) — with counts by owner_status (confirmed, interim, vacant) and authority_held (yes, in_part, no, not_asked). Milestones with no owner_role are counted separately in without_owner_role (OF-P2). recommendations_included is false until OF-1 is built. Carries as_of and the rule.",
+        "parameters": [
+          {
+            "description": "a plan pid",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "as_of, rule, total_open_milestones, without_owner_role, recommendations_included, roles, note"
+          },
+          "422": {
+            "description": "A malformed plan pid"
+          }
+        },
+        "summary": "Open milestones per owner role, sorted alphabetically and never ranked (OF-6)",
+        "tags": [
+          "milestones"
+        ]
+      }
+    },
     "/api/milestones/{pid}": {
       "get": {
         "description": "Everything the portfolio view derives, plus links (each linked task with whether it is done, its early finish and float) and history (every reschedule: from, to, reason, who, when).",
@@ -23809,7 +23865,7 @@
     },
     "/api/plans/{pid}/milestones": {
       "get": {
-        "description": "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags.",
+        "description": "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags and ownership / authority fields (OF-6).",
         "parameters": [
           {
             "in": "path",
@@ -23851,13 +23907,13 @@
             }
           }
         },
-        "summary": "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags",
+        "summary": "`GET /api/plans/{pid}/milestones` — due-date order, with overdue flags and ownership / authority fields (OF-6)",
         "tags": [
           "visibility"
         ]
       },
       "post": {
-        "description": "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name and kind, and audits `milestone_added` in the same transaction.",
+        "description": "`POST /api/plans/{pid}/milestones`. Adds a not-yet-done milestone to a live plan after validating name, kind and optional ownership fields (OF-6), and audits `milestone_added` in the same transaction.",
         "parameters": [
           {
             "in": "path",
@@ -23874,6 +23930,18 @@
               "schema": {
                 "description": "`POST /api/plans/{pid}/milestones` body.",
                 "properties": {
+                  "authority_held": {
+                    "default": null,
+                    "description": "Optional authority declaration (`not_asked` default, `yes`, `in_part`, or `no`; OF-6).",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "authority_missing": {
+                    "default": null,
+                    "description": "What authority is missing (required when `authority_held` is `no`, optional for `in_part`; OF-6).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "due": {
                     "description": "Due date.",
                     "format": "date",
@@ -23887,6 +23955,24 @@
                   },
                   "name": {
                     "description": "Milestone name; required and capped at `MAX_TEXT_LEN`.",
+                    "type": "string"
+                  },
+                  "owner_ref": {
+                    "default": null,
+                    "description": "Optional accountable owner (`person:` / `worker:` URN; OF-6).",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_role": {
+                    "default": null,
+                    "description": "Optional owner role label for non-ranked role load views (OF-6, OF-P4).",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_status": {
+                    "default": null,
+                    "description": "Optional owner post state (`confirmed` default, `interim`, or `vacant`; OF-6).",
+                    "nullable": true,
                     "type": "string"
                   }
                 },
@@ -24011,6 +24097,84 @@
         "summary": "`POST /api/plans/{pid}/milestones/{m_pid}/complete` — mark a milestone done",
         "tags": [
           "visibility"
+        ]
+      }
+    },
+    "/api/plans/{pid}/milestones/{m_pid}/ownership": {
+      "put": {
+        "description": "Body: optional owner_ref (person:/worker: URN; omit to keep, null to clear), owner_role (up to 120 chars; omit to keep, null to clear), owner_status (confirmed, interim, or vacant), authority_held (yes, in_part, no, or not_asked), and authority_missing (required when authority_held is no, optional for in_part, refused when explicitly set with yes or not_asked; omit to keep or auto-clear when switching to yes/not_asked, null to clear). Audited with before and after.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "m_pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`PUT /api/plans/{pid}/milestones/{m_pid}/ownership` body (OF-6).",
+                "properties": {
+                  "authority_held": {
+                    "description": "Owner's authority declaration: `yes`, `in_part`, `no`, or `not_asked`; omit to keep (`null` refused).",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "authority_missing": {
+                    "description": "What authority is missing (required for `no`, optional for `in_part`, refused for `yes`/`not_asked`).\nOmit to keep (automatically cleared when `authority_held` changes to `yes` or `not_asked`), `null` to clear.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_ref": {
+                    "description": "Accountable owner (`person:` / `worker:` URN); omit to keep, `null` to clear.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_role": {
+                    "description": "Owner role label for non-ranked role load views; omit to keep, `null` to clear.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "owner_status": {
+                    "description": "Owner post state: `confirmed`, `interim`, or `vacant`; omit to keep (`null` refused).",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "the updated ownership fields"
+          },
+          "404": {
+            "description": "Unknown plan or milestone"
+          },
+          "422": {
+            "description": "Bad URN, unknown status or authority value, blank/over-long text, or missing authority_missing for no"
+          }
+        },
+        "summary": "Set a milestone's accountable owner, role, post status and authority declaration (OF-6)",
+        "tags": [
+          "milestones"
         ]
       }
     },

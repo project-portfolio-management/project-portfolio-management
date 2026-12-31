@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, OF-6, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -114,6 +114,13 @@ Optional limits on open objectives per period and on open milestones per plan, w
 
 One accountable owner on a milestone; a count of open milestones and recommendations per owner **role**; an owner status of `confirmed`, `interim` or `vacant`; and the owner's own declaration of whether they hold the authority needed (`yes`, `in_part`, `no`, `not_asked`), with what is missing. A `no` on an item in delivery is a finding for whoever set the work, not for the owner.
 **Guardrail.** The load count is shown to the owner and to those who assign work, never as a ranking (OF-P4). Vacancy and interim cover arrive from the workforce service as a state over the existing bridge, never as a name.
+
+**Built** (2026-12-31): migration `20261230000154_milestone_owner_authority` adds optional `owner_ref`, `owner_role`, `owner_status` (`confirmed` / `interim` / `vacant`, default `confirmed`), `authority_held` (`yes` / `in_part` / `no` / `not_asked`, default `not_asked`) and `authority_missing` (required for `no`, optional for `in_part`, refused for `yes` / `not_asked`) to `milestones`, with `owner_ref` registered in `domain/src/subjects.rs` for subject access and erasure.
+
+- `POST /api/plans/{pid}/milestones` accepts the fields optionally; `PUT /api/plans/{pid}/milestones/{m_pid}/ownership` updates them with omitted fields preserved and explicit `null` clearing nullable fields, audited as `milestone_ownership_updated`.
+- `GET /api/milestones/authority-findings` lists open (not achieved) milestones on live readable plans where `authority_held = 'no'`, with `owner_role`, `owner_status`, `authority_missing` and no `owner_ref` (OF-P4), plus separate counts for `findings`, `in_part`, `yes`, `not_asked` (OF-P2) and `by_owner_status`. Ordered by due date, capped at 500 (`truncated`).
+- `GET /api/milestones/owner-role-load` counts open milestones per `owner_role` in alphabetical order — never ranked and never broken down by person (OF-P4) — with `without_owner_role` counted separately (OF-P2) and `recommendations_included: false` until OF-1 is built.
+- **Not built:** recommendations in role load (blocked on OF-1 / OF-D1–D2); automatic vacancy/interim sync from the workforce service bridge (`wpm_bridge`); web or mobile UI controls.
 
 ### OF-7 Line of sight, both ways
 

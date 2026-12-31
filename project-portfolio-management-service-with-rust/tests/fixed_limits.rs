@@ -401,6 +401,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Word("\"truncated\""),
     ),
     (
+        "controllers/milestones.rs",
+        "authority_findings",
+        1,
+        Says::Word("\"truncated\""),
+    ),
+    (
         "controllers/mod.rs",
         "cut",
         1,

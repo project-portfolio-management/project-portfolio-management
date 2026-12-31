@@ -2327,10 +2327,27 @@ fn milestone_paths() -> Value {
                 vec![query("plan", false, "a plan pid"), query("from", false, "moves recorded on or after"), query("to", false, "moves recorded on or before")],
                 &[("200", "The milestones, the plans, the rule and the period"), ("422", "to is before from, or a bad value")])
         },
+        "/api/milestones/authority-findings": {
+            "get": op("milestones", "Open milestones whose owner declared they do not hold the authority needed (OF-6)",
+                "Derived on read over every open (not achieved) milestone on live plans the caller can read (others are left out without a trace). Lists those where authority_held is no — a finding for whoever set the work, never for the owner — with owner_role, owner_status and authority_missing, and no person identifier (OF-P4). counts gives open_milestones, findings, in_part, yes, not_asked (unknown is never zero, OF-P2) and by_owner_status. Ordered by due date; at most 500 findings (truncated says when there were more). Carries as_of and the rule.",
+                vec![query("plan", false, "a plan pid")],
+                &[("200", "as_of, rule, counts, findings, truncated, note"), ("422", "A malformed plan pid")])
+        },
+        "/api/milestones/owner-role-load": {
+            "get": op("milestones", "Open milestones per owner role, sorted alphabetically and never ranked (OF-6)",
+                "Derived on read over every open (not achieved) milestone on live plans the caller can read (others are left out without a trace). Groups by owner_role in alphabetical order — never ranked and never broken down by person (OF-P4) — with counts by owner_status (confirmed, interim, vacant) and authority_held (yes, in_part, no, not_asked). Milestones with no owner_role are counted separately in without_owner_role (OF-P2). recommendations_included is false until OF-1 is built. Carries as_of and the rule.",
+                vec![query("plan", false, "a plan pid")],
+                &[("200", "as_of, rule, total_open_milestones, without_owner_role, recommendations_included, roles, note"), ("422", "A malformed plan pid")])
+        },
         "/api/milestones/{pid}": {
             "get": op("milestones", "One milestone with its linked tasks and slip history",
                 "Everything the portfolio view derives, plus links (each linked task with whether it is done, its early finish and float) and history (every reschedule: from, to, reason, who, when).",
                 vec![uuid_param("pid")], &[("200", "the milestone"), ("404", "Unknown milestone, or in a plan the caller cannot read")])
+        },
+        "/api/plans/{pid}/milestones/{m_pid}/ownership": {
+            "put": op("milestones", "Set a milestone's accountable owner, role, post status and authority declaration (OF-6)",
+                "Body: optional owner_ref (person:/worker: URN; omit to keep, null to clear), owner_role (up to 120 chars; omit to keep, null to clear), owner_status (confirmed, interim, or vacant), authority_held (yes, in_part, no, or not_asked), and authority_missing (required when authority_held is no, optional for in_part, refused when explicitly set with yes or not_asked; omit to keep or auto-clear when switching to yes/not_asked, null to clear). Audited with before and after.",
+                vec![uuid_param("pid"), uuid_param("m_pid")], &[("200", "the updated ownership fields"), ("404", "Unknown plan or milestone"), ("422", "Bad URN, unknown status or authority value, blank/over-long text, or missing authority_missing for no")])
         },
         "/api/plans/{pid}/milestones/{m_pid}/tasks": {
             "put": op("milestones", "Set the tasks a milestone waits for",

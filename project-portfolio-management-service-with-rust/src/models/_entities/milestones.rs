@@ -24,4 +24,14 @@ pub struct Model {
     /// Why it was completed by hand while linked tasks were still open.
     pub done_reason: Option<String>,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    /// Accountable owner (`worker:` / `person:` URN; OF-6).
+    pub owner_ref: Option<String>,
+    /// Accountable owner's role label for non-ranked role load views (OF-6, OF-P4).
+    pub owner_role: Option<String>,
+    /// Owner post state: `confirmed`, `interim`, or `vacant` (OF-6).
+    pub owner_status: String,
+    /// Owner's authority declaration: `yes`, `in_part`, `no`, or `not_asked` (OF-6).
+    pub authority_held: String,
+    /// What authority is missing when `authority_held` is `no` or `in_part` (OF-6).
+    pub authority_missing: Option<String>,
 }

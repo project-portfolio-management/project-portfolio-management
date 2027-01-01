@@ -225,6 +225,31 @@ async fn adoption_needs_a_denominator_and_a_definition() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// A CSAT answer is recorded, and is in no figure (AU-269): above all not in the NPS.
+async fn a_csat_answer_is_recorded_and_is_not_counted_as_nps() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan = create_plan!(request, "CSAT plan");
+        for score in [10, 9, 2] {
+            request
+                .post(&format!("/api/plans/{plan}/satisfaction"))
+                .json(&json!({ "instrument": "csat", "score": score, "respondent_role": "user" }))
+                .await
+                .assert_status_ok();
+        }
+        let view: Value = request
+            .get(&format!("/api/plans/{plan}/performance"))
+            .await
+            .json();
+        assert_eq!(view["stakeholder"]["nps"]["responses"], 0, "{view}");
+        assert!(view["stakeholder"].get("csat").is_none(), "{view}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 // The Time-to-Value clock stops **once**: a second first-measurable
 // value point is refused, because a clock that can restart is not a
 // measurement.

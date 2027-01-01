@@ -1427,6 +1427,7 @@ fn value_paths() -> Value {
             "post": {
                 "tags": ["value"],
                 "summary": "Record a satisfaction response (NPS or CSAT)",
+                "description": "NPS answers are reported by GET /api/plans/{pid}/performance. CSAT answers are stored and no route reports them yet.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Recorded" },
@@ -1452,7 +1453,7 @@ fn value_paths() -> Value {
             "get": {
                 "tags": ["value"],
                 "summary": "The strategic-performance view: stakeholder NPS, schedule and financial indices",
-                "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 survey answers are read; stakeholder.truncated says that there are more.",
+                "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 NPS answers are read; stakeholder.truncated says that there are more. CSAT answers are not reported, and no response rate is given.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Derived view (ETag-conditional; carries as_of)" },

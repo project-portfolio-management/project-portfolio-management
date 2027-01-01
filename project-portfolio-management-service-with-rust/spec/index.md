@@ -2181,7 +2181,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   `running` after 6 hours counts as failed. Every claim checks for active runs across all six hours, even for
   five-minute and hourly jobs. Completed runs count only within their own interval (AU-234). The digest is written for each recipient by itself, under a lock
   for that recipient from the look for this week's to the write, and a run that is tried again keeps the week of its first run
-  (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. Tests:
+  (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. A digest run
+  that has no recipient, or one it cannot address, is a failed run, so it is tried again and counted as failed, and the
+  task exits with an error (FR-16e6; AU-267). Tests:
   `tests/weekly_digest.rs`,
   `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs` (`a_late_draft_is_kept_whatever_the_last_attempt_said`), `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as

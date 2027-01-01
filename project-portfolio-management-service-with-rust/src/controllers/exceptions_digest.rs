@@ -168,6 +168,25 @@ pub struct Sent {
     pub failed: usize,
 }
 
+impl Sent {
+    /// Why a run over `configured` recipients is not a good one: nobody is configured, or somebody named was not told.
+    /// `None` when each was sent it, had it already or has turned it off. Counts only, as this goes to the run record
+    /// and the log, and an entry may be a person's address.
+    #[must_use]
+    pub fn shortfall(&self, configured: usize) -> Option<String> {
+        if configured == 0 {
+            return Some(format!("no recipients: {RECIPIENTS_ENV} names nobody"));
+        }
+        (self.unaddressable > 0 || self.failed > 0).then(|| {
+            format!(
+                "{} sent, {} already had it, {} not addressable (not a person: or worker: reference with a user id), \
+                 {} could not be sent",
+                self.sent, self.already, self.unaddressable, self.failed
+            )
+        })
+    }
+}
+
 /// Send the digest of the week `on` is in to each configured recipient who has not had one since that week began. A run
 /// that is tried again names the day of its first run, so one that failed on a Sunday is not a new week's on Monday. One
 /// recipient's failure does not keep the others from theirs; it is counted, and that recipient still has not had it.

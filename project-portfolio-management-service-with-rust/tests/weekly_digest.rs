@@ -4,9 +4,13 @@
 //!
 //! `#[ignore]`d: needs PostgreSQL via `DB_URL`. Run with `cargo test --test main weekly_digest:: -- --ignored`.
 
+use axa::task::{Task as _, Vars};
 use axa_test::prelude::*;
 use project_portfolio_management::app::App;
 use project_portfolio_management::controllers::exceptions_digest::send_weekly;
+use project_portfolio_management::datetime::Timestamp;
+use project_portfolio_management::scheduled_jobs::{Job, Ran, run_job};
+use project_portfolio_management::tasks::exceptions_digest::ExceptionsDigest;
 use sqlx::Connection;
 
 #[tokio::test]
@@ -107,6 +111,48 @@ async fn the_week_of_a_digest_is_the_week_in_the_deployments_zone() {
             .execute(db)
             .await
             .unwrap();
+    })
+    .await;
+}
+
+/// AU-267: a scheduled run that told nobody, or not everybody named, is a failed run, not the week's good one.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main weekly_digest:: -- --ignored`"]
+async fn a_run_that_could_not_tell_everybody_named_is_not_ok() {
+    axa_test::own_process!();
+    request::<App, _, _>(|_request, ctx| async move {
+        let person = format!("person:{}", uuid::Uuid::new_v4());
+        let mixed = format!("{person},somebody-else");
+        for (recipients, says) in [
+            ("", "no recipients"),
+            ("somebody-else", "1 not addressable"),
+            (
+                mixed.as_str(),
+                "1 sent, 0 already had it, 1 not addressable",
+            ),
+        ] {
+            sqlx::query("DELETE FROM scheduled_job_runs WHERE job = 'exceptions_digest'")
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .unwrap();
+            // SAFETY: `own_process!` runs this test alone in its process, and no other thread sets the environment.
+            unsafe {
+                std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_DIGEST_RECIPIENTS", recipients);
+            }
+            let ran = run_job(&ctx, Job::ExceptionsDigest, Timestamp::now())
+                .await
+                .unwrap();
+            let Ran::Failed(detail) = &ran else {
+                panic!("{recipients:?}: {ran:?}");
+            };
+            assert!(detail.contains(says), "{recipients:?}: {detail}");
+            let task = ExceptionsDigest.run(&ctx, &Vars::default()).await;
+            let error = task.expect_err("the command fails too").to_string();
+            assert!(
+                error.contains("not addressable") || error.contains("no recipients"),
+                "{recipients:?}: {error}"
+            );
+        }
     })
     .await;
 }

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **A weekly exceptions digest that told nobody is a failed run (AU-267).** With no recipients, or an entry it cannot
+  address, the scheduled run and the `exceptions_digest` task now fail. **Operators:** a deployment that switched the
+  job on without `DIGEST_RECIPIENTS`, or with a wrong entry, now sees failed runs.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

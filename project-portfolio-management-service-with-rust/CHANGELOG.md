@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A weekly exceptions digest that told nobody is a failed run (AU-267).** The scheduled run reported `ok`, with
+  `0 sent`, when no recipient was configured or an entry could not be addressed, and an `ok` run blocks the next for
+  seven days. Both are now `failed`: tried again after 1, 5, 25 and 125 minutes, counted in
+  `scheduled_job_runs_total{outcome="failed"}`, and the `exceptions_digest` task exits with an error. The record gives
+  counts only. Entries that can be addressed are still sent to, once.
+- Not covered: a recipient who has turned the digest off still counts as a good run, even when every recipient has. A
+  well-formed reference to a user id that does not exist is still counted as sent. After the fifth failed attempt the
+  job waits until a week after the first; run the task to send sooner.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

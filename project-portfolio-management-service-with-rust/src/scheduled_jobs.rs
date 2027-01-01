@@ -292,13 +292,10 @@ async fn execute(ctx: &AppContext, job: Job, now: Timestamp, first: Timestamp) -
             let week_of = crate::tz::deployment_today_at(first, crate::tz::today_zone());
             let s = crate::controllers::exceptions_digest::send_weekly(ctx, &recipients, week_of)
                 .await?;
-            if s.failed > 0 {
-                return Err(Error::string(&format!(
-                    "{} sent, {} already had it, {} could not be sent",
-                    s.sent, s.already, s.failed
-                )));
+            match s.shortfall(recipients.len()) {
+                Some(why) => Err(Error::string(&why)),
+                None => Ok(format!("{} sent, {} already had it", s.sent, s.already)),
             }
-            Ok(format!("{} sent, {} already had it", s.sent, s.already))
         }
     }
 }

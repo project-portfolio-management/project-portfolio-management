@@ -119,7 +119,7 @@ const localeHandle: Handle = async ({ event, resolve }) => {
           path: "/",
           maxAge: 60 * 60 * 24 * 365,
           sameSite: "lax",
-          httpOnly: false,
+          httpOnly: true,
           secure: isHttps(
             event.url,
             event.request.headers.get("x-forwarded-proto"),

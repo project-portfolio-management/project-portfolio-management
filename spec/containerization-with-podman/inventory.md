@@ -21,7 +21,7 @@ the digest (`scripts/check-actions-pinned.py`, `scripts/check-containerization.p
 | Redis 8 cache | `project-portfolio-management-redis:local` | Redis 8 (Debian 13) | Cache and optional UI session store (`ci/redis/Containerfile`, `USER 999:999`) | Point `PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE` / `REDIS_URL_FILE` at any Redis-compatible server (such as Valkey) |
 | Mail server (optional) | `ghcr.io/stalwartlabs/stalwart:v1.3@sha256:387e8b7a1ff8b51356c67b7f9df2e4832d6f9015ed17237324a5d0207619028a` | Stalwart v1.3 | Optional `--profile mail` SMTP/IMAP/JMAP server | Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD_FILE` to any SMTP relay |
 | Prometheus (CI `docs`) | `quay.io/prometheus/prometheus:v3.7.3@sha256:49214755b6153f90a597adcbff0252cc61069f8ab69ce8411285cd4a560e8038` | Prometheus v3.7.3 | Runs `promtool` against `operations/prometheus/alerts.yml` | Mirror to zot or install `promtool` from source |
-| OWASP ZAP (CI `zap`) | `ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c` | OWASP ZAP v2.17.1 | Passive baseline HTTP scan via Podman | Mirror to zot or run ZAP locally |
+| OWASP ZAP (CI `zap`) | `ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c` | OWASP ZAP v2.17.1 | Passive scans of the API and web client via Podman (`scripts/zap-scan.sh`) | Mirror to zot or run ZAP locally |
 | Keycloak (ignored test) | `quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` | Keycloak 26.8.3 | Opt-in container tests (`tests/keycloak_*.rs`) | Mirror to zot or point at any OIDC/Keycloak test instance |
 
 ## Tool downloads, package mirrors, vulnerability databases, signing, and identity

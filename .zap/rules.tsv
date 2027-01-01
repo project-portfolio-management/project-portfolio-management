@@ -1,11 +1,16 @@
-# ZAP baseline rules (zaproxy/action-baseline, `-c .zap/rules.tsv`).
-# Columns, tab-separated:  <rule id>  <IGNORE|WARN|FAIL>  <justification>
+# ZAP rules for scripts/zap-scan.sh (`-c rules.tsv`), for the API scan and the web client scan.
+# Columns, tab-separated:  <rule id>  IGNORE  <justification>
+#                    or:   <rule id>  OUTOFSCOPE  <regular expression of the URLs the rule is not applied to>
 #
-# Empty on purpose: every baseline finding fails the job (fail_action: true).
-# Add a line ONLY for a documented, justified false positive, with the reason
-# in the third column, and review it whenever the stack changes. Example
-# (do not enable without a real justification):
+# Every other finding fails the job. Add a line only with the reason, and review it whenever the stack changes.
+# Informational findings never reach this file: the packaged scans drop them. Content cacheability (10049) is one, so
+# count_ok.py checks the API's Cache-Control itself.
 #
-# 10049	IGNORE	(Storable and Cacheable Content) the API sets explicit Cache-Control; ...
-10049	IGNORE	(Non-Storable Content) deliberate: API responses carry Cache-Control: no-store/private because they hold plan data; the rule reports exactly that. Reviewed 2026-10-10.
 90005	IGNORE	(Sec-Fetch-Dest Header is Missing) a request header that browsers send and a scanner does not; nothing for the service to fix. Reviewed 2026-10-10.
+90004	IGNORE	(Cross-Origin-Embedder-Policy) the web client embeds nothing cross-origin and needs no cross-origin isolation. Reviewed 2027-01-01.
+# Timestamp Disclosure: `whoami` answers with the caller's own token times, which is what it is for.
+10096	OUTOFSCOPE	.*/api/plans/whoami$
+# Application Error Disclosure: the OpenAPI document describes the errors.
+90022	OUTOFSCOPE	.*/api-docs/openapi\.json$
+# Permissions Policy: a policy for documents, which means nothing on a script or a stylesheet.
+10063	OUTOFSCOPE	.*/_app/immutable/.*

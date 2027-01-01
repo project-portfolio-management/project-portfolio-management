@@ -5,7 +5,9 @@
 # ports, --pull=never, and Podman secret mounts (*_FILE).
 #
 # Usage:
-#   scripts/container-smoke.sh [--mode full|api-up|api-down|demo-up|demo-down]
+#   scripts/container-smoke.sh [--mode full|api-up|scan-up|api-down|demo-up|demo-down]
+# `scan-up` is the stack scripts/zap-scan.sh scans (AU-279): the API and the web client, a key pair made for the run,
+# rate limiting off, and a one-hour test token written to PPM_SMOKE_TOKEN_FILE. `api-down` removes the stack, not that file.
 #
 # Environment:
 #   PPM_SMOKE_PREFIX   Resource name prefix (default: ppm-smoke)
@@ -21,9 +23,9 @@ MODE="full"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --mode) shift; MODE="$1" ;;
-    full|api-up|api-down|demo-up|demo-down) MODE="$1" ;;
+    full|api-up|scan-up|api-down|demo-up|demo-down) MODE="$1" ;;
     -h|--help)
-      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) echo "container-smoke: unknown argument: $1" >&2; exit 2 ;;
@@ -48,6 +50,8 @@ C_API="${PREFIX}-api"
 C_UI="${PREFIX}-ui"
 
 SEC_DIR=""
+RATE_LIMIT=on
+PSEUDONYM_SALT=""
 cleanup_stack() {
   for c in "$C_UI" "$C_API" "${PREFIX}-migrate" "$C_REDIS" "$C_PG"; do
     podman rm -f "$c" >/dev/null 2>&1 || true
@@ -124,7 +128,7 @@ start_core_stack() {
   PG_PW="$(rand_hex)"
   REDIS_PW="$(rand_hex)"
   CURSOR_KEY="$(rand_hex)"
-  if [ "${1:-}" = "full" ] || [ "$MODE" = "full" ]; then
+  if [ "$MODE" = "full" ] || [ "$MODE" = "scan-up" ]; then
     openssl genpkey -algorithm ED25519 -out "$SEC_DIR/smoke-ed25519-priv.pem" >/dev/null 2>&1
     PASETO_KEYS="$(python3 - "$SEC_DIR/smoke-ed25519-priv.pem" <<'PY'
 import base64, hashlib, json, subprocess, sys
@@ -224,6 +228,44 @@ PY
   fi
 }
 
+# A token signed with the key made for this run, good for $1 seconds.
+mint_smoke_token() {
+  python3 - "$SEC_DIR/smoke-ed25519-priv.pem" "$SEC_DIR" "$1" <<'PY'
+import base64, hashlib, json, os, struct, subprocess, sys, time
+priv, sec_dir, lifetime = sys.argv[1], sys.argv[2], int(sys.argv[3])
+der = subprocess.check_output(["openssl", "pkey", "-in", priv, "-pubout", "-outform", "DER"])
+pub = der[-32:]
+b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+kid = b64(hashlib.sha256(pub).digest())
+now = int(time.time())
+payload = json.dumps({
+    "sub": "00000000-0000-4000-8000-000000000091",
+    "email": "smoke@example.test",
+    "name": "Smoke Check",
+    "iss": "authentication-service",
+    "aud": "main-x-service",
+    "iat": now,
+    "exp": now + lifetime,
+    "sid": "smoke-session",
+    "attrs": {"access": ["write", "admin"]},
+}, separators=(",", ":")).encode()
+footer = json.dumps({"kid": kid}, separators=(",", ":")).encode()
+header = b"v4.public."
+pieces = [header, payload, footer, b""]
+pae = struct.pack("<Q", len(pieces)) + b"".join(struct.pack("<Q", len(p)) + p for p in pieces)
+pae_path = os.path.join(sec_dir, "smoke-pae.bin")
+sig_path = os.path.join(sec_dir, "smoke-sig.bin")
+with open(pae_path, "wb") as fh:
+    fh.write(pae)
+subprocess.check_call(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", priv, "-in", pae_path, "-out", sig_path])
+with open(sig_path, "rb") as fh:
+    sig = fh.read()
+os.unlink(pae_path)
+os.unlink(sig_path)
+print(f"v4.public.{b64(payload + sig)}.{b64(footer)}")
+PY
+}
+
 start_api_container() {
   podman run -d --pull=never --name "$C_API" \
     --network "$NET_BACK" --network-alias api \
@@ -244,6 +286,8 @@ start_api_container() {
     -e PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY_FILE=/run/secrets/cursor_key \
     -e PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_FILE=/run/secrets/paseto_keys \
     -e PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=true \
+    -e "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT=$RATE_LIMIT" \
+    -e "PROJECT_PORTFOLIO_MANAGEMENT_PSEUDONYM_SALT=$PSEUDONYM_SALT" \
     -e PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR=/app/data/artifacts \
     -e PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH=/app/data/search-index \
     -e OTLP_ENDPOINT= \
@@ -253,6 +297,16 @@ start_api_container() {
     project-portfolio-management-service:local >/dev/null
   podman network connect --alias api "$NET_FRONT" "$C_API"
   wait_http "http://127.0.0.1:${API_PORT}/_health/ready" 60
+}
+
+start_scan_stack() {
+  : "${PPM_SMOKE_TOKEN_FILE:?set PPM_SMOKE_TOKEN_FILE, the file to write the test token to}"
+  # A scan is many requests from one address; the limiter would answer most of them 429.
+  RATE_LIMIT=off
+  # Without one, erasure and pseudonymisation answer 503, which the scan reports as a server error.
+  PSEUDONYM_SALT="$(rand_hex)"
+  start_core_stack 1
+  (umask 077 && mint_smoke_token 3600 > "$PPM_SMOKE_TOKEN_FILE")
 }
 
 verify_hardening_and_secrets() {
@@ -305,6 +359,11 @@ run_full_smoke() {
 
   # UI security headers & anonymous proxy refusal (also proves DNS api -> API over frontend network).
   curl --silent --head "http://127.0.0.1:${UI_PORT}/en-001/signin" | grep -iq '^content-security-policy:.*frame-ancestors'
+  # The built assets are served by the file handler, not by SvelteKit's hooks: they carry nosniff too (AU-279).
+  asset="$(curl --silent "http://127.0.0.1:${UI_PORT}/en-001/signin" | grep -o '_app/immutable/[^"]*\.js' | head -1)"
+  test -n "$asset" || { echo "FAIL: the sign-in page names no built script" >&2; exit 1; }
+  curl --silent --head "http://127.0.0.1:${UI_PORT}/$asset" | grep -iq '^x-content-type-options: nosniff' ||
+    { echo "FAIL: the built asset $asset has no nosniff" >&2; exit 1; }
   proxy_code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${UI_PORT}/api/proxy/api/plans")"
   test "$proxy_code" = "401" || { echo "FAIL: anonymous UI proxy returned $proxy_code, expected 401" >&2; exit 1; }
 
@@ -323,41 +382,7 @@ run_full_smoke() {
   fi
 
   # Background queue worker runs by default (AU-212): submit a 1-row import and wait for completion.
-  smoke_token="$(python3 - "$SEC_DIR/smoke-ed25519-priv.pem" "$SEC_DIR" <<'PY'
-import base64, hashlib, json, os, struct, subprocess, sys, time
-priv, sec_dir = sys.argv[1], sys.argv[2]
-der = subprocess.check_output(["openssl", "pkey", "-in", priv, "-pubout", "-outform", "DER"])
-pub = der[-32:]
-b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
-kid = b64(hashlib.sha256(pub).digest())
-now = int(time.time())
-payload = json.dumps({
-    "sub": "00000000-0000-4000-8000-000000000091",
-    "email": "smoke@example.test",
-    "name": "Smoke Check",
-    "iss": "authentication-service",
-    "aud": "main-x-service",
-    "iat": now,
-    "exp": now + 300,
-    "sid": "smoke-session",
-    "attrs": {"access": ["write", "admin"]},
-}, separators=(",", ":")).encode()
-footer = json.dumps({"kid": kid}, separators=(",", ":")).encode()
-header = b"v4.public."
-pieces = [header, payload, footer, b""]
-pae = struct.pack("<Q", len(pieces)) + b"".join(struct.pack("<Q", len(p)) + p for p in pieces)
-pae_path = os.path.join(sec_dir, "smoke-pae.bin")
-sig_path = os.path.join(sec_dir, "smoke-sig.bin")
-with open(pae_path, "wb") as fh:
-    fh.write(pae)
-subprocess.check_call(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", priv, "-in", pae_path, "-out", sig_path])
-with open(sig_path, "rb") as fh:
-    sig = fh.read()
-os.unlink(pae_path)
-os.unlink(sig_path)
-print(f"v4.public.{b64(payload + sig)}.{b64(footer)}")
-PY
-)"
+  smoke_token="$(mint_smoke_token 300)"
   import_resp="$(curl -sS -w '\n%{http_code}' -X POST \
     -H "Authorization: Bearer ${smoke_token}" \
     -H "Accepts-version: 1.0" \
@@ -506,6 +531,7 @@ start_demo_stack() {
 case "$MODE" in
   full) run_full_smoke ;;
   api-up) start_core_stack 0 ;;
+  scan-up) start_scan_stack ;;
   api-down) cleanup_stack ;;
   demo-up) start_demo_stack ;;
   demo-down) cleanup_stack ;;

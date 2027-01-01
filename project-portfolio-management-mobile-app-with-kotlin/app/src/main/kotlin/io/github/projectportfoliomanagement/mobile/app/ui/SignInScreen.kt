@@ -79,10 +79,13 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
-    /** Completes the sign-in the redirect answers. A redirect with no sign-in under way (the end-session return) is ignored. */
+    /**
+     * Completes the sign-in the redirect answers. With no sign-in under way, a redirect that carries a `code` or an `error`
+     * answers one this process no longer holds, as after the system ended it (AU-276). The end-session return carries neither.
+     */
     fun complete(redirect: String) {
         val pending = graph.pending ?: run {
-            if (state == State.Waiting) state = failed(null)
+            if (state == State.Waiting || (state == State.Idle && answersASignIn(redirect))) state = failed(null)
             return
         }
         val oidc = graph.oidc() ?: return
@@ -106,6 +109,9 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 }
+
+private fun answersASignIn(redirect: String): Boolean =
+    redirect.substringAfter('?', "").substringBefore('#').split('&').any { it.substringBefore('=') in setOf("code", "error") }
 
 @Composable
 fun authFailureText(failure: AuthFailure?): String = when (failure) {

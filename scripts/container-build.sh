@@ -2,9 +2,10 @@
 # Build the repository's OCI container images with rootless Podman (no Docker, no registry credentials).
 #
 # Usage:
-#   scripts/container-build.sh [--target all|base|postgres|redis|service|ui|<comma-list>]
+#   scripts/container-build.sh [--target all|base|postgres|redis|service|ui|fluvio|<comma-list>]
 #                              [--version X.Y.Z] [--revision SHA] [--arch amd64|arm64]
 #                              [--prepare-offline DIR] [--offline DIR] [--oci-out DIR]
+#   (`all` builds base, postgres, redis, service, ui; `fluvio` is opt-in, AU-232)
 #
 # Environment:
 #   BASE_TAG   Tag for the shared minimal Debian 13 base (default: localhost/ppm-debian-base:local)
@@ -32,7 +33,7 @@ while [ "$#" -gt 0 ]; do
     --offline) shift; OFFLINE_DIR="$1" ;;
     --oci-out) shift; OCI_OUT="$1" ;;
     -h|--help)
-      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -209,6 +210,21 @@ build_one() {
         podman save --format oci-archive \
           -o "$OCI_OUT/project-portfolio-management-ui.oci.tar" \
           project-portfolio-management-ui:local
+      fi
+      ;;
+    fluvio)
+      # Opt-in Fluvio broker built from verified upstream source (AU-232; excluded from `all`).
+      # shellcheck disable=SC2086
+      podman build --format oci $ARCH_ARGS $OFFLINE_ARGS \
+        --build-arg "BASE_IMAGE=$BASE_TAG" \
+        -t localhost/fluvio:local \
+        -f ci/fluvio/Containerfile \
+        .
+      if [ -n "$OCI_OUT" ]; then
+        mkdir -p "$OCI_OUT"
+        podman save --format oci-archive \
+          -o "$OCI_OUT/fluvio.oci.tar" \
+          localhost/fluvio:local
       fi
       ;;
     *)

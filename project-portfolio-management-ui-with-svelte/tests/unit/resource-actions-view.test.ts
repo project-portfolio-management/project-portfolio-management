@@ -120,7 +120,7 @@ describe("the rate in force", () => {
 });
 
 describe("effort against capacity", () => {
-  it("leaves the team and 28 days out, and refuses a window the service would quietly replace", () => {
+  it("leaves the team and 28 days out, and refuses a window the service would refuse", () => {
     expect(utilizationQuery("team", 28, "")).toEqual({ query: {} });
     expect(utilizationQuery("person", 90, "p1")).toEqual({
       query: { by: "person", window_days: 90, plan_pid: "p1" },

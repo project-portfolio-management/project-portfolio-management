@@ -767,7 +767,8 @@ sentiment.
 
 - **FR-35 Utilization, including per person.** Report effective effort
   against available capacity at **plan, team, and individual** level
-  (`/api/capacity/utilization?by=plan|team|person`). Effort comes from
+  (`/api/capacity/utilization?by=plan|team|person`; by plan, one figure for each plan, over the people who recorded
+  effort on it). Effort comes from
   `time_entries` (FR-28); available capacity from `allocations` plus the
   deployment's working-time configuration.
 

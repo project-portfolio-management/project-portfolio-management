@@ -197,7 +197,7 @@ mounted from `effort.rs`.
 | POST | `/api/plans/{pid}/adoption` | Adoption snapshots (active ÷ target, with definition + window) | FR-33 |
 | GET | `/api/plans/{pid}/value-realization` | Transformation ROI · Time to Value · the latest Adoption Rate · the business-case targets | FR-33 |
 | GET | `/api/plans/{pid}/performance` | NPS with its response count, and the schedule and cost performance indices. Of the six dimensions, strategic, quality-and-risk and people are not in it; no response rate, and no CSAT figure | FR-34 |
-| GET | `/api/capacity/utilization?by=plan\|team\|person` | Effort against declared capacity at all three levels, each with its numerator, denominator and the period's queue figures; suppressed below the capacity floor. Per-assignee cycle time / throughput / flow efficiency remain **absent** | FR-35 |
+| GET | `/api/capacity/utilization?by=plan\|team\|person` | Effort against declared capacity at all three levels (by plan: one figure for each plan), each with its numerator and denominator; suppressed below the capacity floor. Per-assignee cycle time / throughput / flow efficiency remain **absent** | FR-35 |
 | POST | `/api/plans/{pid}/satisfaction` | Record an NPS or CSAT answer. NPS is reported by `…/performance`; **CSAT answers are stored and no route reports them** | FR-36 |
 | GET/POST | `/api/plans/{pid}/tpc` | TPC observations: DIPP, EMV, CEC, PI numerator/denominator | FR-37 |
 | GET | `/api/plans/{pid}/tpc/report` | Derived DIPP + progress index + the stored-vs-computed divergence finding | FR-37 |

@@ -178,7 +178,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/capacity-commitments", "capacity_heatmap", "`GET /api/capacity-commitments` — those on programmes you can read, oldest month first; past 1000 the latest months are kept."),
     ("put", "/api/capacity-commitments", "capacity_heatmap", "`PUT /api/capacity-commitments` — set capacity promised to (supply) or work owed on (demand) a programme for a pool and a month. One per pool, programme, organization, kind and month; setting it again replaces the committed figure, and keeps a delivered figure or note the body leaves out (AU-255)."),
     ("get", "/api/capacity-heatmap", "capacity_heatmap", "`GET /api/capacity-heatmap[?from=YYYY-MM][&months=6]` — for the plans you can read."),
-    ("get", "/api/capacity/utilization", "effort", "`GET /api/capacity/utilization?by=plan|team|person` — effort against declared capacity.  **No per-person cycle time, throughput or flow efficiency is served from here or derivable from what it returns.**"),
+    ("get", "/api/capacity/utilization", "effort", "`GET /api/capacity/utilization?by=plan|team|person` — effort against declared capacity. `window_days` outside 1 to 366 is `422`.  **No per-person cycle time, throughput or flow efficiency is served from here or derivable from what it returns.**"),
     ("get", "/api/change-requests", "change_requests", "`GET /api/change-requests` — across the plans the caller can read (IR-6 reads this)."),
     ("get", "/api/comments", "discussion", "`GET /api/comments?subject_kind=&subject_pid=` — the live thread, oldest first."),
     ("post", "/api/comments", "discussion", "`POST /api/comments` — add a comment; notifies the subject's owner and earlier commenters (never the author, each once)."),

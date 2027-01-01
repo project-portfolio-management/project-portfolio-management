@@ -3496,8 +3496,8 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   currency, on the day, from the person's own table or their role's, and since when; none in force is said, never a
   zero. A 404 says rates are shown to finance only (the service answers anyone else as if there were none).
 - **`/capacity`: effort against capacity (PJ-3, `UtilizationView.svelte`), on asking.** A closed section; opening it
-  reads the plans. The team or by person, the days back from today (1 to 366, checked first, as the service would
-  quietly read another as 28; 28 not sent) and optionally a plan: `GET /api/capacity/utilization`. The team's figure,
+  reads the plans. The team or by person, the days back from today (1 to 366, checked first, as the service refuses
+  another; 28 not sent) and optionally a plan: `GET /api/capacity/utilization`. The team's figure,
   or a table by person: the use of capacity as a percentage, "▲ … at or over capacity: a warning, not an achievement",
   or why there is none in words (no capacity declared, away the whole window (not 0%), too little to report, too few
   people to show); effort, available and away in hours; the people counted; what is withheld.
@@ -3523,7 +3523,7 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   adoption it reads; the hours, skill gaps, rate, use of capacity and plan score are read on asking; deleting tasks is
   part of choosing many, one call each after one question; a move, a delete, a commitment and removing a placeholder
   are asked first, a copy is not (it only adds); utilization is offered for the team and by person (the service's
-  `by=plan` answers the same single figure as the team).
+  `by=plan` list is not offered).
 - **Not built:** an action item turned into a task (`POST /api/actions/{pid}/convert`): no screen lists a control's
   actions yet (part o); `POST /api/plans/{pid}/satisfaction` waits for SM-15; a bulk edit of the component (no
   component picker yet, part n); the hours by person and unplanned time by person for a manager (the totals and counts
@@ -3537,8 +3537,7 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   them; `GET /api/plans/{pid}/skill-gap`, `GET /api/plans/{pid}/okr`, `GET /api/objectives/{pid}/key-results` and `GET
   /api/key-results/{pid}/check-ins` take no caller and check no plan's readability; a skill gap's `reason`, the hours'
   `note` (which still says an 8-hour day while the code reads the organization's working day), the utilization's
-  `note` and the commitment's `note` are English; `…/utilization` quietly reads a window outside 1 to 366 as 28 days
-  and answers `by=plan` as one team figure; `GET /api/cost-rates/lookup` answers a reader outside finance 404, and
+  `note` and the commitment's `note` are English; `GET /api/cost-rates/lookup` answers a reader outside finance 404, and
   does not check `person_ref`; every adoption refusal is one 422 `unprocessable` with English text.
 - **Tests:** `tests/unit/board-bulk-view.test.ts` (the edit body with only the fields set, nothing for no change,
   every problem, copy and move with a move to the same plan refused, the outcome naming the refused, refusals, the

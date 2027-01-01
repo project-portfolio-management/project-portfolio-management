@@ -22,7 +22,7 @@ use super::unprocessable;
 use crate::prelude::*;
 use axum::http::HeaderMap;
 use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use uuid::Uuid;
 
 use super::find_live_plan as find_plan;
@@ -422,7 +422,7 @@ pub(crate) struct UtilizationParams {
     /// Grouping: `plan`, `team` or `person`; absent means `team`.
     #[serde(default)]
     by: Option<String>,
-    /// Window length in days, counted back from today; values outside 1 to 366 fall back to the 28-day default.
+    /// Window length in days, counted back from today; absent means 28, and a value outside 1 to 366 is `422`.
     #[serde(default)]
     window_days: Option<i64>,
     /// Restrict the entries to one plan; absent includes all visible plans.
@@ -510,9 +510,9 @@ async fn working_week(ctx: &AppContext, plan: Option<Uuid>) -> Result<crate::cpm
 /// One fact per person who recorded effort or was away on a working day of the window. Somebody entirely on leave has no
 /// effort rows, and is listed so that the answer is "on leave" rather than a silent absence; somebody away on
 /// none of its working days is not listed for it, as they would read as idle.
-fn capacity_facts(
-    entries: &[time_entries::Model],
-    absences: &[non_working_periods::Model],
+fn capacity_facts<'a>(
+    entries: impl IntoIterator<Item = &'a time_entries::Model>,
+    absences: impl IntoIterator<Item = &'a non_working_periods::Model>,
     declared: i64,
     days_away: impl Fn(&[(crate::datetime::Date, crate::datetime::Date)]) -> rules::DaysAway,
 ) -> Result<Vec<rules::CapacityFact>> {
@@ -548,8 +548,68 @@ fn capacity_facts(
         .collect())
 }
 
+/// The longest window utilization is read over, in days.
+const MAX_WINDOW_DAYS: i64 = 366;
+
+/// `by=plan`: one group figure for each plan with effort in the window that the caller may read, in plan order. A
+/// plan's figure is over the people who recorded effort on it, their absences, its working time and its calendar, and
+/// is withheld for a small group as a team's is (AU-270). Also the people counted across those plans, and how many
+/// plans were left out as unreadable.
+async fn plan_figures(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    (entries, absences): (&[time_entries::Model], &[non_working_periods::Model]),
+    (from, to): (crate::datetime::Date, crate::datetime::Date),
+    window_days: i64,
+    (floor, min_people): (i64, usize),
+) -> Result<(Vec<serde_json::Value>, usize, usize)> {
+    let mut by_plan: BTreeMap<Uuid, Vec<&time_entries::Model>> = BTreeMap::new();
+    for entry in entries {
+        by_plan.entry(entry.plan_pid).or_default().push(entry);
+    }
+    let mut away: BTreeMap<&str, Vec<&non_working_periods::Model>> = BTreeMap::new();
+    for absence in absences {
+        away.entry(&absence.person_ref).or_default().push(absence);
+    }
+    let pids: Vec<Uuid> = by_plan.keys().copied().collect();
+    let readable = super::plan_access::readable_plans(ctx, caller, &pids).await;
+    let times = working_times(ctx, &pids).await?;
+    let mut calendars = super::calendars::plan_calendar_specs(ctx, &pids).await?;
+    let deployment = working_week(ctx, None).await?;
+
+    let mut rows = Vec::new();
+    let mut counted: BTreeSet<&str> = BTreeSet::new();
+    let omitted = pids.iter().filter(|p| !readable.contains(p)).count();
+    for (plan, entries) in by_plan {
+        if !readable.contains(&plan) {
+            continue;
+        }
+        let people: BTreeSet<&str> = entries.iter().map(|e| e.actor_ref.as_str()).collect();
+        let own = calendars
+            .remove(&plan)
+            .and_then(|(weekdays, holidays)| crate::calendars::build(&weekdays, &holidays).ok());
+        let week = own.as_ref().unwrap_or(&deployment);
+        let facts = capacity_facts(
+            entries.iter().copied(),
+            people.iter().filter_map(|p| away.get(p)).flatten().copied(),
+            declared_minutes(times.in_force(Some(plan)), window_days),
+            |spans| rules::DaysAway::in_window(spans, from, to, |day| week.is_working(day)),
+        )?;
+        let figure = super::or_overflow(
+            rules::group_utilization(&facts, floor, min_people),
+            "group utilization",
+        )?;
+        let mut row = serde_json::to_value(figure).map_err(|e| Error::Any(e.into()))?;
+        row["plan_pid"] = serde_json::json!(plan);
+        row["people_counted"] = serde_json::json!(facts.len());
+        rows.push(row);
+        counted.extend(people);
+    }
+    Ok((rows, counted.len(), omitted))
+}
+
 /// `GET /api/capacity/utilization?by=plan|team|person` — effort against
-/// declared capacity.
+/// declared capacity. `window_days` outside 1 to 366 is `422`.
 ///
 /// **No per-person cycle time, throughput or flow efficiency is served
 /// from here or derivable from what it returns.**
@@ -560,21 +620,47 @@ async fn utilization(
     Query(params): Query<UtilizationParams>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let by = params.by.unwrap_or_else(|| "team".to_string());
     if !["plan", "team", "person"].contains(&by.as_str()) {
         return Err(unprocessable("by must be plan, team or person"));
     }
-    let window_days = params
-        .window_days
-        .filter(|d| *d > 0 && *d <= 366)
-        .unwrap_or(DEFAULT_WINDOW_DAYS);
+    let window_days = params.window_days.unwrap_or(DEFAULT_WINDOW_DAYS);
+    if !(1..=MAX_WINDOW_DAYS).contains(&window_days) {
+        return Err(unprocessable("window_days must be between 1 and 366"));
+    }
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     // The window is that many days, the last of them today.
     let to = crate::tz::deployment_today();
     let from = super::date_before(to, window_days - 1, "window_days")?;
 
     let (entries, absences, truncated) =
         capacity_rows(&ctx, (from, to), params.plan_pid, scope.plan_pids()).await?;
+    // WW-1.6: both thresholds are the deployment's; the answer says which were used.
+    let floor = rules::floor_minutes();
+    let min_people = rules::min_group_people();
+    let suppression = serde_json::json!({ "floor_minutes": floor, "min_group_people": min_people });
+    if by == "plan" {
+        let (rows, people_counted, omitted) = plan_figures(
+            &ctx,
+            &caller,
+            (&entries, &absences),
+            (from, to),
+            window_days,
+            (floor, min_people),
+        )
+        .await?;
+        let body = serde_json::json!({
+            "by": by,
+            "window_days": window_days,
+            "utilization": rows,
+            "people_counted": people_counted,
+            "omitted_unreadable": omitted,
+            "suppression": suppression,
+            "truncated": truncated,
+        });
+        let etag = super::etag_of(&body);
+        return super::conditional_json(&headers, &etag, &body);
+    }
     let plan = params.plan_pid.filter(|p| !scope.plan(p));
     let times = working_times(&ctx, plan.as_slice()).await?;
     let declared = declared_minutes(times.in_force(plan), window_days);
@@ -583,9 +669,6 @@ async fn utilization(
         rules::DaysAway::in_window(spans, from, to, |day| week.is_working(day))
     })?;
 
-    // WW-1.6: both thresholds are the deployment's; the answer says which were used.
-    let floor = rules::floor_minutes();
-    let min_people = rules::min_group_people();
     let body = match by.as_str() {
         "person" => serde_json::json!({
             "by": "person",
@@ -595,7 +678,7 @@ async fn utilization(
                 facts.iter().map(|f| rules::utilization(f, floor)).collect::<Option<Vec<_>>>(),
                 "person utilization",
             )?,
-            "suppression": { "floor_minutes": floor, "min_group_people": min_people },
+            "suppression": suppression,
             "truncated": truncated,
             "note": "Utilization near or above 100% is a warning about the queue, \
                      not an achievement. No per-person cycle time, throughput or \
@@ -609,7 +692,7 @@ async fn utilization(
                 "group utilization",
             )?,
             "people_counted": facts.len(),
-            "suppression": { "floor_minutes": floor, "min_group_people": min_people },
+            "suppression": suppression,
             "truncated": truncated,
         }),
     };

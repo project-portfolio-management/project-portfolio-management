@@ -8,6 +8,12 @@ service. A screen test (failed before). **Not done:** another site that answers 
 **Save** does not check the address. A `401`, `403` or other status is said as an unexpected answer, as before. Not tried against a running
 service or run on a device, and TalkBack was not tried. The new English words are machine-written (by an AI model) and no person has reviewed them.
 
+Fixed (AU-276, 2027-01-01): a sign-in whose process the system ended while the browser was open said nothing on return, against this app's
+specification. The sign-in screen now says it was interrupted when a redirect with a `code` or an `error` finds no sign-in under way. Screen
+tests (two failed before). **Not done:** the process death is simulated (a redirect with no sign-in held); it was not tried on a device or
+emulator. Nothing is said when the person comes back to the app without a redirect, as when the browser tab is closed after the process
+ended, or when the redirect arrives while the server screen is shown and that screen saves other settings. The words are those already used.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

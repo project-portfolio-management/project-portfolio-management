@@ -711,6 +711,35 @@ class AppUiTest {
         rule.onNodeWithText("Alpha").assertExists()
     }
 
+    // AU-276: a new process has no sign-in under way, so the redirect that reaches it answers one that was lost.
+    @Test fun aRedirectToAProcessThatLostTheSignInSaysInterrupted() {
+        start(signedIn = false)
+        assertNull(graph.pending)
+        graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:/oauth2redirect?code=abc&state=lost"
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("The sign-in was interrupted", substring = true), useUnmergedTree = true).assertExists()
+        assertNull(service.sent("POST", "https://id.example.org/token"))
+        assertTrue(!graph.signedIn)
+        checkScreen()
+    }
+
+    @Test fun aRefusalFromTheProviderToAProcessThatLostTheSignInSaysInterrupted() {
+        start(signedIn = false)
+        graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:/oauth2redirect?error=access_denied&state=lost"
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("The sign-in was interrupted", substring = true), useUnmergedTree = true).assertExists()
+    }
+
+    // The provider sends the browser back after a sign-out with neither a code nor an error: that is not a lost sign-in.
+    @Test fun theReturnFromASignOutSaysNothingWasInterrupted() {
+        start(signedIn = false)
+        for (redirect in listOf("/oauth2redirect", "/oauth2redirect?state=x", "/oauth2redirect?session_state=code")) {
+            graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:$redirect"
+            rule.waitForIdle()
+            rule.onAllNodes(hasContentDescription("interrupted", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
     @Test fun aRedirectWithTheWrongStateIsRefused() {
         val id = "https://id.example.org"
         service.on(

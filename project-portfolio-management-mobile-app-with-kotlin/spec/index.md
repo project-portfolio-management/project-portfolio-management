@@ -43,7 +43,9 @@ and are loaded again when it is opened; a plan under a child plan stays, as Back
   `MainActivity` (`launchMode="singleTask"`) through an intent filter on the scheme
   `io.github.projectportfoliomanagement.mobile`. The redirect URI setting may change only what follows the scheme.
 - The sign-in under way (verifier, state) is kept in memory only. A process killed while the browser is open loses it; the
-  person is told the sign-in was interrupted and tries again.
+  person is told the sign-in was interrupted and tries again. The new process knows it by the redirect: one with a `code` or an
+  `error` parameter that finds no sign-in under way says so on the sign-in screen, and one with neither (the return from a
+  sign-out) says nothing (AU-276).
 - The redirect's parameters are read with calls that API 24 has. A redirect that is not a URI, or has a broken escape, carries
   nothing and is refused as one that does not match; no other failure is taken for that (AU-128).
 - Tokens: `KeystoreTokenStore` encrypts them with an AES-256-GCM key generated in the Android Keystore, and keeps the

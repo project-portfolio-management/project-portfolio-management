@@ -328,6 +328,11 @@ async fn list_reviews(
     Ok(page.respond(rows))
 }
 
+/// The `409` for a step whose review was answered, expired or withdrawn between the read and the write.
+fn review_changed() -> Error {
+    super::conflict("the review changed while this request ran; read it again")
+}
+
 /// `POST /api/reviews/{pid}/respond` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct RespondPayload {
@@ -358,15 +363,19 @@ async fn respond_review(
     rules::review_transition(&review.status, target).map_err(|e| unprocessable(&e))?;
     let review_pid = review.pid;
     let mut tx = crate::db::begin(&ctx).await?;
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
+    // The status the transition was checked against is part of the write (AU-257).
     let row: reviews::Model = sqlx::query_as(
-        "UPDATE reviews SET status = $1, responded_at = $2 WHERE id = $3 RETURNING *",
+        "UPDATE reviews SET status = $1, responded_at = $2
+         WHERE id = $3 AND status = $4 AND deleted_at IS NULL
+         RETURNING *",
     )
     .bind(target)
     .bind(crate::datetime::Timestamp::now())
     .bind(review.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .bind(&review.status)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(review_changed)?;
     AuditModel::record_on(
         tx.conn(),
         review_pid,
@@ -436,7 +445,7 @@ async fn submit_review(
     let mut tx = crate::db::begin(&ctx).await?;
     let row: reviews::Model = sqlx::query_as(
         "UPDATE reviews SET status = 'submitted', score = $1, recommendation = $2, comment = $3, submitted_at = $4
-         WHERE id = $5
+         WHERE id = $5 AND status = $6 AND deleted_at IS NULL
          RETURNING *",
     )
     .bind(payload.score)
@@ -444,8 +453,10 @@ async fn submit_review(
     .bind(payload.comment.as_deref())
     .bind(crate::datetime::Timestamp::now())
     .bind(review.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .bind(&review.status)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(review_changed)?;
     AuditModel::record_on(
         tx.conn(),
         review_pid,
@@ -511,12 +522,16 @@ async fn withdraw_review(
     let review_pid = review.pid;
     let mut tx = crate::db::begin(&ctx).await?;
     sqlx::query_scalar::<_, i32>(
-        "UPDATE reviews SET status = 'withdrawn', deleted_at = $1 WHERE id = $2 RETURNING id",
+        "UPDATE reviews SET status = 'withdrawn', deleted_at = $1
+         WHERE id = $2 AND status = $3 AND deleted_at IS NULL
+         RETURNING id",
     )
     .bind(crate::datetime::Timestamp::now())
     .bind(review.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .bind(&review.status)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(review_changed)?;
     AuditModel::record_on(
         tx.conn(),
         review_pid,

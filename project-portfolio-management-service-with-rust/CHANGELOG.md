@@ -106,6 +106,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The image has no health check, and never had one: the OCI build drops `HEALTHCHECK` (AU-281). Pass
   `--health-cmd` as in `operations/deployment.md`, or use `compose.yaml`.
 
+- **Two steps on one review no longer both succeed (AU-257).** Respond, submit and withdraw checked the status and then
+  wrote by id alone, so a second verdict could replace a final one, a withdrawal could remove one, and a verdict
+  could be written to an invitation just withdrawn, each answering `200`. The write now also requires the status the request
+  read and a live row; otherwise it is `409` and changes nothing. A withdrawal that meets an acceptance made at the
+  same moment is also `409` and has to be sent again. Verdicts already replaced or removed are not repaired or
+  detected. The same condition covers an expiry that lands in between; that case has no test. Not changed or tested: two invitations to one reviewer sent at the same moment, and the web client,
+  which has no message of its own for this `409`.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

@@ -168,6 +168,28 @@ pub struct Sent {
     pub failed: usize,
 }
 
+impl Sent {
+    /// Why a run is not a good one: somebody named was not told. `None` when each was sent it, had it already or has
+    /// turned it off, and when nobody is named ([`nobody_named`]). Counts only, as this goes to the run record and the
+    /// log, and an entry may be a person's address.
+    #[must_use]
+    pub fn shortfall(&self) -> Option<String> {
+        (self.unaddressable > 0 || self.failed > 0).then(|| {
+            format!(
+                "{} sent, {} already had it, {} not addressable (not a person: or worker: reference with a user id), \
+                 {} could not be sent",
+                self.sent, self.already, self.unaddressable, self.failed
+            )
+        })
+    }
+}
+
+/// What a run with no recipient configured says for itself: nobody was to be told, so it is not a failure.
+#[must_use]
+pub fn nobody_named() -> String {
+    format!("no recipients: {RECIPIENTS_ENV} names nobody")
+}
+
 /// Send the digest of the week `on` is in to each configured recipient who has not had one since that week began. A run
 /// that is tried again names the day of its first run, so one that failed on a Sunday is not a new week's on Monday. One
 /// recipient's failure does not keep the others from theirs; it is counted, and that recipient still has not had it.

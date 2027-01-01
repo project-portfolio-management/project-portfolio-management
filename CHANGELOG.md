@@ -103,6 +103,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Correct the CSAT and value-route claims (AU-269).** CSAT answers are stored and reported by no route; only NPS is. No behaviour changed and no CSAT report was built.
 - **Answer utilization by plan per plan, and refuse a bad window (AU-270).** `by=plan` now returns a list (a response-shape change); `window_days` outside 1 to 366 is `422` rather than 28.
 - **Say when the CSV time report is cut (AU-271).** It now sends `x-report-truncated`, a `-truncated` file name and the omitted count in a header; the CSV body is unchanged.
+- **A weekly exceptions digest that misses a named recipient is a failed run (AU-267).** With an entry it cannot
+  address, the scheduled run and the `exceptions_digest` task now fail. **Operators:** a deployment with a wrong entry
+  in `DIGEST_RECIPIENTS` now sees failed runs. With no recipients the run is still `ok`, and says that it told nobody.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

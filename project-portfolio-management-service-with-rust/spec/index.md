@@ -821,7 +821,7 @@ for unrelated reasons.
 | POST / GET | `/api/plans/{pid}/sprints` | Time-boxed sprints (`ends_on >= starts_on`) |
 | GET | `/api/plans/{pid}/burndown?sprint=` | Remaining-per-day from real `done_at` stamps only — no ideal line |
 | GET | `/api/plans/{pid}/velocity` | Per-sprint done counts + point sums (never compare across teams/plans) |
-| POST / GET | `/api/plans/{pid}/sprints/{s_pid}/notes` | Retro (`went_well`/`improve`/`action`) + feedback; `action`/`feedback` convertible once into a task |
+| POST / GET | `/api/plans/{pid}/sprints/{s_pid}/notes` | Retro (`went_well`/`improve`/`action`) + feedback; `action`/`feedback` convertible once into a task, in the workflow's initial state |
 | GET | `/api/plans/{pid}/standup` | Audit-derived last-24h digest; `risks_raised_estate_wide` counts every plan the caller may see |
 | POST | `/api/devops/events` | Ingest deploy / incident / recovery |
 | GET | `/api/devops/metrics` | DORA-style, derived only from ingested events |
@@ -1736,7 +1736,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   read under that lock, so a move whose task meanwhile took a third status is `409`, and one whose task left the plan
   or was removed is `404` (AU-21, 2026-12-05)); **sprint notes** (retro +
   RAD feedback log: `went_well` / `improve` / `action` / `feedback`,
-  with `action`/`feedback` convertible once into a task —
+  with `action`/`feedback` convertible once into a task, which
+  starts in the initial state of the task workflow in force (stamped done if that state is a done one), its opening
+  transition committed with it (AU-256) —
   `sprint_note_converted` audit); **`DevOps` event ingest** (`POST
   /api/devops/events`: deploy requires environment, recovery must
   reference its incident, incidents may declare `caused_by_deploy_pid`)

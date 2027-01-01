@@ -649,7 +649,8 @@ matcher payload (§5.6); every mutation audits and emits its event
   start, so later scope change reads as change rather than as a moved
   goalpost. A sprint with no tasks has nothing to commit (`422`). Daily blockers convert into issues (FR-14); `action` and
   `feedback` retrospective notes convert into tasks, so an improvement
-  gets an owner. Sprint burndown and velocity stay **sprint-scoped and
+  gets an owner. Such a task starts in the initial state of the task workflow in force and its opening transition is
+  logged (AU-256). Sprint burndown and velocity stay **sprint-scoped and
   count-based**, and are neither derived from nor merged into the
   item-scoped Flow Framework metrics.
 - **FR-30 Project phases.** A plan carries `phase` (§5.9.4) and a

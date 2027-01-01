@@ -5,6 +5,9 @@
 # tell them apart. Excluding them keeps "missed" meaning "a test is missing". Re-check an entry whenever its function
 # changes.
 profile = "mutants"
+# cargo-nextest runs the tests, each in a process of its own, and kills one that a mutant makes hang, even if it ignores
+# SIGTERM. It runs no doctests: check a missed mutant with `--test-tool cargo`.
+test_tool = "nextest"
 exclude_re = [
     # The binary only forwards to the library's CLI; it is exercised by hand, not by unit tests.
     'src/main\.rs:.*replace main with \(\)',

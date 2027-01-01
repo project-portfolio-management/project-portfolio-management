@@ -62,6 +62,7 @@
   }
   .meter,
   .strip {
+    direction: ltr;
     position: relative;
     display: block;
     height: 0.8rem;

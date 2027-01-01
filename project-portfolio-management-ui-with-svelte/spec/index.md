@@ -462,7 +462,10 @@ glossaries (one Bengali agent read only the start of the Bengali one).
 (`margin-inline-start`, `border-inline-start`, `text-align: start`, …) so the layout mirrors;
 `tests/unit/logical-css.test.ts` fails on a physical `left`/`right` margin, padding, border, `text-align`, `float` or
 `clear` in any `src/` stylesheet. **Limits:** chart and timeline geometry (`style:left` percentages on Gantt,
-critical-chain, capacity and pipeline bars, and the SVG charts) runs left to right in every locale; the font stack names
+critical-chain, capacity and pipeline bars, and the SVG charts) runs left to right in every locale.
+In Arabic the network's task labels start inside their boxes, and the earned value and capacity fills start at the
+same left origin as their limit lines. Surrounding labels and the dependency list remain right to left (AU-222).
+The font stack names
 system faces that cover Arabic, Devanagari and Simplified Chinese after the platform's UI font, and no font is bundled
 or downloaded, so a system without one shows the browser's fallback. Arabic is the only right-to-left locale.
 

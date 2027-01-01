@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Answer utilization by plan per plan, and refuse a bad window (AU-270).** `by=plan` now returns a list (a response-shape change); `window_days` outside 1 to 366 is `422` rather than 28.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

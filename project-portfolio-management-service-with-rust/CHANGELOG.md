@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- **Utilization by plan is a figure for each plan (AU-270).** `GET /api/capacity/utilization?by=plan` answered the team's
+  figure under another label. **Its `utilization` is now a list** (it was one object), one row for each plan with effort
+  in the window that the caller may read, with `plan_pid` and `people_counted`, plus `omitted_unreadable`. A plan's
+  figure is over the whole declared capacity of the people who recorded effort on it, so rows do not add up to the
+  team's. A client that reads the old object must change; the web client does not ask for `by=plan`.
+- **A `window_days` outside 1 to 366 is `422` (AU-270).** It was answered as 28 days.
+
+Not tested: a plan's own calendar in a `by=plan` row, the
+`omitted_unreadable` count, and the time a request takes with many plans.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

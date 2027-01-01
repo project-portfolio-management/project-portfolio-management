@@ -201,7 +201,7 @@ actions). `GET /api/capacity/utilization` is mounted from `effort.rs`.
 | GET/POST | `/api/plans/{pid}/adoption` | Adoption snapshots (active ÷ target, with definition + window) | FR-33 |
 | GET | `/api/plans/{pid}/value-realization` | Transformation ROI · Value Realization Rate · Time to Value · Adoption Rate · Performance to Business Case; `?rollup=true` walks the subtree | FR-33 |
 | GET | `/api/plans/{pid}/performance` · `/api/performance` | The six-dimension metric set, per plan and portfolio-wide | FR-34 |
-| GET | `/api/capacity/utilization?by=plan\|team\|person` | Effort against declared capacity at all three levels, each with its numerator, denominator and the period's queue figures; suppressed below the capacity floor. Per-assignee cycle time / throughput / flow efficiency remain **absent** | FR-35 |
+| GET | `/api/capacity/utilization?by=plan\|team\|person` | Effort against declared capacity at all three levels (by plan: one figure for each plan), each with its numerator and denominator; suppressed below the capacity floor. Per-assignee cycle time / throughput / flow efficiency remain **absent** | FR-35 |
 | GET/POST | `/api/plans/{pid}/satisfaction` | NPS / CSAT responses; the aggregate always carries response count and rate | FR-36 |
 | GET/POST | `/api/plans/{pid}/tpc` · DELETE `…/{t_pid}` | TPC observations: DIPP, EMV, CEC, PI numerator/denominator | FR-37 |
 | GET | `/api/plans/{pid}/tpc/report` | Derived DIPP + progress index + the stored-vs-computed divergence finding | FR-37 |

@@ -1879,6 +1879,16 @@ person away on none of the window's working days is not listed for it; one who i
 declared, as `no_declared_capacity` (2026-12-23). A person's own calendar is not read: declared
 capacity is the same for everyone in the answer.
 
+**By plan (AU-270).** `by=plan` answers `utilization` as a list, one group figure for each plan with effort in the
+window that the caller may read, in plan order, each with its `plan_pid` and `people_counted`. A plan's figure is over
+the people who recorded effort on that plan: their whole declared capacity on that plan's working time, less their
+absences on that plan's calendar, against the effort recorded on that plan. A person on several plans is in each
+denominator, so the figures do not add up to the team's. Each is withheld as `small_group` or `below_floor` as a team's
+is. Somebody away who recorded nothing on a plan is not in its figure. The top-level `people_counted` counts the people
+across the listed plans. `omitted_unreadable` counts only the plans refused by the readability check made after the entries
+are read; private, hidden and deleted plans are left out of the read itself and are not counted. `window_days` is 28 when absent; outside 1 to 366
+it is `422`.
+
 ## Financial year (WW-1.5)
 
 The financial year starts on the first of `PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH` (1 to 12). Unset,

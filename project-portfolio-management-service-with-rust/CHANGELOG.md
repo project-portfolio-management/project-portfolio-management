@@ -62,6 +62,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `sprint_note_converted`), publishes no live event and adds no watcher. Not verified: the web client against a custom
   workflow, or how many stored tasks are affected.
 
+- **The drum's capacity buffer is kept on both sides (AU-264).** A proposed start could fall the day before an earlier
+  project took the drum again, or right after a longer use of it, while the reason said it came after "last drum use plus
+  a capacity buffer". A moved project is now kept clear, before and after, of every use of the projects already placed that the drum could
+  not carry with it, and the reason names the end date of the use it follows, saying "proposed" where that use was itself
+  moved. Proposals can be later than before. Not changed: a project that fits on its own dates is asked for no buffer, so
+  one placed later may sit directly beside a proposed use; only starts aligned to the project's first use are tried, so
+  a project with several uses may not be given the earliest start that would do. Not verified: the `/pipeline` page in a
+  browser with the new sentence.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

@@ -43,6 +43,10 @@ It is pre-1.0; the first release cut from the root release workflow is
   `committed_fte` is replaced as before. Anything already erased is not restored. The new strings are machine-written
   and not reviewed.
 - **Start a converted sprint note in the workflow's initial state (AU-256).** It was written as `todo` with no transition, so under a restricted workflow without `todo` no ordinary move could take it out; only an administrator moving it to another plan and back could. Tasks already converted are not repaired or backfilled. An automation rule and a newly registered workflow can still leave a task in an undeclared status. Conversion still skips required custom fields, the `task_created` audit entry, the live event and adding a watcher. Not verified: the web client against a custom workflow, or how many stored tasks are affected.
+- **Keep the drum's capacity buffer before a later use as well as after an earlier one (AU-264).** A staggered project
+  could be proposed the day before another took the drum again, under a reason that said otherwise. Proposals can now be
+  later. The buffer is checked against the projects already placed only: a project taken later that keeps its own dates
+  gets no buffer and may sit directly beside a proposed use. Not verified in a browser.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

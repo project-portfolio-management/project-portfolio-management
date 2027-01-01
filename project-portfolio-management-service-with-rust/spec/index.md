@@ -2381,6 +2381,22 @@ and `…::equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_ord
 Checked by `critical_chain::tests::a_part_time_persons_days_off_do_not_break_a_resource_link`,
 `buffers::tests::the_room_before_a_join_counts_the_links_lag_and_kind`, `…::the_room_before_a_join_leaves_out_days_the_feeders_person_does_not_work` and two database tests in `tests/requests/cpm.rs`.
 
+## The drum's capacity buffer (CC-5, AU-264, 2027-01-01)
+
+A project that the drum cannot carry on its own dates is proposed to start later. At the proposed dates, no day on which
+it uses the drum is within the capacity buffer (`PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS` calendar days) of a day
+on which the projects already placed leave no room for it. This holds **before and after** each use of the drum, so a gap
+between two uses is taken only if it holds the project with the buffer on each side. Uses that the drum can carry at the
+same time need no buffer. The explanation names the project and the end date of the use that the start follows:
+"after {project}'s drum use that ends on {date}, plus a {n}-day capacity buffer". That need not be the project's last use.
+Where that project was itself moved, the date is not one it is booked for, and the sentence says "{project}'s proposed
+drum use".
+
+A project that the drum carries on its own dates keeps them and is asked for no buffer, so it may sit next to another
+use. The starts tried are those that put the project's **first** use after the end of a placed use plus the buffer; for a
+project with several uses an earlier start may exist and is not found. Checked by
+`drum::tests::the_buffer_is_kept_before_a_later_use_of_the_drum_too` and the other drum tests from there to the end of the module.
+
 ## Earned-value snapshots (SC-5, AU-25, 2026-12-05)
 
 `POST …/earned-value/snapshot` and the scheduler's pass (live plans only) record a plan's figures for the day, one row per

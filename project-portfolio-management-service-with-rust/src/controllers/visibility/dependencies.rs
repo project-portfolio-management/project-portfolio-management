@@ -241,7 +241,9 @@ pub(super) async fn delete_dependency(
 /// `GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its
 /// children's timeframes, the dependency edges among them, finish-start
 /// violations, and the critical path. Any plan may contain children, so
-/// this is no longer restricted to a `Portfolio`-kind plan.
+/// this is no longer restricted to a `Portfolio`-kind plan. The critical path
+/// is the items with no total float in the `cpm` block, which reads each
+/// link's type and lag.
 #[debug_handler]
 pub(super) async fn portfolio_schedule(
     State(ctx): State<AppContext>,
@@ -277,9 +279,8 @@ pub(super) async fn portfolio_schedule(
         })
         .collect();
     let violations = rules::violations(&facts, &edges);
-    let critical = rules::critical_path(&facts, &edges);
     let (plan_cal, cal_source) = super::super::calendars::plan_calendar(&ctx, parent_pid).await?;
-    let cpm_block = plan_level_cpm(&members, &facts, &edges, &plan_cal, cal_source);
+    let (cpm_block, critical) = plan_level_cpm(&members, &facts, &edges, &plan_cal, cal_source);
     let items: Vec<_> = members
         .iter()
         .zip(&facts)
@@ -312,16 +313,17 @@ pub(super) async fn portfolio_schedule(
 /// The float-based critical path over a plan's **children** (the container is a
 /// summary, not work, so it is not a node). Plan durations are the business days
 /// between the parsed start and target (all seven days work until calendars,
-/// SC-2); lag and kind come from the dependency. `critical_path` above stays the
-/// longest dependent chain (now lag-aware); this block is the float-based answer
-/// and the one to trust when they differ.
+/// SC-2); lag and kind come from the dependency. With the block come the children
+/// it marks critical, by early start and then as listed: the schedule's
+/// `critical_path` and `on_critical_path`, so the two cannot disagree (AU-265).
+/// None is marked when there is a cycle.
 fn plan_level_cpm(
     members: &[plans::Model],
     facts: &[rules::ScheduleItem],
     edges: &[rules::ScheduleEdge],
     calendar: &crate::cpm::WorkCalendar,
     calendar_source: &str,
-) -> serde_json::Value {
+) -> (serde_json::Value, Vec<Uuid>) {
     use crate::cpm::{self, Edge, Node, Options};
     let container = members.first().map(|m| m.pid);
     let nodes: Vec<Node> = facts
@@ -348,18 +350,27 @@ fn plan_level_cpm(
         })
         .collect();
     match cpm::analyze(&nodes, &cpm_edges, calendar, Options::default()) {
-        Ok(r) => serde_json::json!({
-            "calendar": calendar_source,
-            "project_finish": r.project_finish,
-            "nodes": r.nodes.iter().map(|n| serde_json::json!({
-                "pid": n.pid, "total_float": n.total_float, "free_float": n.free_float,
-                "critical": n.critical, "near_critical": n.near_critical,
-                "early_start": n.early_start, "early_finish": n.early_finish,
-                "pushed_days": n.pushed_days })).collect::<Vec<_>>(),
-            "unscheduled": r.unscheduled,
-            "critical_chains": r.chains,
-        }),
-        Err(cpm::CpmError::Cycle(on)) => serde_json::json!({ "error": "cycle", "on": on }),
+        Ok(r) => {
+            let mut critical: Vec<_> = r.nodes.iter().filter(|n| n.critical).collect();
+            critical.sort_by_key(|n| n.es_index);
+            let critical = critical.iter().map(|n| n.pid).collect();
+            let block = serde_json::json!({
+                "calendar": calendar_source,
+                "project_finish": r.project_finish,
+                "nodes": r.nodes.iter().map(|n| serde_json::json!({
+                    "pid": n.pid, "total_float": n.total_float, "free_float": n.free_float,
+                    "critical": n.critical, "near_critical": n.near_critical,
+                    "early_start": n.early_start, "early_finish": n.early_finish,
+                    "pushed_days": n.pushed_days })).collect::<Vec<_>>(),
+                "unscheduled": r.unscheduled,
+                "critical_chains": r.chains,
+            });
+            (block, critical)
+        }
+        Err(cpm::CpmError::Cycle(on)) => (
+            serde_json::json!({ "error": "cycle", "on": on }),
+            Vec::new(),
+        ),
     }
 }
 
@@ -418,7 +429,7 @@ mod tests {
     fn the_container_is_a_summary_not_a_node() {
         // 100 is the container (first member); 1 and 2 are the work.
         let facts = [item(100, 1, 20), item(1, 1, 5), item(2, 6, 10)];
-        let out = plan_level_cpm(
+        let (out, _) = plan_level_cpm(
             &members(100),
             &facts,
             &[edge(9, 1, 2)],
@@ -435,10 +446,43 @@ mod tests {
         );
     }
 
+    /// AU-265: two 20-day items linked start to start are side by side, so the 30-day chain sets the finish.
+    #[test]
+    fn the_marks_read_the_link_type() {
+        let facts = [
+            item(100, 1, 30),
+            item(1, 1, 20),
+            item(2, 1, 20),
+            item(3, 1, 15),
+            item(4, 16, 30),
+        ];
+        let side_by_side = rules::ScheduleEdge {
+            kind: Kind::Ss,
+            ..edge(8, 1, 2)
+        };
+        // Listed successor first: the marks are by early start, not as listed.
+        let mut listed = facts;
+        listed.swap(3, 4);
+        for facts in [facts, listed] {
+            let (block, critical) = plan_level_cpm(
+                &members(100),
+                &facts,
+                &[side_by_side, edge(9, 3, 4)],
+                &WorkCalendar::seven_day(),
+                "default",
+            );
+            assert_eq!(
+                critical,
+                [Uuid::from_u128(3), Uuid::from_u128(4)],
+                "{block}"
+            );
+        }
+    }
+
     #[test]
     fn a_dependency_cycle_is_reported_not_raised() {
         let facts = [item(100, 1, 20), item(1, 1, 5), item(2, 6, 10)];
-        let out = plan_level_cpm(
+        let (out, critical) = plan_level_cpm(
             &members(100),
             &facts,
             &[edge(8, 1, 2), edge(9, 2, 1)],
@@ -446,6 +490,7 @@ mod tests {
             "default",
         );
         assert_eq!(out["error"], "cycle");
+        assert!(critical.is_empty(), "nothing is marked: {critical:?}");
     }
 
     #[test]
@@ -453,7 +498,7 @@ mod tests {
         let mut undated = item(2, 6, 10);
         undated.end = None;
         let facts = [item(100, 1, 20), item(1, 1, 5), undated];
-        let out = plan_level_cpm(
+        let (out, _) = plan_level_cpm(
             &members(100),
             &facts,
             &[],

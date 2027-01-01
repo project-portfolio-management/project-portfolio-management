@@ -597,7 +597,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/plans/{pid}/sandbox/preview", "sandbox", "`POST /api/plans/{pid}/sandbox/preview` — what the edits would do. Writes nothing."),
     ("post", "/api/plans/{pid}/satisfaction", "value", "`POST /api/plans/{pid}/satisfaction` — record a response."),
     ("post", "/api/plans/{pid}/save-as-template", "plan_templates", "`POST /api/plans/{pid}/save-as-template`."),
-    ("get", "/api/plans/{pid}/schedule", "visibility", "`GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its children's timeframes, the dependency edges among them, finish-start violations, and the critical path. Any plan may contain children, so this is no longer restricted to a `Portfolio`-kind plan."),
+    ("get", "/api/plans/{pid}/schedule", "visibility", "`GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its children's timeframes, the dependency edges among them, finish-start violations, and the critical path. Any plan may contain children, so this is no longer restricted to a `Portfolio`-kind plan. The critical path is the items with no total float in the `cpm` block, which reads each link's type and lag."),
     ("get", "/api/plans/{pid}/schedule-baselines", "schedule_baselines", "`GET /api/plans/{pid}/schedule-baselines` — the plan's baselines, newest first."),
     ("post", "/api/plans/{pid}/schedule-baselines", "schedule_baselines", "`POST /api/plans/{pid}/schedule-baselines` — take the next baseline."),
     ("get", "/api/plans/{pid}/schedule-health", "schedule_health", "`GET /api/plans/{pid}/schedule-health` — run the fourteen checks."),

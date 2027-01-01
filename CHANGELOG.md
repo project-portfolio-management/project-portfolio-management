@@ -47,6 +47,10 @@ It is pre-1.0; the first release cut from the root release workflow is
   could be proposed the day before another took the drum again, under a reason that said otherwise. Proposals can now be
   later. The buffer is checked against the projects already placed only: a project taken later that keeps its own dates
   gets no buffer and may sit directly beside a proposed use. Not verified in a browser.
+- **Critical marks on a plan's schedule follow the link type (AU-265).** The service takes them from its
+  critical-path-method figures, so the schedule and Gantt pages can mark different plans than before. Not verified in a
+  browser. The request, cross-plan and private-aggregate database suites ran (435 passed, including the new test); the
+  other database suites did not.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

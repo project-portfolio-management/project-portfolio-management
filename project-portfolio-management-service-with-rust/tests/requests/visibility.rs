@@ -602,3 +602,50 @@ async fn dashboard_rolls_up_and_is_conditional() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-265: the marks on the schedule read each link's type, as the `cpm` block does.
+async fn the_schedule_marks_follow_the_link_type() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let parent = item(&request, "programs", "Program", "Marks", Some("2026-03"), Some("2026-03")).await;
+        let child = |name: &'static str, start: &'static str, end: &'static str| {
+            let (request, parent) = (&request, parent.clone());
+            async move {
+                let created: Value = request
+                    .post("/api/plans")
+                    .json(&json!({ "kind": "Project", "name": name, "parent_ref": parent, "start_date": start, "target_date": end }))
+                    .await
+                    .json();
+                created["pid"].as_str().expect("pid").to_string()
+            }
+        };
+        // Two 20-day plans side by side, and a 30-day chain of two.
+        let x = child("Trials", "2026-03-01", "2026-03-20").await;
+        let y = child("Training", "2026-03-01", "2026-03-20").await;
+        let p = child("Design", "2026-03-01", "2026-03-15").await;
+        let q = child("Delivery", "2026-03-16", "2026-03-30").await;
+        for (from, to, kind) in [(&x, &y, "ss"), (&p, &q, "fs")] {
+            request
+                .post("/api/dependencies")
+                .json(&json!({ "predecessor_pid": from, "successor_pid": to, "kind": kind }))
+                .await
+                .assert_status_ok();
+        }
+
+        let schedule: Value = request.get(&format!("/api/plans/{parent}/schedule")).await.json();
+        assert_eq!(schedule["cpm"]["project_finish"], "2026-03-30", "{schedule}");
+        assert_eq!(schedule["critical_path"], json!([p, q]), "{schedule}");
+        let marked: Vec<&str> = schedule["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .filter(|i| i["on_critical_path"] == true)
+            .filter_map(|i| i["name"].as_str())
+            .collect();
+        assert_eq!(marked, ["Design", "Delivery"], "{schedule}");
+    })
+    .await;
+}

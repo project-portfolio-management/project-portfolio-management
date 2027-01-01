@@ -27712,7 +27712,7 @@
     },
     "/api/plans/{pid}/schedule": {
       "get": {
-        "description": "`GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its children's timeframes, the dependency edges among them, finish-start violations, and the critical path. Any plan may contain children, so this is no longer restricted to a `Portfolio`-kind plan.",
+        "description": "`GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its children's timeframes, the dependency edges among them, finish-start violations, and the critical path. Any plan may contain children, so this is no longer restricted to a `Portfolio`-kind plan. The critical path is the items with no total float in the `cpm` block, which reads each link's type and lag.",
         "parameters": [
           {
             "in": "path",

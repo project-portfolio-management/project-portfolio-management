@@ -5669,36 +5669,68 @@ production rollout are still pending.
 
 Each item is the audit finding of the same order (AU-250 is finding 01). The P2 items are in the audit only.
 
-- [ ] **AU-250 (service, P0) — A partial bulk import row erases every field it omits.**
-- [ ] **AU-251 (service, P0) — Placeholder tool identifiers overwrite unrelated plans on import.**
-- [ ] **AU-252 (service, P0) — Re-importing a masked export removes the lead of a plan with no owner.**
-- [ ] **AU-253 (service, P0) — Long Chinese and Japanese names are not searchable or detected as duplicates.**
-- [ ] **AU-254 (service, P0) — Linking a plan to an objective lowers its Smart Score.**
-- [ ] **AU-255 (web, P0) — Saving a capacity commitment again erases its delivered figure and note.**
-- [ ] **AU-256 (service, P0) — A converted sprint note can get a status that no move accepts.**
-- [ ] **AU-257 (service, P1) — A submitted review verdict can be replaced or withdrawn by a concurrent request.**
-- [ ] **AU-258 (service, P1) — A canvas item can be promoted twice.**
-- [ ] **AU-259 (service, P1) — Malformed import data is accepted silently.**
-- [ ] **AU-260 (service, P1) — `dry_run` on a plan import writes.**
-- [ ] **AU-261 (service, P1) — A row with an unknown `pid` can overwrite another plan.**
-- [ ] **AU-262 (service, P1) — Keys that differ only in case create duplicates.**
+- [x] **AU-250 (service, P0) — A partial bulk import row erases every field it omits.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-251 (service, P0) — Placeholder tool identifiers overwrite unrelated plans on import.**
+  Done 2027-01-01 (0.5.0). In part: the service takes matcher 0.3.1, so the matcher change (0.3.2) does not reach its duplicate scoring yet.
+- [x] **AU-252 (service, P0) — Re-importing a masked export removes the lead of a plan with no owner.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-253 (service, P0) — Long Chinese and Japanese names are not searchable or detected as duplicates.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-254 (service, P0) — Linking a plan to an objective lowers its Smart Score.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-255 (web, P0) — Saving a capacity commitment again erases its delivered figure and note.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-256 (service, P0) — A converted sprint note can get a status that no move accepts.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-257 (service, P1) — A submitted review verdict can be replaced or withdrawn by a concurrent request.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-258 (service, P1) — A canvas item can be promoted twice.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-259 (service, P1) — Malformed import data is accepted silently.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-260 (service, P1) — `dry_run` on a plan import writes.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-261 (service, P1) — A row with an unknown `pid` can overwrite another plan.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-262 (service, P1) — Keys that differ only in case create duplicates.**
+  Done 2027-01-01 (0.5.0).
 - [ ] **AU-263 (service, P1) — SPI(t) reports delay where no work was planned (confirm the rule).**
-- [ ] **AU-264 (service, P1) — The drum stagger text and buffer are wrong before a later block.**
-- [ ] **AU-265 (service, P1) — Plan schedule critical marks ignore the link type.**
-- [ ] **AU-266 (service, P1) — A misspelt `EVENT_TRANSPORT` silently turns off durable events.**
-- [ ] **AU-267 (service, P1) — The exceptions digest is `ok` when it told nobody.**
-- [ ] **AU-268 (service, P1) — A relay that refuses the schema raises no alert.**
-- [ ] **AU-269 (service, P1) — CSAT answers are never reported; route table lists unmounted routes.**
-- [ ] **AU-270 (service, P1) — Utilization by plan is the team figure relabelled.**
-- [ ] **AU-271 (service, P1) — The CSV time report hides that it was cut.**
-- [ ] **AU-272 (web, P1) — Failed reads look like empty data.**
-- [ ] **AU-273 (web, P1) — Proposals stop at 200 without saying so.**
-- [ ] **AU-274 (web, P1) — Dates bypass the formatter and its guard.**
-- [ ] **AU-275 (mobile, P1) — Check address accepts any site that answers.**
-- [ ] **AU-276 (mobile, P1) — Android says nothing when a sign-in is lost to process death.**
-- [ ] **AU-277 (mobile, P1) — Search-as-you-type meets a whole-word search.**
-- [ ] **AU-278 (CI, P1) — The weekly mutation run cannot become green.**
-- [ ] **AU-279 (CI, P1) — The ZAP gate scans three refusals.**
-- [ ] **AU-280 (operations, P1) — The failed-job alert misses the first failure after a restart.**
-- [ ] **AU-281 (operations, P1) — Image health checks are discarded.**
-- [ ] **AU-282 (CI, P1) — The weekly rescan does not scan the released image.**
+- [x] **AU-264 (service, P1) — The drum stagger text and buffer are wrong before a later block.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-265 (service, P1) — Plan schedule critical marks ignore the link type.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-266 (service, P1) — A misspelt `EVENT_TRANSPORT` silently turns off durable events.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-267 (service, P1) — The exceptions digest is `ok` when it told nobody.**
+  Done 2027-01-01 (0.5.0). In part: a run with an entry it cannot address or a notification it cannot write now fails; a run with no recipient configured is still `ok`, and says that it told nobody.
+- [x] **AU-268 (service, P1) — A relay that refuses the schema raises no alert.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-269 (service, P1) — CSAT answers are never reported; route table lists unmounted routes.**
+  Done 2027-01-01 (0.5.0). The documents now say that CSAT answers are stored and reported by no route; no CSAT report was built.
+- [x] **AU-270 (service, P1) — Utilization by plan is the team figure relabelled.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-271 (service, P1) — The CSV time report hides that it was cut.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-272 (web, P1) — Failed reads look like empty data.**
+  Done 2027-01-01 (0.5.0). In part: four pages fixed; `/automations`, `/reviews` and `/capacity-commitments` still show their empty text beside the error.
+- [x] **AU-273 (web, P1) — Proposals stop at 200 without saying so.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-274 (web, P1) — Dates bypass the formatter and its guard.**
+  Done 2027-01-01 (0.5.0). In part: the table columns and the places listed in the web changelog; some sentences still show ISO dates.
+- [x] **AU-275 (mobile, P1) — Check address accepts any site that answers.**
+  Done 2027-01-01; the mobile apps are unreleased.
+- [x] **AU-276 (mobile, P1) — Android says nothing when a sign-in is lost to process death.**
+  Done 2027-01-01; the mobile apps are unreleased.
+- [x] **AU-277 (mobile, P1) — Search-as-you-type meets a whole-word search.**
+  Done 2027-01-01; the mobile apps are unreleased.
+- [x] **AU-278 (CI, P1) — The weekly mutation run cannot become green.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-279 (CI, P1) — The ZAP gate scans three refusals.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-280 (operations, P1) — The failed-job alert misses the first failure after a restart.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-281 (operations, P1) — Image health checks are discarded.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-282 (CI, P1) — The weekly rescan does not scan the released image.**
+  Done 2027-01-01 (0.5.0).

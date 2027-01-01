@@ -1,8 +1,8 @@
 # AGENTS.md — Portfolio Service
 
 Entry point for AI coding agents working in the
-`project-portfolio-management` crate (v0.4.4, edition 2024, Rust 1.101.0 with a
-minimum of 1.98, axa 0.29, sqlx 0.9, axum 0.8): a registry of **plan** records
+`project-portfolio-management` crate (v0.5.0, edition 2024, Rust 1.101.0 with a
+minimum of 1.99, axa 0.31, sqlx 0.9, axum 0.8): a registry of **plan** records
 — one recursive collection with an optional Portfolio / Project / Product
 / Program / Practice / Process / Purpose / Pathway / Proposal `kind`
 label — **and** a project-management tool.

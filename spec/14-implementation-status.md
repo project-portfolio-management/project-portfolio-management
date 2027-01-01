@@ -25,9 +25,9 @@ no network, database or compilation; counts are source lines, not test runs):
 
 | Fact | Value | Method |
 |---|---|---|
-| Service version | 0.4.4 | `version` in the service `Cargo.toml` |
-| Matcher version | 0.3.1 | `version` in the matcher `Cargo.toml` |
-| Front-end version | 0.4.4 | `version` in the front-end `package.json` |
+| Service version | 0.5.0 | `version` in the service `Cargo.toml` |
+| Matcher version | 0.3.2 | `version` in the matcher `Cargo.toml` |
+| Front-end version | 0.5.0 | `version` in the front-end `package.json` |
 | Migrations | 173 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 711 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 565 | path keys in the service's `openapi.json` |
@@ -78,12 +78,12 @@ no network, database or compilation; counts are source lines, not test runs):
 | PR | 3 | 3 |
 | TZ | 0 | 1 |
 | PQC | 4 | 4 |
-| AU | 208 | 72 |
+| AU | 240 | 40 |
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 24 | 7 |
 | REL | 2 | 6 |
-| **Total** | **578** | **186** |
+| **Total** | **610** | **154** |
 
 <!-- generated:end -->
 

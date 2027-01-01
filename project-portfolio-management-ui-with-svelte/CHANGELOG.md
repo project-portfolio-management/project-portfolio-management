@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+Released with service 0.5.0.
+
 ### Fixed
 
 - `/capacity-commitments`: saving a commitment again no longer erases its delivered figure or note (AU-255, with the

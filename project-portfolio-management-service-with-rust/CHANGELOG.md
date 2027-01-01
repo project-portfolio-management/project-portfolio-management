@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+Published with `domain` 0.5.0 (its public API changed) and `migration` 0.2.2; `datetime` stays at 0.2.0 and the service
+requires `matcher` 0.3.1. Several behaviours change: read
+[Upgrading to 0.5.0](../operations/upgrade-and-migration.md#upgrading-to-050) before upgrading.
+
 ### Fixed
 
 - **A partial import row no longer erases the fields it leaves out** (AU-250). A row that found its plan replaced it,
@@ -44,7 +50,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   beside the plan it meant to update**. The service takes matcher 0.3.1 from crates.io, which still scores 1.0 two
   plans that share such an identifier, or an owner (a placeholder one too) and a placeholder word such as `TBD` as
   code (a code with no letter or digit it already ignores), so a keyless row may be held for review against the other.
-  Not done: plans an earlier import overwrote are not restored; no release of the matcher change. Not run: the whole
+  Not done: plans an earlier import overwrote are not restored; the matcher change is in matcher 0.3.2, which the
+  service does not require yet. Not run: the whole
   request suite, only the database suites that import.
 - **Smart Score strategic alignment (AU-254).** The heaviest objective link's weight is now divided by 5, the greatest
   weight the API accepts, not by 100. A link of weight 5 is full marks and never lowers a score. Scores, bands, the

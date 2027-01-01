@@ -10,6 +10,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.2] - 2027-01-01
+
+### Changed
+
+- The minimum supported Rust version is 1.99.
+
 ### Fixed
 
 - **A placeholder identifier, owner, code or `same_as` URL is no longer a certain match** (AU-251). Two plans that
@@ -17,8 +23,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   a value with no letter or digit, one ending `://`, the all-zero UUID, and `n/a`, `n.a.`, `na`, `tbd`, `tbc`, `none`,
   `unknown`, `null`, `nil` (any case; spaces and a leading `#` aside). **A real key, owner or code spelled `NA`,
   `TBD`, `TBC`, `NONE`, `UNKNOWN`, `NULL` or `NIL` no longer short-circuits or scores**; the other components still
-  apply. Not done: no version bump or release, so the service, which takes 0.3.1 from crates.io, still scores such
-  values as before.
+  apply. Not done: the
+  service still requires 0.3.1, so it scores such values as before until a later service release.
 
 ## [0.3.1] - 2026-12-20
 

@@ -13,10 +13,17 @@ the code:
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 It is pre-1.0; the first release cut from the root release workflow is
-[0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
+[0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026 unless they give a year.
 
 
 ## Unreleased
+
+## 1 January 2027 (release 0.5.0)
+
+Service and web client 0.5.0, `domain` 0.5.0 (its public API changed), `migration` 0.2.2 and `matcher` 0.3.2.
+`datetime` stays at 0.2.0. The service still requires `matcher` 0.3.1, so the matcher's part of AU-251 is not in the
+service yet. Mobile apps remain outside this release; their fixes (AU-275 to AU-277) are in their own changelogs.
+Read [Upgrading to 0.5.0](operations/upgrade-and-migration.md#upgrading-to-050) before upgrading.
 
 - **Service:** a bulk import row now changes only the columns or keys it has, so a partial file no longer erases the
   rest of a plan (AU-250). A blank cell or `null` still clears its field. Fields an earlier import cleared are not

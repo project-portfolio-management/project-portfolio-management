@@ -130,7 +130,8 @@ pub struct CsvRecord {
 ///
 /// # Errors
 ///
-/// A message when a quoted field is never closed.
+/// A message when a quoted field is never closed, or a carriage return outside
+/// quotes has no line feed after it.
 pub fn csv_parse(text: &str) -> Result<Vec<CsvRecord>, String> {
     let mut out: Vec<CsvRecord> = Vec::new();
     let mut cells: Vec<String> = Vec::new();
@@ -164,7 +165,15 @@ pub fn csv_parse(text: &str) -> Result<Vec<CsvRecord>, String> {
                 cells.push(std::mem::take(&mut cell));
                 touched = true;
             }
-            '\r' => {}
+            // A CR before another CR, a LF or the end adds nothing. One anywhere else would end a line in a file that
+            // ends them with CR alone, which then reads as a header and no rows (AU-259).
+            '\r' if matches!(chars.peek(), Some('\r' | '\n') | None) => {}
+            '\r' => {
+                return Err(
+                    "a carriage return has no line feed after it; save the file with LF or CRLF line ends"
+                        .to_string(),
+                );
+            }
             '\n' => {
                 // A cell or a separator since the last line break always sets `touched`, so it alone says whether
                 // this line held a record.
@@ -244,6 +253,23 @@ fn plan_of(
             )]);
         }
     };
+    // A key the format does not have is reported, never dropped silently, as a CSV column is (AU-259).
+    let unknown: Vec<RowError> = obj
+        .keys()
+        .filter(|key| !CSV_COLUMNS.contains(&key.as_str()))
+        .map(|key| {
+            err(
+                row,
+                line,
+                key,
+                "unmapped_field",
+                "this key is not part of the plan format".into(),
+            )
+        })
+        .collect();
+    if !unknown.is_empty() {
+        return Err(unknown);
+    }
     // A natural key is trimmed whatever the format, as for CSV (`KEY_COLUMNS`): the key a row is matched by is the
     // trimmed text, and a kept space would make a second import of the same JSONL miss the plan the first one made.
     for key in KEY_COLUMNS {
@@ -275,9 +301,15 @@ fn plan_of(
         })
 }
 
+/// The source without a leading UTF-8 byte order mark, which spreadsheets write and which is not data (AU-259).
+fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
 /// Decode a JSONL source: one plan object per non-blank line.
 #[must_use]
 pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
+    let text = without_bom(text);
     let mut out = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         if raw.trim().is_empty() {
@@ -320,18 +352,42 @@ pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
 ///
 /// # Errors
 ///
-/// A message when the CSV is malformed or has no header.
+/// A message when the CSV is malformed, has no header, or names a column twice.
 pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
-    let mut records = csv_parse(text)?.into_iter();
+    let mut records = csv_parse(without_bom(text))?.into_iter();
     let header = records
         .next()
         .ok_or_else(|| "the CSV has no header row".to_string())?;
     let columns: Vec<String> = header.cells.iter().map(|c| c.trim().to_string()).collect();
+    // Of two columns with one name the last would win (AU-259). The names are not repeated: a file with no header
+    // has its first row of data here.
+    for (i, name) in columns.iter().enumerate() {
+        if !name.is_empty()
+            && let Some(first) = columns[..i].iter().position(|c| c == name)
+        {
+            return Err(format!(
+                "the CSV header names one column twice, as columns {} and {}",
+                first + 1,
+                i + 1
+            ));
+        }
+    }
     let mut out = Vec::new();
     for rec in records {
         let row = out.len() + 1;
         let mut errors = Vec::new();
         let mut obj = Map::new();
+        // An unquoted comma shifts every later value one column, and the last has none (AU-259).
+        if rec.cells.len() > columns.len() {
+            errors.push(err(
+                row,
+                rec.line,
+                "",
+                "decode",
+                "the row has more cells than the header has columns; quote a value that has a comma"
+                    .into(),
+            ));
+        }
         for (i, name) in columns.iter().enumerate() {
             let raw = rec.cells.get(i).map_or("", String::as_str);
             // An empty or blank cell carries nothing, whatever its column.
@@ -1085,6 +1141,88 @@ mod tests {
             rows.iter().map(|r| r.row_number).collect::<Vec<_>>(),
             vec![1, 2]
         );
+    }
+
+    /// The `(field, code)` of each error of a row that failed.
+    fn refused(row: &Decoded) -> Vec<(&str, &str)> {
+        row.result
+            .as_ref()
+            .expect_err("the row is refused")
+            .iter()
+            .map(|e| (e.field.as_str(), e.code))
+            .collect()
+    }
+
+    /// AU-259: an unquoted comma shifts every later value one column, and the last one has no column.
+    #[test]
+    fn a_row_with_more_cells_than_the_header_is_refused() {
+        let rows = decode_csv(
+            "name,code,owner_org_id\nAcme, Inc migration,AC-1,org-1\nKept,K-1,org-1\nBlank,B-1,org-1,\n",
+        )
+        .unwrap();
+        assert_eq!(refused(&rows[0]), [("", "decode")]);
+        assert!(rows[1].result.is_ok(), "as many cells as the header");
+        assert_eq!(
+            refused(&rows[2]),
+            [("", "decode")],
+            "the extra cell is blank"
+        );
+    }
+
+    /// AU-259: a key the format does not have is reported, as a CSV column is.
+    #[test]
+    fn an_unknown_jsonl_key_is_refused() {
+        let rows = decode_jsonl(r#"{"name":"A","targetDate":"2027-01-01","Code":"x"}"#);
+        assert_eq!(
+            refused(&rows[0]),
+            [("Code", "unmapped_field"), ("targetDate", "unmapped_field")]
+        );
+    }
+
+    /// A field the matcher gains must be a column too, or a JSONL export of it is refused on import.
+    #[test]
+    fn every_field_of_a_plan_is_a_column() {
+        let plan = serde_json::to_value(Plan::new("x")).unwrap();
+        for key in plan.as_object().unwrap().keys() {
+            assert!(CSV_COLUMNS.contains(&key.as_str()), "{key}");
+        }
+    }
+
+    /// AU-259: of two columns with one name, the last used to win.
+    #[test]
+    fn a_header_that_names_a_column_twice_is_refused() {
+        assert_eq!(
+            decode_csv("name,code, name \nA,B,C\n").unwrap_err(),
+            "the CSV header names one column twice, as columns 1 and 3"
+        );
+        // Columns with no name, as a spreadsheet leaves at the end of a row, are not one column twice.
+        assert!(decode_csv("name,,\nA,,\n").unwrap()[0].result.is_ok());
+    }
+
+    /// AU-259: with CR alone as the line end, the whole file was read as its header and held no rows.
+    #[test]
+    fn a_carriage_return_without_a_line_feed_is_refused() {
+        let message =
+            "a carriage return has no line feed after it; save the file with LF or CRLF line ends";
+        assert_eq!(decode_csv("name\rA\rB\r").unwrap_err(), message);
+        assert_eq!(decode_csv("name\nA\rB\n").unwrap_err(), message);
+        for text in ["name\r\nA\r\n", "name\r\r\nA\r\r\n", "name\nA\r"] {
+            let rows = decode_csv(text).unwrap();
+            assert_eq!(rows.len(), 1, "{text:?}");
+            assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A", "{text:?}");
+        }
+        // Inside quotes it is part of the value.
+        let rows = decode_csv("name\n\"A\rB\"\n").unwrap();
+        assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A\rB");
+    }
+
+    /// AU-259: a UTF-8 byte order mark, which Excel writes, is not part of the first name or line.
+    #[test]
+    fn a_byte_order_mark_is_not_read_as_text() {
+        let rows = decode_csv("\u{feff}name,code\nA,B\n").unwrap();
+        assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A");
+        let rows = decode_jsonl("\u{feff}{\"name\":\"A\"}\n");
+        assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A");
     }
 
     #[test]

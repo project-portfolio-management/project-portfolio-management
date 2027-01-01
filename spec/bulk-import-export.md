@@ -285,6 +285,16 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
   `same_as`, `relationships`) is one cell of **compact JSON**, so CSV is
   also lossless. Unknown columns are an `unmapped_field` error record per
   row (reported, never dropped silently), not a job failure.
+- **Malformed input is refused, never read as something else** (AU-259). A key
+  of a JSONL object that is no column is an `unmapped_field` error for that
+  row. A CSV row with more cells than the header (an unquoted comma shifts the
+  values) is a `decode` error for that row. A CSV header that names a column
+  twice (blank names aside), or a carriage return outside quotes with no line
+  feed after it (other than another CR or the end of the file), fails the job:
+  nothing is read. A leading UTF-8 byte order mark is ignored in both formats.
+  Not refused: a CSV row with fewer cells than the header; a key the plan format
+  does not have inside a nested value; a key written twice in one JSONL object,
+  of which the last is read.
 - **Parquet** — export only, behind a cargo feature, later.
 
 Format is chosen by the `format` param, falling back to the upload's

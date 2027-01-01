@@ -137,6 +137,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   well-formed reference to a user id that does not exist is still counted as sent. After the fifth failed attempt the
   job waits until a week after the first; run the task to send sooner.
 
+- **A malformed import file is no longer accepted silently** (AU-259). A CSV row with more cells than the header, and
+  a JSONL key the format does not have, now fail their row (`decode`, `unmapped_field`). A CSV header that names a
+  column twice, and a carriage return outside quotes with no line feed after it (so also a file with CR line ends
+  only), now fail the job, and nothing in the file is imported. A leading UTF-8 byte order mark is ignored. Not
+  refused: a CSV row with fewer cells than the header; an unknown key inside a nested value (a goal, an identifier); a
+  key written twice in one JSONL object (the last is read). Nothing repairs plans an earlier import made from shifted
+  rows.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

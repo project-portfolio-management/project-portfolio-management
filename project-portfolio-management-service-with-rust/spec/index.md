@@ -680,7 +680,10 @@ GET  /api/plans/bulk-jobs       list (filter by kind/status)
 (AU-136; root spec §10); keyless rows run the
 normal duplicate detection → review queue (`provenance = import`),
 kind-agnostic. A row that finds its plan changes only the columns or keys it
-has; one it has and leaves empty clears the field (AU-250; root spec §5). CSV flattens every repeated/nested field to a
+has; one it has and leaves empty clears the field (AU-250; root spec §5). A JSONL key that is no column, and a CSV row with more cells
+than its header, fail their row; a CSV header that names a column twice, or a
+CR with no LF, fails the job; a byte order mark is ignored (AU-259; root spec
+§9). CSV flattens every repeated/nested field to a
 JSON-in-cell. **Every CSV the service writes defuses formulas** (CQ-1,
 `src/csv_cell.rs`): a cell starting with `=`, `+`, `-`, `@`, a tab or a
 carriage return is prefixed with `'`, except a plain signed decimal number;

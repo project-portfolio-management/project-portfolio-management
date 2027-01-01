@@ -106,6 +106,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **A weekly exceptions digest that misses a named recipient is a failed run (AU-267).** With an entry it cannot
   address, the scheduled run and the `exceptions_digest` task now fail. **Operators:** a deployment with a wrong entry
   in `DIGEST_RECIPIENTS` now sees failed runs. With no recipients the run is still `ok`, and says that it told nobody.
+- **Service:** a malformed bulk import is now refused rather than read as something else: extra CSV cells, unknown
+  JSONL keys, a repeated CSV header and CR-only line ends (AU-259). A CSV row with too few cells is still accepted.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

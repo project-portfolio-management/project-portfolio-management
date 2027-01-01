@@ -670,6 +670,81 @@ async fn re_importing_a_masked_export_keeps_what_was_hidden() {
     .await;
 }
 
+/// AU-259: data the format cannot hold is refused, never read as something else or passed over.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_malformed_import_is_refused_and_writes_nothing() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let before = plan_count(&request).await;
+        let run = |format: &'static str, body: String| {
+            let request = &request;
+            async move {
+                let (code, r) = import(request, format, &body, None, "create").await;
+                assert_eq!(code, 202, "{r}");
+                job(request, r["job_id"].as_str().expect("job id")).await
+            }
+        };
+
+        // Rows that fail one by one.
+        for (format, body, field) in [
+            (
+                "csv",
+                format!("name,code,owner_org_id\nAcme, Inc {tag},AC-1,org-1\n"),
+                ",,decode,",
+            ),
+            (
+                "jsonl",
+                json!({ "name": format!("Dated {tag}"), "targetDate": "2027-01-01" }).to_string(),
+                ",targetDate,unmapped_field,",
+            ),
+        ] {
+            let st = run(format, body).await;
+            assert_eq!(st["status"], "completed_with_errors", "{st}");
+            assert_eq!(st["counts"]["failed"], 1, "{st}");
+            assert_eq!(st["counts"]["created"], 0, "{st}");
+            let report = request
+                .get(st["errors_url"].as_str().expect("a report"))
+                .await
+                .text();
+            assert!(report.contains(field), "{report}");
+        }
+
+        // Files that cannot be read at all.
+        for body in [
+            format!("name,code,name\nOne {tag},x,Two {tag}\n"),
+            format!("name\rOne {tag}\rTwo {tag}\r"),
+        ] {
+            let st = run("csv", body).await;
+            assert_eq!(st["status"], "failed", "{st}");
+            assert!(st["failure_reason"].is_string(), "{st}");
+        }
+        assert_eq!(plan_count(&request).await, before, "nothing was written");
+
+        // A byte order mark is not data.
+        for (format, body) in [
+            ("csv", format!("\u{feff}name\nMarked csv {tag}\n")),
+            (
+                "jsonl",
+                format!(
+                    "\u{feff}{}\n",
+                    json!({ "name": format!("Marked jsonl {tag}") })
+                ),
+            ),
+        ] {
+            let st = run(format, body).await;
+            assert_eq!(st["counts"]["created"], 1, "{st}");
+        }
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

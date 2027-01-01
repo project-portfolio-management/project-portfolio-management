@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Bulk-job sweep now checks `dispatched_at < lease_cutoff` instead of `updated_at < lease_cutoff` when
+  re-dispatching queued jobs, so a queued job whose `updated_at` predates the lease window is not
+  re-dispatched on every sweep while a worker is busy (26 Dec audit P2). No background-queue load test
+  was run.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -1076,9 +1076,9 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
         queue_job(ctx, &j).await?;
         requeued += 1;
     }
-    // A queued job whose hand-off failed, or that has waited past the lease, is handed over again (AU-93).
+    // A queued job whose hand-off failed, or whose last hand-off is older than the lease, is handed over again (AU-93).
     let owed: Vec<bulk_jobs::Model> = sqlx::query_as(
-        "SELECT * FROM bulk_jobs WHERE status = 'queued' AND (dispatched_at IS NULL OR updated_at < $1) ORDER BY id",
+        "SELECT * FROM bulk_jobs WHERE status = 'queued' AND (dispatched_at IS NULL OR dispatched_at < $1) ORDER BY id",
     )
     .bind(lease_cutoff)
     .fetch_all(crate::db::pool(ctx))

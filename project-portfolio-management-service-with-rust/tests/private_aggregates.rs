@@ -117,6 +117,7 @@ const AGGREGATES: &[&str] = &[
     "/api/portfolio-pipeline",
     "/api/milestone-signoffs",
     "/api/milestone-slips",
+    "/api/phase-entry/readiness",
     "/api/start-queue",
     "/api/deescalation",
     "/api/funding-allocations",
@@ -532,6 +533,28 @@ async fn seed(
     )
     .await
     .json();
+    // Phase entry assessment + published transition so both findings and pending_reviews are seeded for /api/phase-entry/readiness (OF-10).
+    let pea: Value = post(
+        format!("/api/plans/{p}/phase-entry"),
+        json!({ "target_phase": "initiating", "criteria": [format!("{name} entry check")] }),
+    )
+    .await
+    .json();
+    post(
+        format!(
+            "/api/plans/{p}/phase-entry/{}/publish",
+            pea["pid"].as_str().unwrap()
+        ),
+        json!({}),
+    )
+    .await
+    .assert_status_ok();
+    request
+        .put(&format!("/api/plans/{p}/phase"))
+        .add_header(who.0.clone(), who.1.clone())
+        .json(&json!({ "phase": "initiating" }))
+        .await
+        .assert_status_ok();
     for due in ["2026-10-21", "2026-10-22"] {
         request
             .put(&format!(

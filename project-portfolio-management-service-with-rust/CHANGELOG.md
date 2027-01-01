@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [Unreleased]
+
+- Added `OF-10` (migration `20261230000158_phase_entry_criteria`): EX-6 frozen, evidence-digest-bound co-signed phase
+  entry criteria (`POST`/`GET /api/plans/{pid}/phase-entry`, `PUT …/criteria`, `POST …/publish`, `PUT …/criteria/{n}/mark`,
+  `POST …/cosign`, `POST …/new-version`), automatic follow-up review scheduling on `PUT /api/plans/{pid}/phase`
+  (`PUT …/reviews/{rid}`), and portfolio readiness findings (`GET /api/phase-entry/readiness`, `phase_gates_writes: false`).
+  Not built: web UI screens (beyond `audit-view.ts`) and mobile screens.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

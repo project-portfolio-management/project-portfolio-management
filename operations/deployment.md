@@ -158,6 +158,7 @@ These change how the service judges and calculates, not how it runs. Each has a 
 | `WIP_LIMITS` | none | a cap for each task status, for each plan's board: `{"in_progress": 3}`. Checked |
 | `DEPLOYMENT_APPROVER` | none | who approves a move of a deployment's date: `person:<id>` or `role:<name>` |
 | `CUTOVER_COSIGNERS` | `accountable_professional_lead,delivery_organization` | the roles that must sign a cutover |
+| `PHASE_ENTRY_COSIGNERS` | `CUTOVER_COSIGNERS` (default `accountable_professional_lead,delivery_organization`) | the roles that co-sign phase entry criteria (OF-10) |
 | `EXCEPTION_WINDOW_HOURS` | 48 | how long the owner of a delivery exception has to complete it (1 to 720). Checked |
 | `DEESCALATION_QUARTERS` | 2 | quarters in a row that must be met before oversight steps down (1 to 12) |
 | `STALL_DAYS` | 30 | calendar days without a change after which a plan counts as stalled. Checked |

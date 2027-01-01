@@ -4248,8 +4248,13 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   plan, gate and dependency answered `released`, `re_pointed` or `closed`; thanks; lessons recorded), a reference sent to the
   workforce service for any hold it owns, and a long-pause finding. **Acceptance:** a stop is never automatic; nothing is
   deleted; an unanswered dependant keeps the checklist open. **Not covered:** notifying people (the list is shown, not sent).
-- [ ] **OF-10 (M) — Phase entry criteria.** EX-6's frozen, co-signed criteria for entry into a phase, and a follow-up review at the
-  transition, as a readiness **finding** (phase never gates an operational write). **Not covered:** any refusal.
+- [x] **OF-10 (M) — Phase entry criteria.** EX-6's frozen, co-signed criteria for entry into a phase, and a follow-up review at the
+  transition, as a readiness **finding** (phase never gates an operational write). **Built 2026-12-30** (migration
+  `20261230000158_phase_entry_criteria`, `domain/src/phase_entry.rs`, `src/controllers/phase_entry.rs`,
+  `tests/requests/phase_entry.rs`): frozen/co-signed entry criteria per target phase with evidence-digest binding,
+  automatic post-transition follow-up review scheduling inside `PUT /api/plans/{pid}/phase`, and
+  `GET /api/phase-entry/readiness` (`phase_gates_writes: false`). **Not built:** web and mobile UI screens. **Not
+  covered:** any refusal.
 - [ ] **OF-11 (M) — What we heard, what we decided.** A consultation record on a plan; closing with an unanswered theme is
   refused; counts by group follow the small-group rules (FR-36). **Not covered:** collecting the answers.
 - [ ] **OF-12 (M) — Forums, papers and follow-through.** A forum on a meeting, a five-part paper, and the reports of items with no

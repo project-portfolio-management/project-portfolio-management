@@ -306,7 +306,17 @@ const ACTIONS: Record<string, Record<string, string>> = {
   audit_trail: { oversight_auditor_trail_read: "read" },
   audit_feed: { oversight_audit_feed_read: "read" },
   evidence_pack: { oversight_evidence_pack_exported: "exported" },
-  phase: { phase_changed: "changed" },
+  phase: {
+    phase_changed: "changed",
+    phase_entry_created: "drafted",
+    phase_entry_criteria_replaced: "replaced",
+    phase_entry_published: "published",
+    phase_entry_criterion_marked: "assessed",
+    phase_entry_cosigned: "cosigned",
+    phase_entry_versioned: "new_version",
+    phase_entry_review_scheduled: "scheduled",
+    phase_entry_review_completed: "completed",
+  },
   plan: {
     created: "created",
     updated: "changed",

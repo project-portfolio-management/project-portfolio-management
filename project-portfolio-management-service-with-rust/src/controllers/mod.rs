@@ -58,6 +58,8 @@ pub mod pack_rhythm;
 /// The sequential project phase: one-step advancement, explicitly
 /// reasoned regression, and per-phase durations.
 pub mod phase;
+/// Phase entry criteria (EX-6 extended) and post-transition follow-up reviews (OF-10).
+pub mod phase_entry;
 pub mod plans;
 pub mod prioritization;
 /// Planned gate dates, gate decisions in a period and programme status (DP-5).

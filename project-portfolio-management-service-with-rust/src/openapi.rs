@@ -2559,6 +2559,7 @@ mod tests {
             crate::controllers::ledger::routes(),
             crate::controllers::deescalation::routes(),
             crate::controllers::cutover::routes(),
+            crate::controllers::phase_entry::routes(),
             crate::controllers::deployment_moves::routes(),
             crate::controllers::start_control::routes(),
             crate::controllers::email_deliveries::routes(),

@@ -58,6 +58,7 @@ mod oversight;
 mod paging;
 mod paste_import;
 mod pdf;
+mod phase_entry;
 mod plan_links;
 mod plan_templates;
 mod plans;

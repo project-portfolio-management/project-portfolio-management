@@ -250,6 +250,7 @@ PUT /api/organization-roles/{key}	no-plan
 GET /api/organizations	no-plan
 POST /api/organizations	no-plan
 PUT /api/organizations/{pid}	no-plan
+GET /api/phase-entry/readiness	filters
 GET /api/plan-templates	checks
 DELETE /api/plan-templates/{pid}	checks
 GET /api/plan-templates/{pid}	checks

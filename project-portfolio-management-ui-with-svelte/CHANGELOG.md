@@ -57,6 +57,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `--health-cmd` as in `operations/deployment.md`. The Containerfile's probe now quotes its URL with double quotes, so
   that the documented command can be the same argument for argument.
 
+- **The proxy passes on what a CSV says it left out (AU-271):** `x-report-truncated` (also sent by saved report runs
+  and the evidence pack) and `x-report-omitted-unreadable`. No page text changed: a cut time report downloads as
+  `time-report-truncated.csv` and the page already says both on screen. Not tested in a browser.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

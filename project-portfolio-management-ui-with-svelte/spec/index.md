@@ -3262,7 +3262,9 @@ catalogue's sentence by action and status; the service's text is never shown. Ru
   start of its reference, a category and billable in words, a month in the reader's locale, a person by reference)
   with entries, billable, not billable and total in hours and minutes, and a sentence with the three; no entries is a
   sentence, never a row of zeros; the entries in plans the reader cannot read are counted (a plural); a truncated read
-  is said; and the same report as the service's CSV (a link, `format=csv`). A 422 says the report was not accepted.
+  is said; and the same report as the service's CSV (a link, `format=csv`), whose
+  file name ends `-truncated` when it was cut (the proxy passes on the name and the `x-report-truncated` and
+  `x-report-omitted-unreadable` headers, AU-271). A 422 says the report was not accepted.
 - **Decided (the plainest option):** the planner, the feed, what is followed and the work over time are sections of
   `/me`, not pages of their own; the work over time is read on asking, as it rolls up every readable plan; the time
   form on `/me/timesheet` opens on asking; recording time is asked first, as it is final; the feed addresses are shown

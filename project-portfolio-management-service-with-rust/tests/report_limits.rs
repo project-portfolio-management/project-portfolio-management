@@ -322,3 +322,67 @@ async fn hidden_rows_do_not_use_up_a_lists_row_limit() {
     })
     .await;
 }
+
+/// AU-271: the CSV time report has no field for what it left out, so its headers and file name say it.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main report_limits:: -- --ignored`"]
+async fn a_cut_time_report_says_so_as_csv() {
+    axa_test::own_process!();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Long report" }))
+            .await
+            .json();
+        let plan = plan["pid"].as_str().expect("pid");
+        let entries = |plan: &'static str, n: i32| async move {
+            sqlx::query(
+                "INSERT INTO time_entries (created_at, updated_at, pid, plan_pid, actor_ref, spent_on, minutes, category, billable)
+                 SELECT now(), now(), gen_random_uuid(), $1::uuid, 'person:3f2c6b7e-0000-4000-8000-0000000000a1',
+                        current_date - 1, 60, 'opex', false
+                 FROM generate_series(1, $2)",
+            )
+            .bind(plan)
+            .bind(n)
+            .execute(db)
+            .await
+            .expect("entries");
+        };
+        let plan: &'static str = String::leak(plan.to_string());
+        let url = "/api/time-reports?group_by=plan&format=csv";
+
+        // What a CSV answer says about itself: cut, omitted, and the name of the file.
+        let said = async || {
+            let csv = request.get(url).await;
+            ["x-report-truncated", "x-report-omitted-unreadable", "content-disposition"].map(|h| {
+                csv.headers()
+                    .get(h)
+                    .map(|v| v.to_str().expect("header").to_string())
+            })
+        };
+
+        entries(plan, 1).await;
+        let whole = said().await;
+
+        // An entry of a plan that cannot be read (here one that is not there) is left out and counted.
+        entries("3f2c6b7e-0000-4000-8000-00000000dead", 1).await;
+        let omitted = said().await;
+
+        entries(plan, 20_000).await;
+        let read: Value = request.get("/api/time-reports?group_by=plan").await.json();
+        assert_eq!((&read["truncated"], &read["omitted_unreadable"]), (&json!(true), &json!(1)), "{read}");
+        let cut = said().await;
+
+        let some = |v: &str| Some(v.to_string());
+        assert_eq!(
+            [whole, omitted, cut],
+            [
+                [None, None, None],
+                [None, some("1"), None],
+                [some("true"), some("1"), some("attachment; filename=\"time-report-truncated.csv\"")],
+            ]
+        );
+    })
+    .await;
+}

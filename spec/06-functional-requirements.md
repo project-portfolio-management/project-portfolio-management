@@ -639,7 +639,8 @@ matcher payload (§5.6); every mutation audits and emits its event
   interface says it for all three (AU-37, 2026-12-05). A saved report run that
   stopped also sends `x-report-truncated: true`, as a CSV has no field to say
   it in; a CSV download, and the file a scheduled run stores (CSV or JSON),
-  have names ending `-truncated`. The reports page draws a grouped run as one
+  have names ending `-truncated`. The time report's CSV says the same, and how many
+  entries it left out as unreadable, in `x-report-omitted-unreadable` (AU-271). The reports page draws a grouped run as one
   row per group and currency (AU-56, 2026-12-05).
   The release register, the capacity commitments and the duplicate-demand check
   likewise leave a private plan out before their limits, and the commitments

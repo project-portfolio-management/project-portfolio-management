@@ -119,6 +119,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   write now also requires a live, unpromoted item; the loser is `409` and its target and audit rows are rolled back.
   An item deleted while being promoted is now `409` as well. Targets already duplicated are not found or removed.
 
+- **The CSV time report says what it left out (AU-271).** `GET /api/time-reports?format=csv` sent neither the
+  truncation nor the omitted count that the JSON answer carries. A cut report now has `x-report-truncated: true` and
+  the file name `time-report-truncated.csv`; omitted entries are counted in `x-report-omitted-unreadable`. Both headers
+  are exposed to cross-origin pages. The CSV body is unchanged, so a saved file whose name was changed, or a script that
+  ignores headers, still cannot tell; omitted entries are not named in the file. Not tested: the cross-origin header in
+  a browser.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

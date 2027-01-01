@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Search candidate retrieval (`SearchEngine::candidates`) now indexes and queries normalized
+  `(owner_org_id, code)` (matcher R-1) and normalized `same_as` identity URLs (matcher R-2), recreating
+  older on-disk Tantivy directories on schema mismatch so startup re-indexes them, and keyless bulk
+  imports under the `plan-import` lock also check R-1/R-2 candidates (26 Dec audit #08). Verified with
+  Tantivy unit tests; PostgreSQL integration tests run in CI (`api-db`).
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

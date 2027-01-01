@@ -174,7 +174,12 @@ is expressed by `parent_ref`, never by a collection boundary.
    candidates (AU-45). A custom identifier scheme or relation name is capped
    like any other list entry.
 7. `POST /api/plans/check-duplicates` — match a query against stored
-   active plans; return those above threshold, ranked. The 200 candidates
+   active plans; return those above threshold, ranked. Candidate retrieval
+   indexes and queries fuzzy/phonetic names, identifiers, normalized
+   `(owner_org_id, code)` pairs (matcher R-1), and normalized non-trivial
+   `same_as` identity URLs (matcher R-2); an older on-disk index lacking
+   those fields is recreated at startup so re-indexing repopulates it.
+   The 200 candidates
    scored are the search index's first 200 **that the caller can see**: a
    hidden one takes no place (AU-58). It reads at most 2,000 of the index's
    candidates to find them, so a duplicate behind more hidden ones than

@@ -36,7 +36,7 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
 use axa::Error;
-use project_portfolio_management_matcher::{Plan, phonetic::soundex};
+use project_portfolio_management_matcher::{Plan, normalize, phonetic::soundex};
 use tantivy::{
     IndexWriter, TantivyDocument,
     collector::TopDocs,
@@ -292,7 +292,7 @@ impl SearchEngine {
                 // cannot leave the record indexed twice.
                 writer.delete_term(Term::from_field_text(s.pid, &pid_str));
                 if let Some(plan) = plan {
-                    writer.add_document(doc!(
+                    let mut document = doc!(
                         s.pid => pid_str,
                         s.name => plan.name.clone(),
                         s.alternate_names => plan.alternate_names.join(" "),
@@ -312,7 +312,14 @@ impl SearchEngine {
                             .as_ref()
                             .map_or_default(|t| format!("{t:?}").to_lowercase()),
                         s.active => "true",
-                    ))?;
+                    );
+                    if let Some(key) = owner_code_key(plan) {
+                        document.add_text(s.owner_code, key);
+                    }
+                    for url in same_as_keys(plan) {
+                        document.add_text(s.same_as, url);
+                    }
+                    writer.add_document(document)?;
                 }
                 Ok(())
             })?;
@@ -505,6 +512,26 @@ impl SearchEngine {
                 Occur::Should,
                 Box::new(TermQuery::new(
                     Term::from_field_text(s.identifiers, &t),
+                    IndexRecordOption::Basic,
+                )),
+            ));
+        }
+        // R-1: exact normalized (owner_org_id, code) match even when names differ completely.
+        if let Some(key) = owner_code_key(plan) {
+            sub.push((
+                Occur::Should,
+                Box::new(TermQuery::new(
+                    Term::from_field_text(s.owner_code, &key),
+                    IndexRecordOption::Basic,
+                )),
+            ));
+        }
+        // R-2: exact normalized same_as identity URL match even when names differ completely.
+        for url in same_as_keys(plan) {
+            sub.push((
+                Occur::Should,
+                Box::new(TermQuery::new(
+                    Term::from_field_text(s.same_as, &url),
                     IndexRecordOption::Basic,
                 )),
             ));
@@ -739,6 +766,37 @@ fn identifier_text(plan: &Plan) -> String {
         .map(|i| i.value.as_str())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Composite key for matcher R-1 (`owner_org_id` + normalized `code`), matching
+/// `project_portfolio_management_matcher::matcher::deterministic_match` verbatim.
+fn owner_code_key(plan: &Plan) -> Option<String> {
+    let owner = plan.owner_org_id.as_deref().filter(|s| {
+        !s.chars().all(|c| {
+            c.is_whitespace() || matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
+        })
+    })?;
+    let code = normalize::code(plan.code.as_deref()?);
+    if code.is_empty() {
+        return None;
+    }
+    Some(format!("{owner}\0{code}"))
+}
+
+/// Normalized non-trivial `same_as` identity URLs for matcher R-2, skipping blank
+/// entries and bare `"/"` (matching `deterministic_match`).
+fn same_as_keys(plan: &Plan) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in &plan.same_as {
+        let norm = normalize::url(raw);
+        if norm.is_empty() || norm == "/" {
+            continue;
+        }
+        if !out.contains(&norm) {
+            out.push(norm);
+        }
+    }
+    out
 }
 
 /// Goal titles, space-joined — the defining attribute of a plan: what it
@@ -1169,5 +1227,84 @@ mod tests {
         // Error wrapper formats Tantivy errors cleanly.
         let wrapped = tantivy_err(tantivy::TantivyError::InvalidArgument("bad".into()));
         assert!(wrapped.to_string().contains("bad"));
+    }
+
+    #[test]
+    fn candidates_finds_r1_same_owner_normalized_code_with_unrelated_names() {
+        let (engine, _dir) = engine_in_temp();
+        let mut stored = Plan::new("Orchard");
+        stored.owner_org_id = Some("org-1".to_string());
+        stored.code = Some("AB-12".to_string());
+        let pid = index(&engine, &stored);
+
+        let mut query = Plan::new("Zeppelin");
+        query.owner_org_id = Some("org-1".to_string());
+        query.code = Some("AB12".to_string());
+        let hits = engine.candidates(&query, 20).unwrap();
+        assert!(
+            hits.contains(&pid.to_string()),
+            "expected R-1 match: {hits:?}"
+        );
+
+        let mut other_owner = Plan::new("Zeppelin");
+        other_owner.owner_org_id = Some("org-2".to_string());
+        other_owner.code = Some("AB12".to_string());
+        let miss = engine.candidates(&other_owner, 20).unwrap();
+        assert!(
+            !miss.contains(&pid.to_string()),
+            "different owner must not match: {miss:?}"
+        );
+    }
+
+    #[test]
+    fn candidates_finds_r2_normalized_same_as_with_unrelated_names() {
+        let (engine, _dir) = engine_in_temp();
+        let mut stored = Plan::new("Orchard");
+        stored.same_as = vec!["https://EXAMPLE.com/plans/42/".to_string(), "/".to_string()];
+        let pid = index(&engine, &stored);
+
+        let mut query = Plan::new("Zeppelin");
+        query.same_as = vec!["https://example.com/plans/42".to_string()];
+        let hits = engine.candidates(&query, 20).unwrap();
+        assert!(
+            hits.contains(&pid.to_string()),
+            "expected R-2 match: {hits:?}"
+        );
+
+        let mut trivial = Plan::new("Zeppelin");
+        trivial.same_as = vec!["/".to_string()];
+        let miss = engine.candidates(&trivial, 20).unwrap();
+        assert!(
+            !miss.contains(&pid.to_string()),
+            "trivial root same_as must not match: {miss:?}"
+        );
+    }
+
+    #[test]
+    fn create_or_open_rebuilds_stale_schema_and_clears_complete_marker() {
+        let dir = TempDir::new().unwrap();
+        let mut old_builder = tantivy::schema::Schema::builder();
+        old_builder.add_text_field("pid", tantivy::schema::STRING | tantivy::schema::STORED);
+        let old_index = tantivy::Index::create_in_dir(dir.path(), old_builder.build()).unwrap();
+        drop(old_index);
+        std::fs::write(dir.path().join(COMPLETE_FILE), "42").unwrap();
+
+        let engine = SearchEngine::new(dir.path()).unwrap();
+        assert_eq!(
+            engine.complete_through(),
+            None,
+            "stale schema rebuild must clear completeness"
+        );
+        let mut stored = Plan::new("Orchard");
+        stored.same_as = vec!["https://example.com/p/1".to_string()];
+        let pid = index(&engine, &stored);
+        let mut query = Plan::new("Zeppelin");
+        query.same_as = vec!["https://example.com/p/1/".to_string()];
+        assert!(
+            engine
+                .candidates(&query, 10)
+                .unwrap()
+                .contains(&pid.to_string())
+        );
     }
 }

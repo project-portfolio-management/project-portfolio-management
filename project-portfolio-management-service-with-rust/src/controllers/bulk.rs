@@ -1204,6 +1204,17 @@ pub const BY_OWNER_AND_CODE: &str = "SELECT * FROM plans WHERE deleted_at IS NUL
 pub const BY_NAME: &str = "SELECT * FROM plans WHERE deleted_at IS NULL \
      AND name = $1 AND pid <> ALL($2) ORDER BY id DESC LIMIT $3";
 
+/// The live plans matching by exact name (`$1`), same `owner_org_id` with a code (`$3`), or carrying
+/// any `same_as` URL (`$4`), excluding `$2`, newest first, at most `$5`. Used under the import lock so
+/// keyless rows sharing R-1 `(owner_org_id, normalized code)` or R-2 `same_as` URLs are caught even
+/// when their names differ and before the search index sees them (26 Dec audit #08).
+const BY_NAME_OR_DETERMINISTIC: &str = "SELECT * FROM plans WHERE deleted_at IS NULL \
+     AND pid <> ALL($2) \
+     AND (name = $1 \
+          OR ($3::text IS NOT NULL AND data->>'owner_org_id' = $3 AND data->>'code' IS NOT NULL) \
+          OR ($4::boolean AND jsonb_typeof(data->'same_as') = 'array' AND jsonb_array_length(data->'same_as') > 0)) \
+     ORDER BY id DESC LIMIT $5";
+
 /// Finds the live (not soft-deleted) plan matching one import key: by pid, by an identifier scheme/value pair, or by owner organisation and code. The raw SQL binds every imported value as a parameter and orders by id so a duplicate key resolves deterministically.
 async fn find_by_key(db: &mut impl crate::db::Session, key: &Key) -> Result<Option<PlanModel>> {
     // Bound parameters in a plain statement: no SQL is built from the imported values.
@@ -1543,9 +1554,21 @@ async fn same_name_hits(
     run: &ImportRun<'_>,
 ) -> std::result::Result<Vec<serde_json::Value>, RowErr> {
     let hidden: Vec<Uuid> = run.hidden.iter().copied().collect();
-    let rows: Vec<PlanModel> = sqlx::query_as(BY_NAME)
+    let owner_for_code = plan
+        .code
+        .as_deref()
+        .filter(|c| !c.trim().is_empty())
+        .and(plan.owner_org_id.as_deref())
+        .filter(|o| !o.trim().is_empty());
+    let has_same_as = plan.same_as.iter().any(|u| {
+        let n = project_portfolio_management_matcher::normalize::url(u);
+        !n.is_empty() && n != "/"
+    });
+    let rows: Vec<PlanModel> = sqlx::query_as(BY_NAME_OR_DETERMINISTIC)
         .bind(&plan.name)
         .bind(hidden)
+        .bind(owner_for_code)
+        .bind(has_same_as)
         .bind(i64::try_from(IMPORT_CANDIDATE_LIMIT).unwrap_or(i64::MAX))
         .fetch_all(tx.conn())
         .await?;

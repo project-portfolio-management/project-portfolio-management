@@ -93,6 +93,15 @@ def check_containerfile(name: str, text: str, *, is_prod: bool) -> list[str]:
     return bad
 
 
+def check_health_cmd_form(doc: str) -> list[str]:
+    """Podman before 5.8 splits a `--health-cmd` JSON array that begins with "CMD" on spaces and runs the text itself,
+    so the check always fails there (AU-281). The array of arguments alone means the same to every version."""
+    return [
+        f'{DEPLOYMENT_GUIDE}: `--health-cmd` begins with "CMD", which Podman before 5.8 misreads: give the arguments alone'
+        for _ in re.finditer(r"""--health-cmd '\[\s*"CMD"\s*,""", doc)
+    ]
+
+
 def check_health_documented(name: str, text: str, doc: str) -> list[str]:
     """An OCI image has no health check: the build drops `HEALTHCHECK` (AU-281). The operator passes the same probe
     with `podman run --health-cmd`, so the deployment guide must give it, argument for argument."""
@@ -100,7 +109,7 @@ def check_health_documented(name: str, text: str, doc: str) -> list[str]:
     m = re.search(r"^HEALTHCHECK\b.*?\bCMD\s+(\[.*\])\s*$", joined, re.M)
     if not m:
         return []  # check_containerfile refuses a production image without one
-    want = ["CMD", *json.loads(m.group(1))]
+    want = json.loads(m.group(1))
     for flag in re.finditer(r"--health-cmd '([^']*)'", doc):
         try:
             if json.loads(flag.group(1)) == want:
@@ -230,8 +239,14 @@ def self_test() -> int:
     )
     assert check_containerfile("Containerfile", good_cf, is_prod=True) == []
     assert check_health_documented("Containerfile", good_cf, "no flag"), "an undocumented probe"
-    assert check_health_documented("Containerfile", good_cf, """--health-cmd '["CMD","/app/bin"]'"""), "another probe"
-    assert check_health_documented("Containerfile", good_cf, """--health-cmd '["CMD","/app/bin","health"]'""") == []
+    assert check_health_documented("Containerfile", good_cf, """--health-cmd '["/app/bin"]'"""), "another probe"
+    assert check_health_documented("Containerfile", good_cf, """--health-cmd '["/app/bin","health"]'""") == []
+    # Podman before 5.8 splits a JSON array that begins with "CMD" on spaces, and runs the text itself.
+    prefixed = """--health-cmd '["CMD","/app/bin","health"]'"""
+    assert check_health_documented("Containerfile", good_cf, prefixed), "the form older Podman misreads"
+    assert check_health_cmd_form(prefixed), "a CMD prefix anywhere in the guide"
+    assert check_health_cmd_form("""--health-cmd '["CMD-SHELL", "true"]'""") == []
+    assert check_health_cmd_form("""--health-cmd '["/app/bin","health"]'""") == []
 
     bad_compose = (
         "services:\n  api:\n    image: foo:local\n    ports:\n      - \"1241:1241\"\n"
@@ -312,6 +327,7 @@ def main() -> int:
             bad.extend(check_workflow_or_script(name, text))
 
     guide = (ROOT / DEPLOYMENT_GUIDE).read_text(encoding="utf-8")
+    bad.extend(check_health_cmd_form(guide))
     for name in PRODUCTION_CONTAINERFILES:
         bad.extend(check_health_documented(name, files_text.get(name, ""), guide))
 

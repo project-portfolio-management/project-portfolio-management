@@ -121,8 +121,6 @@ It is pre-1.0; the first release cut from the root release workflow is
   functions; the outbox relay of axa 0.31 does not connect to the older ones. The relay alone refuses: the service still
   starts, and the relay tries again every 5 seconds, sending nothing. Run migrations before starting the new service,
   and allow time for the index on a large backlog.
-  functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
-  for the index on a large backlog.
 - **Weekly container rescan (AU-282):** it now pulls the latest release's image by the digest in its release notes and
   scans both architectures, where it built and scanned the current tree. "Latest" is the highest version with no
   pre-release suffix (the release workflow marks no release as a pre-release), a pulled image of the wrong architecture

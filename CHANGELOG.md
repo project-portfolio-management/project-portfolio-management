@@ -51,6 +51,9 @@ It is pre-1.0; the first release cut from the root release workflow is
   critical-path-method figures, so the schedule and Gantt pages can mark different plans than before. Not verified in a
   browser. The request, cross-plan and private-aggregate database suites ran (435 passed, including the new test); the
   other database suites did not.
+- **A misspelt `EVENT_TRANSPORT` stops the start (AU-266).** It was read as `memory`, which turned off durable
+  events and webhooks without a word. **Operators:** a value other than `memory` or `outbox` that started before is now
+  refused.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

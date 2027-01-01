@@ -162,8 +162,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   plans. A keyed row that finds no plan by its keys as written, but shares an identifier (case, width and outer spaces
   aside) or an owner's code (also punctuation aside, as the matcher reads codes) with a visible plan, is now held in the
   review queue, also with `on_keyless=create`. Codes such as `A-11` and `A1-1` are held too. The row is not written over
-  the plan: confirm it to create it, or reject it and edit its key to update. A job that creates or queues a keyed row
-  reads every plan's keys once into memory; its time and memory use on a large registry was not measured. Not done:
+  the plan: confirm it to create it, or reject it and edit its key to update. Confirming a held row
+  answers `409` when a live plan has one of its keys, so two held rows with one key do not make two plans; a held row is
+  queued again by each import that carries it. A job that creates or queues a keyed row reads every live plan once, 500
+  documents at a time and inside that row's transaction under the import lock, and keeps their keys in memory; its time
+  and memory use on a large registry was not measured. Not done:
   duplicates already in the registry are left; `POST /api/plans` is unchanged. Not covered: an owner id that differs in
   case; a key another writer gives an existing plan, or a restored plan, while the job runs; two jobs' rows are serialised
   as before (AU-174), but no test races them with keys that differ in case.

@@ -178,11 +178,13 @@ the existing `merge_plans`), `POST .../{pid}/reject`. Reviewing is
 `Action::Write`; confirming-as-merge is `Destructive`. The plan and the decision on the row are one transaction, and the
 row is locked first: a row is decided once, and a second decision answers `409` (AU-110). A rejection writes its audit row
 (`import_row_rejected`: the job and the line, not the candidate) in the same transaction (AU-159); a confirmation is on
-record as the plan it creates.
+record as the plan it creates. A confirmation looks again for the row's identifiers and owner code, as written, under the
+lock imports make plans under, and answers `409` if a live plan has one: two held rows with one key do not make two plans
+(AU-262). Such a row stays pending until it is rejected. A plan made by `POST /api/plans` at the same moment is not seen.
 
 ### 5.2 `bulk_job_rows`: what became of each row (AU-88)
 
-A keyed row is idempotent, but a keyless row created with `on_keyless=create`
+A keyed row that creates or updates is idempotent (one held for review is queued again by each import), but a keyless row created with `on_keyless=create`
 is not, and a job's counts and error report used to live only in the worker's
 memory. So each row's outcome is a record, written in the **same transaction**
 as the row's own writes (the plan, its event and its audit row; or the

@@ -127,6 +127,14 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/bulk.rs",
+        "top_up",
+        1,
+        Says::NotCut(
+            "a batch of the plans an import reads for their keys; the next is read until none is left",
+        ),
+    ),
+    (
+        "controllers/bulk.rs",
         "near_key_hits",
         1,
         Says::NotCut(

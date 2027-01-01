@@ -269,6 +269,81 @@ async fn a_keyless_duplicate_is_held_for_review_and_never_created_or_merged() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-262: two held rows with one key, or a key given to a plan since the row was held, must not be confirmed into two
+/// plans with that key.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_held_row_whose_key_a_plan_has_since_is_not_confirmed() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let jira = |name: &str, key: String| {
+            json!({ "name": format!("{name} {tag}"),
+                    "identifiers": [{ "scheme": "JiraProjectKey", "value": key }] })
+        };
+        for body in [
+            jira("Billing", format!("BILL{tag}")),
+            jira("Payroll", format!("PAY{tag}")),
+        ] {
+            request
+                .post("/api/plans")
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        let held = |row: Value| {
+            let request = &request;
+            async move {
+                let (_, r) = import(request, "jsonl", &row.to_string(), None, "create").await;
+                let st = job(request, r["job_id"].as_str().expect("job id")).await;
+                assert_eq!(st["counts"]["queued_for_review"], 1, "{st}");
+                let queue: Value = request
+                    .get(st["review_url"].as_str().expect("a queue"))
+                    .await
+                    .json();
+                queue[0]["pid"].as_str().expect("an item").to_string()
+            }
+        };
+        let confirm = |item: String| {
+            let request = &request;
+            async move {
+                request
+                    .post(&format!("/api/plans/review-queue/{item}/confirm"))
+                    .await
+                    .status_code()
+                    .as_u16()
+            }
+        };
+        // The same row held by two imports: one confirmation makes the plan, the other is refused.
+        let first = held(jira("Invoices", format!("bill{tag}"))).await;
+        let second = held(jira("Invoices", format!("bill{tag}"))).await;
+        let before = plan_count(&request).await;
+        assert_eq!(confirm(first).await, 200);
+        assert_eq!(confirm(second.clone()).await, 409);
+        assert_eq!(plan_count(&request).await, before + 1);
+        // A plan given the key after the row was held.
+        let third = held(jira("Wages", format!("pay{tag}"))).await;
+        request
+            .post("/api/plans")
+            .json(&jira("Pensions", format!("pay{tag}")))
+            .await
+            .assert_status_ok();
+        assert_eq!(confirm(third).await, 409);
+        assert_eq!(plan_count(&request).await, before + 2);
+        // A refused item is still there to reject.
+        request
+            .post(&format!("/api/plans/review-queue/{second}/reject"))
+            .await
+            .assert_status_ok();
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 /// AU-262: a key that differs from a plan's only in what the matcher ignores would make a certain duplicate. The row
 /// is held for review, whatever `on_keyless` says; it is neither created nor written over the plan.
 #[tokio::test]

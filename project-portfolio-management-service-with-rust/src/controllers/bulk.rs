@@ -951,6 +951,16 @@ async fn confirm_item(
     // A second confirmation waits here, and finds the row decided.
     let mut tx = crate::db::begin(&ctx).await?;
     let item = lock_pending(&mut tx, item.id).await?;
+    // Looked for again under the lock imports make plans under: a plan may have been given one of the row's keys since
+    // the row was held, by another item of the same row for one, and a second plan must not get it (AU-262).
+    super::advisory_lock_on(&mut tx, "plan-import", "all").await?;
+    for key in bulk::keys_of(None, &plan) {
+        if find_by_key(&mut tx, &key).await?.is_some() {
+            return Err(super::conflict(
+                "a plan has one of this row's keys now; reject the item",
+            ));
+        }
+    }
     let model = streaming::create_in_tx(&mut tx, &plan, caller.actor()).await?;
     let row: review_queue_items::Model = sqlx::query_as(
         "UPDATE review_queue_items
@@ -1370,6 +1380,9 @@ fn hidden_of(job: &bulk_jobs::Model) -> std::collections::HashSet<Uuid> {
         .collect()
 }
 
+/// How many plan documents [`NearKeys::top_up`] reads with one statement.
+const NEAR_KEYS_BATCH: i64 = 500;
+
 /// The identifier and code keys of the live plans as the matcher compares them (AU-262), which no index holds: read
 /// once by a job, then topped up with the plans made since.
 #[derive(Default)]
@@ -1388,21 +1401,26 @@ impl NearKeys {
         }
     }
 
-    /// Reads the plans made since the last call.
+    /// Reads the plans made since the last call, [`NEAR_KEYS_BATCH`] documents at a time.
     async fn top_up(&mut self, tx: &mut crate::db::Tx) -> std::result::Result<(), sqlx::Error> {
-        let rows: Vec<(i64, Uuid, serde_json::Value)> = sqlx::query_as(
-            "SELECT id, pid, data FROM plans WHERE deleted_at IS NULL AND id > $1 ORDER BY id",
-        )
-        .bind(self.read_to)
-        .fetch_all(tx.conn())
-        .await?;
-        for (id, pid, data) in rows {
-            self.read_to = id;
-            if let Ok(plan) = serde_json::from_value(data) {
-                self.add(pid, &plan);
+        loop {
+            let rows: Vec<(i64, Uuid, serde_json::Value)> = sqlx::query_as(
+                "SELECT id, pid, data FROM plans WHERE deleted_at IS NULL AND id > $1 ORDER BY id LIMIT $2",
+            )
+            .bind(self.read_to)
+            .bind(NEAR_KEYS_BATCH)
+            .fetch_all(tx.conn())
+            .await?;
+            if rows.is_empty() {
+                return Ok(());
+            }
+            for (id, pid, data) in rows {
+                self.read_to = id;
+                if let Ok(plan) = serde_json::from_value(data) {
+                    self.add(pid, &plan);
+                }
             }
         }
-        Ok(())
     }
 }
 

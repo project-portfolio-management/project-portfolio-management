@@ -31,6 +31,10 @@ The answer of the address check belongs to the address that was checked: editing
 answer that arrives after an edit is dropped, and one check runs at a time (the button is off while one runs)
 (AU-102).
 
+The address is the service's only when it answers with success and a JSON object whose `ok` is `true` (more members are
+ignored). Any other successful answer, and a `404`, is said as "answered, but not as the portfolio service". No answer
+and a `5xx` are said as MA-3 says them, and another status as an answer the app did not expect (AU-275).
+
 Each time the new-plan form is opened it is empty. A save that succeeds after the person has left the form (Back or
 Cancel) opens nothing and closes nothing; the service may still have created the plan.
 

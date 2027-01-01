@@ -23,7 +23,7 @@ class ApiClientTest {
 
     @Test fun readinessIsAPlainGetWithoutAToken() {
         val (stub, api) = client(HttpResponse(200, """{"ok":true}"""))
-        ok(api.checkReady())
+        assertTrue(ok(api.checkReady()))
         assertEquals(HttpRequest("GET", "https://ppm.example.org/_health/ready", json, null), stub.requests.single())
     }
 

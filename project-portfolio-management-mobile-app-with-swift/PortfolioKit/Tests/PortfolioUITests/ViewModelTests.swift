@@ -576,6 +576,25 @@ import os
         #expect(down.check == .failed(ServerViewModel.unreachable))
     }
 
+    /// AU-275: something answering at the address is not the service unless it says `{"ok":true}`.
+    @Test(arguments: [(200, "<html><body>Welcome</body></html>"), (200, ""), (200, #"{"ok":false}"#), (200, #"{"ok":"true"}"#), (404, "")])
+    func anotherSiteIsNotTheService(status: Int, body: String) async {
+        let model = ServerViewModel(
+            app: AppModel(environment: AppEnvironment(transport: ScriptedTransport(status: status, json: body), store: InMemoryStore())))
+        model.serviceURL = "https://portfolio.example.org"
+        await model.checkAddress()
+        guard case .failed(let presentation) = model.check else { Issue.record("\(model.check)"); return }
+        #expect(presentation.message == "This address answered, but not as the portfolio service. Check the address, with any path it needs.")
+    }
+
+    @Test func aReadyAnswerMayCarryMore() async {
+        let model = ServerViewModel(
+            app: AppModel(environment: AppEnvironment(transport: ScriptedTransport(status: 200, json: #"{"ok":true,"more":1}"#), store: InMemoryStore())))
+        model.serviceURL = "https://portfolio.example.org"
+        await model.checkAddress()
+        #expect(model.check == .ready)
+    }
+
     @Test func aReadinessAnswerForAnAddressEditedSinceIsDropped() async {
         let (startedFirst, signalFirst) = AsyncStream<Void>.makeStream()
         let (releaseFirst, resumeFirst) = AsyncStream<Void>.makeStream()

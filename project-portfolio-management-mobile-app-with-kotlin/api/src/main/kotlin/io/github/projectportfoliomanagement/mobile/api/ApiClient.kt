@@ -4,6 +4,8 @@ package io.github.projectportfoliomanagement.mobile.api
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 
 /**
@@ -26,8 +28,20 @@ public class ApiClient(
 ) {
     private val base = Addresses.normalise(baseUrl)
 
-    /** `GET /_health/ready`: is this the service, and is it ready (MA-1.1). */
-    public fun checkReady(): ApiResult<Unit> = call("GET", "/_health/ready", null, authorised = false) { }
+    /**
+     * `GET /_health/ready`: true when the service says it is ready, `{"ok":true}` (MA-1.1). False when something else
+     * answered, with a success or a `404`.
+     */
+    public fun checkReady(): ApiResult<Boolean> {
+        val result = call("GET", "/_health/ready", null, authorised = false) { saysReady(it.body) }
+        return if (result is ApiResult.Failed && result.error == ApiError.NotFound) ApiResult.Ok(false) else result
+    }
+
+    private fun saysReady(body: String): Boolean {
+        val answer = runCatching { WireJson.parseToJsonElement(body) as? JsonObject }.getOrNull()
+        val ok = answer?.get("ok") as? JsonPrimitive ?: return false
+        return !ok.isString && ok.content == "true"
+    }
 
     /** `GET /api/plans`: the active plans. */
     public fun listPlans(): ApiResult<PlanPage> = plans("/api/plans")

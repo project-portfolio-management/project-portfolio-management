@@ -27,6 +27,7 @@
     <string name="server_check">Check address</string>
     <string name="server_save">Save</string>
     <string name="server_ready">The service answered and is ready.</string>
+    <string name="server_not_the_service">This address answered, but not as the portfolio service. Check the address, with any path it needs.</string>
     <string name="server_error_url">Enter an address that starts with https://. Only this computer\'s own addresses and the emulator\'s host (10.0.2.2) may use http://. A port is a number from 1 to 65535.</string>
     <string name="server_error_issuer">Enter an issuer that starts with https://, or leave it empty for a development service. A port is a number from 1 to 65535.</string>
     <string name="server_error_issuer_required">Enter the sign-in issuer. Only a development address may be used without signing in.</string>

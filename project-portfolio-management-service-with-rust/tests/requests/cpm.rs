@@ -4735,3 +4735,176 @@ async fn the_earned_value_rollup_reads_any_depth_and_says_what_it_left_out() {
     })
     .await;
 }
+
+async fn linked_plan(request: &axum_test::TestServer, name: &str) -> String {
+    let p: Value = request
+        .post("/api/plans")
+        .json(&json!({"kind":"Project", "name":name}))
+        .await
+        .json();
+    p["pid"].as_str().unwrap().to_owned()
+}
+
+async fn precedes(request: &axum_test::TestServer, plan: &str, from: &str, to: &str) -> String {
+    let r: Value = request
+        .post(&format!("/api/plans/{plan}/tasks/{from}/relations"))
+        .json(&json!({"kind":"precedes","to_task_pid":to}))
+        .await
+        .json();
+    r["pid"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn precedes_orders_the_same_network_from_either_end() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let pa = linked_plan(&request, "First").await;
+        let pb = linked_plan(&request, "Middle").await;
+        let pc = linked_plan(&request, "Last").await;
+        let a = task(&request, &pa, "A", Some("2026-10-05"), Some(2)).await;
+        let b = task(&request, &pb, "B", None, Some(1)).await;
+        let c = task(&request, &pb, "C", None, Some(1)).await;
+        let d = task(&request, &pc, "D", Some("2026-10-05"), Some(2)).await;
+        let ab = precedes(&request, &pa, &a, &b).await;
+        let bc = precedes(&request, &pb, &b, &c).await;
+        let cd = precedes(&request, &pb, &c, &d).await;
+        let get = |p: &str| {
+            let (request, url) = (&request, format!("/api/plans/{p}/cpm"));
+            async move { request.get(&url).await.json::<Value>() }
+        };
+        let start = |view: &Value, pid: &str| {
+            view["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|n| n["pid"] == pid)
+                .unwrap()["early_start"]
+                .clone()
+        };
+        for plan in [&pa, &pb, &pc] {
+            let view = get(plan).await;
+            assert_eq!(start(&view, &d), "2026-10-09");
+            assert_eq!(view["external_truncated"], false);
+            let edges = view["edges"].as_array().unwrap();
+            assert_eq!(edges.len(), 3);
+            for (pid, crossing) in [(&ab, true), (&bc, false), (&cd, true)] {
+                let edge = edges.iter().find(|e| e["pid"] == pid.as_str()).unwrap();
+                assert_eq!(edge["cross_plan"], crossing);
+                assert_eq!(edge["kind"], "fs");
+                assert_eq!(edge["lag_days"], 0);
+            }
+        }
+
+        // The explicit start-to-start dependency advances B by one day.
+        let dep: Value = request
+            .post("/api/dependencies")
+            .json(&json!({"predecessor_pid":a, "successor_pid":b, "kind":"ss", "lag_days":1}))
+            .await
+            .json();
+        let view = get(&pc).await;
+        assert_eq!(start(&view, &d), "2026-10-08");
+        let edges = view["edges"].as_array().unwrap();
+        assert_eq!(edges.len(), 3);
+        assert!(
+            edges
+                .iter()
+                .any(|e| e["pid"] == dep["pid"] && e["kind"] == "ss" && e["lag_days"] == 1)
+        );
+        assert!(edges.iter().all(|e| e["pid"] != ab.as_str()));
+
+        // A deleted relation and a live non-scheduling link do not connect the last plan.
+        let url = format!("/api/plans/{pb}/tasks/{c}/relations");
+        request
+            .delete(&format!("{url}/{cd}"))
+            .await
+            .assert_status_ok();
+        request
+            .post(&url)
+            .json(&json!({"kind":"blocks","to_task_pid":d}))
+            .await
+            .assert_status_ok();
+        let view = get(&pc).await;
+        assert_eq!(view["nodes"].as_array().unwrap().len(), 1);
+        assert_eq!(start(&view, &d), "2026-10-05");
+        assert!(view["edges"].as_array().unwrap().is_empty());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn precedes_reports_the_first_plan_or_task_beyond_the_network_limit() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let first = linked_plan(&request, "Origin").await;
+        let url = format!("/api/plans/{first}/cpm");
+        let mut prev = first.clone();
+        let mut pred = task(&request, &first, "Start", Some("2026-10-05"), Some(1)).await;
+        for n in 1..=9 {
+            let next = linked_plan(&request, &format!("Plan {n}")).await;
+            let succ = task(&request, &next, "Step", None, Some(1)).await;
+            precedes(&request, &prev, &pred, &succ).await;
+            if n >= 8 {
+                let view: Value = request.get(&url).await.json();
+                assert_eq!(view["external_truncated"], n == 9);
+                assert_eq!(view["nodes"].as_array().unwrap().len(), 9);
+            }
+            prev = next;
+            pred = succ;
+        }
+        // Check the task limit independently on a second network of only two plans.
+        let programme: Value = request
+            .post("/api/plans")
+            .json(&json!({"kind": "Program", "name": "Rollout"}))
+            .await
+            .json();
+        let pa = programme["pid"].as_str().unwrap().to_owned();
+        request
+            .put(&format!("/api/plans/{pa}/delivery-model"))
+            .json(&json!({"delivery_model": "central_platform_local_deployment"}))
+            .await
+            .assert_status_ok();
+        let pb = linked_plan(&request, "Large").await;
+        let a = task(&request, &pa, "A", Some("2026-10-05"), Some(1)).await;
+        let plan = pb.parse::<uuid::Uuid>().unwrap();
+        sqlx::query(
+            "INSERT INTO tasks (pid, plan_pid, title, status)
+             SELECT gen_random_uuid(), $1, 'Extra ' || n, 'todo' FROM generate_series(1, 2998) n",
+        )
+        .bind(plan)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let b = task(&request, &pb, "B", None, Some(1)).await;
+        precedes(&request, &pa, &a, &b).await;
+        for overflow in [false, true] {
+            if overflow {
+                // Go through the write route so a cached exact-fit answer is invalidated.
+                // The linked task is last in its plan and would fall beyond the limit.
+                task(&request, &pa, "One more local task", None, None).await;
+            }
+            let view: Value = request.get(&format!("/api/plans/{pa}/cpm")).await.json();
+            assert_eq!(view["external_truncated"], overflow);
+            assert_eq!(view["nodes"].as_array().unwrap().len(), 2);
+            assert_eq!(view["unscheduled"].as_array().unwrap().len(), 2998);
+        }
+        let moves = format!("/api/plans/{pa}/deployment-moves");
+        let refused = request.post(&moves).json(&json!({
+            "task_pid": a, "new_start": "2026-10-12", "reason": "Local supplier needs another week",
+            "approver_ref": "role:board"
+        })).await;
+        assert_eq!(refused.status_code(), 422);
+        assert!(refused.text().contains("network limit"));
+        let list: Value = request.get(&moves).await.json();
+        assert!(list["moves"].as_array().unwrap().is_empty());
+        sqlx::query("DELETE FROM tasks WHERE plan_pid = $1 AND title LIKE 'Extra %'")
+            .bind(plan)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+    })
+    .await;
+}

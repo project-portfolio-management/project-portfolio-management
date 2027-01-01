@@ -606,6 +606,10 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
                 v["nodes"].as_array().unwrap().iter().map(|n| (n["pid"].as_str().unwrap().to_string(), n["early_start"].as_str().unwrap_or("").to_string())).collect::<std::collections::BTreeMap<_, _>>()
             }
         };
+        let d3 = mkdep("Restricted site").await;
+        let hidden = mktask(&d3, "Private milestone", None, 1).await;
+        with!(request.post(&format!("/api/plans/{d1}/tasks/{g1}/relations")), writer)
+            .json(&json!({ "kind": "precedes", "to_task_pid": hidden })).await.assert_status_ok();
         let before = starts(d2.clone()).await;
         let url = format!("/api/plans/{d1}/deployment-moves");
         let acme_ref = format!("person:{ACME_USER}");
@@ -622,6 +626,17 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         let knocked: std::collections::BTreeSet<String> = ko.iter().map(|k| k["task_pid"].as_str().unwrap().to_string()).collect();
         assert!(knocked.contains(&h1) && !knocked.contains(&other), "the dependent go-live moves and the unrelated task does not: {req}");
         assert_eq!(ko.iter().find(|k| k["task_pid"] == h1.as_str()).unwrap()["other_deployment"], true);
+        assert!(knocked.contains(&hidden));
+        // Access can change after the requester saw and stored the knock-on.
+        with!(request.put(&format!("/api/plans/{d3}/access")), writer)
+            .json(&json!({ "private": true, "members": [] })).await.assert_status_ok();
+        let check_effects = |response: &Value| {
+            let text = response.to_string();
+            assert!(text.contains(&h1));
+            assert!(!text.contains(&d3) && !text.contains(&hidden) && !text.contains("Private milestone"));
+        };
+        let listed_moves: Value = with!(request.get(&url), acme_user).await.json();
+        check_effects(&listed_moves["moves"][0]);
         // An unapproved move changes nothing.
         assert_eq!(starts(d2.clone()).await, before, "the schedule is as it was");
         let t1: Value = with!(request.get(&format!("/api/plans/{d1}/tasks/{g1}")), writer).await.json();
@@ -636,6 +651,7 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         assert_eq!(with!(request.post(&decide), acme_user).json(&json!({ "decision": "approve", "reason": "ok" })).await.status_code(), 422, "a thin reason");
         let done: Value = with!(request.post(&decide), acme_user).json(&body).await.json();
         assert_eq!(done["status"], "approved");
+        check_effects(&done);
         // The knock-on list equals what the network now shows.
         let after = starts(d2.clone()).await;
         let changed: std::collections::BTreeSet<String> = after.iter().filter(|(k, v)| **k != g1 && before.get(*k) != Some(*v)).map(|(k, _)| k.clone()).collect();

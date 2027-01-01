@@ -103,6 +103,33 @@ fn view(m: &moves::Model, finance: bool) -> Value {
     })
 }
 
+/// The requester may have seen plans that this reader cannot. Check the stored
+/// effects in one batch for the list and for each single-row response.
+async fn visible_views(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    rows: &[moves::Model],
+) -> Vec<Value> {
+    let finance = super::cost_rates::may_see_rates(caller);
+    let mut views: Vec<_> = rows.iter().map(|m| view(m, finance)).collect();
+    let owner = |effect: &Value| effect["plan_pid"].as_str()?.parse::<Uuid>().ok();
+    let mut plans: Vec<_> = views
+        .iter()
+        .filter_map(|v| v["knock_on"].as_array())
+        .flatten()
+        .filter_map(owner)
+        .collect();
+    plans.sort_unstable();
+    plans.dedup();
+    let readable = super::cpm::linkable_plans(ctx, caller, &plans).await;
+    for v in &mut views {
+        if let Some(effects) = v["knock_on"].as_array_mut() {
+            effects.retain(|e| owner(e).is_some_and(|p| readable.contains(&p)));
+        }
+    }
+    views
+}
+
 /// `POST /api/plans/{pid}/deployment-moves`
 #[debug_handler]
 #[expect(clippy::too_many_lines)]
@@ -176,6 +203,11 @@ async fn request_move(
     // The knock-on: the network across linked plans (as the caller may read them) as it stands, and with the
     // moved date. Nothing is written.
     let net = super::cpm::load_network_cross(&ctx, plan.pid, &caller).await?;
+    if net.truncated {
+        return Err(unprocessable(
+            "the linked schedule exceeds the network limit and the effects of the move are incomplete",
+        ));
+    }
     let cycle = |cpm::CpmError::Cycle(_)| unprocessable("the dependencies contain a cycle");
     let before = net.analyze(0).map_err(cycle)?;
     let mut nodes = net.nodes.clone();
@@ -260,7 +292,12 @@ async fn request_move(
     AuditModel::record_on(tx.conn(), row.pid, "deployment_move_requested", caller.actor(), Some(json!({ "task": task.pid, "from": from, "to": b.new_start, "knock_on": knock_on.len() }))).await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    format::json(view(&row, super::cost_rates::may_see_rates(&caller)))
+    format::json(
+        visible_views(&ctx, &caller, &[row])
+            .await
+            .pop()
+            .unwrap_or_default(),
+    )
 }
 
 /// Body of `POST /api/plans/{pid}/deployment-moves/{mpid}/decision`.
@@ -360,7 +397,12 @@ async fn decide(
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    format::json(view(&row, super::cost_rates::may_see_rates(&caller)))
+    format::json(
+        visible_views(&ctx, &caller, &[row])
+            .await
+            .pop()
+            .unwrap_or_default(),
+    )
 }
 
 /// Applies an approved go-live move to its locked task row and records the audit entry.
@@ -418,12 +460,13 @@ async fn list(
             .await?;
     // The knock-on cost recorded against each requester (all requests, whatever their outcome).
     let mut by: BTreeMap<String, (usize, BTreeMap<String, i64>)> = BTreeMap::new();
-    for r in &rows {
+    let views = visible_views(&ctx, &caller, &rows).await;
+    for (r, visible) in rows.iter().zip(&views) {
         let e = by
             .entry(r.requested_by.clone().unwrap_or_default())
             .or_default();
         e.0 += 1;
-        let cost = view(r, finance)["knock_on_cost"].take();
+        let cost = &visible["knock_on_cost"];
         for l in cost["labour"].as_array().into_iter().flatten() {
             let currency = l["currency"].as_str().unwrap_or("").to_string();
             let delta = l["delta_minor"].as_i64().unwrap_or(0);
@@ -431,7 +474,7 @@ async fn list(
         }
     }
     format::json(json!({
-        "moves": rows.iter().map(|m| view(m, finance)).collect::<Vec<_>>(),
+        "moves": views,
         "cost_available": finance,
         "cost_by_requester": by.into_iter().map(|(who, (n, c))| json!({ "requested_by": who, "requests": n,
             "knock_on_labour": c.into_iter().map(|(cur, d)| json!({ "currency": cur, "delta_minor": d })).collect::<Vec<_>>() })).collect::<Vec<_>>(),

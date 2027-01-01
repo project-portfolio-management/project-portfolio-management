@@ -919,11 +919,14 @@ across currencies.
   apply to a preview as to a commit.
 - **FR-44 Cross-plan task links (PJ-13).** A plan's critical-path
   network includes the tasks of other plans its tasks are linked to via
-  `plan_dependencies`, so float is computed across the link (each node
-  on its own plan's calendar); cross-plan edges are flagged
-  `cross_plan`. The walk is bounded (8 other plans, 3000 tasks). A link
+  `plan_dependencies` or live `precedes` relations, followed in both directions.
+  A relation is finish-to-start with zero lag. An explicit dependency on the
+  same ordered pair wins, including within a linked plan (AU-218). Float is
+  computed across readable links on the intersected plan calendars. Edges
+  between different plans are flagged `cross_plan`, even between two linked plans. The walk is bounded (8 other plans, 3000 tasks). A link
   to a plan the caller cannot read is omitted from the calculation and
   shown only as a restricted edge, with nothing about the far side.
+  The walk stops at that link.
   A plan that holds the work of another live plan is not deleted, nor merged into another (`409`, naming the plans the caller may read): through a
   dependency between the plans themselves or any of their live tasks, or through a `precedes` or `blocks` relation between live
   tasks, whichever end is here. Either would change the other plan's dates, or leave its task blocked by one nobody can finish.

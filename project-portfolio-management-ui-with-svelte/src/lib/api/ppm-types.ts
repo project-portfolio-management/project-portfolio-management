@@ -3088,7 +3088,7 @@ export interface CpmEdge {
   kind: "fs" | "ss" | "ff" | "sf";
   /** Business days; negative is a lead. */
   lag_days: number;
-  /** PJ-13: exactly one end is a task of another plan. */
+  /** PJ-13: the two tasks belong to different plans, even when both are external. */
   cross_plan?: boolean;
 }
 

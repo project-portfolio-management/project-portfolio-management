@@ -18,12 +18,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   key out, not its cell blank.** This includes the lead: a row from a caller who reads in full now removes it only by
   naming it empty, not by leaving it out (the masking test names it so). A full export imported unchanged changes
   nothing, except that CSV turns a stored empty string into none and a key stored with outer spaces comes back trimmed,
-  as before. **The default masked export is not covered:** importing it still removes the lead of a plan with no owner
-  (AU-252). A row that names no `parent_ref` is now applied when the plan is reparented while the import runs, keeping
+  as before. A row that names no `parent_ref` is now applied when the plan is reparented while the import runs, keeping
   the new parent, where it failed as `moved`. Not run: the whole request suite, only the database suites that import.
   Not done: a row still has to carry `name`; nothing restores fields an earlier import already cleared (the audit log
   and backups are the only record); a row with fewer cells than the header is still accepted. Not verified: two writers
   at once (the row is applied over the locked plan, but no test races it).
+
+- **Importing an unchanged masked bulk export no longer removes a plan's lead** (AU-252). It did so for a plan with a
+  lead and no owner, where nothing showed that the row was masked. A masked bulk export now has no `lead_ref` column or key, and
+  an import row without one keeps the stored lead. **Behaviour changes:** a consumer that expects the `lead_ref` column
+  in a masked CSV will not find it (match columns by name); and leaving `lead_ref` out of a row no longer removes a
+  lead, so name it as empty (`null`, or a blank cell), from a full export or by a caller who reads in full (the masking
+  test names it so). Not done: a masked file exported before this change still carries an empty lead, and still removes
+  it; export it again. Leads already removed are not restored. **Not changed:** `GET /api/plans/{pid}/export`, when it
+  masks, still carries `record.lead_ref: null`, and `GET /api/plans/{pid}/masked` still carries `lead_ref: null`; a
+  caller who reads in full and sends such a record back (an edit, or an import row) still removes the lead of a plan
+  with no owner. Not run: the whole request suite, only the database suites that import.
 
 ## [0.4.4] - 2026-12-27
 

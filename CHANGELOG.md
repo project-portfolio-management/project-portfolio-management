@@ -19,9 +19,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 ## Unreleased
 
 - **Service:** a bulk import row now changes only the columns or keys it has, so a partial file no longer erases the
-  rest of a plan (AU-250). A blank cell or `null` still clears its field. The default masked export still removes
-  the lead of a plan with no owner when imported (AU-252). Fields an earlier import cleared are not
+  rest of a plan (AU-250). A blank cell or `null` still clears its field. Fields an earlier import cleared are not
   restored.
+- **Service:** a masked bulk export no longer names `lead_ref`, and an import row that does not name it keeps the stored
+  lead, so importing a masked bulk export unchanged removes no lead (AU-252). Name it as empty to remove one. Masked
+  files exported before this still remove the lead of a plan with no owner; export them again. Not changed: the
+  per-plan `GET /api/plans/{pid}/export` and `/masked` answers still carry an empty `lead_ref`, and sending one back
+  still removes the lead.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

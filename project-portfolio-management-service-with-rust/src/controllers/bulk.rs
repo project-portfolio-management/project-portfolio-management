@@ -1600,7 +1600,7 @@ fn written_over(
     d: &Decoded,
     run: &ImportRun<'_>,
 ) -> std::result::Result<project_portfolio_management_matcher::Plan, RowErr> {
-    // What the row does not state stays as stored (AU-250).
+    // What the row does not state stays as stored (AU-250), the lead a masked export leaves out included (AU-252).
     let mut merged =
         bulk::overlay(held, row, &d.given).map_err(|e| RowErr::Internal(e.to_string()))?;
     // A row from a masked export must not store the mask.
@@ -2208,14 +2208,21 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         }
     }
     items.sort_by_key(|(pid, _)| *pid);
+    // A masked file does not name the lead at all, so importing it leaves every lead as it is (AU-252).
     let (body, ctype, name) = if job.format == "csv" {
-        (bulk::encode_csv(&items), "text/csv", "plans-export.csv")
+        let encode = if masked {
+            bulk::encode_masked_csv
+        } else {
+            bulk::encode_csv
+        };
+        (encode(&items), "text/csv", "plans-export.csv")
     } else {
-        (
-            bulk::encode_jsonl(&items),
-            "application/x-ndjson",
-            "plans-export.jsonl",
-        )
+        let encode = if masked {
+            bulk::encode_masked_jsonl
+        } else {
+            bulk::encode_jsonl
+        };
+        (encode(&items), "application/x-ndjson", "plans-export.jsonl")
     };
     let artifact = store_artifact(
         ctx,

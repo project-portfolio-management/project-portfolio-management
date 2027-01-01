@@ -513,6 +513,71 @@ async fn a_full_export_imports_again_unchanged() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-252: a masked export does not name the lead, so importing it keeps the lead of a plan with no owner to tell the
+/// mask by. A row that names the lead as empty still removes it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_masked_export_keeps_the_lead_of_a_plan_with_no_owner() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let lead = "person:3f2c6b7e-0000-4000-8000-000000000001";
+        let made: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Led with no owner", "lead_ref": lead }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().expect("pid").to_string();
+        let run = |format: &'static str, body: String| {
+            let request = &request;
+            async move {
+                let (code, run) = import(request, format, &body, None, "review").await;
+                assert_eq!(code, 202, "{run}");
+                job(request, run["job_id"].as_str().expect("job id")).await["counts"].clone()
+            }
+        };
+        let get = || async {
+            request
+                .get(&format!("/api/plans/{pid}"))
+                .await
+                .json::<Value>()
+        };
+        for format in ["jsonl", "csv"] {
+            let exported: Value = request
+                .post("/api/plans/export")
+                .json(&json!({ "name_like": "Led with no owner", "format": format }))
+                .await
+                .json();
+            let eid = exported["job_id"].as_str().expect("job id");
+            let file = request
+                .get(&format!("/api/plans/export/{eid}/download"))
+                .await
+                .text();
+            let counts = run(format, file.clone()).await;
+            assert_eq!(get().await["lead_ref"], lead, "{format}: {file}");
+            assert_eq!(counts["unchanged"], 1, "{format}: {counts}");
+            assert!(!file.contains("lead_ref"), "{format}: {file}");
+        }
+
+        // Naming the lead as empty removes it: a JSON null, or a blank cell in a lead_ref column.
+        let line =
+            json!({ "pid": pid, "name": "Led with no owner", "kind": "Project", "lead_ref": null });
+        assert_eq!(run("jsonl", line.to_string()).await["updated"], 1);
+        assert_eq!(get().await["lead_ref"], Value::Null);
+        let csv = format!("pid,kind,name,lead_ref\n{pid},Project,Led with no owner,{lead}\n");
+        assert_eq!(run("csv", csv).await["updated"], 1);
+        assert_eq!(get().await["lead_ref"], lead);
+        let csv = format!("pid,kind,name,lead_ref\n{pid},Project,Led with no owner,\n");
+        assert_eq!(run("csv", csv).await["updated"], 1);
+        assert_eq!(get().await["lead_ref"], Value::Null);
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 /// AU-31: the default export is the redacted one; importing it again must not store the redaction.
 #[tokio::test]
 #[serial]

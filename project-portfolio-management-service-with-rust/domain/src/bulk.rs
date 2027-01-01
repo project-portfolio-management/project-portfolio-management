@@ -418,6 +418,32 @@ pub fn overlay(
     serde_json::from_value(merged)
 }
 
+/// The field a masked export leaves out.
+const LEAD: &str = "lead_ref";
+
+/// The masked export as JSONL: [`encode_jsonl`] without a `lead_ref` key.
+#[must_use]
+pub fn encode_masked_jsonl(items: &[(Uuid, Value)]) -> String {
+    let items: Vec<(Uuid, Value)> = items
+        .iter()
+        .map(|(pid, plan)| {
+            let mut plan = plan.clone();
+            if let Some(obj) = plan.as_object_mut() {
+                obj.remove(LEAD);
+            }
+            (*pid, plan)
+        })
+        .collect();
+    encode_jsonl(&items)
+}
+
+/// The masked export as CSV: [`encode_csv`] without a `lead_ref` column.
+#[must_use]
+pub fn encode_masked_csv(items: &[(Uuid, Value)]) -> String {
+    let columns: Vec<&str> = CSV_COLUMNS.iter().copied().filter(|c| *c != LEAD).collect();
+    csv_of(&columns, items)
+}
+
 /// Encode plans (with their pids) as JSONL: the plan object plus `pid`.
 #[must_use]
 pub fn encode_jsonl(items: &[(Uuid, Value)]) -> String {
@@ -434,14 +460,14 @@ pub fn encode_jsonl(items: &[(Uuid, Value)]) -> String {
 /// Encode plans (with their pids) as CSV, JSON-in-cell for nested fields.
 #[must_use]
 pub fn encode_csv(items: &[(Uuid, Value)]) -> String {
-    let mut out = csv_row(
-        &CSV_COLUMNS
-            .iter()
-            .map(|c| (*c).to_string())
-            .collect::<Vec<_>>(),
-    );
+    csv_of(CSV_COLUMNS, items)
+}
+
+/// A header of `columns` and one record per plan.
+fn csv_of(columns: &[&str], items: &[(Uuid, Value)]) -> String {
+    let mut out = csv_row(&columns.iter().map(|c| (*c).to_string()).collect::<Vec<_>>());
     for (pid, plan) in items {
-        let cells: Vec<String> = CSV_COLUMNS
+        let cells: Vec<String> = columns
             .iter()
             .map(|col| {
                 if *col == "pid" {
@@ -958,6 +984,53 @@ mod tests {
     fn a_string_in_a_json_column_is_written_as_json() {
         let text = encode_csv(&[(Uuid::nil(), json!({ "name": "A", "tags": "x" }))]);
         assert!(text.contains("\"\"\"x\"\"\""), "{text}");
+    }
+
+    /// AU-252: a masked export names no lead, in either format, and a row that names none keeps the stored one.
+    #[test]
+    fn a_masked_export_names_no_lead_and_an_unnamed_lead_is_kept() {
+        let pid = Uuid::from_u128(9);
+        let mut stored: Plan = serde_json::from_value(rich()).unwrap();
+        let mut masked = stored.clone();
+        masked.lead_ref = None;
+        let items = [(pid, serde_json::to_value(&masked).unwrap())];
+        let (jsonl, csv) = (encode_masked_jsonl(&items), encode_masked_csv(&items));
+        assert!(
+            !jsonl.contains("lead_ref") && !csv.contains("lead_ref"),
+            "{jsonl}{csv}"
+        );
+        for row in [
+            decode_jsonl(&jsonl).remove(0),
+            decode_csv(&csv).unwrap().remove(0),
+        ] {
+            let (got_pid, plan) = row.result.expect("decodes");
+            assert_eq!(got_pid.as_deref(), Some(pid.to_string().as_str()));
+            let plan = overlay(&stored, &plan, &row.given).unwrap();
+            assert_eq!(
+                serde_json::to_value(&plan).unwrap(),
+                serde_json::to_value(&stored).unwrap(),
+                "nothing else is lost"
+            );
+        }
+        // A row that names the lead says what it is, empty or not.
+        stored.lead_ref = Some("person:kept".into());
+        for (text, wanted) in [
+            (r#"{"name":"N","lead_ref":null}"#, None),
+            (
+                r#"{"name":"N","lead_ref":"person:new"}"#,
+                Some("person:new"),
+            ),
+            (r#"{"name":"N"}"#, Some("person:kept")),
+        ] {
+            let row = decode_jsonl(text).remove(0);
+            let (_, plan) = row.result.unwrap();
+            let plan = overlay(&stored, &plan, &row.given).unwrap();
+            assert_eq!(plan.lead_ref.as_deref(), wanted, "{text}");
+        }
+        // The full export still names it.
+        assert!(
+            encode_csv(&items).contains("lead_ref") && encode_jsonl(&items).contains("lead_ref")
+        );
     }
 
     #[test]

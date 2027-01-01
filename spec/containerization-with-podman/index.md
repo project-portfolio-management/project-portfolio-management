@@ -73,6 +73,12 @@ available locally and in continuous integration (CI).
   verification material needed to restore or migrate a release.
 - Automate digest update proposals, rebuilds, and tests. Rescan released
   images regularly, even when application code has not changed.
+- The weekly rescan (AU-282) scans the image of the latest release, by the digest its release notes give, on every
+  released architecture: not a build of the current tree, and not a tag, which can move. The latest release is the
+  highest version whose tag has no pre-release suffix. It fails when a pinned base or tool image is behind upstream,
+  when a registry query fails, when the release or its image cannot be read, when a pulled image is not of the
+  architecture asked for, and on a finding (`scripts/rescan-released.sh`). The registry login is removed before the
+  scanners run. An outdated pin does not stop the image scan. Older releases are not rescanned.
 
 ## Test independence
 

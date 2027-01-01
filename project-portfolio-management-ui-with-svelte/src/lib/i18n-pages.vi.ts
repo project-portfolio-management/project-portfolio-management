@@ -6386,10 +6386,14 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Một số từ 0 đến 1000, viết theo cách bạn vẫn viết số. Số không sẽ rút số liệu nhu cầu đã gửi tới dịch vụ nhân lực.",
   "p.commitments.delivered":
     "Đã cung cấp (nhân sự toàn thời gian quy đổi, tùy chọn)",
-  "p.commitments.delivered_hint": "Số thực tế đã cung cấp, nếu biết.",
+  "p.commitments.delivered_hint":
+    "Số thực tế đã cung cấp, nếu biết. Nếu để trống, con số đã lưu được giữ nguyên.",
   "p.commitments.fte_invalid":
     "Một số từ 0 đến 1000, viết theo cách bạn vẫn viết số.",
   "p.commitments.note": "Ghi chú (tùy chọn)",
+  "p.commitments.note_hint": "Nếu để trống, ghi chú đã lưu được giữ nguyên.",
+  "p.commitments.clear_delivered": "Xóa số đã cung cấp đã lưu",
+  "p.commitments.clear_note": "Xóa ghi chú đã lưu",
   "p.commitments.save": "Lưu cam kết",
   "p.commitments.saved": "Đã lưu: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

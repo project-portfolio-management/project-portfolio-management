@@ -1753,7 +1753,12 @@ other apps, shares a session with them, or fails when they are down.
   `PUT /api/capacity-commitments`: skill pool (active pools only; a linked one says so), programme (every plan the
   reader can list; `?plan=<pid>` chooses one, and a plan not in the list is fetched by id), supply or demand,
   optional partner organization, month (`<input type="month">`), committed and optional delivered full-time
-  equivalents read in the reader's own number format through `parseAmount` (0 to 1000), and a note. Every wrong
+  equivalents read in the reader's own number format through `parseAmount` (0 to 1000), and a note. The form does
+  not show what is already saved, so a blank delivered figure or note is left out of the body and the service keeps
+  the saved one (AU-255); "Remove the saved delivered figure" and "Remove the saved note" each send `null`, and
+  while ticked their box is off and empty, without its hint or error. A tick is dropped when the pool, programme,
+  organization, kind or month changes. After every successful save the delivered and note boxes are emptied and
+  unticked, so neither is written again for another commitment. Every wrong
   field is named under it (`aria-invalid`, `aria-describedby`) and nothing is sent until all are right; the
   service's 404 and 422 are said in the catalogue's own sentences. After a save of a demand commitment the page
   says what happened to the demand sent to the workforce service (`peer_demand_send`) in plain words: started (a

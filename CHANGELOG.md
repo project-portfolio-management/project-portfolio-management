@@ -35,6 +35,13 @@ It is pre-1.0; the first release cut from the root release workflow is
   warning (AU-253). **Operators:** the search index is made again and filled at the first start. Recall on real portfolios
   and the fill time on a large one were not measured.
 - **Count an objective link out of 5 in the Smart Score (AU-254).** A link of weight 5 scored 0.05 of strategic alignment, so linking a plan lowered its score. Ranked queues, scenario drafts and frontier values change for linked plans. A link below weight 5 can still lower a score, the weight 3 that setting a primary aim gives included. No plan data was migrated, and already saved scenarios keep their members. Not verified: the effect on a real estate's ranking.
+- **Saving a capacity commitment again no longer erases its delivered figure or note (AU-255).** `PUT
+  /api/capacity-commitments` keeps either one when the body leaves it out; `null` removes it. `/capacity-commitments`
+  has a box to remove each, unticked when the form names another commitment, and empties the delivered and note boxes
+  after every save so that neither is written to the next one. A client that removed one by leaving it out must now
+  send `null`. The page still does not show what is saved: a figure or note typed there replaces the saved one, and
+  `committed_fte` is replaced as before. Anything already erased is not restored. The new strings are machine-written
+  and not reviewed.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

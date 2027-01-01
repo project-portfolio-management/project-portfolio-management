@@ -77,6 +77,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   tests (`--ignored`, PostgreSQL 19) of `list_search_check_duplicates_authz`, `list_paging`, `masking` and `guests` ran and
   passed; those of the other modules were not run.
 
+### Changed
+
+- `PUT /api/capacity-commitments` keeps the stored `delivered_fte` and `note` when the body leaves them out, and
+  removes one only on `null` (or, for the note, blank). Before, every save without them wrote both as absent
+  (AU-255). **Clients** that relied on leaving one out to remove it must send `null`. What was already erased is not
+  restored, and the audit entry still does not record either field.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -6415,10 +6415,14 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Angka dari 0 sampai 1000, ditulis seperti Anda menulis angka. Nol menarik angka permintaan yang dikirim ke layanan tenaga kerja.",
   "p.commitments.delivered": "Diserahkan (ekuivalen waktu penuh, opsional)",
   "p.commitments.delivered_hint":
-    "Apa yang sebenarnya diserahkan, jika diketahui.",
+    "Apa yang sebenarnya diserahkan, jika diketahui. Jika dikosongkan, angka yang sudah tersimpan dipertahankan.",
   "p.commitments.fte_invalid":
     "Angka dari 0 sampai 1000, ditulis seperti Anda menulis angka.",
   "p.commitments.note": "Catatan (opsional)",
+  "p.commitments.note_hint":
+    "Jika dikosongkan, catatan yang sudah tersimpan dipertahankan.",
+  "p.commitments.clear_delivered": "Hapus angka yang diserahkan yang tersimpan",
+  "p.commitments.clear_note": "Hapus catatan yang tersimpan",
   "p.commitments.save": "Simpan komitmen",
   "p.commitments.saved": "Tersimpan: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

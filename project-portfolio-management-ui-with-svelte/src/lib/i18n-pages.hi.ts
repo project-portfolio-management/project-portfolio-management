@@ -6146,10 +6146,14 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.commitments.committed_hint":
     "0 से 1000 तक की संख्या, जैसे आप सामान्यतः संख्याएँ लिखते हैं। शून्य कार्यबल सेवा को भेजा गया माँग आँकड़ा वापस ले लेता है।",
   "p.commitments.delivered": "वितरित (पूर्णकालिक समतुल्य, वैकल्पिक)",
-  "p.commitments.delivered_hint": "वास्तव में क्या वितरित हुआ, यदि ज्ञात हो।",
+  "p.commitments.delivered_hint":
+    "वास्तव में क्या वितरित हुआ, यदि ज्ञात हो। खाली छोड़ने पर पहले से सहेजा गया आँकड़ा बना रहता है।",
   "p.commitments.fte_invalid":
     "0 से 1000 तक की संख्या, जैसे आप सामान्यतः संख्याएँ लिखते हैं।",
   "p.commitments.note": "टिप्पणी (वैकल्पिक)",
+  "p.commitments.note_hint": "खाली छोड़ने पर पहले से सहेजी गई टिप्पणी बनी रहती है।",
+  "p.commitments.clear_delivered": "सहेजा गया वितरित आँकड़ा हटाएँ",
+  "p.commitments.clear_note": "सहेजी गई टिप्पणी हटाएँ",
   "p.commitments.save": "प्रतिबद्धता सहेजें",
   "p.commitments.saved": "सहेजा गया: {pool}, {plan}, {month}।",
   "p.commitments.not_found": "वह कार्यक्रम नहीं मिला, या आप उसे नहीं पढ़ सकते।",

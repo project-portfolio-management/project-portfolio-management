@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- `/capacity-commitments`: saving a commitment again no longer erases its delivered figure or note (AU-255, with the
+  service change that keeps what the body leaves out). New boxes "Remove the saved delivered figure" and "Remove the
+  saved note" remove them on purpose; a tick is dropped when the pool, programme, organization, kind or month
+  changes. The delivered and note boxes are now emptied after every successful save, so what was typed for one
+  commitment is not sent for the next. The page still does not load or show the saved commitment. The new and changed
+  strings are machine-written and not reviewed; checked in Chromium only, against a stubbed service.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

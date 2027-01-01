@@ -6213,10 +6213,14 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.commitments.committed_hint":
     "০ থেকে ১০০০ পর্যন্ত একটি সংখ্যা, আপনি যেভাবে সংখ্যা লেখেন সেভাবে। শূন্য দিলে কর্মীবাহিনী সেবায় পাঠানো চাহিদার সংখ্যা প্রত্যাহার হয়।",
   "p.commitments.delivered": "সরবরাহকৃত (পূর্ণকালীন সমতুল্য, ঐচ্ছিক)",
-  "p.commitments.delivered_hint": "জানা থাকলে, প্রকৃতপক্ষে যা সরবরাহ হয়েছে।",
+  "p.commitments.delivered_hint":
+    "জানা থাকলে, প্রকৃতপক্ষে যা সরবরাহ হয়েছে। ফাঁকা রাখলে আগে সংরক্ষিত সংখ্যাটি থেকে যায়।",
   "p.commitments.fte_invalid":
     "০ থেকে ১০০০ পর্যন্ত একটি সংখ্যা, আপনি যেভাবে সংখ্যা লেখেন সেভাবে।",
   "p.commitments.note": "টীকা (ঐচ্ছিক)",
+  "p.commitments.note_hint": "ফাঁকা রাখলে আগে সংরক্ষিত টীকাটি থেকে যায়।",
+  "p.commitments.clear_delivered": "সংরক্ষিত সরবরাহকৃত সংখ্যা সরান",
+  "p.commitments.clear_note": "সংরক্ষিত টীকা সরান",
   "p.commitments.save": "প্রতিশ্রুতি সংরক্ষণ করুন",
   "p.commitments.saved": "সংরক্ষিত: {pool}, {plan}, {month}।",
   "p.commitments.not_found":

@@ -48,6 +48,11 @@
   let committed = $state("");
   let delivered = $state("");
   let note = $state("");
+  /** The commitment the form names now. */
+  const target = $derived(JSON.stringify([pool, plan, organization.trim(), kind, month]));
+  // A tick to remove was made for the commitment named then: naming another unticks it (AU-255).
+  let clearDelivered = $derived.by(() => { void target; return false; });
+  let clearNote = $derived.by(() => { void target; return false; });
 
   let problems = $state<Problem[]>([]);
   let busy = $state(false);
@@ -112,12 +117,18 @@
   async function save() {
     failure = null;
     saved = null;
-    const r = readForm({ pool, plan, organization, kind, month, committed, delivered, note });
+    const sent = { pool, plan, organization, kind, month, committed, delivered, note, clearDelivered, clearNote };
+    const r = readForm(sent);
     problems = r.problems;
     if (!r.body) return;
     busy = true;
     try {
       saved = await ppm.setCapacityCommitment(r.body);
+      // What was sent is done with: left in its box, the next save would write it over another commitment's (AU-255).
+      delivered = rebased(sent.delivered, delivered, "");
+      note = rebased(sent.note, note, "");
+      clearDelivered = rebased(sent.clearDelivered, clearDelivered, false);
+      clearNote = rebased(sent.clearNote, clearNote, false);
       await loadSends();
     } catch (err) {
       failure = refusal(err);
@@ -191,13 +202,21 @@
     {#if has("committed")}<p id="c-committed-error" class="small error-text">{t("p.commitments.fte_invalid")}</p>{/if}
 
     <label for="c-delivered">{t("p.commitments.delivered")}</label>
-    <input id="c-delivered" inputmode="decimal" autocomplete="off" bind:value={delivered} aria-invalid={has("delivered")}
-      aria-describedby={describedBy("c-delivered", has("delivered"))} />
-    <p id="c-delivered-hint" class="small muted">{t("p.commitments.delivered_hint")}</p>
-    {#if has("delivered")}<p id="c-delivered-error" class="small error-text">{t("p.commitments.fte_invalid")}</p>{/if}
+    <input id="c-delivered" inputmode="decimal" autocomplete="off"
+      bind:value={() => (clearDelivered ? "" : delivered), (v) => (delivered = v)} disabled={clearDelivered}
+      aria-invalid={!clearDelivered && has("delivered")}
+      aria-describedby={clearDelivered ? undefined : describedBy("c-delivered", has("delivered"))} />
+    {#if !clearDelivered}
+      <p id="c-delivered-hint" class="small muted">{t("p.commitments.delivered_hint")}</p>
+      {#if has("delivered")}<p id="c-delivered-error" class="small error-text">{t("p.commitments.fte_invalid")}</p>{/if}
+    {/if}
+    <label class="choice"><input type="checkbox" bind:checked={clearDelivered} /> {t("p.commitments.clear_delivered")}</label>
 
     <label for="c-note">{t("p.commitments.note")}</label>
-    <input id="c-note" bind:value={note} maxlength="500" autocomplete="off" />
+    <input id="c-note" bind:value={() => (clearNote ? "" : note), (v) => (note = v)} maxlength="500" autocomplete="off"
+      disabled={clearNote} aria-describedby={clearNote ? undefined : "c-note-hint"} />
+    {#if !clearNote}<p id="c-note-hint" class="small muted">{t("p.commitments.note_hint")}</p>{/if}
+    <label class="choice"><input type="checkbox" bind:checked={clearNote} /> {t("p.commitments.clear_note")}</label>
 
     <div class="row">
       <button class="button primary" type="submit" disabled={busy}>{t("p.commitments.save")}</button>

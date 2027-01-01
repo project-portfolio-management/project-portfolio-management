@@ -737,9 +737,13 @@ Landed 2026-07-18 (T-PPM-B, §13). Scheduled report runs are built
 | PUT | `/api/skill-pools/{pid}/peer-link` | Link a skill pool to the workforce service's pool (`peer_pool_ref`, a UUID) or clear it (`null`); clearing or changing it withdraws every figure sent to the old pool (`peer_demand_withdrawals`, FB-5) |
 | GET | `/api/skill-pools` | Each pool with its `peer_pool_ref` (`null` when not linked) |
 | GET | `/api/capacity-heatmap` | For a linked pool: WPM's supply with its source, time and status; what was entered here beside it, never added |
-| PUT | `/api/capacity-commitments` | For a demand commitment on a linked pool: also sends the programme's total to WPM with `sent_at` (`peer_demand_send`); a total of zero is sent as `fte_centi: 0`, the withdrawal (FB-5) |
+| PUT | `/api/capacity-commitments` | Sets a commitment (rules below). For a demand commitment on a linked pool: also sends the programme's total to WPM with `sent_at` (`peer_demand_send`); a total of zero is sent as `fte_centi: 0`, the withdrawal (FB-5) |
 | GET | `/api/capacity-commitments` | Each demand commitment on a linked pool, or with a send recorded, carries `peer_demand_send` `{outcome, detail, fte_centi, peer_event_id, at}` (`null` on a linked pool with none) |
 | GET | `/api/plans/{pid}/people-impact` | WPM's people impact for the plan (`?months=1..36`), passed through with `source: "wpm"`, or `unknown` with a reason (FB-4) |
+
+There is one commitment per pool, programme, organization, kind and month. Setting it again replaces
+`committed_fte`. A `delivered_fte` or `note` left out of the body keeps what is stored; `null` removes it, and so does a
+blank `note` (AU-255). On the first save, left out means not recorded.
 
 The rules (one owner per fact, the caller's own token, stub-first, zero sent as the withdrawal) are the entity spec's §8.5a.
 The base URL is `PROJECT_PORTFOLIO_MANAGEMENT_WORKER_SERVICE_URL` (unset or empty: stub mode, nothing is called). It

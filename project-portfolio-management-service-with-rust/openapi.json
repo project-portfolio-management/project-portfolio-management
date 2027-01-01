@@ -585,6 +585,7 @@
             "type": "number"
           },
           "delivered_fte": {
+            "description": "Left out keeps what is stored; null removes it (AU-255).",
             "maximum": 1000,
             "minimum": 0,
             "nullable": true,
@@ -602,6 +603,7 @@
             "type": "string"
           },
           "note": {
+            "description": "Left out keeps what is stored; null or blank removes it (AU-255).",
             "nullable": true,
             "type": "string"
           },
@@ -6602,7 +6604,7 @@
         ]
       },
       "put": {
-        "description": "Body: pool_pid, plan_pid (a programme), organization (a partner's name as a label; omit for the organization's own), kind (supply: capacity committed to the programme; demand: work owed), month (YYYY-MM), committed_fte, optional delivered_fte and note. One per pool, programme, organization, kind and month; setting it again replaces it. Audited. On a pool linked to the workforce service, a demand commitment also sends the programme's total demand for the pool and month to WPM (POST /api/capacity/peer-demand, programme thing:<plan pid>, in hundredths of an FTE) under the caller's own token, after the write and without holding it up; each send carries sent_at, the time of the write, so WPM can ignore an older event arriving after a newer one; a total of zero is sent as fte_centi 0, which withdraws the figure in WPM (FB-5). peer_demand_send says what was started or why nothing was sent, and the list shows the latest outcome.",
+        "description": "Body: pool_pid, plan_pid (a programme), organization (a partner's name as a label; omit for the organization's own), kind (supply: capacity committed to the programme; demand: work owed), month (YYYY-MM), committed_fte, optional delivered_fte and note. One per pool, programme, organization, kind and month; setting it again replaces the committed figure. delivered_fte and note: left out keeps what is stored, null removes it, and so does a blank note (AU-255). Audited. On a pool linked to the workforce service, a demand commitment also sends the programme's total demand for the pool and month to WPM (POST /api/capacity/peer-demand, programme thing:<plan pid>, in hundredths of an FTE) under the caller's own token, after the write and without holding it up; each send carries sent_at, the time of the write, so WPM can ignore an older event arriving after a newer one; a total of zero is sent as fte_centi 0, which withdraws the figure in WPM (FB-5). peer_demand_send says what was started or why nothing was sent, and the list shows the latest outcome.",
         "parameters": [],
         "requestBody": {
           "content": {

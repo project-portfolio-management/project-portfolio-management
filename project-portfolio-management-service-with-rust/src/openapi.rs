@@ -1553,7 +1553,7 @@ fn canvas_paths() -> Value {
                 "responses": {
                     "200": { "description": "Promoted ({ kind, pid })" },
                     "404": { "description": "Unknown canvas or item" },
-                    "409": { "description": "Already promoted" },
+                    "409": { "description": "Already promoted, or promoted or deleted while this request ran; nothing is written" },
                     "422": { "description": "Unknown target, an item with no text, or a risk without a plan or without probability and impact" }
                 }
             }

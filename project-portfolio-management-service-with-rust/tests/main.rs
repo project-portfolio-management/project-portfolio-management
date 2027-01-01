@@ -77,6 +77,7 @@ mod availability_acl;
 mod benefit_validation;
 mod board_moves;
 mod break_glass;
+mod canvas_promote_races;
 mod capacity_heatmap;
 mod capture_scope;
 mod change_request_baseline;

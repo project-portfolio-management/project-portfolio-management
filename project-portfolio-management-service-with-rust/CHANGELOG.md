@@ -114,6 +114,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   detected. The same condition covers an expiry that lands in between; that case has no test. Not changed or tested: two invitations to one reviewer sent at the same moment, and the web client,
   which has no message of its own for this `409`.
 
+- **A canvas item is promoted once (AU-258).** The "already promoted" check ran before the write, which updated by id
+  alone, so two promotions made together both answered `200` and created two targets, one of them unreferenced. The
+  write now also requires a live, unpromoted item; the loser is `409` and its target and audit rows are rolled back.
+  An item deleted while being promoted is now `409` as well. Targets already duplicated are not found or removed.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

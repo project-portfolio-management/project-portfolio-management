@@ -6534,7 +6534,7 @@
             "description": "Unknown canvas or item"
           },
           "409": {
-            "description": "Already promoted"
+            "description": "Already promoted, or promoted or deleted while this request ran; nothing is written"
           },
           "422": {
             "description": "Unknown target, an item with no text, or a risk without a plan or without probability and impact"

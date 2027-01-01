@@ -113,7 +113,8 @@
 
 {#if ideasLoad.data && proposalsLoad.data}
   <h2>{t("p.roadmap.matrix_h2")}</h2>
-  <ListStops at={stopsAt(ideasLoad.data, CUT_AT.ideas)} />
+  <ListStops at={stopsAt(ideasLoad.data, CUT_AT.ideas)} of={t("p.roadmap.kind_idea")} />
+  <ListStops at={stopsAt(proposalsLoad.data, CUT_AT.proposals)} of={t("p.roadmap.kind_proposal")} />
     <table class="matrix" data-testid="roadmap-matrix">
       <caption class="small muted">{t("p.roadmap.matrix_caption")}</caption>
       <thead>

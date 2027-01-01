@@ -29,6 +29,7 @@ describe("a list the service cuts", () => {
       ["bulk", "JOBS_LISTED", CUT_AT.jobs],
       ["bulk", "QUEUE_LISTED", CUT_AT.held],
       ["approvals", "LISTED", CUT_AT.approvals],
+      ["governance", "PROPOSALS_LISTED", CUT_AT.proposals],
     ] as const) {
       const source = service(`controllers/${file}.rs`);
       expect(source).toContain(`\nconst ${name}: usize = ${at};`);
@@ -70,6 +71,17 @@ describe("a list the service cuts", () => {
       milestone: null,
       issue: null,
     });
+  });
+
+  it("no component reads the proposals without saying that the list was cut", () => {
+    const silent = svelteFiles().filter((file) => {
+      const { source } = read(file);
+      return (
+        /\blistProposals\(/.test(source) &&
+        !/\bCUT_AT\.proposals\b/.test(source)
+      );
+    });
+    expect(silent).toEqual([]);
   });
 
   it("no component offers a plan's tasks without saying that the list was cut", () => {

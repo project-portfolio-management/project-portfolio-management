@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       image:
-        description: Optional published OCI image reference to rescan (default: the latest release's image, by digest)
+        description: "Optional published OCI image reference to rescan (default: the latest release's image, by digest)"
         default: ""
 
 permissions:

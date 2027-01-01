@@ -44,6 +44,11 @@ export default defineConfig({
     }),
     svelteTesting(),
   ],
+  build: {
+    // AU-156a: emit client source maps only when measuring Playwright browser coverage so production builds stay clean.
+    sourcemap:
+      process.env.PW_COVERAGE === "1" || process.env.PW_COVERAGE === "true",
+  },
   server: { port: 5173, strictPort: false },
   test: {
     include: ["tests/unit/**/*.{test,spec}.{ts,js}"],
@@ -56,7 +61,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,svelte}"],
-      reporter: ["text-summary", "json-summary", "html"],
+      reporter: ["text-summary", "json-summary", "json", "html"],
       reportsDirectory: "coverage",
     },
     setupFiles: ["tests/unit/setup-locales.ts"],

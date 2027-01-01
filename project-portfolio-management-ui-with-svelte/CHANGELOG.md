@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **Playwright V8 browser coverage alongside Vitest unit coverage (`AU-156a`)**: `vite.config.ts` emits client source maps when `PW_COVERAGE=1` and adds Vitest's `json` reporter; `tests/e2e/test.ts` records Chromium V8 JS coverage into `coverage/e2e/raw/` when `PW_COVERAGE=1`; `scripts/merge-web-coverage.mjs` (`pnpm run test:e2e:coverage`) maps browser bundles back to `src/**/*.{ts,svelte}` via `ast-v8-to-istanbul` and reports Unit, Browser, and Combined (union by source line) figures; CI's `ui` job runs both and uploads `coverage-ui`. Not verified locally: the full multi-spec Playwright suite (only a targeted subset of `smoke.spec.ts` and `security-headers.spec.ts` was run locally; CI's `ui` job runs the full suite); `every-locale` runs on its own CI runner and is not merged into `coverage-ui`.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

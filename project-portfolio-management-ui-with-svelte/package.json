@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:coverage": "node scripts/merge-web-coverage.mjs",
     "format": "prettier --write src",
     "lint": "prettier --check src tests playwright.config.ts playwright.real.config.ts vite.config.ts tsconfig.json eslint.config.js && eslint --max-warnings 0 src tests"
   },

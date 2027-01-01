@@ -61,6 +61,9 @@ It is pre-1.0; the first release cut from the root release workflow is
   (AU-272).** Each now says that the read failed. `/automations`, `/reviews` and `/capacity-commitments` still show
   their empty text beside the error, and other pages were not re-checked. Checked in Chromium only, against a stubbed
   service.
+- **Web client: the proposals list says when it stops at 200, on `/proposals` and `/roadmap` (AU-273).** It counts the
+  rows, so exactly 200 also say there may be more. The status filter on `/proposals` can reach some older proposals (the
+  newest 200 of one status); those beyond that, and on `/roadmap` all older than the 200 listed, are still not reachable.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

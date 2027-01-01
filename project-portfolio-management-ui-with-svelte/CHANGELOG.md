@@ -29,6 +29,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   show their empty text beside the error, and other pages were not re-checked. Checked in Chromium only, against a
   stubbed service.
 
+- `/proposals` and `/roadmap` say when the proposals list stops at 200 (AU-273); on `/roadmap` the note, and the one
+  for ideas, now names which list it is. As for ideas, the page counts the rows: exactly 200 proposals also say "There
+  may be more", and the service's `x-list-truncated` header is still not passed to the browser. The table's filter
+  searches only the rows loaded. The status filter on `/proposals` asks for the newest 200 of one status, so it can
+  reach some older proposals; those older than the newest 200 of their own status are still not reachable there, and
+  `/roadmap` has no such filter. No new strings. Checked in Chromium only, against a stubbed service.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

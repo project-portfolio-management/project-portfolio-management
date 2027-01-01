@@ -5,6 +5,8 @@
 export const CUT_AT = {
   /** `GET /api/ideas`, the most voted first. */
   ideas: 200,
+  /** `GET /api/proposals`, the newest first. */
+  proposals: 200,
   /** `GET /api/plans/bulk-jobs`, the newest first. */
   jobs: 200,
   /** `GET /api/plans/review-queue`, the oldest first. */

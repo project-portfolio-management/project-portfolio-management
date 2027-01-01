@@ -5553,7 +5553,7 @@ Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-
 - [ ] **AU-226 (S, site, owner decision) — Public evaluation page shows "TODO", offers paid hosting, and names AI models as security audits.** Owner to correct or remove `/en-001/evaluate/`.
 - [ ] **AU-227 (S, service, low) — Milestone-due rule after rescheduling, BOM-prefixed ledger CSV refusal reason, and duplicate scorecard template measure names.**
 - [ ] **AU-228 (S, web, low) — S-curve tooltips display raw minor units instead of formatted currency.**
-- [ ] **AU-229 (S, matcher, low) — `Uri` identifiers match case-insensitively unlike `same_as` (AU-97).**
+- [x] **AU-229 (S, matcher, low) — `Uri` identifiers match case-insensitively unlike `same_as` (AU-97).** Both rules now fold only the scheme and host. The matcher tests cover case differences in each part and both input orders.
 - [ ] **AU-230 (S, iOS, low) — Server settings screen has no back action, and saving unchanged settings signs the user out.**
 - [ ] **AU-231 (S, operations, low) — `load-test.mjs run --slo-p95-ms` passes with 0 requests.** Release evidence for v0.4.1 and the untagged 0.4.2 was added on 27 December. The zero-request check remains open.
 - [ ] **AU-232 (M, containerization) — Optional Fluvio broker source `Containerfile`.** Build from source if a deployment requires a self-hosted Fluvio broker image inside the Podman stack.

@@ -226,8 +226,8 @@ fn is_blank(s: &str) -> bool {
     })
 }
 
-/// Decide whether the deterministic short-circuit fires for `a` vs `b`
-/// (already known to be the same kind). Any single rule is conclusive:
+/// Decide whether the deterministic short-circuit fires for `a` vs `b`.
+/// Any single rule is conclusive:
 ///
 /// - `R-0` — a shared value on the same globally-unique identifier scheme.
 /// - `R-1` — the same `owner_org_id` and the same normalized `code`.
@@ -239,12 +239,16 @@ fn deterministic_match(a: &Plan, b: &Plan) -> bool {
         if !ai.scheme.is_deterministic() {
             continue;
         }
-        let av = normalize::fold(&ai.value);
+        let normalize_value = match ai.scheme {
+            crate::plan::IdentifierScheme::Uri => normalize::identity_url,
+            _ => normalize::fold,
+        };
+        let av = normalize_value(&ai.value);
         if av.is_empty() {
             continue;
         }
         for bi in &b.identifiers {
-            if ai.scheme == bi.scheme && av == normalize::fold(&bi.value) {
+            if ai.scheme == bi.scheme && av == normalize_value(&bi.value) {
                 return true;
             }
         }
@@ -265,18 +269,14 @@ fn deterministic_match(a: &Plan, b: &Plan) -> bool {
         return true;
     }
 
-    // R-2 — any same_as URL overlaps (folded + trailing-slash-trimmed).
+    // R-2 — any same_as URL overlaps, using the same comparison as Uri above.
     for au in &a.same_as {
-        let an = normalize::url(au);
-        // SEC-M2: skip trivial / non-identity URLs — empty, or a bare
-        // root `"/"` (`normalize::url` deliberately keeps a lone slash
-        // non-empty) — so two different plans sharing only `"/"` do
-        // not short-circuit to a certain match.
-        if an.is_empty() || an == "/" {
+        let an = normalize::identity_url(au);
+        if an.is_empty() {
             continue;
         }
         for bu in &b.same_as {
-            if an == normalize::url(bu) {
+            if an == normalize::identity_url(bu) {
                 return true;
             }
         }
@@ -566,6 +566,44 @@ mod tests {
         assert!(!deterministic_match(&a, &b));
         b.identifiers = vec![ident(IdentifierScheme::JiraProjectKey, "abc")];
         assert!(deterministic_match(&a, &b));
+    }
+
+    #[test]
+    fn uri_identifiers_follow_the_same_case_rules_as_identity_urls() {
+        let engine = MatchingEngine::default_config();
+        let base = "https://A@example.org/P?q=Yes#One";
+        for (left, right, expected) in [
+            (base, " HTTPS://A@EXAMPLE.ORG/P?q=Yes#One ", true),
+            (base, "https://A@example.org/p?q=Yes#One", false),
+            (base, "https://A@example.org/P?q=yes#One", false),
+            (base, "https://A@example.org/P?q=Yes#one", false),
+            (base, "https://a@example.org/P?q=Yes#One", false),
+            ("https://example.org/P/", "https://example.org/P", true),
+            ("URN:plan:Ab", "urn:plan:Ab", true),
+            ("urn:plan:Ab", "urn:plan:ab", false),
+            (" / ", "/", false),
+            (" ", "", false),
+        ] {
+            let check = |a: &Plan, b: &Plan, field: &str| {
+                for (first, second) in [(a, b), (b, a)] {
+                    let result = engine.match_plans(first, second);
+                    assert_eq!(
+                        result.breakdown.deterministic_match, expected,
+                        "{field}: {left} vs {right}"
+                    );
+                }
+            };
+            let mut a = project("Orchid");
+            let mut b = project("Warehouse");
+            a.identifiers.push(ident(IdentifierScheme::Uri, left));
+            b.identifiers.push(ident(IdentifierScheme::Uri, right));
+            check(&a, &b, "Uri");
+            a.identifiers.clear();
+            b.identifiers.clear();
+            a.same_as.push(left.into());
+            b.same_as.push(right.into());
+            check(&a, &b, "same_as");
+        }
     }
 
     #[test]

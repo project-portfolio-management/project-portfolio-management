@@ -10,6 +10,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- `Uri` identifiers now use the same comparison as `same_as` (AU-229). A
+  difference in path or query case can no longer establish a certain match.
+  One trailing slash is ignored and a bare root is skipped. Other identifier
+  schemes are unchanged. No service integration run or release was made.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed

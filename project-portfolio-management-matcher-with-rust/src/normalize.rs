@@ -45,7 +45,7 @@ pub fn code(s: &str) -> String {
         .to_uppercase()
 }
 
-/// Normalize a `same_as` URL for the deterministic overlap rule: trim +
+/// Normalize a `Uri` identifier or `same_as` URL for comparison: trim +
 /// NFKC, lowercase the **scheme and host only**, then drop a trailing slash
 /// so trivial formatting differences do not defeat the comparison.
 ///
@@ -90,6 +90,16 @@ pub fn url(s: &str) -> String {
     match folded.strip_suffix('/') {
         Some(trimmed) if !trimmed.is_empty() => trimmed.to_string(),
         _ => folded,
+    }
+}
+
+/// R-0 and R-2 both skip empty identities. A bare root is no evidence either (SEC-M2).
+pub(crate) fn identity_url(s: &str) -> String {
+    let normalized = url(s);
+    if normalized == "/" {
+        String::new()
+    } else {
+        normalized
     }
 }
 

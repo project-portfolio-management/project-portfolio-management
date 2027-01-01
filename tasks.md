@@ -5671,8 +5671,8 @@ Each item is the audit finding of the same order (AU-250 is finding 01). The P2 
 
 - [x] **AU-250 (service, P0) — A partial bulk import row erases every field it omits.**
   Done 2027-01-01 (0.5.0).
-- [x] **AU-251 (service, P0) — Placeholder tool identifiers overwrite unrelated plans on import.**
-  Done 2027-01-01 (0.5.0). In part: the service takes matcher 0.3.1, so the matcher change (0.3.2) does not reach its duplicate scoring yet.
+- [ ] **AU-251 (service, P0) — Placeholder tool identifiers overwrite unrelated plans on import.**
+  Partly done 2027-01-01 (0.5.0). In part: the service takes matcher 0.3.1, so the matcher change (0.3.2) does not reach its duplicate scoring yet.
 - [x] **AU-252 (service, P0) — Re-importing a masked export removes the lead of a plan with no owner.**
   Done 2027-01-01 (0.5.0).
 - [x] **AU-253 (service, P0) — Long Chinese and Japanese names are not searchable or detected as duplicates.**
@@ -5712,12 +5712,12 @@ Each item is the audit finding of the same order (AU-250 is finding 01). The P2 
   Done 2027-01-01 (0.5.0).
 - [x] **AU-271 (service, P1) — The CSV time report hides that it was cut.**
   Done 2027-01-01 (0.5.0).
-- [x] **AU-272 (web, P1) — Failed reads look like empty data.**
-  Done 2027-01-01 (0.5.0). In part: four pages fixed; `/automations`, `/reviews` and `/capacity-commitments` still show their empty text beside the error.
+- [ ] **AU-272 (web, P1) — Failed reads look like empty data.**
+  Partly done 2027-01-01 (0.5.0). In part: four pages fixed; `/automations`, `/reviews` and `/capacity-commitments` still show their empty text beside the error.
 - [x] **AU-273 (web, P1) — Proposals stop at 200 without saying so.**
   Done 2027-01-01 (0.5.0).
-- [x] **AU-274 (web, P1) — Dates bypass the formatter and its guard.**
-  Done 2027-01-01 (0.5.0). In part: the table columns and the places listed in the web changelog; some sentences still show ISO dates.
+- [ ] **AU-274 (web, P1) — Dates bypass the formatter and its guard.**
+  Partly done 2027-01-01 (0.5.0). In part: the table columns and the places listed in the web changelog; some sentences still show ISO dates.
 - [x] **AU-275 (mobile, P1) — Check address accepts any site that answers.**
   Done 2027-01-01; the mobile apps are unreleased.
 - [x] **AU-276 (mobile, P1) — Android says nothing when a sign-in is lost to process death.**

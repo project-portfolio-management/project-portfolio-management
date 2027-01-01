@@ -11,7 +11,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [0.5.0] - 2027-01-01
 
-Published with `domain` 0.5.0 (its public API changed) and `migration` 0.2.2; `datetime` stays at 0.2.0 and the service
+Released with `domain` 0.5.0 (its public API changed) and `migration` 0.2.2; `datetime` stays at 0.2.0 and the service
 requires `matcher` 0.3.1. Several behaviours change: read
 [Upgrading to 0.5.0](../operations/upgrade-and-migration.md#upgrading-to-050) before upgrading.
 
@@ -171,7 +171,8 @@ requires `matcher` 0.3.1. Several behaviours change: read
   review queue, also with `on_keyless=create`. Codes such as `A-11` and `A1-1` are held too. The row is not written over
   the plan: confirm it to create it, or reject it and edit its key to update. Confirming a held row
   answers `409` when a live plan has one of its keys, so two held rows with one key do not make two plans; a held row is
-  queued again by each import that carries it. A job that creates or queues a keyed row reads every live plan once, 500
+  queued again by each import that carries it. The refusal on confirmation compares keys as written, so two
+  held rows whose keys differ only in case (`bill`, `Bill`) can both be confirmed. A job that creates or queues a keyed row reads every live plan once, 500
   documents at a time and inside that row's transaction under the import lock, and keeps their keys in memory; its time
   and memory use on a large registry was not measured. Not done:
   duplicates already in the registry are left; `POST /api/plans` is unchanged. Not covered: an owner id that differs in

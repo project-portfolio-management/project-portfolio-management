@@ -115,6 +115,7 @@ From 0.4.4. Take the backup above first, and **run the migration before you star
   until the migration has run. Allow time for the index on a large backlog. Check the unique indexes on `axa_queue`
   first; see axa's `help/upgrading-to-0.31`.
 - **Search index.** It is made again and filled at the first start; the time on a large registry was not measured.
+  Before going back to an older version, delete the index directory's contents.
 - **Settings.** `EVENT_TRANSPORT` must be `memory` or `outbox`: any other value now stops the start. Load the new
   Prometheus alert rules (`PpmEventRelayNotRunning`). The images carry no health check: pass `--health-cmd` as in
   [the deployment guide](deployment.md).
@@ -130,7 +131,8 @@ From 0.4.4. Take the backup above first, and **run the migration before you star
   `409`. `PUT /api/capacity-commitments` keeps a `delivered_fte` or `note` that the body leaves out; send `null` to
   remove it. A cut CSV time report says so in `x-report-truncated` and in its file name.
 - **Figures and jobs.** Smart Scores of plans linked to objectives change, and so may ranked queues, scenario drafts
-  and frontier values. A weekly digest run with a recipient it cannot address or tell now fails.
+  and frontier values. Critical marks on a schedule follow the link types, and may differ; the drum proposal's reason
+  may name a later period; check-duplicates and a bulk import may report matches they did not before. A weekly digest run with a recipient it cannot address or tell now fails.
 
 ## Upgrade (Compose)
 

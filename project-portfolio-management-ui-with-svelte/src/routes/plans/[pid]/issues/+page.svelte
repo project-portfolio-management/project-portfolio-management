@@ -255,7 +255,7 @@
     { id: "status", header: t("p.issues.status_col"), format: (v, r) => statusLabel(workflowFor(options, rowOf<Issue>(r).kind), String(v)) },
     { id: "owner_ref", header: t("p.issues.owner_col"), format: (v) => (v ? String(v) : t("p.issues.no_owner")) },
     { id: "age_calendar_days", header: t("p.issues.age_col"), align: "end" },
-    { id: "due_date", header: t("p.issues.due_col"), format: (v) => (v ? String(v) : t("p.issues.no_due")), cell: dueCell },
+    { id: "due_date", header: t("p.issues.due_col"), format: (v) => (v ? formatDate(String(v)) : t("p.issues.no_due")), exportValue: (r) => rowOf<Issue>(r).due_date ?? null, cell: dueCell },
     { id: "pid", header: t("p.plan_issues.actions_col"), sortable: false, cell: actionsCell },
   ]);
 </script>

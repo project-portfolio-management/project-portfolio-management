@@ -230,8 +230,11 @@ export function moveText(m: LevelingMove): string {
 export function runText(r: LevelingRun): string {
   const span =
     r.from === r.to
-      ? r.from
-      : t("l.scheduling_view.to", { from: r.from, to: r.to });
+      ? formatDate(r.from)
+      : t("l.scheduling_view.to", {
+          from: formatDate(r.from),
+          to: formatDate(r.to),
+        });
   const who = personText(r);
   if (r.demand === null || r.capacity === null)
     return t("l.scheduling_view.is_over_capacity_on", { who, span });

@@ -276,7 +276,7 @@ describe("leveling words", () => {
       tasks: [],
     };
     expect(runText(run)).toBe(
-      "person:abc is asked for 200% on 2026-10-05 to 2026-10-06 and can give 100%.",
+      "person:abc is asked for 200% on 5 Oct 2026 to 6 Oct 2026 and can give 100%.",
     );
     expect(
       runText({
@@ -286,8 +286,8 @@ describe("leveling words", () => {
         demand: null,
         capacity: null,
       }),
-    ).toBe("Person 1 is over capacity on 2026-10-05 to 2026-10-06.");
-    expect(runText({ ...run, to: run.from })).toContain("on 2026-10-05 and");
+    ).toBe("Person 1 is over capacity on 5 Oct 2026 to 6 Oct 2026.");
+    expect(runText({ ...run, to: run.from })).toContain("on 5 Oct 2026 and");
   });
   it("explains why something is left unresolved, and the finish effect", () => {
     expect(levelingReason("critical_task")).toContain("critical");

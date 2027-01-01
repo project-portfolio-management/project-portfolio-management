@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { t } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import type { CpmNode } from "#lib/api/ppm.js";
   import { cpmBars } from "#lib/cpm-view.js";
 
@@ -67,7 +68,7 @@
         </li>
       {/each}
     </ol>
-    <p class="small muted">{t("c.CpmGantt.to_float_is_counted_in", { from: chart.from, to: chart.to })}</p>
+    <p class="small muted">{t("c.CpmGantt.to_float_is_counted_in", { from: formatDate(chart.from), to: formatDate(chart.to) })}</p>
   </div>
 {:else}
   <p class="muted">{t("c.CpmGantt.no_scheduled_tasks_to_draw")}</p>

@@ -2,6 +2,7 @@
 // service sends (most serious first), codes appear as words in the reader's language, overdue is
 // said in words, and the filters go to the service as query parameters.
 
+import { readFileSync } from "node:fs";
 import { test, expect } from "./test";
 import { settle } from "./fixtures";
 
@@ -75,6 +76,22 @@ test.describe("issues register (IR-2)", () => {
     await expect(rows.nth(0)).toContainText("Overdue");
     await expect(rows.nth(1)).toContainText("in progress");
     await expect(rows.nth(1)).toContainText("No owner");
+  });
+
+  test("an export holds the due date as sent, and an empty cell without one (AU-274)", async ({
+    page,
+  }) => {
+    await page.goto("/en-001/issues");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "CSV" }).click();
+    const text = readFileSync((await (await download).path())!, "utf8");
+    const [head, first, second] = text
+      .trim()
+      .split(/\r?\n/)
+      .map((l) => l.split(",").map((c) => c.replace(/^"|"$/g, "")));
+    const due = head!.findIndex((h) => /due/i.test(h));
+    expect(first![due]).toBe("2026-09-12");
+    expect(second![due]).toBe("");
   });
 
   test("the same page reads in Welsh", async ({ page }) => {

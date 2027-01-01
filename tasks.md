@@ -5664,3 +5664,41 @@ production rollout are still pending.
 - [x] **REL-8 — Publish the crates.** Published and verified on crates.io: `project-portfolio-management-domain` 0.4.1,
   `project-portfolio-management` 0.4.3, and `project-portfolio-management` 0.4.4 (with locked dependencies),
   alongside `matcher` 0.3.1, `datetime` 0.2.0, and `migration` 0.2.1.
+
+## Code audit of [31 December 2026](docs/audits/2026-12-31.md) (AU-250 to AU-282)
+
+Each item is the audit finding of the same order (AU-250 is finding 01). The P2 items are in the audit only.
+
+- [ ] **AU-250 (service, P0) — A partial bulk import row erases every field it omits.**
+- [ ] **AU-251 (service, P0) — Placeholder tool identifiers overwrite unrelated plans on import.**
+- [ ] **AU-252 (service, P0) — Re-importing a masked export removes the lead of a plan with no owner.**
+- [ ] **AU-253 (service, P0) — Long Chinese and Japanese names are not searchable or detected as duplicates.**
+- [ ] **AU-254 (service, P0) — Linking a plan to an objective lowers its Smart Score.**
+- [ ] **AU-255 (web, P0) — Saving a capacity commitment again erases its delivered figure and note.**
+- [ ] **AU-256 (service, P0) — A converted sprint note can get a status that no move accepts.**
+- [ ] **AU-257 (service, P1) — A submitted review verdict can be replaced or withdrawn by a concurrent request.**
+- [ ] **AU-258 (service, P1) — A canvas item can be promoted twice.**
+- [ ] **AU-259 (service, P1) — Malformed import data is accepted silently.**
+- [ ] **AU-260 (service, P1) — `dry_run` on a plan import writes.**
+- [ ] **AU-261 (service, P1) — A row with an unknown `pid` can overwrite another plan.**
+- [ ] **AU-262 (service, P1) — Keys that differ only in case create duplicates.**
+- [ ] **AU-263 (service, P1) — SPI(t) reports delay where no work was planned (confirm the rule).**
+- [ ] **AU-264 (service, P1) — The drum stagger text and buffer are wrong before a later block.**
+- [ ] **AU-265 (service, P1) — Plan schedule critical marks ignore the link type.**
+- [ ] **AU-266 (service, P1) — A misspelt `EVENT_TRANSPORT` silently turns off durable events.**
+- [ ] **AU-267 (service, P1) — The exceptions digest is `ok` when it told nobody.**
+- [ ] **AU-268 (service, P1) — A relay that refuses the schema raises no alert.**
+- [ ] **AU-269 (service, P1) — CSAT answers are never reported; route table lists unmounted routes.**
+- [ ] **AU-270 (service, P1) — Utilization by plan is the team figure relabelled.**
+- [ ] **AU-271 (service, P1) — The CSV time report hides that it was cut.**
+- [ ] **AU-272 (web, P1) — Failed reads look like empty data.**
+- [ ] **AU-273 (web, P1) — Proposals stop at 200 without saying so.**
+- [ ] **AU-274 (web, P1) — Dates bypass the formatter and its guard.**
+- [ ] **AU-275 (mobile, P1) — Check address accepts any site that answers.**
+- [ ] **AU-276 (mobile, P1) — Android says nothing when a sign-in is lost to process death.**
+- [ ] **AU-277 (mobile, P1) — Search-as-you-type meets a whole-word search.**
+- [ ] **AU-278 (CI, P1) — The weekly mutation run cannot become green.**
+- [ ] **AU-279 (CI, P1) — The ZAP gate scans three refusals.**
+- [ ] **AU-280 (operations, P1) — The failed-job alert misses the first failure after a restart.**
+- [ ] **AU-281 (operations, P1) — Image health checks are discarded.**
+- [ ] **AU-282 (CI, P1) — The weekly rescan does not scan the released image.**

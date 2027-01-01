@@ -145,6 +145,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   key written twice in one JSONL object (the last is read). Nothing repairs plans an earlier import made from shifted
   rows.
 
+- **`dry_run` on a plan import no longer writes** (AU-260). `POST /api/plans/import` read only `format` and
+  `on_keyless` and passed over every other query parameter, so `dry_run=true` imported the file. Any other parameter,
+  `dry_run` and `dedupe_mode` included and whatever its value, is now `400` and nothing is stored. A caller that
+  sent an extra parameter, such as `dry_run=false`, must drop it. Not built: a dry run of this import, and a
+  `dedupe_mode`, which the API specification had listed. Other routes that ignore an unknown parameter are unchanged.
+  Plans a past `dry_run` wrote are not removed.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

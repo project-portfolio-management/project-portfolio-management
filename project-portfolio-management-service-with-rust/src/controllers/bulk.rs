@@ -272,8 +272,10 @@ async fn queue_job(ctx: &AppContext, job: &bulk_jobs::Model) -> Result<()> {
 
 // ───────────────────────────── import ─────────────────────────────
 
-/// `POST /api/plans/import` query.
+/// `POST /api/plans/import` query. A name it does not have is refused (`400`): an unread `dry_run` would write
+/// what its sender meant only to rehearse (AU-260).
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ImportParams {
     /// `jsonl` (default) or `csv`.
     #[serde(default)]

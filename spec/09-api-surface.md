@@ -453,7 +453,7 @@ The five endpoints (shared doc §4) mount under the plans collection:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/plans/import` | `202 {job_id}` — body: `format`, `dedupe_mode`, `dry_run`; file upload |
+| `POST` | `/api/plans/import` | `202 {job_id}` — query: `format`, `on_keyless`; the body is the file. There is no dry run: `dry_run`, `dedupe_mode` or any other parameter is `400` and nothing is stored (AU-260) |
 | `GET` | `/api/plans/import/{id}` | Job status + counts + `errors_url` + `review_url` |
 | `POST` | `/api/plans/export` | `202 {job_id}` — body: `format`, `filter`, `fields`, `include_soft_deleted`, `masking_profile` |
 | `GET` | `/api/plans/export/{id}` | Job status + `download_url` |

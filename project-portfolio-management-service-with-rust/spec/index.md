@@ -665,7 +665,7 @@ The five uniform endpoints on the plans collection
 ([`agents/share/bulk-import-export.md`](../../spec/bulk-import-export.md) §4):
 
 ```text
-POST /api/plans/import         202 {job_id}
+POST /api/plans/import         202 {job_id}   ?format, on_keyless; any other parameter (dry_run) is 400 (AU-260)
 GET  /api/plans/import/{id}     status + counts + errors_url + review_url
 POST /api/plans/export         202 {job_id}
 GET  /api/plans/export/{id}     status + download_url

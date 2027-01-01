@@ -530,6 +530,12 @@ the count behind each, and `ready` is simply "no check failed". The
 funnel reports every phase even at zero, and items whose phase cannot be
 resolved are counted separately rather than absorbed.
 
+**Canvas item promotion** (`POST /api/canvases/{pid}/items/{item_pid}/promote`,
+to an idea, risk or objective): an item is promoted once. The write requires an
+item that is still live and unpromoted, so of two promotions made together one
+is `409` and leaves no target and no audit row, and an item deleted meanwhile is
+`409` too (AU-258).
+
 ### 9.5 Audit / events / docs / metrics
 
 | Method | Path | Purpose |

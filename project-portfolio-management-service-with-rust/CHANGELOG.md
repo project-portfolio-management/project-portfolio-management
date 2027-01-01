@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A canvas item is promoted once (AU-258).** The "already promoted" check ran before the write, which updated by id
+  alone, so two promotions made together both answered `200` and created two targets, one of them unreferenced. The
+  write now also requires a live, unpromoted item; the loser is `409` and its target and audit rows are rolled back.
+  An item deleted while being promoted is now `409` as well. Targets already duplicated are not found or removed.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

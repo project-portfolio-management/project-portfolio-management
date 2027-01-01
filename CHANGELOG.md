@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Service:** a bulk import row whose identifier or owner code differs from a plan's only in case (or, for codes, in
+  punctuation) is now held for review instead of creating a second plan (AU-262).
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

@@ -220,6 +220,64 @@ async fn a_keyless_duplicate_is_held_for_review_and_never_created_or_merged() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-262: a key that differs from a plan's only in what the matcher ignores would make a certain duplicate. The row
+/// is held for review, whatever `on_keyless` says; it is neither created nor written over the plan.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_key_that_differs_only_in_case_is_held_for_review() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let jira = |name: &str, key: String| {
+            json!({ "name": format!("{name} {tag}"),
+                    "identifiers": [{ "scheme": "JiraProjectKey", "value": key }] })
+        };
+        let owned = |name: &str, code: String| {
+            json!({ "name": format!("{name} {tag}"), "owner_org_id": format!("organization:{tag}"),
+                    "code": code })
+        };
+        for body in [
+            jira("Billing", format!("BILL{tag}")),
+            owned("Ledger", format!("LG-{tag}")),
+        ] {
+            request
+                .post("/api/plans")
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        let before = plan_count(&request).await;
+        // Against stored plans, and against a plan an earlier row of the same file made.
+        let file = [
+            jira("Invoices", format!("bill{tag}")),
+            owned("Journal", format!("lg {tag}")),
+            jira("Payroll", format!("PAY{tag}")),
+            jira("Wages", format!("pay{tag}")),
+        ]
+        .map(|v| v.to_string())
+        .join("\n");
+        let (_, r) = import(&request, "jsonl", &file, None, "create").await;
+        let st = job(&request, r["job_id"].as_str().expect("job id")).await;
+        assert_eq!(st["counts"]["created"], 1, "{st}");
+        assert_eq!(st["counts"]["queued_for_review"], 3, "{st}");
+        assert_eq!(st["counts"]["updated"], 0, "{st}");
+        assert_eq!(plan_count(&request).await, before + 1);
+        let queue: Value = request
+            .get(st["review_url"].as_str().expect("a queue"))
+            .await
+            .json();
+        for item in queue.as_array().expect("items") {
+            assert_eq!(item["matches"].as_array().map(Vec::len), Some(1), "{item}");
+        }
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

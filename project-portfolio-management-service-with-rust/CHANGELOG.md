@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **Import keys that differ only in case no longer make certain duplicates** (AU-262). `BILL` and `bill` created two
+  plans. A keyed row that finds no plan by its keys as written, but shares an identifier (case, width and outer spaces
+  aside) or an owner's code (also punctuation aside, as the matcher reads codes) with a visible plan, is now held in the
+  review queue, also with `on_keyless=create`. Codes such as `A-11` and `A1-1` are held too. The row is not written over
+  the plan: confirm it to create it, or reject it and edit its key to update. A job that creates or queues a keyed row
+  reads every plan's keys once into memory; its time and memory use on a large registry was not measured. Not done:
+  duplicates already in the registry are left; `POST /api/plans` is unchanged. Not covered: an owner id that differs in
+  case; a key another writer gives an existing plan, or a restored plan, while the job runs; two jobs' rows are serialised
+  as before (AU-174), but no test races them with keys that differ in case.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

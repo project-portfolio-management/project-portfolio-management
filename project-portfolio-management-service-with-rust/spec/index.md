@@ -514,7 +514,13 @@ components — `roi` (25 %), `strategic_alignment` (20 %),
 `priority` (10 %, from the `moscow:<band>` tag), `momentum` (5 %) —
 tunable via `PROJECT_PORTFOLIO_MANAGEMENT_SMART_SCORE_WEIGHTS` (a
 complete map summing to 10 000 basis points; anything else is warned
-about and ignored wholesale). **Absent evidence is absent, not zero**:
+about and ignored wholesale). `strategic_alignment` is the weight of the
+plan's heaviest objective link over the greatest weight a link takes
+(`strategy::MAX_OBJECTIVE_WEIGHT`, 5), so weight 1 is 0.2 and weight 5 is 1.0
+(AU-254). A link of weight 5 therefore never lowers a score. A lighter link
+counts as weaker alignment and can lower one, as a low review score can; so
+can the weight 3 that setting a primary aim gives an unlinked plan.
+**Absent evidence is absent, not zero**:
 a missing component is dropped, the rest renormalize, every gap is
 named in `missing`, and `coverage` reports how much of the weight had
 data behind it. No evidence at all ⇒ `score: null` and band `unscored`,

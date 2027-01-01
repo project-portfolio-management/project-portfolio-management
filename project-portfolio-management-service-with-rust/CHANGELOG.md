@@ -46,6 +46,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   code (a code with no letter or digit it already ignores), so a keyless row may be held for review against the other.
   Not done: plans an earlier import overwrote are not restored; no release of the matcher change. Not run: the whole
   request suite, only the database suites that import.
+- **Smart Score strategic alignment (AU-254).** The heaviest objective link's weight is now divided by 5, the greatest
+  weight the API accepts, not by 100. A link of weight 5 is full marks and never lowers a score. Scores, bands, the
+  ranked queue, generated scenario drafts and frontier values change for plans with a link. A link below weight 5 can
+  still lower a score that is otherwise higher, as any weak evidence does. Not verified: the effect on a real estate's
+  ranking.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

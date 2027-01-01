@@ -52,6 +52,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   still lower a score that is otherwise higher, as any weak evidence does. Not verified: the effect on a real estate's
   ranking.
 
+- **A converted sprint note starts where the workflow starts (AU-256).** The task takes the initial state of the task
+  workflow in force, is stamped done if that state is a done one, and has its opening transition logged with it. Tasks converted before this keep their status and
+  have no opening transition. One left in an undeclared status under restricted moves can be freed by an
+  administrator, who moves it to another plan and back (`POST /api/tasks/move`); that drops its component, sprint and
+  parent, and a task with subtasks is refused until they are detached. Not fixed: the `set_task_status` automation
+  action writes any status with no transition, and registering a workflow does not check the tasks already on the plan.
+  Not done: conversion still does not ask for required custom fields, records no `task_created` audit entry (only
+  `sprint_note_converted`), publishes no live event and adds no watcher. Not verified: the web client against a custom
+  workflow, or how many stored tasks are affected.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

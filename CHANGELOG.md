@@ -42,6 +42,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   send `null`. The page still does not show what is saved: a figure or note typed there replaces the saved one, and
   `committed_fte` is replaced as before. Anything already erased is not restored. The new strings are machine-written
   and not reviewed.
+- **Start a converted sprint note in the workflow's initial state (AU-256).** It was written as `todo` with no transition, so under a restricted workflow without `todo` no ordinary move could take it out; only an administrator moving it to another plan and back could. Tasks already converted are not repaired or backfilled. An automation rule and a newly registered workflow can still leave a task in an undeclared status. Conversion still skips required custom fields, the `task_created` audit entry, the live event and adding a watcher. Not verified: the web client against a custom workflow, or how many stored tasks are affected.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

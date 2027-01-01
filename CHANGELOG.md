@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Web client: a failed read no longer looks like empty data on the work, ledger, Gantt and critical-chain pages
+  (AU-272).** Each now says that the read failed. `/automations`, `/reviews` and `/capacity-commitments` still show
+  their empty text beside the error, and other pages were not re-checked. Checked in Chromium only, against a stubbed
+  service.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

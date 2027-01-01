@@ -9,6 +9,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- A read that failed no longer looks like empty data on four pages (AU-272). `/plans/[pid]/work` keeps the alert when
+  the work profile is not read (the page used to clear it) and says "no scheduled tasks" only after the tasks were read.
+  `/ledger` says when the cost codes, the funding sources or the plan list were not read, instead of "No cost code is
+  mapped yet" or an empty chooser. `/gantt` says when the plans or a schedule were not read, including on a dropped
+  connection, where it said "No plans yet."; a schedule with only undated items now lists them as "undated" and no longer
+  says "No plans yet." (before or after that list). `/plans/[pid]/critical-chain` says when the buffers were not read.
+  The messages are strings the app already had, so they name the area and not always the exact list (the ledger page's
+  two say "Could not load the ledger"). **Not changed:** `/automations`, `/reviews` and `/capacity-commitments` still
+  show their empty text beside the error, and other pages were not re-checked. Checked in Chromium only, against a
+  stubbed service.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

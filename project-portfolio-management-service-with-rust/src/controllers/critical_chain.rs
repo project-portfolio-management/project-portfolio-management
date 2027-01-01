@@ -89,6 +89,7 @@ async fn show(
     let when: HashMap<Uuid, &cpm::NodeResult> = levelled.nodes.iter().map(|n| (n.pid, n)).collect();
     let mut out = json!({
         "advisory": true,
+        "truncated": c.proposal.truncated,
         "calendar": net.cal_source,
         "critical_path": { "tasks": critical_path, "finish": base.project_finish, "chains": base.chains.len() },
         "levelled_finish": levelled.project_finish,

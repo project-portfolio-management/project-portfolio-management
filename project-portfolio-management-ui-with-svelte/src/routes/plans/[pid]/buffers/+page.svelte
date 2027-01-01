@@ -98,7 +98,7 @@
     { id: "status", header: t("p.critical_chain.col_status"), format: (v) => statusText(String(v) as Action["status"]), cell: statusCell },
   ]);
   const snapColumns: DataGridColumn[] = $derived([
-    { id: "taken_on", header: t("p.critical_chain.col_snap_date"), rowHeader: true, format: (v) => formatDate(String(v)) },
+    { id: "taken_on", header: t("p.critical_chain.col_snap_date"), rowHeader: true, cell: snapDateCell, format: (v) => formatDate(String(v)) },
     ...(data?.readings ?? []).map((r): DataGridColumn => ({
       id: `z-${r.key}`, header: label(r), accessor: (row) => (rowOf<Snap>(row).zones[r.key] ?? null), cell: snapZoneCell, cellClass: (c) => tone(c.value),
     })),
@@ -126,6 +126,9 @@
 {/if}
 
 {#if data?.state === "readings" && data.readings && data.lines}
+  {#if data.truncated}
+    <p class="banner" role="note">{t("l.scheduling_view.the_search_stopped_at_its")}</p>
+  {/if}
   <p class="small muted">{t("p.critical_chain.frozen_on", { date: formatDate(data.buffer_plan?.taken_on) })}</p>
 
   <section aria-labelledby="bm-alerts">
@@ -203,6 +206,13 @@
   {@const look = zoneLook(r.point?.zone)}
   <span aria-hidden="true">{look.symbol}</span> {tDynamic(look.word)}
   {#if !r.point && r.no_point}<span class="small"> — {noPointWhy(r)}</span>{/if}
+{/snippet}
+
+{#snippet snapDateCell({ row, formatted }: DataGridCellContext)}
+  {formatted}
+  {#if rowOf<Snap>(row).truncated}
+    <span class="small">{t("l.scheduling_view.the_search_stopped_at_its")}</span>
+  {/if}
 {/snippet}
 
 {#snippet snapZoneCell({ value }: DataGridCellContext)}

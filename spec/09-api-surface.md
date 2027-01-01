@@ -8,6 +8,13 @@ tables in §9.2–§9.2c keep their original FR-oriented shape and carry
 verified corrections where the mounted route differs. The documented
 OpenAPI surface is `src/openapi.rs` + `domain/src/openapi_more.rs`.
 
+### Resource levelling limits (AU-213)
+
+The `leveling`, `critical-chain` and `critical-chain-buffers` plan reads report `truncated` if the search
+or calendar scan stopped early. Frozen buffer documents retain the flag. Buffer management readings,
+snapshots and fever entries based on the critical chain include the warning from either the frozen
+or current schedule. It is independent of the number of snapshots returned.
+
 ### 9.0 API versioning
 
 The API is versioned with a request header, never with the URL.

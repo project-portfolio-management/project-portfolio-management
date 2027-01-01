@@ -5537,7 +5537,7 @@ Source: [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md#second-pass-the-
 Source: [`docs/audits/2026-12-25.md`](docs/audits/2026-12-25.md#second-pass-the-same-evening) (reviewed against `v0.4.1`).
 
 - [x] **AU-212 (S, operations, high) — Bulk jobs never ran on the shipped image and Compose stack.** Fixed 2026-12-26 (`7fae24d7`): the service image runs `start --all`, and `scripts/container-smoke.sh full` imports a row and waits for `completed`.
-- [ ] **AU-213 (S, service, high) — Levelling runs away when critical tasks may move.** Rank delayed tasks by pre-levelling float and start, return `truncated` from critical-chain and buffer routes, and add a property test for one full-time person.
+- [x] **AU-213 (S, service, high) — Levelling runs away when critical tasks may move.** Rank delayed tasks by pre-levelling float and start, return `truncated` from critical-chain and buffer routes, and add a property test for one full-time person.
 - [ ] **AU-214 (M, service, high) — A part-time person's task slides past declared availability.** Do not slide a task requesting more capacity than the person has on a working day; report it with its own reason. Owner decision needed on whether to stretch the task instead.
 - [x] **AU-215 (S, web, P0) — An amount in another locale format (e.g. `1.500` EUR in `en-001`) is rounded as a thousandth.** Refuse excess precision, foreign decimal marks and unsafe minor units. Preserve valid locale grouping.
 - [x] **AU-216 (S, web, P0) — What-if page can commit an edit that was not previewed.** Drop preview answers older than the current staged list.

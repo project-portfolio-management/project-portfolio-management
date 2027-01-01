@@ -191,8 +191,10 @@ async fn one(
     previous: Option<&serde_json::Value>,
 ) -> Result<serde_json::Value> {
     // A frozen critical-chain buffer plan supersedes the declared buffer and the baselined critical path (CC-4).
-    if let Some((row, r)) = super::buffer_management::project_reading(ctx, plan.pid).await? {
-        let mut entry = serde_json::json!({ "plan_pid": plan.pid, "plan": plan.name, "source": "critical_chain" });
+    if let Some((row, r, truncated)) =
+        super::buffer_management::project_reading(ctx, plan.pid).await?
+    {
+        let mut entry = serde_json::json!({ "plan_pid": plan.pid, "plan": plan.name, "source": "critical_chain", "truncated": truncated });
         entry["buffer"] = serde_json::json!({
             "days": r.buffer_days, "source": "critical_chain", "rule": null, "declared_on": row.taken_on,
         });
@@ -295,6 +297,7 @@ fn previous_points(body: Option<&str>) -> HashMap<String, serde_json::Value> {
             out.insert(
                 id.to_string(),
                 serde_json::json!({
+                    "truncated": p["truncated"],
                     "chain_completed_pct": pt["chain_completed_pct"],
                     "buffer_consumed_pct": pt["buffer_consumed_pct"], "zone": pt["zone"] }),
             );
@@ -334,7 +337,8 @@ pub(crate) async fn fever_section(
                 "buffer_consumed_pct": e["point"]["buffer_consumed_pct"],
                 "zone": e["point"]["zone"], "edge": e["point"]["edge"],
                 "slip_days": e["point"]["slip_days"], "buffer_days": e["point"]["buffer_days"],
-                "previous_zone": e["previous"]["zone"],
+                "previous_zone": e["previous"]["zone"], "previous_truncated": e["previous"]["truncated"],
+                "truncated": e["truncated"],
             }));
         }
         entries.push(e);

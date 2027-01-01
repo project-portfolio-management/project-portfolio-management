@@ -1482,6 +1482,7 @@ export interface ChainLink {
 
 /** `GET /api/plans/{pid}/critical-chain`. */
 export interface CriticalChain {
+  truncated: boolean;
   advisory: boolean;
   state: "chain" | "no_critical_chain";
   reason?: string;
@@ -1521,6 +1522,7 @@ export interface ResourceBuffer {
 
 /** `GET /api/plans/{pid}/critical-chain-buffers`. */
 export interface ChainBuffers {
+  truncated: boolean;
   advisory: boolean;
   state: "buffers" | "no_buffers";
   reason?: string;
@@ -1585,6 +1587,7 @@ export interface RecoveryAction {
 
 /** `GET /api/plans/{pid}/buffer-management`. */
 export interface BufferManagement {
+  truncated?: boolean;
   state: "readings" | "no_buffer_plan";
   reason?: string;
   buffer_plan?: { pid: string; taken_on: string };
@@ -1602,6 +1605,7 @@ export interface BufferManagement {
   snapshots?: {
     pid: string;
     taken_on: string;
+    truncated?: boolean | null;
     zones: Record<string, string | null>;
   }[];
   note?: string;
@@ -5490,6 +5494,7 @@ export type BufferPlan =
       taken_on: string;
       document: {
         version: number;
+        truncated?: boolean;
         calendar: "plan" | "default";
         buffer_rule: "cut_and_paste" | "root_sum_squares";
         project: FrozenBuffer;

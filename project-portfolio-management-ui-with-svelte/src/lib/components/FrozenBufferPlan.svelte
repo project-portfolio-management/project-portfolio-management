@@ -44,6 +44,9 @@
   {#if plan?.state === "no_buffer_plan"}
     <p>{t("p.frozen.none")} <a href={localeHref(`/plans/${pid}/buffers`)}>{t("p.frozen.freeze_link")}</a></p>
   {:else if plan?.state === "buffer_plan"}
+    {#if plan.document.truncated}
+      <p class="banner" role="note">{t("l.scheduling_view.the_search_stopped_at_its")}</p>
+    {/if}
     <p>{t("p.frozen.taken", { date: formatDate(plan.taken_on), rule: t(plan.document.buffer_rule === "root_sum_squares" ? "p.critical_chain.rule_root_sum_squares" : "p.critical_chain.rule_cut_and_paste") })}</p>
     <DataTable label={t("p.frozen.table")} {columns} rows={rows} rowId={(r) => String(rowOf<FrozenBuffer>(r).key)} />
     {#if plan.history.length > 1}

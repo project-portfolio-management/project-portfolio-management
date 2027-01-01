@@ -9,6 +9,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- **AU-213.** Warn when the service reports incomplete levelling for the critical chain, buffer
+  advice or buffer readings. Older services supply no warning. Browser checks cover Chromium only.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

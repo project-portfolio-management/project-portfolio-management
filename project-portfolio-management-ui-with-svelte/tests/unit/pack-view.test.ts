@@ -120,6 +120,24 @@ describe("the director pack view", () => {
   );
   const text = flat(en);
 
+  it("keeps the warning with the affected fever reading (AU-213)", () => {
+    const programmes = BODY.buffer_fever.programmes.map((p, i) =>
+      i === 0
+        ? { ...p, previous: { zone: "green", truncated: true } }
+        : { ...p, truncated: true },
+    );
+    const view = flat(
+      buildPackView(
+        { ...BODY, buffer_fever: { ...BODY.buffer_fever, programmes } },
+        deps(PAGES_EN as unknown as Record<string, string>, "en-GB", new Set()),
+      ),
+    );
+    expect(view).toContain("green — The search stopped");
+    expect(view).toContain("Records — The search stopped");
+    expect(view).toContain("no schedule baseline — The search stopped");
+    expect(view).not.toContain("Care — The search stopped");
+  });
+
   it("has every section, in order, with a heading from the catalogue", () => {
     expect(en.map((s) => s.id)).toEqual([
       "quality",

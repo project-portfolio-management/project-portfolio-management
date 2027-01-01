@@ -14861,7 +14861,7 @@
     },
     "/api/plans/import": {
       "post": {
-        "description": "Formats: jsonl (one plan object per line, the lossless reference) and csv (RFC 4180 with every repeated or nested field as compact JSON in its cell, so it round-trips exactly as jsonl does). Send the file as the request body; format=jsonl|csv and on_keyless=review|create are the only query parameters (there is no dry run), and an Idempotency-Key header makes a retried request return the original job (200, replayed true). Each row goes through the same validation, cycle check, events and audit as POST /api/plans. A row is matched to an existing plan by its stable key, in this order: pid; a globally-unique external identifier (Jira key, Asana gid, Trello id, MS Project id, GitHub project id, Linear id, URI, UUID); owner_org_id plus code (a bare code is not a key, nor is a code with no letter or digit). A keyed row is created, updated, or reported unchanged (re-importing the same file changes nothing). A pid that names no plan is an error row, never a silent create. A keyless row is checked for duplicates and, if it looks like one, held in the review queue (provenance import) rather than created or merged (on_keyless=create skips the check). One bad row never aborts the load, and the counts always reconcile: created + updated + unchanged + queued_for_review + failed equals total. Import is a destructive action at the guard; per-row record-level stage policy is not applied because the background worker has no claims.",
+        "description": "Formats: jsonl (one plan object per line, the lossless reference) and csv (RFC 4180 with every repeated or nested field as compact JSON in its cell, so it round-trips exactly as jsonl does). Send the file as the request body; format=jsonl|csv and on_keyless=review|create are the only query parameters (there is no dry run), and an Idempotency-Key header makes a retried request return the original job (200, replayed true). Each row goes through the same validation, cycle check, events and audit as POST /api/plans. A row is matched to an existing plan by its stable key, in this order: pid; a globally-unique external identifier (Jira key, Asana gid, Trello id, MS Project id, GitHub project id, Linear id, URI, UUID); owner_org_id plus code (a bare code is not a key, nor is a code with no letter or digit). A keyed row is created, updated, or reported unchanged; one that finds no plan by its keys as written but shares an identifier or owner code with a plan as the matcher compares them (case, for one) is held in the review queue, whatever on_keyless says. Re-importing the same file writes nothing more for rows that were created or updated, but a row that is still held is queued again by each import. A pid that names no plan is an error row, never a silent create. A keyless row is checked for duplicates and, if it looks like one, held in the review queue (provenance import) rather than created or merged (on_keyless=create skips the check). One bad row never aborts the load, and the counts always reconcile: created + updated + unchanged + queued_for_review + failed equals total. Import is a destructive action at the guard; per-row record-level stage policy is not applied because the background worker has no claims.",
         "parameters": [
           {
             "description": "jsonl (default) or csv",
@@ -15048,7 +15048,7 @@
     },
     "/api/plans/review-queue": {
       "get": {
-        "description": "Keyless imported rows that the matcher scores as probable duplicates are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job. At most 500, oldest first; the header x-list-truncated: true says that there are more.",
+        "description": "Keyless imported rows that the matcher scores as probable duplicates, and keyed rows whose key differs from a plan's only as the matcher ignores, are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job. At most 500, oldest first; the header x-list-truncated: true says that there are more.",
         "parameters": [
           {
             "description": "pending (default), confirmed or rejected",
@@ -15108,7 +15108,7 @@
     },
     "/api/plans/review-queue/{pid}/confirm": {
       "post": {
-        "description": "Creates the held candidate through the normal create path. A decided item is 409. Merging into a match is not offered here: reject the item and use the merge endpoint.",
+        "description": "Creates the held candidate through the normal create path. A decided item is 409, and so is one of whose keys a plan now has (reject it). Merging into a match is not offered here: reject the item and use the merge endpoint.",
         "parameters": [
           {
             "in": "path",
@@ -15128,7 +15128,7 @@
             "description": "Unknown item"
           },
           "409": {
-            "description": "Already decided"
+            "description": "Already decided, or a plan now has one of the row's keys"
           },
           "422": {
             "description": "The candidate is no longer valid"

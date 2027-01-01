@@ -549,7 +549,7 @@ fn csv_of(columns: &[&str], items: &[(Uuid, Value)]) -> String {
 }
 
 /// The ways an existing plan may be identified, strongest first.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Key {
     /// The plan's own pid.
     Pid(Uuid),
@@ -625,6 +625,28 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
         });
     }
     out
+}
+
+/// A plan's identifier and owner-code keys as the matcher compares them (AU-262): an identifier value without regard
+/// to case, width or outer spaces, a code by its letters and digits. Two plans that share one are certain duplicates.
+/// Only for holding a row for review: a plan is written over by [`keys_of`] alone.
+#[must_use]
+pub fn compared_keys(plan: &Plan) -> Vec<Key> {
+    use project_portfolio_management_matcher::normalize;
+    keys_of(None, plan)
+        .into_iter()
+        .map(|key| match key {
+            Key::Identifier { scheme, value } => Key::Identifier {
+                scheme,
+                value: normalize::fold(&value),
+            },
+            Key::OwnerCode { owner, code } => Key::OwnerCode {
+                owner,
+                code: normalize::code(&code),
+            },
+            pid @ Key::Pid(_) => pid,
+        })
+        .collect()
 }
 
 /// The job's counters. They **always reconcile**.
@@ -1223,6 +1245,26 @@ mod tests {
         assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A");
         let rows = decode_jsonl("\u{feff}{\"name\":\"A\"}\n");
         assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A");
+    }
+
+    /// AU-262: keys the matcher takes for one compare equal, and are still different keys to write by.
+    #[test]
+    fn keys_compare_as_the_matcher_compares_them() {
+        let of = |value: &str, code: &str| {
+            let plan: Plan = serde_json::from_value(json!({
+                "name": "x", "owner_org_id": "organization:x", "code": code,
+                "identifiers": [{ "scheme": "JiraProjectKey", "value": value }],
+            }))
+            .unwrap();
+            (compared_keys(&plan), keys_of(None, &plan))
+        };
+        let (upper, upper_exact) = of("BILL", "AB-1");
+        let (lower, lower_exact) = of(" \u{ff42}ill ", "ab 1");
+        assert_eq!(upper.len(), 2);
+        assert_eq!(upper, lower);
+        assert_ne!(upper_exact, lower_exact);
+        let (other, _) = of("BILL2", "AB-2");
+        assert!(other.iter().all(|k| !upper.contains(k)), "{other:?}");
     }
 
     #[test]

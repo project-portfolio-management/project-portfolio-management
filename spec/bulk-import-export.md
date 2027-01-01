@@ -143,6 +143,12 @@ For each row, in file order, independently (one failure never aborts):
    `queued_for_review`, never auto-merged. If the search index is
    unavailable the row is an error row (`search_unavailable`) — the same
    "do not guess" stance `check-duplicates` takes.
+   **A keyed row that differs only in case (AU-262):** before a keyed row creates a plan, its keys are compared as
+   the matcher compares them: an identifier value without regard to case, width or outer spaces, a code by its
+   letters and digits. A row that shares such a key with a visible plan the matcher takes for it is held in the
+   `review_queue`, whatever `on_keyless` says. It is never written over that plan: `keys_of` alone, as written,
+   decides what is updated. Not seen: a key another writer gave an existing plan, or a plan restored, after the job
+   first read the plans' keys.
    **Two imports at once (AU-174):** imports make plans one at a time. A row about to make one looks again inside
    its transaction, under that lock: for its keys (found → the row is handled as in step 4), or, keyless, for a
    plan of the same name (a match → `review_queue`), as the index learns of a plan only after its commit. A plan made

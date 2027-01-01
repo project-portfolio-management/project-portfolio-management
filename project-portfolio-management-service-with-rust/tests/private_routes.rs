@@ -669,6 +669,44 @@ async fn a_field_of_the_body_is_no_way_into_a_private_plan() {
     .await;
 }
 
+/// AU-262: a key that differs only in case from a hidden plan's is answered as one that matches nothing.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main private_routes:: -- --ignored`"]
+async fn an_import_does_not_tell_a_hidden_plans_key_apart_by_case() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    set_up(&keys);
+    let who = callers(&kid);
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = private_plan(&request, &who, "Cased").await;
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        sqlx::query("UPDATE plans SET data = jsonb_set(data, '{identifiers}', $1) WHERE pid = $2::uuid")
+            .bind(json!([{ "scheme": "JiraProjectKey", "value": format!("HID{tag}") }]))
+            .bind(&plan)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("identifier");
+        let row = json!({ "name": "Elsewhere",
+                          "identifiers": [{ "scheme": "JiraProjectKey", "value": format!("hid{tag}") }] })
+        .to_string();
+        let job = with!(request.post("/api/plans/import?format=jsonl&on_keyless=create"), who.outsider)
+            .content_type("text/plain")
+            .bytes(row.into_bytes().into())
+            .await;
+        let job: Value = job.json();
+        let job: Value = with!(
+            request.get(&format!("/api/plans/import/{}", job["job_id"].as_str().expect("job"))),
+            who.outsider
+        )
+        .await
+        .json();
+        assert_eq!(job["counts"]["created"], 1, "{job}");
+        assert_eq!(job["counts"]["queued_for_review"], 0, "{job}");
+    })
+    .await;
+}
+
 /// Security audit: sprint ceremonies and commitments sit outside the guard and looked at nothing, and a calendar feed kept
 /// listing a private plan after its owner lost access to it.
 #[tokio::test]

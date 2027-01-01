@@ -1370,6 +1370,69 @@ fn hidden_of(job: &bulk_jobs::Model) -> std::collections::HashSet<Uuid> {
         .collect()
 }
 
+/// The identifier and code keys of the live plans as the matcher compares them (AU-262), which no index holds: read
+/// once by a job, then topped up with the plans made since.
+#[derive(Default)]
+struct NearKeys {
+    /// The highest plan `id` read.
+    read_to: i64,
+    /// The plans that had each key when it was read.
+    plans: std::collections::HashMap<Key, Vec<Uuid>>,
+}
+
+impl NearKeys {
+    /// Notes the keys `plan` is known by.
+    fn add(&mut self, pid: Uuid, plan: &project_portfolio_management_matcher::Plan) {
+        for key in bulk::compared_keys(plan) {
+            self.plans.entry(key).or_default().push(pid);
+        }
+    }
+
+    /// Reads the plans made since the last call.
+    async fn top_up(&mut self, tx: &mut crate::db::Tx) -> std::result::Result<(), sqlx::Error> {
+        let rows: Vec<(i64, Uuid, serde_json::Value)> = sqlx::query_as(
+            "SELECT id, pid, data FROM plans WHERE deleted_at IS NULL AND id > $1 ORDER BY id",
+        )
+        .bind(self.read_to)
+        .fetch_all(tx.conn())
+        .await?;
+        for (id, pid, data) in rows {
+            self.read_to = id;
+            if let Ok(plan) = serde_json::from_value(data) {
+                self.add(pid, &plan);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The visible plans a keyed row, which found none by its keys as written, shares a key with as the matcher compares
+/// them (AU-262).
+async fn near_key_hits(
+    tx: &mut crate::db::Tx,
+    plan: &project_portfolio_management_matcher::Plan,
+    run: &ImportRun<'_>,
+) -> std::result::Result<Vec<serde_json::Value>, RowErr> {
+    let mut near = run.near.lock().await;
+    near.top_up(tx).await?;
+    let pids: Vec<Uuid> = bulk::compared_keys(plan)
+        .iter()
+        .filter_map(|key| near.plans.get(key))
+        .flatten()
+        .copied()
+        .filter(|pid| !run.hidden.contains(pid))
+        .collect();
+    // Read again: the plan may have changed or gone since its key was read. The matcher decides.
+    let rows: Vec<PlanModel> = sqlx::query_as(
+        "SELECT * FROM plans WHERE deleted_at IS NULL AND pid = ANY($1) ORDER BY id LIMIT $2",
+    )
+    .bind(pids)
+    .bind(i64::try_from(IMPORT_CANDIDATE_LIMIT).unwrap_or(i64::MAX))
+    .fetch_all(tx.conn())
+    .await?;
+    Ok(matches_among(plan, &rows))
+}
+
 /// What one import job was asked to do, for each of its rows.
 struct ImportRun<'a> {
     /// What a keyless row that looks like a duplicate does.
@@ -1384,6 +1447,8 @@ struct ImportRun<'a> {
     hidden: std::collections::HashSet<Uuid>,
     /// The stages whose plans whoever asked reads in full; `None` for a job queued before this was recorded.
     unmasked_stages: Option<Vec<Option<String>>>,
+    /// The plans' keys as the matcher compares them.
+    near: tokio::sync::Mutex<NearKeys>,
 }
 
 impl ImportRun<'_> {
@@ -1643,6 +1708,8 @@ async fn process_row_inner(
         });
     }
     if let Some(model) = existing {
+        // A key this row gives a plan is one a later row can differ from only in case.
+        run.near.lock().await.add(model.pid, plan);
         let current = model.to_plan()?;
         let merged = written_over(&current, &model, plan, d, run)?;
         if serde_json::to_value(&current).ok() == serde_json::to_value(&merged).ok() {
@@ -1679,29 +1746,31 @@ async fn process_row_inner(
             return Err(RowErr::Meanwhile);
         }
     }
-    if review {
-        if hits.is_empty() {
-            hits = same_name_hits(&mut tx, plan, run).await?;
-        }
-        if !hits.is_empty() {
-            // The columns the insert set before SQ-1, no more.
-            sqlx::query(
-                "INSERT INTO review_queue_items
-                     (pid, status, provenance, candidate, matches, job_pid, source_line, resolved_by, resolved_at,
-                      resolution_pid, resolution_comment)
-                 VALUES ($1, 'pending', 'import', $2, $3, $4, $5, NULL, NULL, NULL, NULL)",
-            )
-            .bind(Uuid::new_v4())
-            .bind(serde_json::to_value(plan).unwrap_or_default())
-            .bind(serde_json::json!(hits))
-            .bind(run.job_pid)
-            .bind(i32::try_from(d.source_line).unwrap_or(i32::MAX))
-            .execute(tx.conn())
-            .await?;
-            record_written(&mut tx, run, d, &RowOutcome::Queued, None).await?;
-            tx.commit().await?;
-            return Ok(());
-        }
+    if review && hits.is_empty() {
+        hits = same_name_hits(&mut tx, plan, run).await?;
+    }
+    // A key that differs from a plan's only as the matcher ignores would make a certain duplicate (AU-262).
+    if !keys.is_empty() {
+        hits = near_key_hits(&mut tx, plan, run).await?;
+    }
+    if !hits.is_empty() {
+        // The columns the insert set before SQ-1, no more.
+        sqlx::query(
+            "INSERT INTO review_queue_items
+                 (pid, status, provenance, candidate, matches, job_pid, source_line, resolved_by, resolved_at,
+                  resolution_pid, resolution_comment)
+             VALUES ($1, 'pending', 'import', $2, $3, $4, $5, NULL, NULL, NULL, NULL)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(serde_json::to_value(plan).unwrap_or_default())
+        .bind(serde_json::json!(hits))
+        .bind(run.job_pid)
+        .bind(i32::try_from(d.source_line).unwrap_or(i32::MAX))
+        .execute(tx.conn())
+        .await?;
+        record_written(&mut tx, run, d, &RowOutcome::Queued, None).await?;
+        tx.commit().await?;
+        return Ok(());
     }
     // The plan, its event, its audit row and the row's record commit together, so a job that starts again after
     // this point does not create the plan a second time (AU-88).
@@ -2087,6 +2156,7 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         hidden: hidden_of(job),
         unmasked_stages: serde_json::from_value(job.params["unmasked_stages"].clone())
             .unwrap_or_default(),
+        near: tokio::sync::Mutex::default(),
     };
     // A job that starts again (its worker died, and the sweep re-queued it) takes up after the rows already
     // recorded: each was recorded in the transaction that wrote it, so none is written twice (AU-88).

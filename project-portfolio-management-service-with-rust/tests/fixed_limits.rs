@@ -125,6 +125,14 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         1,
         Says::Word("narrow the filter"),
     ),
+    (
+        "controllers/bulk.rs",
+        "near_key_hits",
+        1,
+        Says::NotCut(
+            "plans sharing a key with one imported row, oldest first; the row is held for a person if one of these matches",
+        ),
+    ),
     ("GET /api/plans/bulk-jobs", "", 2, Says::Word("say_cut(")),
     ("GET /api/plans/review-queue", "", 2, Says::Word("say_cut(")),
     (

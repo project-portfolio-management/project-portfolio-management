@@ -684,6 +684,7 @@ has; one it has and leaves empty clears the field (AU-250; root spec §5). A JSO
 than its header, fail their row; a CSV header that names a column twice, or a
 CR with no LF, fails the job; a byte order mark is ignored (AU-259; root spec
 §9). A row whose `pid` names no live plan fails with `unknown_pid`, and its other keys are not tried (AU-261; root spec §5).
+A keyed row that found no plan, but shares an identifier or owner code with one as the matcher compares them (case, for one), is held for review rather than created (AU-262; root spec §5).
 CSV flattens every repeated/nested field to a
 JSON-in-cell. **Every CSV the service writes defuses formulas** (CQ-1,
 `src/csv_cell.rs`): a cell starting with `=`, `+`, `-`, `@`, a tab or a

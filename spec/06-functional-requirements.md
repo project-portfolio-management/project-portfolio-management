@@ -310,9 +310,10 @@ matcher payload (§5.6); every mutation audits (§6.6).
   deployment's "today") is skipped. A recipient whose notification fails does not keep the others from theirs, and
   has it from the next run; a run that is tried again keeps the week of its first run, so one that failed on a Sunday does
   not send a second one on Monday, and two senders at one moment send one. A run, scheduled or by the task, **fails**
-  when no recipient is configured, when an entry is not a `person:` or `worker:` reference with a user id, or when a
-  notification could not be written (AU-267); its record gives counts only, and the others still have theirs. A
-  recipient who has turned the digest off is not a failure. Not built: recipients as an administrator setting or a per-person subscription;
+  when an entry is not a `person:` or `worker:` reference with a user id, or when a notification could not be written
+  (AU-267); its record gives counts only, and the others still have theirs. A recipient who has turned the digest off
+  is not a failure, and neither is a run with no recipient configured: nobody was to be told. That run is `ok`, its
+  record and the log say that the setting names nobody, and it is the week's run for the scheduler. Not built: recipients as an administrator setting or a per-person subscription;
   per-recipient content (every recipient gets the same digest); a screen.
 - **FR-16e7 Status updates on a cadence (NC-4).** A plan sets how often it expects a status update
   (`PUT /api/plans/{pid}/status-cadence`, 1 to 92 days; setting it restarts the clock). A person posts an

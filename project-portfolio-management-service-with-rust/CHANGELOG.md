@@ -11,12 +11,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
-- **A weekly exceptions digest that told nobody is a failed run (AU-267).** The scheduled run reported `ok`, with
-  `0 sent`, when no recipient was configured or an entry could not be addressed, and an `ok` run blocks the next for
-  seven days. Both are now `failed`: tried again after 1, 5, 25 and 125 minutes, counted in
-  `scheduled_job_runs_total{outcome="failed"}`, and the `exceptions_digest` task exits with an error. The record gives
-  counts only. Entries that can be addressed are still sent to, once.
-- Not covered: a recipient who has turned the digest off still counts as a good run, even when every recipient has. A
+- **A weekly exceptions digest that misses a named recipient is a failed run (AU-267).** The scheduled run reported
+  `ok`, with `0 sent`, when an entry could not be addressed, and an `ok` run blocks the next for seven days. It is now
+  `failed`: tried again after 1, 5, 25 and 125 minutes, counted in `scheduled_job_runs_total{outcome="failed"}`, and
+  the `exceptions_digest` task exits with an error. The record gives counts only. Entries that can be addressed are
+  still sent to, once. With no recipients configured the run stays `ok`, as nobody was to be told; its record now says
+  that the setting names nobody, and the scheduled run logs a warning.
+- Not covered: a job switched on with no recipients raises no alert, and that `ok` run still holds the next for seven
+  days. A recipient who has turned the digest off still counts as a good run, even when every recipient has. A
   well-formed reference to a user id that does not exist is still counted as sent. After the fifth failed attempt the
   job waits until a week after the first; run the task to send sooner.
 

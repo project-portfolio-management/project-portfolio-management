@@ -169,14 +169,11 @@ pub struct Sent {
 }
 
 impl Sent {
-    /// Why a run over `configured` recipients is not a good one: nobody is configured, or somebody named was not told.
-    /// `None` when each was sent it, had it already or has turned it off. Counts only, as this goes to the run record
-    /// and the log, and an entry may be a person's address.
+    /// Why a run is not a good one: somebody named was not told. `None` when each was sent it, had it already or has
+    /// turned it off, and when nobody is named ([`nobody_named`]). Counts only, as this goes to the run record and the
+    /// log, and an entry may be a person's address.
     #[must_use]
-    pub fn shortfall(&self, configured: usize) -> Option<String> {
-        if configured == 0 {
-            return Some(format!("no recipients: {RECIPIENTS_ENV} names nobody"));
-        }
+    pub fn shortfall(&self) -> Option<String> {
         (self.unaddressable > 0 || self.failed > 0).then(|| {
             format!(
                 "{} sent, {} already had it, {} not addressable (not a person: or worker: reference with a user id), \
@@ -185,6 +182,12 @@ impl Sent {
             )
         })
     }
+}
+
+/// What a run with no recipient configured says for itself: nobody was to be told, so it is not a failure.
+#[must_use]
+pub fn nobody_named() -> String {
+    format!("no recipients: {RECIPIENTS_ENV} names nobody")
 }
 
 /// Send the digest of the week `on` is in to each configured recipient who has not had one since that week began. A run

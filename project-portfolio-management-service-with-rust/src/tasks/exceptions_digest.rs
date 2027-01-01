@@ -5,7 +5,7 @@
 //! ```
 //!
 //! Schedule it weekly (cron, a Kubernetes `CronJob`); running it again in the same week sends nothing more. With no
-//! recipients configured, or one that cannot be addressed, it fails.
+//! recipients configured it does nothing and says so; with one that cannot be addressed it fails.
 
 use crate::prelude::*;
 
@@ -27,7 +27,7 @@ impl Task for ExceptionsDigest {
     ///
     /// # Errors
     ///
-    /// When a database statement fails, no recipient is configured, or one named was not told.
+    /// When a database statement fails, or a recipient named was not told.
     async fn run(&self, ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
         let recipients = crate::controllers::exceptions_digest::recipients();
         let today = crate::tz::deployment_today();
@@ -37,7 +37,10 @@ impl Task for ExceptionsDigest {
             "exceptions digest: {} sent, {} already sent this week, {} not addressable",
             sent.sent, sent.already, sent.unaddressable
         );
-        match sent.shortfall(recipients.len()) {
+        if recipients.is_empty() {
+            println!("{}", crate::controllers::exceptions_digest::nobody_named());
+        }
+        match sent.shortfall() {
             Some(why) => Err(Error::string(&why)),
             None => Ok(()),
         }

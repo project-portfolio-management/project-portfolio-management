@@ -116,6 +116,9 @@ For each row, in file order, independently (one failure never aborts):
      (`updated`, honouring record-level ABAC on the stored `stage`, so a
      gate-locked plan is refused as an error row, not silently skipped);
    - not found → `create_in_tx` (`created`).
+   - a supplied `pid` that names no live plan is an error row (`unknown_pid` on `pid`), and **no other key of the
+     row is tried** (AU-261): the row neither creates a plan nor changes the one its identifier or code names. To
+     load a file from another installation by those keys, take its `pid` column or keys out.
 5. **Keyless row:** run the normal duplicate detection
    (`SearchIndex::candidates` → matcher). No match → `create_in_tx`.
    A match above threshold → **`review_queue`** (§5.1), counted

@@ -146,6 +146,55 @@ async fn import_is_idempotent_reports_every_bad_row_and_reconciles() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-261: a `pid` that names no live plan ends the row. Its other keys are not tried, so it cannot write over the
+/// plan they name.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_row_with_an_unknown_pid_does_not_fall_through_to_another_key() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let keys = json!({
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": format!("K{tag}") }],
+            "owner_org_id": format!("organization:{tag}"),
+            "code": "C-1",
+        });
+        let mut held = keys.clone();
+        held["name"] = json!(format!("Held {tag}"));
+        let made = request.post("/api/plans").json(&held).await;
+        made.assert_status_ok();
+        let pid = made.json::<Value>()["pid"]
+            .as_str()
+            .expect("pid")
+            .to_string();
+        let before = plan_count(&request).await;
+
+        // A pid from nowhere, beside the identifier and the owner's code of the plan above.
+        let mut row = keys.clone();
+        row["pid"] = json!(uuid::Uuid::new_v4().to_string());
+        row["name"] = json!("Written over");
+        let (_, r) = import(&request, "jsonl", &row.to_string(), None, "create").await;
+        let st = job(&request, r["job_id"].as_str().expect("job id")).await;
+        assert_eq!(st["counts"]["failed"], 1, "{st}");
+        assert_eq!(st["counts"]["updated"], 0, "{st}");
+        assert_eq!(st["counts"]["created"], 0, "{st}");
+        let report = request
+            .get(st["errors_url"].as_str().expect("a report"))
+            .await
+            .text();
+        assert!(report.contains(",pid,unknown_pid,"), "{report}");
+        let seen: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+        assert_eq!(seen["name"], held["name"], "{seen}");
+        assert_eq!(plan_count(&request).await, before);
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **An import row with an unknown `pid` no longer overwrites another plan** (AU-261). A `pid` that named no live plan
+  was passed over for the row's identifier, or its owner and code, and the plan found that way was updated. The row now
+  fails with `unknown_pid`, and no other key is tried. This includes the `pid` of a deleted plan, and a file exported
+  from another installation: take the `pid` column or keys out to match such a file by its other keys. Not done:
+  plans an earlier import wrote over this way are not found or restored.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

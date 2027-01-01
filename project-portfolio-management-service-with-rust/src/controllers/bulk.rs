@@ -1611,8 +1611,9 @@ async fn process_row_inner(
     // A pid that names nothing is an error, never a silent create.
     let mut existing: Option<PlanModel> = None;
     for key in &keys {
-        if let Some(m) = find_by_key(&mut crate::db::pool(ctx), key).await? {
-            existing = Some(m);
+        existing = find_by_key(&mut crate::db::pool(ctx), key).await?;
+        // A pid comes first and ends the search: one that names nothing must not reach a plan by another key (AU-261).
+        if existing.is_some() || matches!(key, Key::Pid(_)) {
             break;
         }
     }

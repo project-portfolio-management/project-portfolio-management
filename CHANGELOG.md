@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Service:** a bulk import row whose `pid` names no live plan now fails instead of updating the plan its other keys
+  name (AU-261). Remove `pid` to load a file from another installation by those keys.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

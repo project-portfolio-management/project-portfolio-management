@@ -661,7 +661,8 @@ GET  /api/plans/bulk-jobs       list (filter by kind/status)
 (with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid`, each found by an index
 (AU-136; root spec §10); keyless rows run the
 normal duplicate detection → review queue (`provenance = import`),
-kind-agnostic. CSV flattens every repeated/nested field to a
+kind-agnostic. A row whose `pid` names no live plan fails with `unknown_pid`,
+and its other keys are not tried (AU-261; root spec §5). CSV flattens every repeated/nested field to a
 JSON-in-cell. **Every CSV the service writes defuses formulas** (CQ-1,
 `src/csv_cell.rs`): a cell starting with `=`, `+`, `-`, `@`, a tab or a
 carriage return is prefixed with `'`, except a plain signed decimal number;

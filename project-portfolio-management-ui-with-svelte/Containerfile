@@ -222,8 +222,10 @@ USER 1000:1000
 
 EXPOSE 3000
 
+# The OCI build drops this line (`--format oci`): the image carries no health check (AU-281). It states the probe
+# that operations/deployment.md gives for `--health-cmd`; scripts/check-containerization.py keeps the two the same.
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s \
-  CMD ["/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+  CMD ["/usr/local/bin/node", "-e", "fetch(\"http://127.0.0.1:3000/\").then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
 
 ENTRYPOINT ["/usr/local/bin/node"]
 CMD ["/app/container-server.mjs"]

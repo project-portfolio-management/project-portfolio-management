@@ -59,6 +59,11 @@ available locally and in continuous integration (CI).
 - Test the final image on each supported architecture with the intended
   runtime restrictions. Check startup, readiness, normal operation, and
   graceful shutdown. Exercise DNS, TLS, and persistent storage where used.
+- An OCI image carries no health check: the format has no field for one, and `podman build --format oci` drops
+  `HEALTHCHECK`. Never say a published image has one. Declare probes where the container is run (Compose,
+  Kubernetes, `podman run --health-cmd`), and keep the documented command the same as the Containerfile's line. A check
+  compares them for the service and web images only, not Redis (AU-281). A documented `--health-cmd` array never
+  begins with `"CMD"`: Podman before 5.8 misreads it, and the check refuses it.
 - Scan operating-system packages and application dependencies, including
   libraries compiled into static binaries. Check scanner coverage before
   interpreting a report with zero findings.

@@ -218,8 +218,8 @@ routes. Do these first, in every environment, then deploy. Each item names the o
    the setting, if one is still old.
 2. **Repoint every probe before upgrading.** Liveness on `/_ping` or `/_health` goes to `/_health/live`; readiness on
    `/_readiness` goes to `/_health/ready`; add a startup probe on `/_health/startup` if the service is slow to boot. The
-   same for load balancers, uptime checks and the image's own `HEALTHCHECK` (the new image already uses
-   `/_health/live`). The old routes answer `404`, or `401` with login on, so a probe left on one restarts the
+   same for load balancers, uptime checks and any `--health-cmd` or Compose `healthcheck` you pass (the image
+   carries none of its own; [health checks](deployment.md#health-checks)). The old routes answer `404`, or `401` with login on, so a probe left on one restarts the
    container again and again or never marks it ready. The new routes do not exist on the old version either, so repoint
    in the same change that deploys the new image (and back again if you roll back).
 3. **Set `SHUTDOWN_DRAIN_SECONDS` on Kubernetes** (0 by default, which keeps the old behaviour): a little above the

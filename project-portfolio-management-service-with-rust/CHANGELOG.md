@@ -103,6 +103,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `scheduled_job_runs_total` is exposed at 0 for every job and outcome from start-up, so the
   `PpmScheduledJobFailed` alert sees the first failure after a restart (AU-280).
 
+- The image has no health check, and never had one: the OCI build drops `HEALTHCHECK` (AU-281). Pass
+  `--health-cmd` as in `operations/deployment.md`, or use `compose.yaml`.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 
@@ -234,7 +237,8 @@ Released together with web client `0.4.2` and `project-portfolio-management-doma
 ### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
 
 - Replaced `Dockerfile` / `Dockerfile.fluvio-cli` with `Containerfile` / `Containerfile.fluvio-cli` building a minimal
-  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`,
+  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`
+  (corrected 2026-12-31, AU-281: the OCI build drops it, so the image has none),
   exact `ldd`-resolved loader/libraries, CA certs, zoneinfo, minimal `/etc/{passwd,group,nsswitch.conf}`, sliced
   `/var/lib/dpkg/status`, and embedded CycloneDX 1.5 SBOM).
 - Added `src/secret_file.rs` (`read_env_or_file`) accepting `PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE`,

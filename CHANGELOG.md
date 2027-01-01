@@ -86,6 +86,18 @@ It is pre-1.0; the first release cut from the root release workflow is
   pair now starts at 0. Not covered: a failure before Prometheus has scraped the new process once (the scheduler waits one
   period, at least a minute, before its first run). Not verified: against a running Prometheus.
 
+- **The images carry no health check, and now say so (AU-281).** `podman build --format oci` drops `HEALTHCHECK`, so
+  no built or published image ever had one, although the service changelog said it did. Kept OCI (the release
+  archives and the containerization spec need it; a Docker-format build would lose the line again in
+  `podman save --format oci-archive`). `operations/deployment.md` gives the `--health-cmd` to pass, the smoke runs the
+  service and web images with it, and `check-containerization.py` fails if the service or web command differs from its
+  Containerfile's line. The commands are arrays of the arguments, without a leading `"CMD"`: Podman before 5.8 (the
+  hosted runner has 5.7.0) splits an array that begins with it on spaces and runs the text itself, which failed the
+  first hosted smoke, so the check refuses the prefix. The Redis image's command is documented too, but no check
+  compares or runs it (it was run once by hand). Not done: the `HEALTHCHECK` lines stay (the check requires them, and
+  a Docker-format build uses them), so the builds still warn that they are ignored. Not verified: a build of the images
+  from this change, a hosted run, and the Podman 5.7.0 program itself (its parsing code was run against the commands).
+
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

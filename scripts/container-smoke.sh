@@ -214,6 +214,7 @@ PY
 
   if [ "$with_ui" = "1" ]; then
     podman run -d --pull=never --name "$C_UI" \
+      --health-cmd "$(documented_health_cmd /usr/local/bin/node)" --health-interval disable \
       --network "$NET_FRONT" --network-alias ui \
       --user 1000:1000 \
       --read-only --cap-drop=ALL --security-opt=no-new-privileges \
@@ -266,8 +267,15 @@ print(f"v4.public.{b64(payload + sig)}.{b64(footer)}")
 PY
 }
 
+# The `--health-cmd` that operations/deployment.md gives for the probe naming $1: the images carry no health check
+# (OCI, AU-281), so the smoke runs them with the documented one, which proves it works on the built image.
+documented_health_cmd() {
+  grep -o -- "--health-cmd '[^']*$1[^']*'" "$REPO_ROOT/operations/deployment.md" | head -1 | cut -d"'" -f2
+}
+
 start_api_container() {
   podman run -d --pull=never --name "$C_API" \
+    --health-cmd "$(documented_health_cmd /app/project-portfolio-management)" --health-interval disable \
     --network "$NET_BACK" --network-alias api \
     --user 1000:1000 \
     --read-only --cap-drop=ALL --security-opt=no-new-privileges \
@@ -347,6 +355,8 @@ run_full_smoke() {
 
   # Built-in executable-form health check (no curl/shell in scratch image).
   podman exec "$C_API" /app/project-portfolio-management health --ready
+  podman healthcheck run "$C_API"
+  podman healthcheck run "$C_UI"
 
   # Health probes & login enforcement.
   for probe in live ready startup; do

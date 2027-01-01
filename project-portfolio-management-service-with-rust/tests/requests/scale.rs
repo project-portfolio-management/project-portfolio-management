@@ -44,7 +44,7 @@ pub(super) fn statements_of(response: &axum_test::TestResponse) -> u64 {
 /// Create one plan and one allocation for it; returns the plan pid.
 async fn seed_one(request: &axum_test::TestServer, name: &str, person: &str) -> String {
     let created: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": "Project", "name": name }))
         .await
         .json();
@@ -141,7 +141,11 @@ async fn capacity_views_do_not_fan_out_with_scale() {
 /// A programme with a project beneath it, the project holding a budget line and a baseline; returns the programme.
 async fn seed_programme(request: &axum_test::TestServer, i: usize) -> String {
     let created = |body: Value| async move {
-        let v: Value = request.post("/api/plans").json(&body).await.json();
+        let v: Value = request
+            .post("/api/plans?force=true")
+            .json(&body)
+            .await
+            .json();
         v["pid"].as_str().expect("pid").to_string()
     };
     let programme =
@@ -227,7 +231,7 @@ async fn control_coverage_does_not_grow_with_controls_or_readings() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let created: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Controlled" }))
             .await
             .json();

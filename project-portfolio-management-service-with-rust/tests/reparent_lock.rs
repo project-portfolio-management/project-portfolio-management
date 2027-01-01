@@ -89,7 +89,7 @@ async fn merge_and_bulk_update_check_for_a_cycle_under_the_reparent_lock() {
     }
     request::<App, _, _>(|request, ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request.post("/api/plans?force=true").json(&body).await.json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let parent_of = async |pid: &str| {
@@ -167,7 +167,11 @@ async fn a_plain_edit_does_not_overwrite_a_reparenting_made_meanwhile() {
     }
     request::<App, _, _>(|request, ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request
+                .post("/api/plans?force=true")
+                .json(&body)
+                .await
+                .json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let child = make(json!({ "name": "Edited child" })).await;
@@ -199,7 +203,11 @@ async fn a_bulk_update_does_not_overwrite_a_reparenting_made_meanwhile() {
     }
     request::<App, _, _>(|request, ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request
+                .post("/api/plans?force=true")
+                .json(&body)
+                .await
+                .json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let child = make(json!({ "name": "Imported child" })).await;
@@ -241,7 +249,11 @@ async fn a_goal_edit_does_not_overwrite_a_reparenting_made_meanwhile() {
     }
     request::<App, _, _>(|request, ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request
+                .post("/api/plans?force=true")
+                .json(&body)
+                .await
+                .json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let child = make(json!({ "name": "Goal child" })).await;
@@ -274,7 +286,7 @@ async fn a_rule_shifts_a_dependent_from_the_dates_it_has_under_the_lock() {
     }
     request::<App, _, _>(|request, ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request.post("/api/plans?force=true").json(&body).await.json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let predecessor = make(json!({ "name": "Shift race predecessor", "target_date": "2026-03-01" })).await;
@@ -334,7 +346,7 @@ async fn a_delete_acts_on_the_plan_as_it_is_when_it_deletes() {
     unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
     request::<App, _, _>(|request, ctx| async move {
         let made: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": "Deleted twice" }))
             .await
             .json();
@@ -443,7 +455,7 @@ async fn a_link_and_a_delete_of_its_plan_wait_for_each_other() {
         let db = project_portfolio_management::db::pool(&ctx);
         let plan_with_task = async |name: &str| -> (String, Uuid) {
             let plan: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "name": name }))
                 .await
                 .json();
@@ -530,7 +542,7 @@ async fn a_moved_or_copied_task_waits_for_a_delete_of_either_plan() {
         let db = project_portfolio_management::db::pool(&ctx);
         let plan = async |name: &str| -> String {
             let made: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "name": name }))
                 .await
                 .json();
@@ -587,7 +599,7 @@ async fn a_move_does_not_take_a_task_that_has_gone_meanwhile() {
         let db = project_portfolio_management::db::pool(&ctx);
         let plan = async |name: &str| -> String {
             let made: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "name": name }))
                 .await
                 .json();
@@ -645,7 +657,7 @@ async fn a_milestone_moved_twice_at_once_records_each_move_once() {
     unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
     request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": "P" }))
             .await
             .json();
@@ -690,7 +702,7 @@ async fn made(request: &axa_test::TestServer, url: &str, body: Value) -> String 
 async fn new_plan(request: &axa_test::TestServer, name: &str) -> String {
     made(
         request,
-        "/api/plans",
+        "/api/plans?force=true",
         json!({ "kind": "Project", "name": name }),
     )
     .await

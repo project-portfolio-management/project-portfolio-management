@@ -101,10 +101,15 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
   `{pid, name, score, confidence, is_match}`, sorted by score
   descending.
 - **FR-11a** Real-time duplicate detection on create (service):
-  `POST /api/plans` returns `409 Conflict` with candidate
-  matches when a likely duplicate is detected (family baseline,
-  `agents/share/match-search-merge.md` (shared family guidance, not in this repository));
-  a `force` flag bypasses for deliberate near-duplicates.
+  `POST /api/plans` returns `409 Conflict` (`application/problem+json`, RFC 9457, with
+  `{ error, code: "duplicate_detected", detail, candidates }`) when one or more visible
+  likely duplicates are detected (kind-agnostic, filtered by caller visibility; fails closed
+  with `503` if visibility lookup fails; family baseline, `agents/share/match-search-merge.md`
+  (shared family guidance, not in this repository)); `?force=true` bypasses the check for
+  deliberate near-duplicates. Because Tantivy is updated after commit and is node-local, the
+  check is best-effort across concurrent requests and multi-replica eventual consistency, and
+  if the search index is uninitialized the service logs a warning and allows creation. Web
+  and mobile UI confirmation prompts for `409 duplicate_detected` are not yet built.
 - **FR-11b** Record merge (service): `POST /api/plans/merge`
   folds a confirmed-duplicate plan into a surviving one (any two plans;
   no kind restriction) — union the list fields, keep the duplicate's

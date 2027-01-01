@@ -128,7 +128,7 @@ async fn scenarios_evaluate_and_commit_feasibly() {
             let name = name.to_string();
             async move {
                 let created: Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&json!({ "kind": "Project", "name": name }))
                     .await
                     .json();
@@ -250,7 +250,7 @@ async fn scenario_rollback_and_evaluation_provenance() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Rollback Target" }))
             .await
             .json();
@@ -423,7 +423,7 @@ async fn generate_scenario_scores_prices_and_never_silently_drops_must_include()
 
         // Best ratio: modest cost, decent evidence.
         let cheap: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Cheap Winner" }))
             .await
             .json();
@@ -443,7 +443,7 @@ async fn generate_scenario_scores_prices_and_never_silently_drops_must_include()
         // Scored but expensive: priced out once the cap is spent on
         // the cheap winner and the must-include member.
         let costly: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Costly Also-Ran" }))
             .await
             .json();
@@ -462,7 +462,7 @@ async fn generate_scenario_scores_prices_and_never_silently_drops_must_include()
 
         // No evidence at all: excluded `no_score`, never scored zero.
         let blank: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "No Evidence" }))
             .await
             .json();
@@ -471,7 +471,7 @@ async fn generate_scenario_scores_prices_and_never_silently_drops_must_include()
         // Must-include, deliberately over-priced enough to consume
         // most of the cap alone.
         let mandatory: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Mandatory" }))
             .await
             .json();
@@ -584,13 +584,13 @@ async fn okr_alignment_rolls_up() {
             .json();
         let objective_pid = objective["pid"].as_str().expect("pid").to_string();
         let project: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Aligned project" }))
             .await
             .json();
         let project_pid = project["pid"].as_str().expect("pid").to_string();
         let program: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Program", "name": "Aligned programme" }))
             .await
             .json();
@@ -660,7 +660,7 @@ async fn benefits_track_realization_and_roi() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let item: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Product", "name": "Benefit bearer" }))
             .await
             .json();
@@ -751,7 +751,7 @@ async fn the_efficient_frontier_matches_single_cap_generate_runs() {
     request::<App, _, _>(|request, _ctx| async move {
         for (name, cost) in [("Small", 10_000), ("Middle", 20_000), ("Large", 40_000)] {
             let plan: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "kind": "Project", "name": name }))
                 .await
                 .json();
@@ -840,7 +840,7 @@ async fn creating_a_scenario_runs_the_same_number_of_queries_for_one_plan_or_fou
         let mut plans = Vec::new();
         for n in 0..4 {
             let created: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "kind": "Project", "name": format!("Member {n} {}", uuid::Uuid::new_v4()) }))
                 .await
                 .json();
@@ -878,7 +878,7 @@ async fn a_deleted_member_adds_nothing_and_stops_the_commit() {
         };
         let mut plans = Vec::new();
         for (name, amount) in [("Stays", 300), ("Goes", 500)] {
-            let plan = made("/api/plans", json!({ "kind": "Project", "name": name })).await;
+            let plan = made("/api/plans?force=true", json!({ "kind": "Project", "name": name })).await;
             let line = json!({ "category": "capex", "description": "Hall", "currency": "GBP", "planned_minor": amount });
             made(&format!("/api/plans/{plan}/budget-lines"), line).await;
             made(&format!("/api/plans/{plan}/risks"), json!({ "title": "Late", "probability": 2, "impact": 3 })).await;
@@ -928,7 +928,7 @@ async fn a_member_named_twice_is_refused_and_an_older_draft_counts_it_once() {
             answer.assert_status_success();
             answer.json::<Value>()["pid"].as_str().expect("pid").to_string()
         };
-        let plan = made("/api/plans", json!({ "kind": "Project", "name": "Hall" })).await;
+        let plan = made("/api/plans?force=true", json!({ "kind": "Project", "name": "Hall" })).await;
         let line = json!({ "category": "capex", "description": "Hall", "currency": "GBP", "planned_minor": 6000 });
         made(&format!("/api/plans/{plan}/budget-lines"), line).await;
         made(&format!("/api/plans/{plan}/risks"), json!({ "title": "Late", "probability": 2, "impact": 3 })).await;
@@ -998,7 +998,7 @@ async fn the_frontier_names_the_plans_whose_cost_is_not_whole() {
             ("Unbudgeted", vec![]),
         ] {
             let plan: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "kind": "Project", "name": name }))
                 .await
                 .json();
@@ -1066,7 +1066,7 @@ async fn a_scenario_is_evaluated_with_the_same_number_of_queries_for_one_member_
         };
         let (mut plans, mut proposals, mut lines) = (Vec::new(), Vec::new(), Vec::new());
         for n in 1..=4 {
-            let plan = made("/api/plans", json!({ "kind": "Project", "name": format!("Member {n}") })).await;
+            let plan = made("/api/plans?force=true", json!({ "kind": "Project", "name": format!("Member {n}") })).await;
             for (currency, amount) in [("GBP", 100 * n), ("EUR", 7), ("GBP", 1)] {
                 let line = json!({ "category": "capex", "description": "Hall", "currency": currency, "planned_minor": amount });
                 lines.push(made(&format!("/api/plans/{plan}/budget-lines"), line).await);
@@ -1126,7 +1126,7 @@ async fn a_scenario_names_the_currencies_its_cap_was_not_compared_with() {
             answer.assert_status_success();
             answer.json::<Value>()["pid"].as_str().expect("pid").to_string()
         };
-        let plan = made("/api/plans", json!({ "kind": "Project", "name": "Abroad" })).await;
+        let plan = made("/api/plans?force=true", json!({ "kind": "Project", "name": "Abroad" })).await;
         let line = json!({ "category": "capex", "description": "Hall", "currency": "EUR", "planned_minor": 9_000_000 });
         made(&format!("/api/plans/{plan}/budget-lines"), line).await;
         let ask = json!({ "title": "Asked", "kind_target": "projects", "currency": "USD", "requested_minor": 5 });
@@ -1144,7 +1144,7 @@ async fn a_scenario_names_the_currencies_its_cap_was_not_compared_with() {
         assert_eq!(refused.status_code(), 422, "{}", refused.text());
         assert!(refused.text().contains("EUR, USD"), "{}", refused.text());
 
-        let local = made("/api/plans", json!({ "kind": "Project", "name": "Local" })).await;
+        let local = made("/api/plans?force=true", json!({ "kind": "Project", "name": "Local" })).await;
         let gbp = json!({ "category": "capex", "description": "Room", "currency": "GBP", "planned_minor": 100 });
         made(&format!("/api/plans/{local}/budget-lines"), gbp).await;
         let ok_body = json!({ "name": "Local capped", "plan_pids": [local], "budget_cap_minor": 100, "currency": "GBP" });
@@ -1170,7 +1170,7 @@ async fn a_commit_waits_for_a_budget_change_and_refuses_the_new_cost() {
     use project_portfolio_management::db;
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({"name":"Changing costs"})).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({"name":"Changing costs"})).await.json();
         let plan = plan["pid"].as_str().unwrap();
         let writer = App::context(ctx.environment.clone(), (*ctx.config).clone()).await.unwrap();
         let mut tx = db::begin(&writer).await.unwrap();

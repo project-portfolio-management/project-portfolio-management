@@ -25,14 +25,14 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
     request::<App, _, _>(|request, _ctx| async move {
         let body = json!({ "kind": "Project", "name": "Idempotent plan" });
 
-        // ---- without a key two identical posts make two plans (nothing changes for callers who send none)
+        // ---- without a key two identical posts (with ?force=true past FR-11a) make two plans
         request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&body)
             .await
             .assert_status_ok();
         request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&body)
             .await
             .assert_status_ok();
@@ -41,7 +41,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
         // ---- with a key the second is a replay
         let body = json!({ "kind": "Project", "name": "Keyed plan" });
         let first = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header("Idempotency-Key", "key-1")
             .json(&body)
             .await;
@@ -52,7 +52,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
         );
         let first_json: Value = first.json();
         let again = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header("Idempotency-Key", "key-1")
             .json(&body)
             .await;
@@ -68,7 +68,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
 
         // ---- the same key for a different request is refused, and writes nothing
         let other = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header("Idempotency-Key", "key-1")
             .json(&json!({ "kind": "Project", "name": "A different plan" }))
             .await;
@@ -90,7 +90,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
         // ---- a key is one value of 1 to 255 visible ASCII characters, never trimmed or cut
         for bad_key in ["has space", &"k".repeat(256)] {
             let r = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .add_header("Idempotency-Key", bad_key)
                 .json(&json!({ "kind": "Project", "name": "Badly keyed plan" }))
                 .await;
@@ -101,7 +101,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
 
         // ---- a refused request releases its key, so the corrected request runs
         let bad = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header("Idempotency-Key", "key-2")
             .json(&json!({ "kind": "Project", "name": "" }))
             .await;
@@ -110,7 +110,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
             "an empty name is refused"
         );
         let fixed = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header("Idempotency-Key", "key-2")
             .json(&json!({ "kind": "Project", "name": "Corrected plan" }))
             .await;
@@ -138,7 +138,7 @@ async fn a_retried_post_returns_the_first_answer_and_writes_once() {
         // ---- a request body over 1 MiB cannot carry a key
         let huge = json!({ "kind": "Project", "name": "x".repeat(1_100_000) });
         let refused = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header("Idempotency-Key", "key-3")
             .json(&huge)
             .await;

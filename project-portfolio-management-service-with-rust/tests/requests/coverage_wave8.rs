@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 async fn create_plan(request: &TestServer, kind: &str, name: &str) -> String {
     let body: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": kind, "name": name }))
         .await
         .json();
@@ -337,7 +337,7 @@ async fn wave8_deployment_moves_tolerances_effort_drum_and_onboarding() {
             .await
             .assert_status_ok();
         let proj_res: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Wave8 DM Proj", "parent_ref": prog }))
             .await
             .json();

@@ -32,7 +32,7 @@ async fn a_plan_exports_as_an_ms_project_file_that_reads_back() {
             let request = &request;
             async move {
                 let plan: Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&json!({ "kind": "Project", "name": name }))
                     .await
                     .json();

@@ -15,7 +15,7 @@ use serial_test::serial;
 macro_rules! create_plan {
     ($request:expr, $name:expr) => {{
         let created: Value = $request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": $name }))
             .await
             .json();
@@ -730,13 +730,13 @@ async fn plan_timeframe_changed_proposes_a_shift_via_notification() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let predecessor: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": "Predecessor", "target_date": "2026-02-01" }))
             .await
             .json();
         let predecessor_pid = predecessor["pid"].as_str().expect("pid").to_string();
         let successor: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": "Successor", "start_date": "2026-02-05", "target_date": "2026-02-20" }))
             .await
             .json();
@@ -800,13 +800,13 @@ async fn shift_dependents_applies_the_shift_without_cascading() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let predecessor: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": "Predecessor2", "target_date": "2026-03-01" }))
             .await
             .json();
         let predecessor_pid = predecessor["pid"].as_str().expect("pid").to_string();
         let successor: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": "Successor2", "start_date": "2026-03-05", "target_date": "2026-03-20" }))
             .await
             .json();
@@ -911,7 +911,7 @@ async fn shift_dependents_keeps_the_dates_it_cannot_read() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request.post("/api/plans?force=true").json(&body).await.json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let predecessor = make(json!({ "name": "Partial predecessor", "target_date": "2026-03-01" })).await;

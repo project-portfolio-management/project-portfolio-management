@@ -24,6 +24,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Real-time duplicate detection on plan creation (`FR-11a`, audit 2026-12-26 #07):** `POST /api/plans` now runs
+  kind-agnostic, visibility-filtered duplicate matching against the search index before inserting, returning RFC 9457
+  `409 Conflict` (`application/problem+json`) with `{ error, code: "duplicate_detected", detail, candidates }` when
+  visible matches exist. Passing `?force=true` bypasses the check for deliberate near-duplicates; plans hidden by
+  privacy, handling marks, or record-level ABAC never trigger `409`, and a failed visibility lookup fails closed with
+  `503 Service Unavailable`. When the Tantivy search index is unavailable at request time, creation proceeds with a
+  warning log; two concurrent creates with distinct idempotency keys are not serialized across a transaction boundary
+  (the pre-insert check is best-effort against the live search index). Updated `spec/06-functional-requirements.md`,
+  `spec/mobile-apps.md`, `project-portfolio-management-service-with-rust/spec/index.md`, `openapi.json`, and web API
+  types (`DuplicateConflictBody`). Not built: web/mobile UI 409 duplicate-confirmation prompts. Verified locally
+  against PostgreSQL 19 (all affected service DB suites plus `fmt`, `clippy`, `doc`, `--workspace --lib`, `--test main`,
+  and UI type/guard tests). Not verified: full web Playwright suite and mobile builds.
 
 ## 27 December (release 0.4.4)
 

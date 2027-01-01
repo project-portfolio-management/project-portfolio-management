@@ -28,7 +28,11 @@ async fn item(
     if let Some(target) = target {
         body["target_date"] = json!(target);
     }
-    let created: Value = request.post("/api/plans").json(&body).await.json();
+    let created: Value = request
+        .post("/api/plans?force=true")
+        .json(&body)
+        .await
+        .json();
     created["pid"].as_str().expect("pid").to_string()
 }
 
@@ -214,7 +218,7 @@ async fn dependencies_schedule_violations_and_critical_path() {
             let (start, end) = (start.to_string(), end.to_string());
             async move {
                 let created: Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&json!({
                         "kind": "Project", "name": name,
                         "parent_ref": portfolio,

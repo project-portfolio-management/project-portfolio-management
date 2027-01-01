@@ -110,7 +110,7 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
             let request = &request;
             let lead = lead.clone();
             async move {
-                let p: Value = request.post("/api/plans").add_header(lead.0, lead.1)
+                let p: Value = request.post("/api/plans?force=true").add_header(lead.0, lead.1)
                     .json(&json!({ "kind": "Product", "name": name })).await.json();
                 p["pid"].as_str().unwrap().to_string()
             }
@@ -297,7 +297,7 @@ async fn opening_a_plan_with_a_published_roadmap_is_confirmed_first() {
             (r.status_code().as_u16(), r.json::<Value>())
         };
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(lead.0.clone(), lead.1.clone())
             .json(&json!({ "kind": "Product", "name": format!("Quiet product {tag}") }))
             .await

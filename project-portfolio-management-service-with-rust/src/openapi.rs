@@ -455,7 +455,41 @@ fn crud_paths() -> Value {
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
                     "responses": {
                         "200": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlanRef" } } } },
-                        "422": { "description": "Validation failure: blank name, a containment cycle, or a malformed goal/identifier/parent_ref/in_language" }
+                        "409": {
+                            "description": "Likely visible duplicate plan(s) detected (FR-11a); RFC 9457 application/problem+json carrying error, code: \"duplicate_detected\", detail, and candidates. Pass ?force=true to create anyway.",
+                            "content": {
+                                "application/problem+json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["error", "code", "detail", "candidates"],
+                                        "properties": {
+                                            "type": { "type": "string" },
+                                            "title": { "type": "string" },
+                                            "status": { "type": "integer" },
+                                            "error": { "type": "string", "enum": ["duplicate_detected"] },
+                                            "code": { "type": "string", "enum": ["duplicate_detected"] },
+                                            "detail": { "type": "string" },
+                                            "candidates": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "required": ["pid", "name", "score", "confidence", "is_match"],
+                                                    "properties": {
+                                                        "pid": { "type": "string", "format": "uuid" },
+                                                        "name": { "type": "string" },
+                                                        "score": { "type": "number" },
+                                                        "confidence": { "type": "string" },
+                                                        "is_match": { "type": "boolean" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "422": { "description": "Validation failure: blank name, a containment cycle, or a malformed goal/identifier/parent_ref/in_language" },
+                        "503": { "description": "Visibility lookup failed during duplicate checking; creation fails closed" }
                     }
                 }
             },

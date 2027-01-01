@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 async fn create_plan(request: &TestServer, kind: &str, name: &str) -> String {
     let body: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": kind, "name": name }))
         .await
         .json();

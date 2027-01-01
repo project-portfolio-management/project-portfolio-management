@@ -171,7 +171,7 @@ async fn flow_metrics_read_plans_with_tasks_and_count_a_column_over_its_limit() 
             let request = &request;
             async move {
                 let plan: serde_json::Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&serde_json::json!({ "kind": "Project", "name": name }))
                     .await
                     .json();
@@ -242,7 +242,7 @@ async fn a_threshold_too_large_to_simulate_does_not_stop_the_sweep() {
             let request = &request;
             async move {
                 let plan: Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&json!({ "kind": "Program", "name": name }))
                     .await
                     .json();

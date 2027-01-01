@@ -96,7 +96,7 @@ async fn authenticated_controller_edge_branches() {
     request::<App, _, _>(|request, ctx| async move {
         // Seed a plan as Alice.
         let p: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(alice.0.clone(), alice.1.clone())
             .json(&json!({ "kind": "Project", "name": "AuthCov Plan" }))
             .await
@@ -502,7 +502,7 @@ async fn authenticated_controller_edge_branches() {
             422
         );
         let priv_plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(alice.0.clone(), alice.1.clone())
             .json(&json!({ "kind": "Project", "name": "Secret Proc Plan" }))
             .await
@@ -846,7 +846,7 @@ async fn authenticated_controller_edge_branches() {
             422
         );
         let wf_plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(admin.0.clone(), admin.1.clone())
             .json(&json!({ "kind": "Project", "name": "Auth WF Plan" }))
             .await
@@ -898,7 +898,7 @@ async fn authenticated_controller_edge_branches() {
 
         // 19. Deployment moves: already decided 409 (L320-323) and stale_move 409 (L371-377).
         let dm_prog: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(alice.0.clone(), alice.1.clone())
             .json(&json!({ "kind": "Program", "name": "Auth DM Prog" }))
             .await
@@ -911,7 +911,7 @@ async fn authenticated_controller_edge_branches() {
             .await
             .assert_status_ok();
         let dm_proj: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(alice.0.clone(), alice.1.clone())
             .json(&json!({ "kind": "Project", "name": "Auth DM Proj", "parent_ref": dm_prog_pid }))
             .await
@@ -983,7 +983,7 @@ async fn authenticated_controller_edge_branches() {
         // 20. Non-people reader masks person_ref in leveling, critical-chain, and critical-chain-buffers (leveling L193-198, critical_chain L133-134, buffers L212).
         let read_only = hdr(&kid, "11111111-1111-4111-8111-111111111199", &["read"]);
         let lp: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(admin.0.clone(), admin.1.clone())
             .json(&json!({ "kind": "Project", "name": "Auth Masking Plan" }))
             .await
@@ -1130,7 +1130,7 @@ async fn authenticated_controller_edge_branches() {
             422
         );
         let cyc_plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(alice.0.clone(), alice.1.clone())
             .json(&json!({ "kind": "Project", "name": "Wave11 MyWork Cycle" }))
             .await

@@ -21,7 +21,7 @@ async fn a_project_escalates_along_its_governance_path_and_the_history_is_kept()
                 if let Some(p) = parent {
                     body["parent_ref"] = json!(p);
                 }
-                let plan: Value = request.post("/api/plans").json(&body).await.json();
+                let plan: Value = request.post("/api/plans?force=true").json(&body).await.json();
                 plan["pid"].as_str().expect("pid").to_string()
             }
         };
@@ -121,7 +121,7 @@ async fn a_project_escalates_along_its_governance_path_and_the_history_is_kept()
 async fn a_red_tolerance_with_no_escalation_is_flagged_until_someone_escalates_it() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Needs escalating" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Needs escalating" })).await.json();
         let p = plan["pid"].as_str().expect("pid").to_string();
         request.post(&format!("/api/plans/{p}/risks")).json(&json!({ "title": "Vendor", "probability": 5, "impact": 5 })).await.assert_status_ok();
         let tolerance = |picture: &Value| picture["dimensions"].as_array().expect("dims").iter().find(|d| d["dimension"] == "risk").cloned().expect("risk");
@@ -159,7 +159,7 @@ async fn escalating_the_red_tolerances_raises_one_each_and_only_once() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Escalate in one go" }))
             .await
             .json();
@@ -217,7 +217,7 @@ async fn the_scheduled_task_escalates_a_red_tolerance_once_and_waits_after_it_is
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Escalated by the task" }))
             .await
             .json();
@@ -280,7 +280,7 @@ async fn the_person_an_escalation_names_is_told_in_their_inbox() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Tell them" }))
             .await
             .json();
@@ -335,7 +335,7 @@ async fn an_escalation_keeps_its_risk_as_it_stood_at_each_level() {
             answer.assert_status_ok();
             answer.json()
         };
-        let plan = async |name: &str| made("/api/plans".into(), json!({ "kind": "Project", "name": name })).await["pid"].as_str().unwrap().to_string();
+        let plan = async |name: &str| made("/api/plans?force=true".into(), json!({ "kind": "Project", "name": name })).await["pid"].as_str().unwrap().to_string();
         let (here, elsewhere) = (plan("Names a risk").await, plan("Another plan").await);
         let risk = async |plan: &str| {
             made(

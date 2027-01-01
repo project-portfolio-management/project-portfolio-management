@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 async fn create_plan(request: &TestServer, kind: &str, name: &str) -> String {
     let body: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": kind, "name": name }))
         .await
         .json();
@@ -27,7 +27,7 @@ async fn wave10_plans_collab_governance_frameworks_kpis_cost_risk_roadmaps_and_r
         // 1. Plans: parent cycle detection (plans.rs L143-146) + phonetic search (L761).
         let plan_a = create_plan(&request, "Program", "Wave10 Parent Alpha").await;
         let plan_b: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({
                 "kind": "Project",
                 "name": "Wave10 Child Beta",
@@ -573,7 +573,7 @@ async fn wave11_critical_chain_export_digest_categories_oversight_insights_and_b
 
         // 5. Insights & oversight: cross-plan dependency + late-stage plan without security risk + flex target_date.
         let p_late: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({
                 "kind": "Project",
                 "name": "Wave11 Late Stage Plan",

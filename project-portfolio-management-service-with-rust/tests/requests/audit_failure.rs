@@ -104,7 +104,7 @@ async fn a_plan_write_whose_audit_row_cannot_be_written_is_refused() {
         let failed = || Metrics::global().unwrap().audit_write_failed_total.get();
         let mark = Uuid::new_v4().to_string();
         let make = async |name: String| {
-            let made: Value = request.post("/api/plans").json(&json!({ "name": name })).await.json();
+            let made: Value = request.post("/api/plans?force=true").json(&json!({ "name": name })).await.json();
             made["pid"].as_str().expect("pid").to_string()
         };
         let (kept, other) = (make(format!("AU-13 {mark} A")).await, make(format!("AU-13 {mark} B")).await);
@@ -133,7 +133,7 @@ async fn a_plan_write_whose_audit_row_cannot_be_written_is_refused() {
             .await
             .unwrap();
         let answers = [
-            ("create", request.post("/api/plans").json(&json!({ "name": format!("AU-13 {mark} C") })).await),
+            ("create", request.post("/api/plans?force=true").json(&json!({ "name": format!("AU-13 {mark} C") })).await),
             ("edit", request.put(&format!("/api/plans/{kept}")).json(&json!({ "name": format!("AU-13 {mark} D") })).await),
             ("delete", request.delete(&format!("/api/plans/{kept}")).await),
             ("merge", request.post("/api/plans/merge").json(&json!({ "main_pid": kept, "duplicate_pid": other })).await),
@@ -194,12 +194,12 @@ async fn an_outage_and_an_undo_that_fails_are_both_said() {
         };
         let mark = Uuid::new_v4().to_string();
         let made: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": format!("Undo {mark}") }))
             .await
             .json();
         request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": format!("Below {mark}"), "parent_ref": made["pid"] }))
             .await
             .assert_status_ok();
@@ -226,7 +226,7 @@ async fn an_outage_and_an_undo_that_fails_are_both_said() {
 
         refuse("'created'", "57P03").await;
         let outage = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": format!("Outage {mark}") }))
             .await;
         refuse("'plan_template_instantiated'", "P0001").await;

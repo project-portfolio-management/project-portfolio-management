@@ -255,3 +255,57 @@ async fn a_failed_lookup_under_import_answers_503_and_stores_nothing() {
     })
     .await;
 }
+
+/// FR-11a: when `POST /api/plans` checks the search index for likely duplicates and the
+/// visibility lookup fails, it fails closed with 503 and inserts no plan.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_failed_lookup_under_plan_create_answers_503_and_creates_nothing() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Create under failure" }))
+            .await
+            .assert_status_success();
+        let count_plans = |db| async move {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM plans")
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        let before = count_plans(db).await;
+
+        sqlx::raw_sql("ALTER TABLE plan_access_settings RENAME TO plan_access_settings_fr11a")
+            .execute(db)
+            .await
+            .expect("rename");
+        let refused = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Create under failure" }))
+            .await;
+        sqlx::raw_sql("ALTER TABLE plan_access_settings_fr11a RENAME TO plan_access_settings")
+            .execute(db)
+            .await
+            .expect("rename back");
+
+        assert_eq!(refused.status_code(), 503, "{}", refused.text());
+        assert_eq!(refused.json::<Value>()["code"], "unavailable");
+        assert_eq!(count_plans(db).await, before, "no plan was inserted");
+
+        // Once the fault clears, normal duplicate conflict (409) and forced create (200) resume.
+        let dup = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Create under failure" }))
+            .await;
+        assert_eq!(dup.status_code(), 409, "{}", dup.text());
+        let forced = request
+            .post("/api/plans?force=true")
+            .json(&json!({ "kind": "Project", "name": "Create under failure" }))
+            .await;
+        assert_eq!(forced.status_code(), 200, "{}", forced.text());
+    })
+    .await;
+}

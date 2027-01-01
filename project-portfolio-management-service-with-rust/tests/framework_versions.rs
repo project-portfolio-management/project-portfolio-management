@@ -109,7 +109,7 @@ async fn an_edit_is_a_new_version_and_following_plans_keep_theirs() {
         // Two plans follow it.
         let mut plans = Vec::new();
         for n in ["Plan A", "Plan B"] {
-            let plan: Value = request.post("/api/plans").add_header(writer.0.clone(), writer.1.clone()).json(&json!({ "kind": "Project", "name": n })).await.json();
+            let plan: Value = request.post("/api/plans?force=true").add_header(writer.0.clone(), writer.1.clone()).json(&json!({ "kind": "Project", "name": n })).await.json();
             let pid = plan["pid"].as_str().unwrap().to_string();
             let r = request.put(&format!("/api/plans/{pid}/governance-framework")).add_header(writer.0.clone(), writer.1.clone()).json(&json!({ "framework_pid": fw })).await;
             assert_eq!(r.status_code(), 200, "{}", r.text());

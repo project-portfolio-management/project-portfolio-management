@@ -194,9 +194,10 @@ async fn list_and_search_are_paginated() {
     request::<App, _, _>(|request, _ctx| async move {
         for i in 0..5 {
             request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({"name": format!("Paging Plan {i}")}))
-                .await;
+                .await
+                .assert_status_ok();
         }
         super::assert_pages(&request, "/api/plans", 5).await;
         // Search pages the same way.
@@ -235,7 +236,7 @@ async fn hidden_plans_do_not_shorten_a_page_or_end_the_list() {
         let mut pids = Vec::new();
         for i in 0..9 {
             let created = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({"name": format!("Filled Plan {i}")}))
                 .await;
             pids.push(created.json::<Value>()["pid"].as_str().expect("pid").to_string());
@@ -577,7 +578,11 @@ async fn a_merge_keeps_the_survivor_out_of_a_loop_and_in_the_tree() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request
+                .post("/api/plans?force=true")
+                .json(&body)
+                .await
+                .json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let merge = async |main: &str, duplicate: &str| {
@@ -615,7 +620,11 @@ async fn a_merge_whose_record_cannot_be_written_is_refused() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let make = async |body: Value| {
-            let created: Value = request.post("/api/plans").json(&body).await.json();
+            let created: Value = request
+                .post("/api/plans?force=true")
+                .json(&body)
+                .await
+                .json();
             created["pid"].as_str().expect("pid").to_string()
         };
         let main = make(json!({ "name": "Record survivor" })).await;
@@ -884,6 +893,161 @@ async fn a_plan_date_nothing_can_read_is_refused() {
         // Once mended it is held to the rule.
         assert_eq!(put("Mended", "2026-09-30").await, 200);
         assert_eq!(put("Mended", "2026-Q3").await, 422);
+    })
+    .await;
+}
+
+/// FR-11a (audit 2026-12-26 #07): `POST /api/plans` detects visible likely duplicates in real time,
+/// returns `409 Conflict` with `{ error, code: "duplicate_detected", detail, candidates }` without
+/// inserting a second row, and allows deliberate near-duplicates only when `?force=true` is passed.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn create_detects_visible_duplicates_and_respects_force() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        // First create succeeds.
+        let first = request
+            .post("/api/plans")
+            .add_header("idempotency-key", "fr11a-first")
+            .json(&apollo_project())
+            .await;
+        assert_eq!(first.status_code(), 200, "{}", first.text());
+        let first_pid = first.json::<Value>()["pid"]
+            .as_str()
+            .expect("pid")
+            .to_string();
+
+        // Deterministic twin under a fresh idempotency key returns 409 RFC 9457 problem+json
+        // with candidate list and writes no second row.
+        let twin_body = json!({
+            "kind": "Program",
+            "name": "Apollo migration",
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": "apollo" }]
+        });
+        let dup = request
+            .post("/api/plans")
+            .add_header("idempotency-key", "fr11a-twin")
+            .json(&twin_body)
+            .await;
+        assert_eq!(dup.status_code(), 409, "{}", dup.text());
+        assert_eq!(
+            dup.header("content-type"),
+            "application/problem+json",
+            "409 conflict must use RFC 9457 problem+json"
+        );
+        let conflict: Value = dup.json();
+        assert_eq!(conflict["error"], "duplicate_detected", "{conflict}");
+        assert_eq!(conflict["code"], "duplicate_detected", "{conflict}");
+        assert_eq!(conflict["status"], 409, "{conflict}");
+        assert!(conflict["detail"].is_string(), "{conflict}");
+        let candidates = conflict["candidates"].as_array().expect("candidates");
+        assert_eq!(candidates.len(), 1, "{conflict}");
+        assert_eq!(candidates[0]["pid"], first_pid, "{conflict}");
+
+        // Explicit ?force=false still returns 409; invalid ?force=maybe returns 400.
+        let explicit_false = request
+            .post("/api/plans?force=false")
+            .json(&twin_body)
+            .await;
+        assert_eq!(
+            explicit_false.status_code(),
+            409,
+            "{}",
+            explicit_false.text()
+        );
+        let bad_force = request
+            .post("/api/plans?force=maybe")
+            .json(&twin_body)
+            .await;
+        assert_eq!(bad_force.status_code(), 400, "{}", bad_force.text());
+
+        let list_before_force: Value = request.get("/api/plans").await.json();
+        assert_eq!(
+            list_before_force.as_array().expect("list").len(),
+            1,
+            "409 must not insert a second row: {list_before_force}"
+        );
+
+        // A 409 refusal releases the idempotency key (BR-1), so retrying with ?force=true
+        // under the same Idempotency-Key succeeds rather than answering 422 idempotency_key_reused.
+        let forced = request
+            .post("/api/plans?force=true")
+            .add_header("idempotency-key", "fr11a-twin")
+            .json(&twin_body)
+            .await;
+        assert_eq!(forced.status_code(), 200, "{}", forced.text());
+        let list_after_force: Value = request.get("/api/plans").await.json();
+        assert_eq!(
+            list_after_force.as_array().expect("list").len(),
+            2,
+            "force=true must create the second row: {list_after_force}"
+        );
+    })
+    .await;
+}
+
+/// FR-11a privacy and lifecycle boundary: a private plan the caller cannot see and a soft-deleted
+/// plan must never trigger `409 duplicate_detected` on `POST /api/plans`.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn create_duplicate_check_ignores_private_and_soft_deleted_plans() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        // 1. Private plan with no members is invisible to the anonymous caller -> no 409 leak.
+        let secret_body = json!({
+            "kind": "Project",
+            "name": "Phoenix Confidential Transition",
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": "PHX" }]
+        });
+        let created = request.post("/api/plans").json(&secret_body).await;
+        assert_eq!(created.status_code(), 200, "{}", created.text());
+        let secret_pid = created.json::<Value>()["pid"]
+            .as_str()
+            .expect("pid")
+            .to_string();
+        sqlx::query(
+            "INSERT INTO plan_access_settings (pid, plan_pid, private, members, created_at, updated_at)
+             VALUES (gen_random_uuid(), $1::uuid, true, '[]', now(), now())",
+        )
+        .bind(&secret_pid)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .expect("mark plan private");
+
+        let twin_of_private = request.post("/api/plans").json(&secret_body).await;
+        assert_eq!(
+            twin_of_private.status_code(),
+            200,
+            "private plan must not leak via 409: {}",
+            twin_of_private.text()
+        );
+
+        // 2. Soft-deleted plan is no longer live -> recreating its name/identifier must succeed.
+        let gone_body = json!({
+            "kind": "Project",
+            "name": "Sunset Legacy Ledger",
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": "SUNSET" }]
+        });
+        let gone = request.post("/api/plans").json(&gone_body).await;
+        assert_eq!(gone.status_code(), 200, "{}", gone.text());
+        let gone_pid = gone.json::<Value>()["pid"]
+            .as_str()
+            .expect("pid")
+            .to_string();
+        request
+            .delete(&format!("/api/plans/{gone_pid}"))
+            .await
+            .assert_status_ok();
+
+        let recreated = request.post("/api/plans").json(&gone_body).await;
+        assert_eq!(
+            recreated.status_code(),
+            200,
+            "soft-deleted plan must not trigger 409: {}",
+            recreated.text()
+        );
     })
     .await;
 }

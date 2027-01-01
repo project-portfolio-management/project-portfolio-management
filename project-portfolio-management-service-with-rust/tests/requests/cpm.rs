@@ -38,7 +38,7 @@ async fn float_critical_chains_cycles_unscheduled_and_what_moved() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -267,7 +267,7 @@ async fn float_critical_chains_cycles_unscheduled_and_what_moved() {
 async fn calendars_constraints_deadlines_and_a_persons_absence() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Gemini" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Gemini" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
 
         // The default calendar, then validation, then a Monday-to-Friday calendar with a holiday.
@@ -384,7 +384,7 @@ const MSPDI: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 async fn a_reimport_keeps_what_it_cannot_read() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Kept" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Kept" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let project = |start: &str, duration: &str, kind: &str, on: &str, deadline: &str| {
             format!(
@@ -503,7 +503,7 @@ async fn an_ms_project_file_imports_once_idempotently_and_reports_what_it_droppe
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -682,7 +682,7 @@ async fn an_ms_project_file_imports_once_idempotently_and_reports_what_it_droppe
 async fn capacity_is_read_per_day_from_availability_ranges() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let who = "person:3f2c6b7e-0000-4000-8000-0000000000bb";
         request
@@ -791,7 +791,7 @@ async fn capacity_is_read_per_day_from_availability_ranges() {
 async fn proposed_bookings_never_count_until_committed() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let (a, b) = ("person:3f2c6b7e-0000-4000-8000-0000000000c1", "person:3f2c6b7e-0000-4000-8000-0000000000c2");
         let alloc = |who: &str, pct: i64, booking: Option<&str>| {
@@ -852,7 +852,7 @@ async fn baselines_are_append_only_and_variance_separates_slip_added_and_removed
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -1019,7 +1019,7 @@ async fn the_baseline_limit_refuses_rather_than_overwrites() {
     unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_MAX_SCHEDULE_BASELINES", "2") };
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Limit" }))
             .await
             .json();
@@ -1058,7 +1058,7 @@ async fn the_baseline_limit_refuses_rather_than_overwrites() {
 async fn the_raci_matrix_refuses_two_accountable_and_reports_gaps() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let (ann, bob, cy) = (
             "person:3f2c6b7e-0000-4000-8000-0000000000a1",
@@ -1141,7 +1141,7 @@ async fn the_raci_matrix_refuses_two_accountable_and_reports_gaps() {
 async fn earned_value_is_computed_per_currency_and_says_when_it_cannot() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let ev = || {
             let (request, url) = (&request, format!("/api/plans/{p}/earned-value"));
@@ -1256,7 +1256,11 @@ async fn ev_plan(
     if let Some(p) = parent {
         body["parent_ref"] = json!(p);
     }
-    let plan: Value = request.post("/api/plans").json(&body).await.json();
+    let plan: Value = request
+        .post("/api/plans?force=true")
+        .json(&body)
+        .await
+        .json();
     let p = plan["pid"].as_str().unwrap().to_string();
     let today = project_portfolio_management::datetime::Timestamp::now().date_naive();
     request
@@ -1299,7 +1303,7 @@ async fn evm_forecasts_name_their_formula_and_the_series_and_rollup_stay_honest(
     request::<App, _, _>(|request, _ctx| async move {
         // BAC 4 000 (10 calendar days ending today at 1 000, 10 more at 3 000); 2 of 4 done: EV 2 000; AC 2 500;
         // PV today 1 000, so SPI 2.00 and CPI 0.80.
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let today = project_portfolio_management::datetime::Timestamp::now().date_naive();
         let day = |n: i64| (today.checked_add_signed(project_portfolio_management::datetime::Duration::try_days(n).unwrap()).unwrap()).to_string();
@@ -1373,7 +1377,7 @@ async fn evm_forecasts_name_their_formula_and_the_series_and_rollup_stay_honest(
         assert!(csv.text().contains(",4000,,\n"), "no EV or AC is invented on the baseline's last day: {}", csv.text());
 
         // Roll-up: a parent with no baseline of its own, a GBP child and a USD child. Currencies stay apart.
-        let parent: Value = request.post("/api/plans").json(&json!({ "kind": "Portfolio", "name": "Programme" })).await.json();
+        let parent: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Portfolio", "name": "Programme" })).await.json();
         let parent = parent["pid"].as_str().unwrap().to_string();
         ev_plan(&request, "GBP child", Some(&parent), "GBP", 1000, 1, 1, 400).await; // EV 500, AC 400
         ev_plan(&request, "USD child", Some(&parent), "USD", 2000, 1, 0, 1000).await; // EV 2 000, AC 1 000
@@ -1396,7 +1400,7 @@ async fn leveling_proposes_within_float_and_applies_only_when_confirmed() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -1489,7 +1493,7 @@ async fn the_critical_chain_crosses_paths_where_one_person_is_shared() {
             let request = &request;
             async move {
                 let p: Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&json!({ "kind": "Project", "name": name }))
                     .await
                     .json();
@@ -1579,7 +1583,7 @@ async fn aggressive_and_safe_estimates_are_recorded_reused_and_never_defaulted()
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -1705,7 +1709,7 @@ async fn buffers_are_sized_from_removed_safety_and_a_feeder_that_would_push_the_
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -1816,7 +1820,7 @@ async fn a_milestone_on_the_chain_does_not_refuse_the_buffers_and_a_lag_takes_ro
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -1922,7 +1926,7 @@ async fn work_with_negative_float_counts_in_the_declared_buffer() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Program", "name": "Apollo" }))
             .await
             .json();
@@ -1964,7 +1968,7 @@ async fn work_with_negative_float_counts_in_the_declared_buffer() {
 async fn buffer_management_reads_consumption_names_the_red_chain_and_records_recovery() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let (p1, p2) = (format!("person:{}", uuid::Uuid::new_v4()), format!("person:{}", uuid::Uuid::new_v4()));
         let mut ids = std::collections::HashMap::new();
@@ -2097,7 +2101,7 @@ async fn portfolio_resources_show_role_gaps_placeholders_and_honest_hours() {
         let mk_plan = |name: &'static str| {
             let request = &request;
             async move {
-                let p: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": name })).await.json();
+                let p: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": name })).await.json();
                 p["pid"].as_str().unwrap().to_string()
             }
         };
@@ -2230,7 +2234,7 @@ async fn schedule_risk_is_seeded_honest_about_inputs_and_uses_register_events() 
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -2409,7 +2413,7 @@ async fn schedule_health_runs_fourteen_checks_and_never_passes_what_it_cannot_co
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -2622,13 +2626,13 @@ async fn milestones_follow_their_tasks_forecast_slip_and_reopen_honestly() {
     request::<App, _, _>(|request, _ctx| async move {
         use axum::http::StatusCode as S;
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let other: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Other" }))
             .await
             .json();
@@ -2836,7 +2840,7 @@ async fn cost_and_joint_risk_are_seeded_per_currency_and_share_one_event() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         use axum::http::StatusCode as S;
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let a = task(&request, &p, "A", Some("2026-10-05"), Some(5)).await;
         let b = task(&request, &p, "B", None, Some(3)).await;
@@ -2959,7 +2963,7 @@ async fn assignments_follow_their_rule_and_work_is_spread_exactly_over_working_d
         use axum::http::StatusCode as S;
         let who = "person:00000000-0000-4000-8000-0000000000a1";
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
             .await
             .json();
@@ -3207,7 +3211,7 @@ async fn assignments_follow_their_rule_and_work_is_spread_exactly_over_working_d
 
         // The portfolio is the sum of the plans; a plan with no assignments says so.
         let empty: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Empty" }))
             .await
             .json();
@@ -3288,7 +3292,7 @@ async fn cost_rates_price_work_by_date_and_never_rewrite_an_actual() {
     request::<App, _, _>(|request, ctx| async move {
         use axum::http::StatusCode as S;
         let who = "person:00000000-0000-4000-8000-0000000000b1";
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Costed" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Costed" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         request.put(&format!("/api/plans/{p}/calendar")).json(&json!({ "weekdays": "1111100" })).await.assert_status_ok();
 
@@ -3435,7 +3439,7 @@ async fn earned_value_can_take_its_actual_cost_from_recorded_labour() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let who = "person:00000000-0000-4000-8000-0000000000d1";
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let today = project_portfolio_management::datetime::Timestamp::now().date_naive();
         let day = |n: i64| (today.checked_add_signed(project_portfolio_management::datetime::Duration::try_days(n).unwrap()).unwrap()).to_string();
@@ -3486,7 +3490,7 @@ async fn the_what_if_sandbox_previews_without_writing_and_commits_exactly_what_i
     request::<App, _, _>(|request, ctx| async move {
         use axum::http::StatusCode as S;
         let who = "person:00000000-0000-4000-8000-0000000000e1";
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Sandbox" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Sandbox" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         request.put(&format!("/api/plans/{p}/calendar")).json(&json!({ "weekdays": "1111100" })).await.assert_status_ok();
         let a: Value = request.post(&format!("/api/plans/{p}/tasks")).json(&json!({
@@ -3624,7 +3628,7 @@ async fn onboarding_checklists_access_closeout_and_handover_work_end_to_end() {
         use axum::http::StatusCode as S;
         let ana = "person:00000000-0000-4000-8000-0000000000a1";
         let ben = "person:00000000-0000-4000-8000-0000000000a2";
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let audits = |action: &'static str| {
             let db = project_portfolio_management::db::pool(&ctx);
@@ -3797,7 +3801,7 @@ async fn a_raci_role_both_people_hold_is_handed_over_once() {
     request::<App, _, _>(|request, ctx| async move {
         let ana = "person:0c4f1e2a-0000-4000-8000-00000000000a";
         let ben = "person:0c4f1e2a-0000-4000-8000-00000000000b";
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Shared" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Shared" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let t = task(&request, &p, "Shared work", None, None).await;
         request
@@ -3855,7 +3859,7 @@ async fn work_held_under_a_reference_of_an_older_form_is_handed_over() {
         let bare = hyphened.replace('-', "");
         let named = "person:ana@example.com";
         let ben = "person:0c4f1e2a-0000-4000-8000-00000000000b";
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Older" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Older" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let url = |what: &str| format!("/api/plans/{p}/handover/{what}");
         for held in [bare.as_str(), named] {
@@ -3890,7 +3894,7 @@ async fn a_hammock_follows_its_links_and_never_touches_the_network() {
     request::<App, _, _>(|request, _ctx| async move {
         use axum::http::StatusCode as S;
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Hammocks" }))
             .await
             .json();
@@ -3989,7 +3993,7 @@ async fn a_hammock_follows_its_links_and_never_touches_the_network() {
             .await
             .assert_status(S::UNPROCESSABLE_ENTITY);
         let other: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Other" }))
             .await
             .json();
@@ -4200,7 +4204,7 @@ async fn tasks_of_different_plans_can_depend_on_each_other_and_float_follows() {
             let request = &request;
             async move {
                 let p: Value = request
-                    .post("/api/plans")
+                    .post("/api/plans?force=true")
                     .json(&json!({ "kind": "Project", "name": name }))
                     .await
                     .json();
@@ -4356,7 +4360,7 @@ async fn hammocks_do_not_break_commits_and_the_database_holds_the_line() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         use axum::http::StatusCode as S;
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Hardening" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Hardening" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         request.put(&format!("/api/plans/{p}/calendar")).json(&json!({ "weekdays": "1111111" })).await.assert_status_ok();
         let a = task(&request, &p, "A", Some("2026-10-05"), Some(3)).await;
@@ -4401,7 +4405,7 @@ async fn jira_and_asana_exports_import_idempotently_and_report_what_they_drop() 
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         use axum::http::StatusCode as S;
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Imported" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Imported" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let jira = "Issue key,Summary,Status,Assignee,Due date,Parent,Outward issue link (Blocks),Outward issue link (Relates),Sprint\n\
 P-1,Epic,In Progress,Ann,15/Oct/26 12:00 AM,,,,S1\n\
@@ -4484,7 +4488,7 @@ async fn a_risk_on_a_task_with_no_dates_is_named_as_skipped() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Undated work" }))
             .await
             .json();
@@ -4532,7 +4536,7 @@ async fn the_time_based_index_stops_when_the_work_is_finished() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let db = project_portfolio_management::db::pool(&ctx);
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Finished" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Finished" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let today = project_portfolio_management::tz::deployment_today();
         let day = |n: i64| today.plus_days(n).unwrap().to_string();
@@ -4605,7 +4609,7 @@ async fn the_day_of_an_import_or_a_move_is_not_the_day_the_work_was_finished() {
             let (request, body) = (&request, json!({ "currency": "GBP", "periods": [
                 { "period_start": day(-29), "period_end": day(-10), "planned_minor": 2000 } ] }));
             async move {
-                let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": name })).await.json();
+                let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": name })).await.json();
                 let p = plan["pid"].as_str().unwrap().to_string();
                 request.post(&format!("/api/plans/{p}/budget-baselines")).json(&body).await.assert_status_ok();
                 p
@@ -4683,7 +4687,7 @@ async fn the_earned_value_rollup_reads_any_depth_and_says_what_it_left_out() {
             if let Some(parent) = chain.last() {
                 body["parent_ref"] = json!(parent);
             }
-            let v: Value = request.post("/api/plans").json(&body).await.json();
+            let v: Value = request.post("/api/plans?force=true").json(&body).await.json();
             chain.push(v["pid"].as_str().unwrap().to_string());
         }
         let (root, leaf) = (&chain[0], &chain[12]);

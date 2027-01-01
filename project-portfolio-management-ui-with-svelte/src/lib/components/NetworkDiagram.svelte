@@ -9,7 +9,7 @@
   import { enumLabel } from "#lib/enum-labels.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { businessDays } from "#lib/units.js";
-  import { arrow, formatDayMonth } from "#lib/locale-format.js";
+  import { arrow, formatDayMonth, formatDate } from "#lib/locale-format.js";
   import type { CpmEdge, CpmNode } from "#lib/api/ppm.js";
   import { floatState, layoutNetwork } from "#lib/cpm-view.js";
 
@@ -111,7 +111,7 @@
             transform="translate({p.x},{p.y})"
             tabindex="0"
             role="button"
-            aria-label={t(st.key === "critical" ? "c.NetworkDiagram.task_summary_critical" : "c.NetworkDiagram.task_summary", { title: n.title ?? t("c.NetworkDiagram.task_fallback"), early_start: n.early_start, early_finish: n.early_finish, total_float: n.total_float })}
+            aria-label={t(st.key === "critical" ? "c.NetworkDiagram.task_summary_critical" : "c.NetworkDiagram.task_summary", { title: n.title ?? t("c.NetworkDiagram.task_fallback"), early_start: formatDate(n.early_start), early_finish: formatDate(n.early_finish), total_float: n.total_float })}
             onclick={() => onselect?.(n.pid)}
             onkeydown={(ev) => {
               if (ev.key === "Enter" || ev.key === " ") {

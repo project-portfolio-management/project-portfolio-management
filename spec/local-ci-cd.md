@@ -120,6 +120,20 @@ A timeout is inconclusive. Report the affected mutants and fail the job until a 
 the tests catch them. A survivor also fails the job, including a run with both survivors and timeouts.
 Historical benchmark counts describe their original runs.
 
+One exception (AU-278): a mutant whose loop cannot end can never be reported by a test, only timed out, and no
+rerun changes that. `scripts/run-mutants.sh` accepts a timeout that is listed in the workspace's
+`.cargo/mutants-loops.txt`; it still fails on any other timeout and on any survivor.
+
+- An entry is added only after the loop has been read, and states why it cannot end. A loop whose only exit is a
+  counter overflowing after some 10^17 passes counts, and its entry says so. A test that is only slow under a
+  mutant does not count: change the test so that it fails sooner.
+- An entry names the file, the mutant and the text of the source line it changes, not the line number, so that an
+  edit above the loop does not undo it and the same mutant on a line with other text is not accepted by it. A line
+  with identical text elsewhere in the function is accepted like the listed one. An entry accepts one mutant; two
+  mutants alike need two entries. Editing the line makes the entry stale, unless the file has the same text on another
+  line: the script's test looks for the text anywhere in the file.
+- An entry is not an exclusion: the mutant still runs, and a run in which a test catches it is fine.
+
 ### Push retries (AU-240)
 
 The gate refuses to stamp a pass when the checked-out commit changes during checks. A failed push requires

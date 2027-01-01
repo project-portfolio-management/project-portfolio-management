@@ -130,7 +130,8 @@ pub struct CsvRecord {
 ///
 /// # Errors
 ///
-/// A message when a quoted field is never closed.
+/// A message when a quoted field is never closed, or a carriage return outside
+/// quotes has no line feed after it.
 pub fn csv_parse(text: &str) -> Result<Vec<CsvRecord>, String> {
     let mut out: Vec<CsvRecord> = Vec::new();
     let mut cells: Vec<String> = Vec::new();
@@ -164,7 +165,15 @@ pub fn csv_parse(text: &str) -> Result<Vec<CsvRecord>, String> {
                 cells.push(std::mem::take(&mut cell));
                 touched = true;
             }
-            '\r' => {}
+            // A CR before another CR, a LF or the end adds nothing. One anywhere else would end a line in a file that
+            // ends them with CR alone, which then reads as a header and no rows (AU-259).
+            '\r' if matches!(chars.peek(), Some('\r' | '\n') | None) => {}
+            '\r' => {
+                return Err(
+                    "a carriage return has no line feed after it; save the file with LF or CRLF line ends"
+                        .to_string(),
+                );
+            }
             '\n' => {
                 // A cell or a separator since the last line break always sets `touched`, so it alone says whether
                 // this line held a record.
@@ -204,6 +213,9 @@ pub struct Decoded {
     pub row_number: usize,
     /// Physical line the row starts on.
     pub source_line: usize,
+    /// The fields the row states: the CSV columns it has a cell for, or the keys of its JSON object. Empty for a
+    /// row that could not be read.
+    pub given: std::collections::BTreeSet<String>,
     /// The plan and its optional `pid`, or every problem found.
     pub result: Result<(Option<String>, Plan), Vec<RowError>>,
 }
@@ -241,6 +253,23 @@ fn plan_of(
             )]);
         }
     };
+    // A key the format does not have is reported, never dropped silently, as a CSV column is (AU-259).
+    let unknown: Vec<RowError> = obj
+        .keys()
+        .filter(|key| !CSV_COLUMNS.contains(&key.as_str()))
+        .map(|key| {
+            err(
+                row,
+                line,
+                key,
+                "unmapped_field",
+                "this key is not part of the plan format".into(),
+            )
+        })
+        .collect();
+    if !unknown.is_empty() {
+        return Err(unknown);
+    }
     // A natural key is trimmed whatever the format, as for CSV (`KEY_COLUMNS`): the key a row is matched by is the
     // trimmed text, and a kept space would make a second import of the same JSONL miss the plan the first one made.
     for key in KEY_COLUMNS {
@@ -272,9 +301,15 @@ fn plan_of(
         })
 }
 
+/// The source without a leading UTF-8 byte order mark, which spreadsheets write and which is not data (AU-259).
+fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
 /// Decode a JSONL source: one plan object per non-blank line.
 #[must_use]
 pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
+    let text = without_bom(text);
     let mut out = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         if raw.trim().is_empty() {
@@ -282,8 +317,12 @@ pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
         }
         let row = out.len() + 1;
         let line = i + 1;
+        let mut given = std::collections::BTreeSet::new();
         let result = match serde_json::from_str::<Value>(raw) {
-            Ok(Value::Object(o)) => plan_of(o, row, line),
+            Ok(Value::Object(o)) => {
+                given = o.keys().cloned().collect();
+                plan_of(o, row, line)
+            }
             Ok(_) => Err(vec![err(
                 row,
                 line,
@@ -302,6 +341,7 @@ pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
         out.push(Decoded {
             row_number: row,
             source_line: line,
+            given,
             result,
         });
     }
@@ -312,18 +352,42 @@ pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
 ///
 /// # Errors
 ///
-/// A message when the CSV is malformed or has no header.
+/// A message when the CSV is malformed, has no header, or names a column twice.
 pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
-    let mut records = csv_parse(text)?.into_iter();
+    let mut records = csv_parse(without_bom(text))?.into_iter();
     let header = records
         .next()
         .ok_or_else(|| "the CSV has no header row".to_string())?;
     let columns: Vec<String> = header.cells.iter().map(|c| c.trim().to_string()).collect();
+    // Of two columns with one name the last would win (AU-259). The names are not repeated: a file with no header
+    // has its first row of data here.
+    for (i, name) in columns.iter().enumerate() {
+        if !name.is_empty()
+            && let Some(first) = columns[..i].iter().position(|c| c == name)
+        {
+            return Err(format!(
+                "the CSV header names one column twice, as columns {} and {}",
+                first + 1,
+                i + 1
+            ));
+        }
+    }
     let mut out = Vec::new();
     for rec in records {
         let row = out.len() + 1;
         let mut errors = Vec::new();
         let mut obj = Map::new();
+        // An unquoted comma shifts every later value one column, and the last has none (AU-259).
+        if rec.cells.len() > columns.len() {
+            errors.push(err(
+                row,
+                rec.line,
+                "",
+                "decode",
+                "the row has more cells than the header has columns; quote a value that has a comma"
+                    .into(),
+            ));
+        }
         for (i, name) in columns.iter().enumerate() {
             let raw = rec.cells.get(i).map_or("", String::as_str);
             // An empty or blank cell carries nothing, whatever its column.
@@ -371,13 +435,69 @@ pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
         } else {
             Err(errors)
         };
+        // A short row has no cell for its last columns, so it states nothing about them.
+        let given = columns
+            .iter()
+            .zip(&rec.cells)
+            .map(|(name, _)| name.clone())
+            .collect();
         out.push(Decoded {
             row_number: row,
             source_line: rec.line,
+            given,
             result,
         });
     }
     Ok(out)
+}
+
+/// `row` written over `stored`: a field named in `given` takes the row's value, and every other one stays as stored
+/// (AU-250). A field the row states as empty (a blank CSV cell, a JSON `null` or `[]`) is therefore cleared.
+///
+/// # Errors
+///
+/// When a plan cannot be written as JSON or read back.
+pub fn overlay(
+    stored: &Plan,
+    row: &Plan,
+    given: &std::collections::BTreeSet<String>,
+) -> Result<Plan, serde_json::Error> {
+    let mut merged = serde_json::to_value(stored)?;
+    let row = serde_json::to_value(row)?;
+    if let (Some(merged), Some(row)) = (merged.as_object_mut(), row.as_object()) {
+        for (field, value) in row {
+            if given.contains(field) {
+                merged.insert(field.clone(), value.clone());
+            }
+        }
+    }
+    serde_json::from_value(merged)
+}
+
+/// The field a masked export leaves out.
+const LEAD: &str = "lead_ref";
+
+/// The masked export as JSONL: [`encode_jsonl`] without a `lead_ref` key.
+#[must_use]
+pub fn encode_masked_jsonl(items: &[(Uuid, Value)]) -> String {
+    let items: Vec<(Uuid, Value)> = items
+        .iter()
+        .map(|(pid, plan)| {
+            let mut plan = plan.clone();
+            if let Some(obj) = plan.as_object_mut() {
+                obj.remove(LEAD);
+            }
+            (*pid, plan)
+        })
+        .collect();
+    encode_jsonl(&items)
+}
+
+/// The masked export as CSV: [`encode_csv`] without a `lead_ref` column.
+#[must_use]
+pub fn encode_masked_csv(items: &[(Uuid, Value)]) -> String {
+    let columns: Vec<&str> = CSV_COLUMNS.iter().copied().filter(|c| *c != LEAD).collect();
+    csv_of(&columns, items)
 }
 
 /// Encode plans (with their pids) as JSONL: the plan object plus `pid`.
@@ -396,14 +516,14 @@ pub fn encode_jsonl(items: &[(Uuid, Value)]) -> String {
 /// Encode plans (with their pids) as CSV, JSON-in-cell for nested fields.
 #[must_use]
 pub fn encode_csv(items: &[(Uuid, Value)]) -> String {
-    let mut out = csv_row(
-        &CSV_COLUMNS
-            .iter()
-            .map(|c| (*c).to_string())
-            .collect::<Vec<_>>(),
-    );
+    csv_of(CSV_COLUMNS, items)
+}
+
+/// A header of `columns` and one record per plan.
+fn csv_of(columns: &[&str], items: &[(Uuid, Value)]) -> String {
+    let mut out = csv_row(&columns.iter().map(|c| (*c).to_string()).collect::<Vec<_>>());
     for (pid, plan) in items {
-        let cells: Vec<String> = CSV_COLUMNS
+        let cells: Vec<String> = columns
             .iter()
             .map(|col| {
                 if *col == "pid" {
@@ -429,7 +549,7 @@ pub fn encode_csv(items: &[(Uuid, Value)]) -> String {
 }
 
 /// The ways an existing plan may be identified, strongest first.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Key {
     /// The plan's own pid.
     Pid(Uuid),
@@ -449,9 +569,33 @@ pub enum Key {
     },
 }
 
+/// What tools write where they have no identifier (AU-251).
+const PLACEHOLDERS: [&str; 9] = [
+    "n/a", "n.a.", "na", "tbd", "tbc", "none", "unknown", "null", "nil",
+];
+
+/// Whether an identifier value, an owner or a code names nothing: no letter or digit, a URL that is a scheme and no
+/// more, the all-zero UUID, or one of [`PLACEHOLDERS`], in any case or width, the spaces in it and a `#` before it
+/// aside. The matcher's rule of the same name says the same (spec §15 there); keep the two alike.
+fn names_nothing(value: &str) -> bool {
+    let mut value = project_portfolio_management_matcher::normalize::fold(value);
+    value.retain(|c| !c.is_whitespace());
+    let word = value.trim_start_matches('#');
+    // Not `Uuid::parse_str`, which refuses braced and `urn:uuid:` forms written without hyphens.
+    let digits = word
+        .trim_start_matches("urn:uuid:")
+        .trim_matches(['{', '}'])
+        .replace('-', "");
+    !value.chars().any(char::is_alphanumeric)
+        || value.ends_with("://")
+        || PLACEHOLDERS.contains(&word)
+        || (digits.len() == 32 && digits.bytes().all(|b| b == b'0'))
+}
+
 /// The keys a row offers, in precedence order: `pid`; every **deterministic**
 /// identifier; then `(owner_org_id, code)` — and only when the owner is
-/// present (a bare `code` is **not** a key). An empty result means keyless.
+/// present (a bare `code` is **not** a key). A placeholder value, owner or code is no key (AU-251).
+/// An empty result means keyless.
 #[must_use]
 pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
     let mut out = Vec::new();
@@ -459,7 +603,7 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
         out.push(Key::Pid(p));
     }
     for id in &plan.identifiers {
-        if id.scheme.is_deterministic() && !id.value.trim().is_empty() {
+        if id.scheme.is_deterministic() && !names_nothing(&id.value) {
             let scheme = serde_json::to_value(&id.scheme)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_string))
@@ -471,9 +615,9 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
         }
     }
     if let (Some(owner), Some(code)) = (plan.owner_org_id.as_deref(), plan.code.as_deref())
-        && !owner.trim().is_empty()
-        // A code with no letter or digit (`--`) names nothing (AU-44), as in the matcher's comparison.
-        && !project_portfolio_management_matcher::normalize::code(code).is_empty()
+        // A code with no letter or digit (`--`) names nothing (AU-44), nor does a placeholder owner or code (AU-251).
+        && !names_nothing(owner)
+        && !names_nothing(code)
     {
         out.push(Key::OwnerCode {
             owner: owner.trim().to_string(),
@@ -481,6 +625,28 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
         });
     }
     out
+}
+
+/// A plan's identifier and owner-code keys as the matcher compares them (AU-262): an identifier value without regard
+/// to case, width or outer spaces, a code by its letters and digits. Two plans that share one are certain duplicates.
+/// Only for holding a row for review: a plan is written over by [`keys_of`] alone.
+#[must_use]
+pub fn compared_keys(plan: &Plan) -> Vec<Key> {
+    use project_portfolio_management_matcher::normalize;
+    keys_of(None, plan)
+        .into_iter()
+        .map(|key| match key {
+            Key::Identifier { scheme, value } => Key::Identifier {
+                scheme,
+                value: normalize::fold(&value),
+            },
+            Key::OwnerCode { owner, code } => Key::OwnerCode {
+                owner,
+                code: normalize::code(&code),
+            },
+            pid @ Key::Pid(_) => pid,
+        })
+        .collect()
 }
 
 /// The job's counters. They **always reconcile**.
@@ -822,6 +988,103 @@ mod tests {
         }
     }
 
+    /// AU-251: what a tool writes where it has no identifier names no plan.
+    #[test]
+    fn a_placeholder_is_not_a_key() {
+        let of = |scheme: &str, value: &str| {
+            let plan: Plan = serde_json::from_value(json!({
+                "name": "x", "identifiers": [{ "scheme": scheme, "value": value }]
+            }))
+            .unwrap();
+            keys_of(None, &plan)
+        };
+        let owned = |code: &str| {
+            let plan: Plan = serde_json::from_value(
+                json!({ "name": "x", "owner_org_id": "organization:x", "code": code }),
+            )
+            .unwrap();
+            keys_of(None, &plan)
+        };
+        for nothing in [
+            "",
+            "  ",
+            "-",
+            " -- ",
+            "#",
+            "?",
+            "\u{200b}",
+            "N/A",
+            "n/a",
+            "NA",
+            " tbd ",
+            "None",
+            "Unknown",
+            "https://",
+            "Ｎ／Ａ",
+            "#N/A",
+            "N.A.",
+            "N / A",
+            "TBC",
+            "null",
+            "Nil",
+            "00000000-0000-0000-0000-000000000000",
+            "{00000000-0000-0000-0000-000000000000}",
+            "urn:uuid:00000000-0000-0000-0000-000000000000",
+            "00000000000000000000000000000000",
+            "{00000000000000000000000000000000}",
+            "urn:uuid:00000000000000000000000000000000",
+        ] {
+            assert!(of("JiraProjectKey", nothing).is_empty(), "{nothing:?}");
+            assert!(of("Uri", nothing).is_empty(), "{nothing:?}");
+            assert!(owned(nothing).is_empty(), "code {nothing:?}");
+        }
+        for real in [
+            "0",
+            "NAB",
+            "N-A-1",
+            "none-such",
+            "TBD2",
+            "urn:x",
+            "项目",
+            "#1",
+            "00000000-0000-0000-0000-000000000001",
+            "123e4567e89b12d3a456426614174000",
+        ] {
+            assert_eq!(of("JiraProjectKey", real).len(), 1, "{real:?}");
+            assert_eq!(owned(real).len(), 1, "code {real:?}");
+        }
+    }
+
+    // AU-251: a placeholder in place of an owner is no owner, so its codes are no key.
+    #[test]
+    fn a_placeholder_owner_makes_no_key() {
+        let owned = |owner: &str| {
+            let plan: Plan = serde_json::from_value(
+                json!({ "name": "x", "owner_org_id": owner, "code": "001" }),
+            )
+            .unwrap();
+            keys_of(None, &plan)
+        };
+        for nothing in [
+            "N/A",
+            "",
+            "  ",
+            "\u{200b}",
+            "-",
+            "#",
+            "n.a.",
+            "TBD",
+            "unknown",
+            "null",
+            "00000000-0000-0000-0000-000000000000",
+        ] {
+            assert!(owned(nothing).is_empty(), "owner {nothing:?}");
+        }
+        for real in ["organization:x", "NAB", "1"] {
+            assert_eq!(owned(real).len(), 1, "owner {real:?}");
+        }
+    }
+
     #[test]
     fn counters_reconcile_and_name_the_terminal_status() {
         let ok = Counters {
@@ -902,6 +1165,108 @@ mod tests {
         );
     }
 
+    /// The `(field, code)` of each error of a row that failed.
+    fn refused(row: &Decoded) -> Vec<(&str, &str)> {
+        row.result
+            .as_ref()
+            .expect_err("the row is refused")
+            .iter()
+            .map(|e| (e.field.as_str(), e.code))
+            .collect()
+    }
+
+    /// AU-259: an unquoted comma shifts every later value one column, and the last one has no column.
+    #[test]
+    fn a_row_with_more_cells_than_the_header_is_refused() {
+        let rows = decode_csv(
+            "name,code,owner_org_id\nAcme, Inc migration,AC-1,org-1\nKept,K-1,org-1\nBlank,B-1,org-1,\n",
+        )
+        .unwrap();
+        assert_eq!(refused(&rows[0]), [("", "decode")]);
+        assert!(rows[1].result.is_ok(), "as many cells as the header");
+        assert_eq!(
+            refused(&rows[2]),
+            [("", "decode")],
+            "the extra cell is blank"
+        );
+    }
+
+    /// AU-259: a key the format does not have is reported, as a CSV column is.
+    #[test]
+    fn an_unknown_jsonl_key_is_refused() {
+        let rows = decode_jsonl(r#"{"name":"A","targetDate":"2027-01-01","Code":"x"}"#);
+        assert_eq!(
+            refused(&rows[0]),
+            [("Code", "unmapped_field"), ("targetDate", "unmapped_field")]
+        );
+    }
+
+    /// A field the matcher gains must be a column too, or a JSONL export of it is refused on import.
+    #[test]
+    fn every_field_of_a_plan_is_a_column() {
+        let plan = serde_json::to_value(Plan::new("x")).unwrap();
+        for key in plan.as_object().unwrap().keys() {
+            assert!(CSV_COLUMNS.contains(&key.as_str()), "{key}");
+        }
+    }
+
+    /// AU-259: of two columns with one name, the last used to win.
+    #[test]
+    fn a_header_that_names_a_column_twice_is_refused() {
+        assert_eq!(
+            decode_csv("name,code, name \nA,B,C\n").unwrap_err(),
+            "the CSV header names one column twice, as columns 1 and 3"
+        );
+        // Columns with no name, as a spreadsheet leaves at the end of a row, are not one column twice.
+        assert!(decode_csv("name,,\nA,,\n").unwrap()[0].result.is_ok());
+    }
+
+    /// AU-259: with CR alone as the line end, the whole file was read as its header and held no rows.
+    #[test]
+    fn a_carriage_return_without_a_line_feed_is_refused() {
+        let message =
+            "a carriage return has no line feed after it; save the file with LF or CRLF line ends";
+        assert_eq!(decode_csv("name\rA\rB\r").unwrap_err(), message);
+        assert_eq!(decode_csv("name\nA\rB\n").unwrap_err(), message);
+        for text in ["name\r\nA\r\n", "name\r\r\nA\r\r\n", "name\nA\r"] {
+            let rows = decode_csv(text).unwrap();
+            assert_eq!(rows.len(), 1, "{text:?}");
+            assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A", "{text:?}");
+        }
+        // Inside quotes it is part of the value.
+        let rows = decode_csv("name\n\"A\rB\"\n").unwrap();
+        assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A\rB");
+    }
+
+    /// AU-259: a UTF-8 byte order mark, which Excel writes, is not part of the first name or line.
+    #[test]
+    fn a_byte_order_mark_is_not_read_as_text() {
+        let rows = decode_csv("\u{feff}name,code\nA,B\n").unwrap();
+        assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A");
+        let rows = decode_jsonl("\u{feff}{\"name\":\"A\"}\n");
+        assert_eq!(rows[0].result.as_ref().unwrap().1.name, "A");
+    }
+
+    /// AU-262: keys the matcher takes for one compare equal, and are still different keys to write by.
+    #[test]
+    fn keys_compare_as_the_matcher_compares_them() {
+        let of = |value: &str, code: &str| {
+            let plan: Plan = serde_json::from_value(json!({
+                "name": "x", "owner_org_id": "organization:x", "code": code,
+                "identifiers": [{ "scheme": "JiraProjectKey", "value": value }],
+            }))
+            .unwrap();
+            (compared_keys(&plan), keys_of(None, &plan))
+        };
+        let (upper, upper_exact) = of("BILL", "AB-1");
+        let (lower, lower_exact) = of(" \u{ff42}ill ", "ab 1");
+        assert_eq!(upper.len(), 2);
+        assert_eq!(upper, lower);
+        assert_ne!(upper_exact, lower_exact);
+        let (other, _) = of("BILL2", "AB-2");
+        assert!(other.iter().all(|k| !upper.contains(k)), "{other:?}");
+    }
+
     #[test]
     fn a_decode_error_never_names_a_value_with_spaces() {
         let rows = decode_jsonl("{\"name\":\"A\",\"kind\":\"secret project words\"}\n");
@@ -920,6 +1285,98 @@ mod tests {
     fn a_string_in_a_json_column_is_written_as_json() {
         let text = encode_csv(&[(Uuid::nil(), json!({ "name": "A", "tags": "x" }))]);
         assert!(text.contains("\"\"\"x\"\"\""), "{text}");
+    }
+
+    /// AU-252: a masked export names no lead, in either format, and a row that names none keeps the stored one.
+    #[test]
+    fn a_masked_export_names_no_lead_and_an_unnamed_lead_is_kept() {
+        let pid = Uuid::from_u128(9);
+        let mut stored: Plan = serde_json::from_value(rich()).unwrap();
+        let mut masked = stored.clone();
+        masked.lead_ref = None;
+        let items = [(pid, serde_json::to_value(&masked).unwrap())];
+        let (jsonl, csv) = (encode_masked_jsonl(&items), encode_masked_csv(&items));
+        assert!(
+            !jsonl.contains("lead_ref") && !csv.contains("lead_ref"),
+            "{jsonl}{csv}"
+        );
+        for row in [
+            decode_jsonl(&jsonl).remove(0),
+            decode_csv(&csv).unwrap().remove(0),
+        ] {
+            let (got_pid, plan) = row.result.expect("decodes");
+            assert_eq!(got_pid.as_deref(), Some(pid.to_string().as_str()));
+            let plan = overlay(&stored, &plan, &row.given).unwrap();
+            assert_eq!(
+                serde_json::to_value(&plan).unwrap(),
+                serde_json::to_value(&stored).unwrap(),
+                "nothing else is lost"
+            );
+        }
+        // A row that names the lead says what it is, empty or not.
+        stored.lead_ref = Some("person:kept".into());
+        for (text, wanted) in [
+            (r#"{"name":"N","lead_ref":null}"#, None),
+            (
+                r#"{"name":"N","lead_ref":"person:new"}"#,
+                Some("person:new"),
+            ),
+            (r#"{"name":"N"}"#, Some("person:kept")),
+        ] {
+            let row = decode_jsonl(text).remove(0);
+            let (_, plan) = row.result.unwrap();
+            let plan = overlay(&stored, &plan, &row.given).unwrap();
+            assert_eq!(plan.lead_ref.as_deref(), wanted, "{text}");
+        }
+        // The full export still names it.
+        assert!(
+            encode_csv(&items).contains("lead_ref") && encode_jsonl(&items).contains("lead_ref")
+        );
+    }
+
+    #[test]
+    fn a_row_states_the_cells_and_keys_it_has() {
+        let rows = decode_csv("pid,name,code,tags\n,N,\n,N,,\n").unwrap();
+        let given = |i: usize| rows[i].given.iter().map(String::as_str).collect::<Vec<_>>();
+        assert_eq!(
+            given(0),
+            ["code", "name", "pid"],
+            "a short row has no tags cell"
+        );
+        assert_eq!(given(1), ["code", "name", "pid", "tags"]);
+
+        let rows = decode_jsonl("{\"name\":\"N\",\"code\":null}\nnot json\n");
+        assert_eq!(
+            rows[0].given.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["code", "name"]
+        );
+        assert!(rows[1].given.is_empty());
+    }
+
+    /// AU-250: what a row does not state stays as stored; what it states as empty is cleared.
+    #[test]
+    fn a_row_changes_only_what_it_states() {
+        let stored: Plan = serde_json::from_value(rich()).unwrap();
+        let row = decode_jsonl(r#"{"name":"New","code":null,"tags":[]}"#).remove(0);
+        let (_, plan) = row.result.unwrap();
+        let merged = overlay(&stored, &plan, &row.given).unwrap();
+        let mut wanted = serde_json::to_value(&stored).unwrap();
+        wanted["name"] = json!("New");
+        wanted["code"] = Value::Null;
+        wanted["tags"] = json!([]);
+        assert_eq!(serde_json::to_value(&merged).unwrap(), wanted);
+
+        // A row that states nothing changes nothing, whatever its plan holds.
+        let merged = overlay(
+            &stored,
+            &Plan::new("Other"),
+            &std::collections::BTreeSet::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(&merged).unwrap(),
+            serde_json::to_value(&stored).unwrap()
+        );
     }
 
     #[test]

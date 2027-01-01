@@ -17,6 +17,7 @@ public enum Copy: String, CaseIterable, Sendable {
     case serverCheck = "server.check"
     case serverChecking = "server.checking"
     case serverReady = "server.ready"
+    case serverNotTheService = "server.notTheService"
     case serverSave = "server.save"
     case serverSaveFailed = "server.save.failed"
     case serverManaged = "server.managed"

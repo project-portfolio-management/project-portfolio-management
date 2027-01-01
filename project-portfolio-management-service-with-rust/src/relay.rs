@@ -540,6 +540,30 @@ async fn connect(uri: &str, stopped: &mut watch::Receiver<bool>) -> Option<Outbo
     }
 }
 
+/// The relay's task: connect to the outbox at `uri`, wait for `sink`, then relay until `stopped` turns `true`.
+/// `ppm_event_relay_running` is `0` until both are there, so a relay that refuses the schema, or cannot reach the
+/// database or the broker, is seen (AU-268).
+pub async fn serve(
+    uri: &str,
+    sink: impl Future<Output = Option<Arc<dyn EventSink>>>,
+    mut stopped: watch::Receiver<bool>,
+) {
+    say_running(false);
+    let Some(outbox) = connect(uri, &mut stopped).await else {
+        return;
+    };
+    let Some(sink) = sink.await else {
+        return;
+    };
+    say_running(true);
+    run(outbox, sink, stopped).await;
+}
+
+/// Put whether the relay is relaying into `/metrics.prom` (`ppm_event_relay_running`).
+fn say_running(running: bool) {
+    crate::metrics::Metrics::with(|m| m.publish_relay_running(running));
+}
+
 /// Whether [`spawn`] starts the relay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
@@ -567,6 +591,32 @@ pub const fn start_decision(
         Start::RefuseNoFluvio
     } else {
         Start::Run
+    }
+}
+
+/// What to say when settings ask for delivery and this process does none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Idle {
+    /// The relay switch or webhook targets are set under the `memory` transport, which stores no event.
+    NothingStored,
+    /// Webhook targets are set under `outbox`, but the relay switch is off here, and only a relay sends them.
+    NoRelayHere,
+}
+
+/// Which [`Idle`] applies, from what [`spawn`] reads: the transport, the relay switch and whether any webhook target is
+/// configured. `None` when nothing asks for delivery, or the relay is to start.
+#[must_use]
+pub const fn idle_settings(outbox_transport: bool, enabled: bool, webhooks: bool) -> Option<Idle> {
+    if outbox_transport {
+        if webhooks && !enabled {
+            Some(Idle::NoRelayHere)
+        } else {
+            None
+        }
+    } else if enabled || webhooks {
+        Some(Idle::NothingStored)
+    } else {
+        None
     }
 }
 
@@ -618,8 +668,25 @@ pub fn with_webhooks(
 /// relay still starts either way.
 pub fn spawn(ctx: &axa::AppContext) {
     let endpoint = fluvio_endpoint();
+    let outbox_transport = crate::streaming::transport().is_outbox();
+    let webhook_targets = crate::webhooks::targets();
+    match idle_settings(
+        outbox_transport,
+        relay_enabled(),
+        !webhook_targets.is_empty(),
+    ) {
+        Some(Idle::NothingStored) => tracing::error!(
+            "the event relay or webhooks are configured but PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT is not `outbox`: \
+             no event is stored, the relay will NOT start and no webhook is sent"
+        ),
+        Some(Idle::NoRelayHere) => tracing::warn!(
+            "webhooks are configured but PROJECT_PORTFOLIO_MANAGEMENT_EVENT_RELAY is off: this process sends none; \
+             events wait in the outbox until a process with the relay on sends them"
+        ),
+        None => {}
+    }
     match start_decision(
-        crate::streaming::transport().is_outbox(),
+        outbox_transport,
         relay_enabled(),
         endpoint.as_deref(),
         cfg!(feature = "fluvio"),
@@ -633,6 +700,7 @@ pub fn spawn(ctx: &axa::AppContext) {
              `--features fluvio` (falling back to the logging sink would mark outbox rows \
              published without ever reaching a real broker)"
             );
+            say_running(false);
             return;
         }
     }
@@ -646,6 +714,7 @@ pub fn spawn(ctx: &axa::AppContext) {
             Ok(tls) => tls,
             Err(reason) => {
                 tracing::error!("{reason}; the relay will NOT start");
+                say_running(false);
                 return;
             }
         },
@@ -662,35 +731,31 @@ pub fn spawn(ctx: &axa::AppContext) {
             "this setting no longer deletes anything: every event is kept as a record (axa-outbox 0.2); unset it"
         );
     }
-    let webhook_targets = crate::webhooks::targets();
     tracing::info!(
         interval_secs = interval,
         fluvio_endpoint = endpoint.as_deref().unwrap_or("(none — LoggingSink)"),
         webhook_targets = webhook_targets.len(),
         "starting the outbox relay"
     );
-    let (stop, mut stopped) = watch::channel(false);
+    let (stop, stopped) = watch::channel(false);
     if STOP.set(stop).is_err() {
         tracing::error!("the event-outbox relay was already started; not starting a second");
         return;
     }
     let uri = ctx.config.database.uri.clone();
     let ctx = ctx.clone();
-    let handle = tokio::spawn(async move {
-        let Some(outbox) = connect(&uri, &mut stopped).await else {
-            return;
-        };
-        let Some(primary) = build_sink(endpoint.as_deref(), tls, &mut stopped).await else {
-            return;
-        };
+    let mut sink_stopped = stopped.clone();
+    let sink = async move {
+        let primary = build_sink(endpoint.as_deref(), tls, &mut sink_stopped).await?;
         let sink = with_webhooks(
             primary,
             webhook_targets,
             crate::compliance::mac::is_enabled(),
             |targets| Box::new(crate::webhooks::WebhookSink::new(targets, ctx)),
         );
-        run(outbox, Arc::from(sink), stopped).await;
-    });
+        Some(Arc::from(sink))
+    };
+    let handle = tokio::spawn(async move { serve(&uri, sink, stopped).await });
     let _ = HANDLE.set(std::sync::Mutex::new(Some(handle)));
 }
 
@@ -698,6 +763,27 @@ pub fn spawn(ctx: &axa::AppContext) {
 mod tests {
     use super::*;
     use std::sync::Mutex;
+
+    /// AU-266: a relay or webhooks that are asked for and cannot run are reported, not passed over in silence.
+    #[test]
+    fn a_relay_or_webhooks_that_cannot_run_are_named() {
+        for (outbox, enabled, webhooks, says) in [
+            (false, false, false, None),
+            (false, true, false, Some(Idle::NothingStored)),
+            (false, false, true, Some(Idle::NothingStored)),
+            (false, true, true, Some(Idle::NothingStored)),
+            (true, false, false, None),
+            (true, false, true, Some(Idle::NoRelayHere)),
+            (true, true, false, None),
+            (true, true, true, None),
+        ] {
+            assert_eq!(
+                idle_settings(outbox, enabled, webhooks),
+                says,
+                "outbox {outbox}, relay {enabled}, webhooks {webhooks}"
+            );
+        }
+    }
 
     fn settings<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |name| {

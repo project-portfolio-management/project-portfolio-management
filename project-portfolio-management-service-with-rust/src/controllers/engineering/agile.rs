@@ -353,13 +353,19 @@ pub(super) async fn convert_note(
     if note.task_pid.is_some() {
         return Err(refuse("note is already converted"));
     }
+    // The task starts in the initial state of the workflow in force, as `board::create_task` starts one (AU-256): a
+    // status the workflow does not declare has no permitted move out of it.
+    let workflow = super::super::workflow::in_force(&ctx, item.pid, "task").await?;
+    let initial = crate::workflow::initial_state(&workflow).map_or("todo", |s| s.key.as_str());
     let now = crate::datetime::Timestamp::now();
+    let at = crate::datetime::OffsetDateTime::from(now);
+    // The task and its opening transition commit together with the note's own update.
     let mut tx = crate::db::begin(&ctx).await?;
     let task: tasks::Model = sqlx::query_as(
         "INSERT INTO tasks
              (pid, plan_pid, sprint_pid, title, description, status, assignee_ref, points,
               status_changed_at, done_at, deleted_at)
-         VALUES ($1, $2, NULL, $3, $4, 'todo', NULL, NULL, $5, NULL, NULL)
+         VALUES ($1, $2, NULL, $3, $4, $5, NULL, NULL, $6, $7, NULL)
          RETURNING *",
     )
     .bind(Uuid::new_v4())
@@ -369,8 +375,25 @@ pub(super) async fn convert_note(
         "from {} note in sprint `{}`",
         note.category, sprint.name
     ))
-    .bind(crate::datetime::OffsetDateTime::from(now))
+    .bind(initial)
+    .bind(at)
+    // By the state's category, as `board::create_task` stamps it.
+    .bind(crate::workflow::is_done(&workflow, initial).then_some(at))
     .fetch_one(tx.conn())
+    .await?;
+    crate::tba::insert_transition_on(
+        &mut tx,
+        crate::tba::NewTransition {
+            task_pid: task.pid,
+            plan_pid: item.pid,
+            from_status: None,
+            to_status: initial,
+            at: now,
+            actor_ref: caller.actor(),
+            assignee_ref: None,
+            blocked_reason: None,
+        },
+    )
     .await?;
     let note_pid = note.pid;
     // Only a note that still has no task: with no row back, the task made here goes too (AU-134).

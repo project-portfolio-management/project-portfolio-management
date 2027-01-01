@@ -6331,10 +6331,15 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.commitments.committed_hint":
     "0 から 1000 までの数値で、通常の数値の書き方で入力します。0 にすると、要員管理サービスに送信した需要の数値が取り下げられます。",
   "p.commitments.delivered": "実績値（フルタイム換算、任意）",
-  "p.commitments.delivered_hint": "実際に提供された量（わかっている場合）。",
+  "p.commitments.delivered_hint":
+    "実際に提供された量（わかっている場合）。空欄のままにすると、保存済みの値は保持されます。",
   "p.commitments.fte_invalid":
     "0 から 1000 までの数値で、通常の数値の書き方で入力してください。",
   "p.commitments.note": "メモ（任意）",
+  "p.commitments.note_hint":
+    "空欄のままにすると、保存済みのメモは保持されます。",
+  "p.commitments.clear_delivered": "保存済みの実績値を削除する",
+  "p.commitments.clear_note": "保存済みのメモを削除する",
   "p.commitments.save": "コミットメントを保存",
   "p.commitments.saved": "保存しました：{pool}、{plan}、{month}。",
   "p.commitments.not_found":

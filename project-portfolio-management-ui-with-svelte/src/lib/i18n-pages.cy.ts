@@ -6559,10 +6559,14 @@ export const PAGES_CY: Record<PageKey, string> &
   "p.commitments.delivered":
     "Wedi'i gyflawni (cyfwerth ag amser llawn, dewisol)",
   "p.commitments.delivered_hint":
-    "Yr hyn a gyflawnwyd mewn gwirionedd, os yw'n hysbys.",
+    "Yr hyn a gyflawnwyd mewn gwirionedd, os yw'n hysbys. Os caiff ei adael yn wag, cedwir ffigur sydd eisoes wedi'i gadw.",
   "p.commitments.fte_invalid":
     "Rhif o 0 i 1000, wedi'i ysgrifennu fel rydych chi'n ysgrifennu rhifau.",
   "p.commitments.note": "Nodyn (dewisol)",
+  "p.commitments.note_hint":
+    "Os caiff ei adael yn wag, cedwir nodyn sydd eisoes wedi'i gadw.",
+  "p.commitments.clear_delivered": "Dileu'r ffigur cyflawni sydd wedi'i gadw",
+  "p.commitments.clear_note": "Dileu'r nodyn sydd wedi'i gadw",
   "p.commitments.save": "Cadw'r ymrwymiad",
   "p.commitments.saved": "Wedi'i gadw: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

@@ -27,6 +27,7 @@
   let chain = $state<CriticalChain | null>(null);
   let buffers = $state<ChainBuffers | null>(null);
   let error = $state<string | null>(null);
+  let buffersError = $state<string | null>(null);
   let loaded = $state(false);
 
   onMount(async () => {
@@ -44,8 +45,11 @@
       const answer = await ppm.chainBuffers(pid);
       if (!mine()) return;
       buffers = answer;
-    } catch {
+      buffersError = null;
+    } catch (err) {
+      if (!mine()) return;
       // The buffers already shown stay; the next load reads them.
+      buffersError = errorText(err, "p.critical_chain.could_not_load_buffers");
     }
   }
 
@@ -164,6 +168,8 @@
     {/if}
   </section>
 {/if}
+
+{#if buffersError}<p class="banner error" role="alert">{buffersError}</p>{/if}
 
 {#if buffers}
   <section aria-labelledby="cc-buffers">

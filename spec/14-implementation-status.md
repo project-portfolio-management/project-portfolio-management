@@ -25,16 +25,16 @@ no network, database or compilation; counts are source lines, not test runs):
 
 | Fact | Value | Method |
 |---|---|---|
-| Service version | 0.4.4 | `version` in the service `Cargo.toml` |
-| Matcher version | 0.3.1 | `version` in the matcher `Cargo.toml` |
-| Front-end version | 0.4.4 | `version` in the front-end `package.json` |
+| Service version | 0.5.0 | `version` in the service `Cargo.toml` |
+| Matcher version | 0.3.2 | `version` in the matcher `Cargo.toml` |
+| Front-end version | 0.5.0 | `version` in the front-end `package.json` |
 | Migrations | 173 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 711 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 565 | path keys in the service's `openapi.json` |
-| Service tests | 2531, plus 631 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
-| Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1682 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 941 | `test(` lines in `tests/e2e` |
+| Service tests | 2585, plus 657 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Matcher tests | 101, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
+| Front-end unit tests (vitest) | 1688 | `it(` / `test(` lines in `tests/unit` |
+| Front-end end-to-end tests (Playwright) | 962 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -78,12 +78,12 @@ no network, database or compilation; counts are source lines, not test runs):
 | PR | 3 | 3 |
 | TZ | 0 | 1 |
 | PQC | 4 | 4 |
-| AU | 208 | 39 |
+| AU | 237 | 43 |
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 24 | 7 |
 | REL | 2 | 6 |
-| **Total** | **578** | **153** |
+| **Total** | **607** | **157** |
 
 <!-- generated:end -->
 
@@ -138,7 +138,7 @@ migrations (`m20260825_000001` … `m20260826_000003`) and a matcher
 | service | Flow Distribution (T-20 / FR-31) | Pure `src/distribution.rs`; migration `m20260825_000004_flow_type` (nullable CHECK-constrained `tasks.flow_type`; `unclassified` not storable); `GET /api/plans/{pid}/flow-distribution` with the subtree rollup; the work type is **declared** on task create, never derived |
 | service | `plan_phase_changed` automation trigger (T-21, partial) | Its own trigger, not folded into `plan_stage_changed`; phase filters validate against phases, not task statuses; the phase change commits before the rule fires |
 | service | Value realization (T-22 / FR-33) | Pure `src/value.rs`; migration `m20260826_000003_value` (four tables); `POST /api/plans/{pid}/{business-case,value-points,adoption,satisfaction}`, `GET /api/plans/{pid}/value-realization` — no value points is `unrealized` never a total loss; Time to Value is a p50/p85 distribution; mixed currencies withhold the ROI; the measured-vs-asserted evidence mix is disclosed |
-| service | Strategic performance (T-23 / FR-34 / FR-36, partial) | `satisfaction_responses` + `GET /api/plans/{pid}/performance`: NPS always with its response count (`null` + `no_responses`, never zero); responses store a role, never an identity; SPI/CPI report `null` with `no_baseline`, never `1.0` |
+| service | Strategic performance (T-23 / FR-34 / FR-36, partial) | `satisfaction_responses` + `GET /api/plans/{pid}/performance`: NPS always with its response count (`null` + `no_responses`, never zero); responses store a role, never an identity; SPI/CPI report `null` with `no_baseline`, never `1.0`. Not built: a CSAT aggregate (the answers are stored and no route reports them), a response rate, the other dimensions, and `GET /api/performance` |
 | service | Per-person utilization (T-24 / FR-35) | `working_time_configs` + `non_working_periods`; `GET /api/capacity/utilization?by=plan\|team\|person` under the [`time-based-analysis.md`](time-based-analysis.md) §7.1 obligations — leave leaves the denominator (`null` + `all_non_working`, never 0%), suppression is visible, team ratios sum rather than average, ≥ 100% flags and never clamps; integer arithmetic throughout |
 | service | Total Project Control (T-25 / FR-37) | Pure `src/tpc.rs` (DIPP / progress index / banding / triage; minor units + basis points, no float); migration `m20260825_000001_total_project_control` with the DPI as a `GENERATED ALWAYS` column; `POST`/`GET /api/plans/{pid}/tpc`, `GET …/tpc/report`, `GET /api/tpc`. Mapping doc: [`total-project-control/index.md`](total-project-control/index.md) |
 | service | Controls register (T-26 / FR-38–39, partial) | Pure `src/controls.rs` (three timings, four comparators, verdict derivation, coverage); migration `m20260825_000002_controls` (the `verdict` CHECK keeps `unmeasured` a real third value); nine routes under `/api/plans/{pid}/controls`, `/api/controls`, `/api/readings`, `/api/actions`; feedforward may block, feedback may only record; `POST /api/actions/{pid}/convert` turns an action into a task on its own plan (issue conversion deferred — no `issues` store) |

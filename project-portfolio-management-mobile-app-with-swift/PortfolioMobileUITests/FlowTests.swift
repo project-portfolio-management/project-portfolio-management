@@ -202,7 +202,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["plan-row-\(Fixture.quay)"].waitForExistence(timeout: 10))
         waitUntilGone(app.buttons["plan-row-\(Fixture.harbour)"])
         search.typeText("zzz")
-        XCTAssertTrue(app.staticTexts["No plans match “quayzzz”."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["No plans match “quayzzz”. Search finds whole words."].waitForExistence(timeout: 10))
     }
 
     @MainActor func testTheServerScreenRefusesPlainHTTPToAnotherHost() throws {

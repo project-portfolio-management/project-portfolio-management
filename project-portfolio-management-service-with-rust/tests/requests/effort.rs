@@ -492,3 +492,96 @@ async fn somebody_away_is_listed_when_no_working_time_is_declared() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// `by=plan` answers a figure for each plan (AU-270), not the team's under another name. Each is over the people who
+// recorded effort on that plan, on that plan's working time, and is withheld for a small group as a team's is.
+async fn utilization_by_plan_is_one_figure_per_plan() {
+    super::isolate_search_index();
+    let today = project_portfolio_management::datetime::Timestamp::now().date_naive();
+    let day = |ago: i32| {
+        today
+            .checked_sub_signed(project_portfolio_management::datetime::Duration::days(ago))
+            .unwrap()
+            .to_string()
+    };
+    let (spent_on, long_ago) = (day(5), day(90));
+    request::<App, _, _>(|request, _ctx| async move {
+        let big = create_plan!(request, "Five people");
+        let small = create_plan!(request, "One person");
+        for body in [
+            json!({ "minutes_per_day": 480, "working_days_per_week": 5 }),
+            json!({ "minutes_per_day": 240, "working_days_per_week": 5, "scope_ref": format!("plan:{big}") }),
+        ] {
+            request.post("/api/working-time").json(&body).await.assert_status_ok();
+        }
+        let person = |n: u32| format!("person:dddddddd-0000-0000-0000-00000000000{n}");
+        for (plan, n) in [(&big, 1), (&big, 2), (&big, 3), (&big, 4), (&big, 5), (&small, 1)] {
+            request
+                .post(&format!("/api/plans/{plan}/time-entries"))
+                .json(&json!({ "actor_ref": person(n), "spent_on": spent_on, "minutes": 480 }))
+                .await
+                .assert_status_ok();
+        }
+        // One of the five is away for the whole window; a sixth person, who worked on neither plan, is too.
+        for n in [1, 6] {
+            request
+                .post("/api/non-working")
+                .json(&json!({ "person_ref": person(n), "starts_on": long_ago, "ends_on": day(0), "kind": "leave" }))
+                .await
+                .assert_status_ok();
+        }
+
+        let view: Value = request.get("/api/capacity/utilization?by=plan").await.json();
+        let rows = view["utilization"].as_array().unwrap_or_else(|| panic!("one row per plan: {view}"));
+        assert_eq!(rows.len(), 2, "{view}");
+        assert_eq!(view["people_counted"], 5, "{view}");
+        let row = |plan: &str| rows.iter().find(|r| r["plan_pid"] == plan).expect("the plan's row");
+        // Four people of 28 days at five days of 240 minutes a week; the fifth is away.
+        let five = row(&big);
+        assert_eq!(
+            (&five["people_counted"], &five["effort_minutes"], &five["available_minutes"], &five["basis_points"]),
+            (&json!(5), &json!(2400), &json!(19_200), &json!(1250)),
+            "{view}"
+        );
+        let one = row(&small);
+        assert_eq!(
+            (&one["people_counted"], &one["unavailable"], &one["effort_minutes"]),
+            (&json!(1), &json!("small_group"), &json!(0)),
+            "{view}"
+        );
+
+        let only: Value = request
+            .get(&format!("/api/capacity/utilization?by=plan&plan_pid={small}"))
+            .await
+            .json();
+        let only = only["utilization"].as_array().expect("rows");
+        assert_eq!(only.len(), 1);
+        assert_eq!(only[0]["plan_pid"], small.as_str());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// A window the service does not read is refused, not answered as another one (AU-270).
+async fn a_utilization_window_outside_1_to_366_days_is_refused() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let mut seen = Vec::new();
+        for days in [0, -1, 367, 1, 366] {
+            let response = request
+                .get(&format!("/api/capacity/utilization?window_days={days}"))
+                .await;
+            seen.push((days, response.status_code().as_u16()));
+        }
+        assert_eq!(
+            seen,
+            [(0, 422), (-1, 422), (367, 422), (1, 200), (366, 200)]
+        );
+    })
+    .await;
+}

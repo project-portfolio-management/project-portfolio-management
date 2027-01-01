@@ -167,6 +167,27 @@ pub(crate) async fn plan_calendar_spec(
     )
 }
 
+/// The own calendars of `plans`, as [`plan_calendar_spec`] gives one; a plan with none is not in the map.
+pub(crate) async fn plan_calendar_specs(
+    ctx: &AppContext,
+    plans: &[Uuid],
+) -> Result<std::collections::HashMap<Uuid, (String, Vec<Date>)>> {
+    let rows: Vec<work_calendars::Model> = sqlx::query_as(
+        "SELECT * FROM work_calendars
+         WHERE scope = 'plan' AND subject = ANY($1::text[]) AND deleted_at IS NULL",
+    )
+    .bind(plans.iter().map(ToString::to_string).collect::<Vec<_>>())
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    Ok(rows
+        .iter()
+        .filter_map(|row| {
+            let plan = Uuid::parse_str(&row.subject).ok()?;
+            Some((plan, (row.weekdays.clone(), holidays_of(row))))
+        })
+        .collect())
+}
+
 /// Whether a plan already has its own calendar.
 pub(crate) async fn plan_has_calendar(ctx: &AppContext, plan_pid: Uuid) -> Result<bool> {
     Ok(

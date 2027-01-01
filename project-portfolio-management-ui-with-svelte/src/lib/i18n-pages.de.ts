@@ -6543,10 +6543,14 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Eine Zahl von 0 bis 1000, so geschrieben, wie Sie Zahlen schreiben. Null zieht einen an den Personaldienst gesendeten Bedarfswert zurück.",
   "p.commitments.delivered": "Geliefert (Vollzeitäquivalent, optional)",
   "p.commitments.delivered_hint":
-    "Was tatsächlich geliefert wurde, falls bekannt.",
+    "Was tatsächlich geliefert wurde, falls bekannt. Bleibt das Feld leer, wird eine bereits gespeicherte Zahl behalten.",
   "p.commitments.fte_invalid":
     "Eine Zahl von 0 bis 1000, so geschrieben, wie Sie Zahlen schreiben.",
   "p.commitments.note": "Notiz (optional)",
+  "p.commitments.note_hint":
+    "Bleibt das Feld leer, wird eine bereits gespeicherte Notiz behalten.",
+  "p.commitments.clear_delivered": "Gespeicherte gelieferte Zahl entfernen",
+  "p.commitments.clear_note": "Gespeicherte Notiz entfernen",
   "p.commitments.save": "Zusage speichern",
   "p.commitments.saved": "Gespeichert: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

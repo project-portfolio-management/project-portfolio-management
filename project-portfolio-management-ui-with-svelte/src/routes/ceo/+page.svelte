@@ -106,7 +106,7 @@
       {:else}
         <ul>
           {#each w.shown as m (m.pid)}
-            <li><span class="small">{MS_TEXT[m.status]}</span> {m.name} <span class="muted small">{m.due}</span></li>
+            <li><span class="small">{MS_TEXT[m.status]}</span> {m.name} <span class="muted small">{formatDate(m.due)}</span></li>
           {/each}
         </ul>
         {#if w.more}<p class="small muted">{t("p.ceo.and_more", { more: w.more })}</p>{/if}

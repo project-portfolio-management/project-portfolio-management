@@ -6509,10 +6509,15 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Un número de 0 a 1000, escrito como usted escribe los números. Cero retira una cifra de demanda enviada al servicio de personal.",
   "p.commitments.delivered":
     "Entregado (equivalente a tiempo completo, opcional)",
-  "p.commitments.delivered_hint": "Lo que realmente se entregó, si se conoce.",
+  "p.commitments.delivered_hint":
+    "Lo que realmente se entregó, si se conoce. Si se deja en blanco, se conserva la cifra ya guardada.",
   "p.commitments.fte_invalid":
     "Un número de 0 a 1000, escrito como usted escribe los números.",
   "p.commitments.note": "Nota (opcional)",
+  "p.commitments.note_hint":
+    "Si se deja en blanco, se conserva la nota ya guardada.",
+  "p.commitments.clear_delivered": "Eliminar la cifra entregada guardada",
+  "p.commitments.clear_note": "Eliminar la nota guardada",
   "p.commitments.save": "Guardar el compromiso",
   "p.commitments.saved": "Guardado: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

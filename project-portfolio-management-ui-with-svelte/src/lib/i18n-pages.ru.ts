@@ -6551,10 +6551,14 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.commitments.delivered":
     "Поставлено (эквивалент полной занятости, необязательно)",
   "p.commitments.delivered_hint":
-    "Что было фактически поставлено, если известно.",
+    "Что было фактически поставлено, если известно. Если оставить поле пустым, уже сохранённое значение останется.",
   "p.commitments.fte_invalid":
     "Число от 0 до 1000, записанное так, как вы записываете числа.",
   "p.commitments.note": "Примечание (необязательно)",
+  "p.commitments.note_hint":
+    "Если оставить поле пустым, уже сохранённое примечание останется.",
+  "p.commitments.clear_delivered": "Удалить сохранённое значение поставки",
+  "p.commitments.clear_note": "Удалить сохранённое примечание",
   "p.commitments.save": "Сохранить обязательство",
   "p.commitments.saved": "Сохранено: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

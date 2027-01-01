@@ -27,6 +27,17 @@ describe("relayResponseHeaders (CQ-4)", () => {
     expect(out.get("content-type")).toBe("application/json");
   });
 
+  it("passes on what a CSV says it left out (AU-271)", () => {
+    const out = relayResponseHeaders(
+      new Headers({
+        "X-Report-Truncated": "true",
+        "X-Report-Omitted-Unreadable": "3",
+      }),
+    );
+    expect(out.get("x-report-truncated")).toBe("true");
+    expect(out.get("x-report-omitted-unreadable")).toBe("3");
+  });
+
   it("drops cookies, hop-by-hop and unnamed headers", () => {
     const upstream = new Headers({
       "Set-Cookie": "sid=x",

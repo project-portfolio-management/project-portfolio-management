@@ -85,6 +85,7 @@ USER 999:999
 
 EXPOSE 6379
 
+# The OCI build drops this line: run with `--health-cmd`, or use compose.yaml's own healthcheck (AU-281).
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=3s \
     CMD ["/usr/local/bin/redis-healthcheck.sh"]
 

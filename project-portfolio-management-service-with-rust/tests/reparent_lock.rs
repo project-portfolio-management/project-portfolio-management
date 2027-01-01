@@ -186,7 +186,7 @@ async fn a_plain_edit_does_not_overwrite_a_reparenting_made_meanwhile() {
     .await;
 }
 
-/// AU-80: a bulk-import row that keeps the parent it read does not write it over a reparenting made at the same moment.
+/// AU-80: a bulk-import row that names the parent it read does not write it over a reparenting made at the same moment.
 #[tokio::test]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
 async fn a_bulk_update_does_not_overwrite_a_reparenting_made_meanwhile() {
@@ -205,7 +205,9 @@ async fn a_bulk_update_does_not_overwrite_a_reparenting_made_meanwhile() {
         let child = make(json!({ "name": "Imported child" })).await;
         let parent = make(json!({ "name": "Imported new parent" })).await;
         let holder = hold_and_reparent(&ctx, &child, &parent).await;
-        let row = json!({ "pid": child, "name": "Imported child renamed" }).to_string();
+        // The row names the parent it read: none.
+        let row = json!({ "pid": child, "name": "Imported child renamed", "parent_ref": null })
+            .to_string();
         let import = request
             .post("/api/plans/import?format=jsonl&on_keyless=review")
             .content_type("text/plain")
@@ -224,6 +226,46 @@ async fn a_bulk_update_does_not_overwrite_a_reparenting_made_meanwhile() {
         let read: Value = request.get(&format!("/api/plans/{child}")).await.json();
         assert_eq!(read["parent_ref"], json!(parent), "{read}");
         assert_eq!(read["name"], "Imported child", "{read}");
+    })
+    .await;
+}
+
+/// AU-250: a bulk-import row that names no parent has none to write over a reparenting made at the same moment, so
+/// it is applied and the new parent stays.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_bulk_row_that_names_no_parent_keeps_one_given_meanwhile() {
+    axa_test::own_process!();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read these variables yet.
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path());
+    }
+    request::<App, _, _>(|request, ctx| async move {
+        let make = async |body: Value| {
+            let created: Value = request.post("/api/plans").json(&body).await.json();
+            created["pid"].as_str().expect("pid").to_string()
+        };
+        let child = make(json!({ "name": "Partly imported child" })).await;
+        let parent = make(json!({ "name": "Partly imported new parent" })).await;
+        let holder = hold_and_reparent(&ctx, &child, &parent).await;
+        let row = json!({ "pid": child, "name": "Partly imported child renamed" }).to_string();
+        let import = request
+            .post("/api/plans/import?format=jsonl&on_keyless=review")
+            .content_type("text/plain")
+            .bytes(Bytes::from(row));
+        let (queued, waited) = release(holder, async move { import.await }).await;
+        assert!(waited, "the row waits for the plan: {}", queued.text());
+        let id = queued.json::<Value>()["job_id"]
+            .as_str()
+            .expect("job")
+            .to_string();
+        let job: Value = request.get(&format!("/api/plans/import/{id}")).await.json();
+        assert_eq!(job["counts"]["updated"], 1, "{job}");
+        let read: Value = request.get(&format!("/api/plans/{child}")).await.json();
+        assert_eq!(read["parent_ref"], json!(parent), "{read}");
+        assert_eq!(read["name"], "Partly imported child renamed", "{read}");
     })
     .await;
 }
@@ -1053,6 +1095,52 @@ async fn a_downstream_writer_can_close_a_mixed_loop() {
             .unwrap();
             assert!(!saved);
         }
+    })
+    .await;
+}
+
+/// AU-252: a row without `lead_ref` keeps the lead the plan has when the row is written, not the one first read.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_bulk_row_that_names_no_lead_keeps_one_given_meanwhile() {
+    axa_test::own_process!();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read these variables yet.
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path());
+    }
+    request::<App, _, _>(|request, ctx| async move {
+        let before = "person:3f2c6b7e-0000-4000-8000-000000000001";
+        let after = "person:3f2c6b7e-0000-4000-8000-000000000002";
+        let made: Value = request
+            .post("/api/plans")
+            .json(&json!({ "name": "Led meanwhile", "lead_ref": before }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().expect("pid").to_string();
+
+        // Another writer changes the lead and has not committed: it holds the row.
+        let mut holder = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        sqlx::query("UPDATE plans SET data = jsonb_set(data, '{lead_ref}', to_jsonb($2::text)) WHERE pid = $1")
+            .bind(Uuid::parse_str(&pid).expect("pid"))
+            .bind(after)
+            .execute(holder.conn())
+            .await
+            .expect("the other edit");
+
+        let row = json!({ "pid": pid, "name": "Led meanwhile, renamed" }).to_string();
+        let import = request
+            .post("/api/plans/import?format=jsonl&on_keyless=review")
+            .content_type("text/plain")
+            .bytes(Bytes::from(row));
+        let (queued, waited) = release(holder, async move { import.await }).await;
+        assert!(waited, "the row waits for the plan: {}", queued.text());
+        let read: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+        assert_eq!(read["name"], "Led meanwhile, renamed", "{read}");
+        assert_eq!(read["lead_ref"], after, "{read}");
     })
     .await;
 }

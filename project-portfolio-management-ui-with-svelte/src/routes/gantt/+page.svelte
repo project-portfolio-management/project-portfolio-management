@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { latestRequest } from "#lib/resource.svelte.js";
-  import { errorReason } from "#lib/error-text.js";
+  import { errorText } from "#lib/error-text.js";
   import { isAbsent } from "#lib/absent.js";
   import { onMount } from "svelte";
   import GanttView from "#lib/components/GanttView.svelte";
@@ -56,7 +56,7 @@
       }
     } catch (err) {
       if (!mine()) return;
-      error = errorReason(err);
+      error = errorText(err, "p.plans.pid.critical_path.could_not_load_the_schedule");
       schedule = null;
     } finally {
       if (mine()) loading = false;
@@ -70,7 +70,7 @@
       if (selected) await loadSchedule(selected);
       else loading = false;
     } catch (err) {
-      error = errorReason(err);
+      error = errorText(err, "p.bulk.could_not_load_plans");
       loading = false;
     }
   });
@@ -112,27 +112,29 @@
   <p>{t("list.loading")}</p>
 {:else if error}
   <p class="banner" role="alert">{error}</p>
-{:else if !schedule || tasks.length === 0}
+{:else if !schedule || chart.length === 0}
   <p class="surface">{t("list.empty")}</p>
 {:else}
-  <!-- T-28k (repo tasks.md EV-1): a horizontal-scrolling timeline needs real width under a phone viewport;
-       `.mobile-list` below is its read-only stand-in, switched purely by `@media (max-width: 600px)`. -->
-  <div class="gantt-wrap">
-    <GanttView tasks={chart} label={t("ppm.nav.gantt")} {mask} {holidays} />
-  </div>
-  <ul class="mobile-list">
-    {#each tasks as task (task.id)}
-      <li>
-        <a href={localeHref(`/plans/${task.id}`)}>{task.text}</a>
-        <span class="dates"
-          >{formatDateRange(task.start, task.end)}</span
-        >
-      </li>
-    {/each}
-  </ul>
+  {#if tasks.length > 0}
+    <!-- T-28k (repo tasks.md EV-1): a horizontal-scrolling timeline needs real width under a phone viewport;
+         `.mobile-list` below is its read-only stand-in, switched purely by `@media (max-width: 600px)`. -->
+    <div class="gantt-wrap">
+      <GanttView tasks={chart} label={t("ppm.nav.gantt")} {mask} {holidays} />
+    </div>
+    <ul class="mobile-list">
+      {#each tasks as task (task.id)}
+        <li>
+          <a href={localeHref(`/plans/${task.id}`)}>{task.text}</a>
+          <span class="dates"
+            >{formatDateRange(task.start, task.end)}</span
+          >
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if undated.length > 0}
     <p class="muted small">
-      {t("list.empty")}:
+      {t("ppm.schedule.undated")}:
       {#each undated as item (item.pid)}
         <span class="chip">{item.name}</span>
       {/each}

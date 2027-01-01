@@ -223,7 +223,7 @@ such text is one token for the set components.
 ## 9. Name similarity
 
 Best Jaro-Winkler (folded) between the two `name`s, between each `name` and all of the other's `alternate_names`,
-and between alternate names of the two. Blank alternate names (as for an owner, §11) are skipped. Only the first **16** non-blank alternate
+and between alternate names of the two. Blank alternate names are skipped. Only the first **16** non-blank alternate
 names of each record, in list order, are paired with the other's (at most 256 comparisons); a shared alternate name
 beyond them is not found. With a
 Soundex +0.05 bonus on the primary names capped at 0.95. Soundex is for **Latin script only** (a stated limit,
@@ -244,13 +244,14 @@ Within the same non-empty `owner_org_id`: 1.0 if normalized codes equal,
 else 0.0. Across owners (or missing owner): `None` (a local code like
 `PROJ-01` is not globally unique).
 
-An `owner_org_id` that is empty or only white space and zero-width characters is **missing**, here, in R-1 and in §11a. A code that normalizes to
-nothing (only punctuation or spaces) is missing too: `None`, never 0.0 or 1.0.
+An `owner_org_id` that **names nothing** (§15: empty, only white space and zero-width characters or punctuation, or a
+placeholder such as `N/A`) is **missing**, here, in R-1 and in §11a. A code that normalizes to nothing (only
+punctuation or spaces) is missing too: `None`, never 0.0 or 1.0. So is a placeholder such as `TBD` (§15, AU-251).
 
 ### 11a. Owner org
 
 `owner_org_id` case-folded exact match → 1.0 else 0.0. `None` when
-either side is unset or blank. Keys solely on the opaque id, never on
+either side is unset or names nothing (§15). Keys solely on the opaque id, never on
 `owner_org_name`.
 
 ### 11b. Parent
@@ -320,7 +321,12 @@ single-handedly establish a match.
 ## 15. Deterministic identifier short-circuits
 
 R-0: any shared value on a deterministic scheme → 1.0, regardless of the
-two records' (optional) `kind`. Empty values ignored.
+two records' (optional) `kind`. A value that **names nothing** is ignored (AU-251), here, in R-1, in R-2 and in the
+code component (§11). After NFKC, trimming and lowercasing, that is one with no letter or digit (`-`, `#`), one that
+ends `://` (a scheme and no more), the all-zero UUID, or, with its spaces and any leading `#` removed, `n/a`, `n.a.`,
+`na`, `tbd`, `tbc`, `none`, `unknown`, `null` or `nil`. An `owner_org_id`
+is held to the same rule. **Several of these can be real keys, owners or codes** (`NA`, `TBD`,
+`TBC`, `NONE`, `UNKNOWN`, `NULL`, `NIL`): such a value no longer short-circuits or scores as an owner or a code.
 Deterministic schemes: `Uri`, `Uuid`, `JiraProjectKey`, `AsanaGid`,
 `TrelloBoardId`, `MsProjectId`, `GitHubProjectId`, `LinearId`. `Code` /
 `LocalId` / `Custom` are excluded (owner-scoped or free-form, not
@@ -328,7 +334,8 @@ globally unique).
 
 ## 16. Owner+code, same_as, and open questions
 
-R-1: shared `owner_org_id`, not blank (§11), + equal normalized `code`, not empty → 1.0.
+R-1: shared `owner_org_id` + equal normalized `code` → 1.0, where neither the owner nor either code names nothing
+(§15).
 R-2: any `same_as` URL overlap → 1.0, the URLs compared after `normalize::url`: trimmed, NFKC, the **scheme and host**
 lowercased and nothing else (RFC 3986 §6.2.2.1: a path, query, fragment or userinfo keeps its case, so
 `/p/ABC` and `/p/abc` are not one identity; AU-97), and one trailing slash dropped. Both apply regardless

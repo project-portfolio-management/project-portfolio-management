@@ -37,9 +37,13 @@
   const ppm = PpmClient.withFetch();
   const plansRepo = PlanRepository.withFetch();
 
-  let sources = $state<FundingSource[]>([]);
+  // `null` until read: a list that was not read is never shown as one with nothing in it (AU-272).
+  let sources = $state<FundingSource[] | null>(null);
+  let sourcesError = $state<string | null>(null);
   let plans = $state<PlanList>([]);
-  let codes = $state<Array<{ cost_code: string; budget_line_pid: string }>>([]);
+  let plansError = $state<string | null>(null);
+  let codes = $state<Array<{ cost_code: string; budget_line_pid: string }> | null>(null);
+  let codesLoadError = $state<string | null>(null);
   let busy = $state(false);
 
   // Recording an allocation.
@@ -69,7 +73,7 @@
   let report = $state<ReconcileReport | null>(null);
   let recError = $state<string | null>(null);
 
-  const sourceName = (pid: string | null | undefined) => sources.find((s) => s.pid === pid)?.name ?? "";
+  const sourceName = (pid: string | null | undefined) => sources?.find((s) => s.pid === pid)?.name ?? "";
   const allocLabel = (a: FundingAllocation) =>
     `${a.funding_source} · ${money(a.amount_minor, a.currency)} · ${formatDate(a.allocated_on)}${a.reference ? ` · ${a.reference}` : ""}`;
   const lineName = (pid: string) => lines?.find((l) => l.pid === pid)?.description ?? t("p.ledger.a_line");
@@ -81,14 +85,15 @@
       const answer = await ppm.costCodes();
       if (!mine()) return;
       codes = answer.cost_codes;
-    } catch {
+      codesLoadError = null;
+    } catch (err) {
       if (!mine()) return;
-      codes = [];
+      codesLoadError = errorText(err, "p.ledger.could_not_load");
     }
   }
   onMount(() => {
-    ppm.fundingSources().then((r) => (sources = r.funding_sources)).catch(() => (sources = []));
-    plansRepo.list().then((p) => (plans = p)).catch(() => (plans = []));
+    ppm.fundingSources().then((r) => (sources = r.funding_sources)).catch((err) => (sourcesError = errorText(err, "p.ledger.could_not_load")));
+    plansRepo.list().then((p) => (plans = p)).catch((err) => (plansError = errorText(err, "p.bulk.could_not_load_plans")));
     void loadCodes();
   });
 
@@ -206,6 +211,7 @@
 <section aria-labelledby="lg-record">
   <h2 id="lg-record">{t("p.ledger.record_heading")}</h2>
   <p class="small muted">{t("p.ledger.record_says")}</p>
+  {#if sourcesError}<p class="banner error" role="alert">{sourcesError}</p>{/if}
   {#if allocError}<p class="banner error" role="alert">{allocError}</p>{/if}
   {#if allocProblems.length > 0}
     <ul class="banner error" role="alert">{#each allocProblems as p (p)}<li>{p}</li>{/each}</ul>
@@ -216,7 +222,7 @@
       {t("p.ledger.f_source")}
       <select bind:value={source}>
         <option value="">{t("p.ledger.choose_source")}</option>
-        {#each sources.filter((s) => s.active) as s (s.pid)}<option value={s.pid}>{s.name}</option>{/each}
+        {#each (sources ?? []).filter((s) => s.active) as s (s.pid)}<option value={s.pid}>{s.name}</option>{/each}
       </select>
     </label>
     <label>{t("p.ledger.f_amount")}<input type="text" inputmode="decimal" bind:value={amount} /></label>
@@ -225,12 +231,13 @@
     <label>{t("p.ledger.f_reference")}<input type="text" bind:value={reference} maxlength={REFERENCE_MAX} /></label>
     <div class="row"><button class="button" type="submit" disabled={busy}>{t("p.ledger.record")}</button></div>
   </form>
-  {#if sources.length === 0}<p class="small"><a href={localeHref("/funding")}>{t("p.ledger.to_funding")}</a></p>{/if}
+  {#if sources?.length === 0}<p class="small"><a href={localeHref("/funding")}>{t("p.ledger.to_funding")}</a></p>{/if}
 </section>
 
 <section aria-labelledby="lg-lines">
   <h2 id="lg-lines">{t("p.ledger.lines_heading")}</h2>
   <p class="small muted">{t("p.ledger.lines_says")}</p>
+  {#if plansError}<p class="banner error" role="alert">{plansError}</p>{/if}
   <label>
     {t("p.ledger.f_plan")}
     <select bind:value={planPid} onchange={() => loadLines()}>
@@ -275,9 +282,10 @@
 <section aria-labelledby="lg-codes">
   <h2 id="lg-codes">{t("p.ledger.codes_heading")}</h2>
   <p class="small muted">{t("p.ledger.codes_says")}</p>
-  {#if codes.length === 0}
+  {#if codesLoadError}<p class="banner error" role="alert">{codesLoadError}</p>{/if}
+  {#if codes?.length === 0}
     <p class="muted small">{t("p.ledger.no_codes")}</p>
-  {:else}
+  {:else if codes}
     <ul class="codes small">
       {#each codes as c (c.cost_code)}<li><code>{c.cost_code}</code> → {lineName(c.budget_line_pid)}</li>{/each}
     </ul>

@@ -23,6 +23,8 @@
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, tn, localeHref } from "#lib/i18n.svelte.js";
   import { formatDate, formatDecimal, formatInteger, formatPercent } from "#lib/locale-format.js";
@@ -443,6 +445,7 @@
 </p>
 
 <DataTable label={t("p.proposals.title")} columns={columns} rows={proposals} rowId={(r) => String(r.pid)} searchable />
+<ListStops at={stopsAt(proposals, CUT_AT.proposals)} />
 
 {#if editing}
   <section class="tradeoff-form" aria-labelledby="tradeoff-h">

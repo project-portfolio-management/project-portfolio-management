@@ -100,9 +100,11 @@ import Testing
         #expect(transport.requests.first?.method == .post)
     }
 
-    @Test func theReadinessCheckNeedsNoBody() async throws {
-        let (client, _) = client("", status: 200)
-        try await client.checkReady()
+    @Test func theReadinessCheckReadsOk() async throws {
+        let (ready, _) = client(#"{"ok":true}"#)
+        #expect(try await ready.checkReady())
+        let (other, _) = client("")
+        #expect(try await other.checkReady() == false)
     }
 
     @Test func aBodyOfTheWrongShapeIsAnInvalidResponse() async {

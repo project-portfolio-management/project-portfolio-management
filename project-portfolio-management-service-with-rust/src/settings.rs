@@ -233,6 +233,11 @@ const CHOICES: &[Choice] = &[
         valid: is_flag,
     },
     Choice {
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT",
+        expected: "memory or outbox",
+        valid: |v| v.eq_ignore_ascii_case("memory") || v.eq_ignore_ascii_case("outbox"),
+    },
+    Choice {
         name: "PROJECT_PORTFOLIO_MANAGEMENT_EVENT_RELAY",
         expected: FLAG_WORDS,
         valid: is_flag,
@@ -365,6 +370,21 @@ mod tests {
             }
             let message = with("lots").err().unwrap_or_default();
             assert!(message.contains(setting.name), "{message}");
+        }
+    }
+
+    /// AU-266: a misspelt transport was read as `memory`, which turned off durable events and webhooks without a word.
+    #[test]
+    fn a_misspelt_event_transport_is_refused_by_name() {
+        let name = "PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT";
+        let with = |v: &str| {
+            let v = v.to_string();
+            validate_with(move |n| (n == name).then(|| v.clone()))
+        };
+        let message = with("outbx").unwrap_err();
+        assert!(message.contains(name), "{message}");
+        for good in ["memory", "outbox", " OutBox ", "MEMORY", ""] {
+            assert!(with(good).is_ok(), "{good:?}");
         }
     }
 

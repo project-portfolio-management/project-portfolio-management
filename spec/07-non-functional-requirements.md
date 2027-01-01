@@ -97,7 +97,8 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   `agents/share/observability.md` (shared family guidance, not in this repository).
   **Alert rules ship with the service:** `operations/prometheus/alerts.yml` alerts on audit rows not written,
   visibility lookups failing closed, five or more lockouts in 15 minutes, more than 5% of requests answering `5xx`
-  for 10 minutes, a failed scheduled job, and, while a relay runs, failed outbox rows, an event owed for over
+  for 10 minutes, a failed scheduled job, a process whose event relay was to start and has not started within
+  5 minutes, and, while a relay runs, failed outbox rows, an event owed for over
   5 minutes and outbox counts not refreshed for 2 minutes. A unit test fails if a rule names a metric the service
   does not register, and CI runs `promtool check rules` and the rules' own unit tests. Thresholds are starting
   points, not measured. The scrape itself (`up`), the database and the broker are not covered.
@@ -141,6 +142,12 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   TLS. The front-end sets the same set and a strict CSP (no `'unsafe-inline'`
   for scripts or style elements). CORS is an **explicit allow-list** of exact
   origins; with none configured, only same-origin callers are served.
+- **NFR-13a — Dynamic scan (AU-279).** On every CI run the `zap` job scans the running stack passively with OWASP ZAP:
+  the API from its OpenAPI document, signed in with a test token made for the run, and the web client as a visitor who
+  is not signed in. A finding that `.zap/rules.tsv` does not list, with its reason, fails the job. So does a scan in
+  which too few URLs answer `200`: a scan of refusals proves nothing. So does a successful response under `/api/`
+  (but not `/api/public/`) whose `Cache-Control` has `public`, or a `max-age` or `s-maxage` above zero, and no
+  `no-store`. No active attack is made.
 - **NFR-14 — Rate limiting.** Requests are rate limited per caller (credential,
   else client address): a general limit and a tighter one for expensive routes. Each allows its burst in a fixed window
   as long as its per-minute rate takes to earn that burst, counted by `axa-ratelimit`, so a client can send up to twice

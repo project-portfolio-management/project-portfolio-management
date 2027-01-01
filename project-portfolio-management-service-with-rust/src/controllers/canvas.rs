@@ -428,7 +428,8 @@ pub(crate) struct PromotePayload {
 /// `POST /api/canvases/{pid}/items/{item_pid}/promote` — turn an item
 /// into an idea, risk or objective. One transaction: the target row, the
 /// item's back-link and **both** audit rows commit together or not at
-/// all. An item already promoted is `409`, never promoted twice.
+/// all. An item already promoted is `409`, never promoted twice, also when
+/// two promotions run at once.
 #[debug_handler]
 #[expect(clippy::too_many_lines)] // one match over three targets, one transaction
 async fn promote_item(
@@ -520,15 +521,21 @@ async fn promote_item(
         }
     }
     let source_pid = item.pid;
-    // By id, the two columns the update named before SQ-1; no row back is an error, as its was.
+    // The checks above are repeated in the write, as another request may have acted since (AU-258). No row drops the
+    // transaction, and with it the target made above.
     sqlx::query_scalar::<_, i64>(
-        "UPDATE canvas_items SET promoted_to_kind = $1, promoted_to_pid = $2 WHERE id = $3 RETURNING id",
+        "UPDATE canvas_items SET promoted_to_kind = $1, promoted_to_pid = $2
+         WHERE id = $3 AND promoted_to_pid IS NULL AND deleted_at IS NULL
+         RETURNING id",
     )
     .bind(target.as_str())
     .bind(new_pid)
     .bind(item.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| {
+        conflict("the item was promoted or deleted while this request ran; read it again")
+    })?;
     // The target's audit row names its source, so provenance survives
     // even if the canvas is later deleted. Both audit errors are passed on (an outage stays `503`), as before
     // SQ-1.

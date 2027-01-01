@@ -1,7 +1,7 @@
 //! Pure PPM Phase-B visibility rules (spec/15-roadmap PPM-6/7/8/9):
 //! flexible-date parsing, dependency cycle detection, finish-start
-//! violation checks, the critical path, RAG health, capacity
-//! arithmetic, and CSV escaping — DB-free and unit-tested.
+//! violation checks, RAG health, capacity arithmetic, and CSV
+//! escaping — DB-free and unit-tested. The critical path is [`crate::cpm`]'s.
 
 use std::collections::{HashMap, HashSet};
 
@@ -205,67 +205,6 @@ pub fn violations(items: &[ScheduleItem], edges: &[ScheduleEdge]) -> Vec<Violati
         }
     }
     out
-}
-
-/// The **critical path**: the chain of dependent items with the
-/// largest total duration (calendar days, inclusive; undated items count 0).
-/// Edges are cycle-free by construction (insert-time check), so a
-/// memoized longest-path walk terminates.
-#[must_use]
-pub fn critical_path(items: &[ScheduleItem], edges: &[ScheduleEdge]) -> Vec<Uuid> {
-    // Memoized best (total, path) starting at each node.
-    fn best(
-        node: Uuid,
-        duration: &HashMap<Uuid, i64>,
-        successors: &HashMap<Uuid, Vec<(Uuid, i64)>>,
-        memo: &mut HashMap<Uuid, (i64, Vec<Uuid>)>,
-    ) -> (i64, Vec<Uuid>) {
-        if let Some(hit) = memo.get(&node) {
-            return hit.clone();
-        }
-        let own = *duration.get(&node).unwrap_or(&0);
-        let mut result = (own, vec![node]);
-        if let Some(nexts) = successors.get(&node) {
-            for (next, lag) in nexts {
-                let (tail_total, tail_path) = best(*next, duration, successors, memo);
-                // The chain's length includes the lag on each edge (F-6: it
-                // used to be ignored, so a lagged chain looked shorter).
-                if own + lag + tail_total > result.0 {
-                    let mut path = vec![node];
-                    path.extend(tail_path.iter().copied());
-                    result = (own + lag + tail_total, path);
-                }
-            }
-        }
-        memo.insert(node, result.clone());
-        result
-    }
-    let duration: HashMap<Uuid, i64> = items
-        .iter()
-        .map(|i| {
-            let days = match (i.start, i.end) {
-                (Some(start), Some(end)) if end >= start => (end - start).num_days() + 1,
-                _ => 0,
-            };
-            (i.pid, days)
-        })
-        .collect();
-    let mut successors: HashMap<Uuid, Vec<(Uuid, i64)>> = HashMap::new();
-    for edge in edges {
-        successors
-            .entry(edge.predecessor)
-            .or_default()
-            .push((edge.successor, i64::from(edge.lag_days)));
-    }
-    let mut memo = HashMap::new();
-    let mut top: (i64, Vec<Uuid>) = (0, Vec::new());
-    for item in items {
-        let candidate = best(item.pid, &duration, &successors, &mut memo);
-        if candidate.0 > top.0 {
-            top = candidate;
-        }
-    }
-    top.1
 }
 
 /// RAG health for one plan — a documented heuristic, not a
@@ -483,132 +422,6 @@ mod tests {
         assert!(violations(&items_ok, &[edge(pid(1), pid(2), 10)]).is_empty());
         // Undated endpoint ⇒ skipped.
         assert!(violations(&items, &[edge(pid(1), pid(3), 0)]).is_empty());
-    }
-
-    /// The critical path picks the longest dependent chain.
-    #[test]
-    fn critical_path_is_longest_chain() {
-        // a(31d) → b(30d) → d(10d)  vs  a(31d) → c(90d)
-        let items = vec![
-            ScheduleItem {
-                pid: pid(1),
-                start: Some(date(2026, 1, 1)),
-                end: Some(date(2026, 1, 31)),
-            },
-            ScheduleItem {
-                pid: pid(2),
-                start: Some(date(2026, 2, 1)),
-                end: Some(date(2026, 3, 2)),
-            },
-            ScheduleItem {
-                pid: pid(3),
-                start: Some(date(2026, 2, 1)),
-                end: Some(date(2026, 5, 1)),
-            },
-            ScheduleItem {
-                pid: pid(4),
-                start: Some(date(2026, 3, 10)),
-                end: Some(date(2026, 3, 19)),
-            },
-        ];
-        let edge = |n, p, s| ScheduleEdge {
-            pid: pid(n),
-            predecessor: p,
-            successor: s,
-            lag_days: 0,
-            kind: crate::cpm::Kind::Fs,
-        };
-        let path = critical_path(
-            &items,
-            &[
-                edge(9, pid(1), pid(2)),
-                edge(10, pid(2), pid(4)),
-                edge(11, pid(1), pid(3)),
-            ],
-        );
-        assert_eq!(path, vec![pid(1), pid(3)], "a→c (121d) beats a→b→d (71d)");
-    }
-
-    /// F-6: the critical path used to ignore lag, so a lagged chain looked
-    /// shorter than it is and the wrong chain was called critical.
-    #[test]
-    fn critical_path_counts_lag() {
-        let item = |n, s: (i32, u32, u32), e: (i32, u32, u32)| ScheduleItem {
-            pid: pid(n),
-            start: Some(date(s.0, s.1, s.2)),
-            end: Some(date(e.0, e.1, e.2)),
-        };
-        // a(10d) → b(10d) with no lag = 20; a → c(10d) with 30d lag = 50.
-        let items = vec![
-            item(1, (2026, 1, 1), (2026, 1, 10)),
-            item(2, (2026, 1, 11), (2026, 1, 20)),
-            item(3, (2026, 2, 10), (2026, 2, 19)),
-        ];
-        let edge = |n, p, s, lag| ScheduleEdge {
-            pid: pid(n),
-            predecessor: p,
-            successor: s,
-            lag_days: lag,
-            kind: crate::cpm::Kind::Fs,
-        };
-        let path = critical_path(
-            &items,
-            &[edge(9, pid(1), pid(2), 0), edge(10, pid(1), pid(3), 30)],
-        );
-        assert_eq!(
-            path,
-            vec![pid(1), pid(3)],
-            "the lagged chain is the longer one"
-        );
-    }
-
-    /// Durations are inclusive and reversed dates count 0; a successor or tie
-    /// adds to a chain only when it makes it strictly longer; an own duration
-    /// and a lag add.
-    #[test]
-    fn critical_path_edges_and_ties() {
-        let item = |n, s: Option<(i32, u32, u32)>, e: Option<(i32, u32, u32)>| ScheduleItem {
-            pid: pid(n),
-            start: s.map(|s| date(s.0, s.1, s.2)),
-            end: e.map(|e| date(e.0, e.1, e.2)),
-        };
-        let edge = |p, s, lag| ScheduleEdge {
-            pid: pid(99),
-            predecessor: pid(p),
-            successor: pid(s),
-            lag_days: lag,
-            kind: crate::cpm::Kind::Fs,
-        };
-        let day = Some((2026, 1, 1));
-        // One one-day item is a path of one; one undated item is no path.
-        assert_eq!(critical_path(&[item(1, day, day)], &[]), vec![pid(1)]);
-        assert!(critical_path(&[item(1, None, None)], &[]).is_empty());
-        // An undated successor adds nothing, so it is not on the path.
-        let pair = [item(1, day, day), item(2, None, None)];
-        assert_eq!(critical_path(&pair, &[edge(1, 2, 0)]), vec![pid(1)]);
-        // a(10d) → b(5d) is 15 days, longer than a alone.
-        let ab = [
-            item(1, Some((2026, 1, 1)), Some((2026, 1, 10))),
-            item(2, Some((2026, 1, 11)), Some((2026, 1, 15))),
-        ];
-        assert_eq!(critical_path(&ab, &[edge(1, 2, 0)]), vec![pid(1), pid(2)]);
-        // a(10d) + 2d lag + b(10d) is 22 days, shorter than c(25d).
-        let abc = [
-            item(1, Some((2026, 1, 1)), Some((2026, 1, 10))),
-            item(2, Some((2026, 1, 13)), Some((2026, 1, 22))),
-            item(3, Some((2026, 3, 1)), Some((2026, 3, 25))),
-        ];
-        assert_eq!(critical_path(&abc, &[edge(1, 2, 2)]), vec![pid(3)]);
-        // x(1d) → r(reversed, 0d) → y(5d) is 6 days.
-        let rev = [
-            item(1, day, day),
-            item(2, Some((2026, 1, 20)), Some((2026, 1, 10))),
-            item(3, Some((2026, 2, 1)), Some((2026, 2, 5))),
-        ];
-        assert_eq!(
-            critical_path(&rev, &[edge(1, 2, 0), edge(2, 3, 0)]),
-            vec![pid(1), pid(2), pid(3)]
-        );
     }
 
     /// RAG: red beats amber beats green; finished items don't go red

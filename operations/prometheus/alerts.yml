@@ -93,6 +93,17 @@ groups:
           summary: Events are waiting more than 5 minutes to be sent
           description: "The oldest owed event has waited {{ $value | humanizeDuration }}."
 
+      # One alert per process: a relay that has not started is not hidden by another that has. It is 0 while the relay
+      # refuses the schema, cannot reach the database or the broker, or would not start for its settings.
+      - alert: PpmEventRelayNotRunning
+        expr: ppm_event_relay_running == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: An event relay that was to start is not running
+          description: "No event is sent by this process. Its log says why: run `db migrate` if the outbox is older than this version, else check the database, the broker and the relay's settings."
+
       - alert: PpmEventOutboxStatsStale
         expr: time() - max(ppm_event_outbox_last_refresh_timestamp_seconds) > 120
         for: 5m

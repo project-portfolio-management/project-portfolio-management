@@ -1045,7 +1045,9 @@ async fn visible_candidates(
 /// `POST /api/plans/check-duplicates`.
 ///
 /// The search index supplies a **blocked** candidate set — plausible
-/// matches via fuzzy name, exact identifier, and phonetic retrieval — of
+/// matches via exact identifier (first), then fuzzy name and phonetic
+/// retrieval with every fourth place for names in a script written without
+/// spaces that share half of their character pairs — of
 /// which up to [`CHECK_DUPLICATES_CANDIDATE_LIMIT`] the caller can see are
 /// each scored against the query. Deliberately **not** filtered by `kind`: the matcher is
 /// kind-agnostic, so a `Portfolio`-labelled plan and a
@@ -1084,9 +1086,19 @@ async fn check_duplicates(
             ),
         ));
     };
-    let found = index.candidates(&query, CHECK_DUPLICATES_CANDIDATE_SCAN)?;
+    let mut routes = index.candidate_routes(&query, CHECK_DUPLICATES_CANDIDATE_SCAN)?;
+    // Each route is cut to what the caller may see before the places are shared: a hidden plan takes none (AU-58).
+    let mut visible = std::collections::HashMap::new();
+    for route in routes.each_mut() {
+        let rows = visible_candidates(&ctx, &caller, route).await?;
+        *route = rows.iter().map(|row| row.pid).collect();
+        visible.extend(rows.into_iter().map(|row| (row.pid, row)));
+    }
     let mut hits: Vec<ScoredRef> = Vec::new();
-    for row in visible_candidates(&ctx, &caller, &parse_pids(&found)).await? {
+    for pid in routes.share(CHECK_DUPLICATES_CANDIDATE_LIMIT) {
+        let Some(row) = visible.get(&pid) else {
+            continue;
+        };
         let r = engine.match_plans(&query, &row.to_plan()?);
         if r.is_match {
             hits.push(ScoredRef {

@@ -141,9 +141,9 @@ public final class ServerViewModel {
         checks += 1
         let mine = checks
         do {
-            try await PortfolioClient(baseURL: url, transport: app.environment.transport).checkReady()
+            let ready = try await PortfolioClient(baseURL: url, transport: app.environment.transport).checkReady()
             guard mine == checks else { return }
-            check = .ready
+            check = ready ? .ready : .failed(Self.notTheService)
         } catch {
             guard mine == checks else { return }
             check = Task.isCancelled ? .idle : .failed(ErrorPresentation.of(error, subject: .list) ?? Self.unreachable)
@@ -158,6 +158,9 @@ public final class ServerViewModel {
         saveFailed = !app.save(settings)
         return !saveFailed
     }
+
+    static let notTheService = ErrorPresentation(
+        heading: Copy.errorHeading.text, message: Copy.serverNotTheService.text, canRetry: false)
 
     static let unreachable = ErrorPresentation(
         heading: Copy.errorUnreachable.text, message: Copy.errorUnreachableDetail.text, canRetry: true)

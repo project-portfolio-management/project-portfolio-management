@@ -13,17 +13,127 @@ the code:
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 It is pre-1.0; the first release cut from the root release workflow is
-[0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
+[0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026 unless they give a year.
 
 
 ## Unreleased
 
+## 1 January 2027 (release 0.5.0)
+
+Service and web client 0.5.0, `domain` 0.5.0 (its public API changed), `migration` 0.2.2 and `matcher` 0.3.2.
+`datetime` stays at 0.2.0. The service still requires `matcher` 0.3.1, so the matcher's part of AU-251 is not in the
+service yet. Mobile apps remain outside this release; their fixes (AU-275 to AU-277) are in their own changelogs.
+Read [Upgrading to 0.5.0](operations/upgrade-and-migration.md#upgrading-to-050) before upgrading.
+
+- **Service:** a bulk import row now changes only the columns or keys it has, so a partial file no longer erases the
+  rest of a plan (AU-250). A blank cell or `null` still clears its field. Fields an earlier import cleared are not
+  restored.
+- **Service:** a masked bulk export no longer names `lead_ref`, and an import row that does not name it keeps the stored
+  lead, so importing a masked bulk export unchanged removes no lead (AU-252). Name it as empty to remove one. Masked
+  files exported before this still remove the lead of a plan with no owner; export them again. Not changed: the
+  per-plan `GET /api/plans/{pid}/export` and `/masked` answers still carry an empty `lead_ref`, and sending one back
+  still removes the lead.
+- **Service and matcher:** a placeholder such as `N/A`, `-` or `TBD` is no longer an import key, as identifier, owner or
+  code, so rows that carry one no longer overwrite each other (AU-251). The matcher ignores it too, as an identifier,
+  owner, code or `same_as` URL, but that reaches the service only with a matcher release. A real key, owner or code
+  spelled `NA`, `TBD`, `NONE` or the like no longer counts (the service changelog lists them). Plans already
+  overwritten are not restored.
+- Service: a Chinese or Japanese name of about 14 characters or more was not found by search and raised no duplicate
+  warning (AU-253). **Operators:** the search index is made again and filled at the first start. Recall on real portfolios
+  and the fill time on a large one were not measured.
+- **Count an objective link out of 5 in the Smart Score (AU-254).** A link of weight 5 scored 0.05 of strategic alignment, so linking a plan lowered its score. Ranked queues, scenario drafts and frontier values change for linked plans. A link below weight 5 can still lower a score, the weight 3 that setting a primary aim gives included. No plan data was migrated, and already saved scenarios keep their members. Not verified: the effect on a real estate's ranking.
+- **Saving a capacity commitment again no longer erases its delivered figure or note (AU-255).** `PUT
+  /api/capacity-commitments` keeps either one when the body leaves it out; `null` removes it. `/capacity-commitments`
+  has a box to remove each, unticked when the form names another commitment, and empties the delivered and note boxes
+  after every save so that neither is written to the next one. A client that removed one by leaving it out must now
+  send `null`. The page still does not show what is saved: a figure or note typed there replaces the saved one, and
+  `committed_fte` is replaced as before. Anything already erased is not restored. The new strings are machine-written
+  and not reviewed.
+- **Start a converted sprint note in the workflow's initial state (AU-256).** It was written as `todo` with no transition, so under a restricted workflow without `todo` no ordinary move could take it out; only an administrator moving it to another plan and back could. Tasks already converted are not repaired or backfilled. An automation rule and a newly registered workflow can still leave a task in an undeclared status. Conversion still skips required custom fields, the `task_created` audit entry, the live event and adding a watcher. Not verified: the web client against a custom workflow, or how many stored tasks are affected.
+- **Keep the drum's capacity buffer before a later use as well as after an earlier one (AU-264).** A staggered project
+  could be proposed the day before another took the drum again, under a reason that said otherwise. Proposals can now be
+  later. The buffer is checked against the projects already placed only: a project taken later that keeps its own dates
+  gets no buffer and may sit directly beside a proposed use. Not verified in a browser.
+- **Critical marks on a plan's schedule follow the link type (AU-265).** The service takes them from its
+  critical-path-method figures, so the schedule and Gantt pages can mark different plans than before. Not verified in a
+  browser. The request, cross-plan and private-aggregate database suites ran (435 passed, including the new test); the
+  other database suites did not.
+- **A misspelt `EVENT_TRANSPORT` stops the start (AU-266).** It was read as `memory`, which turned off durable
+  events and webhooks without a word. **Operators:** a value other than `memory` or `outbox` that started before is now
+  refused.
+- **A relay that is not running raises an alert (AU-268).** A relay that refused the schema retried with a warning while
+  no alert could fire. `/metrics.prom` now has `ppm_event_relay_running`, and `PpmEventRelayNotRunning` fires after
+  5 minutes at `0`. **Operators:** load the new alert rules.
+- **Web client: a failed read no longer looks like empty data on the work, ledger, Gantt and critical-chain pages
+  (AU-272).** Each now says that the read failed. `/automations`, `/reviews` and `/capacity-commitments` still show
+  their empty text beside the error, and other pages were not re-checked. Checked in Chromium only, against a stubbed
+  service.
+- **Web client: the proposals list says when it stops at 200, on `/proposals` and `/roadmap` (AU-273).** It counts the
+  rows, so exactly 200 also say there may be more. The status filter on `/proposals` can reach some older proposals (the
+  newest 200 of one status); those beyond that, and on `/roadmap` all older than the 200 listed, are still not reachable.
+- **Web client: timestamps and several dates that showed as the service sends them now use the page's locale and the
+  reader's time zone (AU-274),** including table columns of timestamps. Some sentences still show ISO dates; see the
+  web client's changelog. Checked in Chromium only.
+- **The weekly and gating mutation runs accept known endless loops (AU-278).** Run 52744292046 had 29 timeouts and no
+  survivor, so it could not pass. Seven are loops that cannot end, listed in the service's
+  `.cargo/mutants-loops.txt`, each with the source line it changes and its reason. The tests now catch the other 22: the gamma sampler stops a debug build after a thousand
+  rejections running, and slow tests fail sooner. An unlisted timeout and a survivor still fail. Not verified: a hosted
+  run; the fourth shard of that run (shard 3; its runner was lost, and it has no log) was not run to the end here, so it
+  may yet time out on a mutant that is not listed.
+- **The ZAP scans now scan something (AU-279).** The `zap` job scanned three URLs and passed. It now scans the API from
+  its OpenAPI document with a test token, and the web client, and fails if fewer than 70 API or 100 web URLs answer
+  `200` (89 to 92 and 1630 seen locally, on an empty database). It also fails on a successful `/api/` response, outside
+  `/api/public/`, whose `Cache-Control` has `public`, or a `max-age` or `s-maxage` above zero, and no `no-store`.
+  Fixed on the way: the web client's built assets lacked `nosniff`, and its `locale` cookie was not `HttpOnly`. Not done
+  or verified: no hosted run; no active scan; the web client is not scanned signed in; many operations answer `4xx` to
+  the values ZAP makes up.
+
+- **A scheduled job's first failure now alerts (AU-280).** `scheduled_job_runs_total` had no series for a job and
+  outcome until it was first counted, so `PpmScheduledJobFailed` saw no rise on the first failure after a restart. Every
+  pair now starts at 0. Not covered: a failure before Prometheus has scraped the new process once (the scheduler waits one
+  period, at least a minute, before its first run). Not verified: against a running Prometheus.
+
+- **The images carry no health check, and now say so (AU-281).** `podman build --format oci` drops `HEALTHCHECK`, so
+  no built or published image ever had one, although the service changelog said it did. Kept OCI (the release
+  archives and the containerization spec need it; a Docker-format build would lose the line again in
+  `podman save --format oci-archive`). `operations/deployment.md` gives the `--health-cmd` to pass, the smoke runs the
+  service and web images with it, and `check-containerization.py` fails if the service or web command differs from its
+  Containerfile's line. The commands are arrays of the arguments, without a leading `"CMD"`: Podman before 5.8 (the
+  hosted runner has 5.7.0) splits an array that begins with it on spaces and runs the text itself, which failed the
+  first hosted smoke, so the check refuses the prefix. The Redis image's command is documented too, but no check
+  compares or runs it (it was run once by hand). Not done: the `HEALTHCHECK` lines stay (the check requires them, and
+  a Docker-format build uses them), so the builds still warn that they are ignored. Not verified: a build of the images
+  from this change, a hosted run, and the Podman 5.7.0 program itself (its parsing code was run against the commands).
+
+- **Refuse the second of two steps on one review (AU-257).** A final verdict could be replaced or withdrawn by a request made at the same moment; it is now `409`. Verdicts already replaced are not repaired or detected.
+- **Promote a canvas item once (AU-258).** Two promotions made together both succeeded and made two targets; the second is now `409`. Duplicates already made are not removed.
+- **Correct the CSAT and value-route claims (AU-269).** CSAT answers are stored and reported by no route; only NPS is. No behaviour changed and no CSAT report was built.
+- **Answer utilization by plan per plan, and refuse a bad window (AU-270).** `by=plan` now returns a list (a response-shape change); `window_days` outside 1 to 366 is `422` rather than 28.
+- **Say when the CSV time report is cut (AU-271).** It now sends `x-report-truncated`, a `-truncated` file name and the omitted count in a header; the CSV body is unchanged.
+- **A weekly exceptions digest that misses a named recipient is a failed run (AU-267).** With an entry it cannot
+  address, the scheduled run and the `exceptions_digest` task now fail. **Operators:** a deployment with a wrong entry
+  in `DIGEST_RECIPIENTS` now sees failed runs. With no recipients the run is still `ok`, and says that it told nobody.
+- **Service:** a malformed bulk import is now refused rather than read as something else: extra CSV cells, unknown
+  JSONL keys, a repeated CSV header and CR-only line ends (AU-259). A CSV row with too few cells is still accepted.
+- **Service:** a bulk plan import now refuses a query parameter it does not have, `dry_run` above all, which used
+  to import the file (AU-260). There is still no dry run of that import.
+- **Service:** a bulk import row whose `pid` names no live plan now fails instead of updating the plan its other keys
+  name (AU-261). Remove `pid` to load a file from another installation by those keys.
+- **Service:** a bulk import row whose identifier or owner code differs from a plan's only in case (or, for codes, in
+  punctuation) is now held for review instead of creating a second plan (AU-262).
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
-  functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
-  for the index on a large backlog.
+  functions; the outbox relay of axa 0.31 does not connect to the older ones. The relay alone refuses: the service still
+  starts, and the relay tries again every 5 seconds, sending nothing. Run migrations before starting the new service,
+  and allow time for the index on a large backlog.
+- **Weekly container rescan (AU-282):** it now pulls the latest release's image by the digest in its release notes and
+  scans both architectures, where it built and scanned the current tree. "Latest" is the highest version with no
+  pre-release suffix (the release workflow marks no release as a pre-release), a pulled image of the wrong architecture
+  fails, and the registry login is removed before the scanners run. It now fails on a pinned image that is behind
+  upstream or a registry query that fails, so expect it to fail until pins are updated. Not verified: no hosted run; the pull from GHCR with the workflow's token (the package refuses an
+  anonymous pull) and a scan of the released image were not tried; releases older than the latest are not rescanned.
 
 ## 27 December (release 0.4.4)
 

@@ -9,6 +9,62 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+Released with service 0.5.0.
+
+### Fixed
+
+- `/capacity-commitments`: saving a commitment again no longer erases its delivered figure or note (AU-255, with the
+  service change that keeps what the body leaves out). New boxes "Remove the saved delivered figure" and "Remove the
+  saved note" remove them on purpose; a tick is dropped when the pool, programme, organization, kind or month
+  changes. The delivered and note boxes are now emptied after every successful save, so what was typed for one
+  commitment is not sent for the next. The page still does not load or show the saved commitment. The new and changed
+  strings are machine-written and not reviewed; checked in Chromium only, against a stubbed service.
+
+- A read that failed no longer looks like empty data on four pages (AU-272). `/plans/[pid]/work` keeps the alert when
+  the work profile is not read (the page used to clear it) and says "no scheduled tasks" only after the tasks were read.
+  `/ledger` says when the cost codes, the funding sources or the plan list were not read, instead of "No cost code is
+  mapped yet" or an empty chooser. `/gantt` says when the plans or a schedule were not read, including on a dropped
+  connection, where it said "No plans yet."; a schedule with only undated items now lists them as "undated" and no longer
+  says "No plans yet." (before or after that list). `/plans/[pid]/critical-chain` says when the buffers were not read.
+  The messages are strings the app already had, so they name the area and not always the exact list (the ledger page's
+  two say "Could not load the ledger"). **Not changed:** `/automations`, `/reviews` and `/capacity-commitments` still
+  show their empty text beside the error, and other pages were not re-checked. Checked in Chromium only, against a
+  stubbed service.
+
+- `/proposals` and `/roadmap` say when the proposals list stops at 200 (AU-273); on `/roadmap` the note, and the one
+  for ideas, now names which list it is. As for ideas, the page counts the rows: exactly 200 proposals also say "There
+  may be more", and the service's `x-list-truncated` header is still not passed to the browser. The table's filter
+  searches only the rows loaded. The status filter on `/proposals` asks for the newest 200 of one status, so it can
+  reach some older proposals; those older than the newest 200 of their own status are still not reachable there, and
+  `/roadmap` has no such filter. No new strings. Checked in Chromium only, against a stubbed service.
+
+- Dates and times no longer appear as the service sends them in these places (AU-274). A table column of timestamps with no formatting of its own now
+  shows a date and time in the page's locale and the reader's time zone, which covers `/automations`, `/auditor`,
+  `/engineering`, `/board` and `/email-deliveries` (which showed UTC without saying so). The board pack's window,
+  the approval and escalation logs, milestone, KPI, calendar, capacity and CEO-dashboard dates, the S-curve and Gantt
+  captions, the network diagram's spoken labels, the over-capacity sentences and the issue lists' due dates use the
+  shared formatter too. The scan test now finds these forms. Tables show times to the minute; the exact value is still
+  in an export, except that the email deliveries' export now holds the full ISO instant instead of a cut UTC one. No
+  time-zone name is shown, as elsewhere in the app.
+- **Not covered:** the scan reads one line at a time, so a date passed on a line of its own or as a function's argument
+  is not seen, and some still show as ISO: for example the levelling move and project-finish sentences, the
+  critical-path Gantt's bar labels, the milestone "later than the original date" sentence, the assignment over-capacity
+  sentence, the KPI read-aloud summary, document "since" labels and the director pack's tables. Months shown as `2026-10` are unchanged. Checked in
+  Chromium only, against a stubbed service.
+
+- The container serves the built assets with `X-Content-Type-Options: nosniff`, as it does the pages (AU-279).
+- The `locale` cookie is `HttpOnly`: no page script reads it.
+
+- The image has no health check, and never had one: the OCI build drops `HEALTHCHECK` (AU-281). Pass
+  `--health-cmd` as in `operations/deployment.md`. The Containerfile's probe now quotes its URL with double quotes, so
+  that the documented command can be the same argument for argument.
+
+- **The proxy passes on what a CSV says it left out (AU-271):** `x-report-truncated` (also sent by saved report runs
+  and the evidence pack) and `x-report-omitted-unreadable`. No page text changed: a cut time report downloads as
+  `time-report-truncated.csv` and the page already says both on screen. Not tested in a browser.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

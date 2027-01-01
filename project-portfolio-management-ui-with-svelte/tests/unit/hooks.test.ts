@@ -195,6 +195,25 @@ describe("handle", () => {
     }
   });
 
+  it("keeps the remembered locale from page scripts (AU-279)", async () => {
+    const url = new URL("http://localhost/ar-001/plans");
+    const set = vi.fn();
+    await handle({
+      event: {
+        url,
+        locals: {},
+        cookies: { get: () => undefined, set },
+        request: new Request(url),
+      },
+      resolve: async () => new Response(""),
+    } as never);
+    expect(set).toHaveBeenCalledWith(
+      "locale",
+      "ar-001",
+      expect.objectContaining({ httpOnly: true }),
+    );
+  });
+
   it("never localizes the API, framework or static paths", async () => {
     for (const p of [
       "/api/proxy/x",

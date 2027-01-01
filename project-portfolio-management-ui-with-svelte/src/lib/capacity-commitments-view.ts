@@ -46,8 +46,10 @@ export interface CommitmentInput {
   kind: "supply" | "demand";
   month: string;
   committed_fte: number;
-  delivered_fte?: number;
-  note?: string;
+  /** Left out keeps what is stored; `null` removes it (AU-255). */
+  delivered_fte?: number | null;
+  /** Left out keeps what is stored; `null` removes it (AU-255). */
+  note?: string | null;
 }
 
 /** The form as typed. */
@@ -60,6 +62,10 @@ export interface CommitmentForm {
   committed: string;
   delivered: string;
   note: string;
+  /** Remove the stored delivered figure; what the box holds is then ignored. */
+  clearDelivered: boolean;
+  /** Remove the stored note; what the box holds is then ignored. */
+  clearNote: boolean;
 }
 
 export type Problem =
@@ -86,7 +92,7 @@ export function readForm(
   const committed = figure(f.committed, locale);
   if (committed === null) problems.push("committed");
   let delivered: number | null = null;
-  if (f.delivered.trim() !== "") {
+  if (!f.clearDelivered && f.delivered.trim() !== "") {
     delivered = figure(f.delivered, locale);
     if (delivered === null) problems.push("delivered");
   }
@@ -101,9 +107,12 @@ export function readForm(
   };
   const org = f.organization.trim();
   if (org) body.organization = org;
-  if (delivered !== null) body.delivered_fte = delivered;
+  // A blank box is left out: the form does not show what is stored, so it must not erase it (AU-255).
+  if (f.clearDelivered) body.delivered_fte = null;
+  else if (delivered !== null) body.delivered_fte = delivered;
   const note = f.note.trim();
-  if (note) body.note = note;
+  if (f.clearNote) body.note = null;
+  else if (note) body.note = note;
   return { body, problems };
 }
 

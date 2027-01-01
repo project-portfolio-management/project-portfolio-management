@@ -272,8 +272,10 @@ async fn queue_job(ctx: &AppContext, job: &bulk_jobs::Model) -> Result<()> {
 
 // ───────────────────────────── import ─────────────────────────────
 
-/// `POST /api/plans/import` query.
+/// `POST /api/plans/import` query. A name it does not have is refused (`400`): an unread `dry_run` would write
+/// what its sender meant only to rehearse (AU-260).
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ImportParams {
     /// `jsonl` (default) or `csv`.
     #[serde(default)]
@@ -949,6 +951,16 @@ async fn confirm_item(
     // A second confirmation waits here, and finds the row decided.
     let mut tx = crate::db::begin(&ctx).await?;
     let item = lock_pending(&mut tx, item.id).await?;
+    // Looked for again under the lock imports make plans under: a plan may have been given one of the row's keys since
+    // the row was held, by another item of the same row for one, and a second plan must not get it (AU-262).
+    super::advisory_lock_on(&mut tx, "plan-import", "all").await?;
+    for key in bulk::keys_of(None, &plan) {
+        if find_by_key(&mut tx, &key).await?.is_some() {
+            return Err(super::conflict(
+                "a plan has one of this row's keys now; reject the item",
+            ));
+        }
+    }
     let model = streaming::create_in_tx(&mut tx, &plan, caller.actor()).await?;
     let row: review_queue_items::Model = sqlx::query_as(
         "UPDATE review_queue_items
@@ -1368,6 +1380,77 @@ fn hidden_of(job: &bulk_jobs::Model) -> std::collections::HashSet<Uuid> {
         .collect()
 }
 
+/// How many plan documents [`NearKeys::top_up`] reads with one statement.
+const NEAR_KEYS_BATCH: i64 = 500;
+
+/// The identifier and code keys of the live plans as the matcher compares them (AU-262), which no index holds: read
+/// once by a job, then topped up with the plans made since.
+#[derive(Default)]
+struct NearKeys {
+    /// The highest plan `id` read.
+    read_to: i64,
+    /// The plans that had each key when it was read.
+    plans: std::collections::HashMap<Key, Vec<Uuid>>,
+}
+
+impl NearKeys {
+    /// Notes the keys `plan` is known by.
+    fn add(&mut self, pid: Uuid, plan: &project_portfolio_management_matcher::Plan) {
+        for key in bulk::compared_keys(plan) {
+            self.plans.entry(key).or_default().push(pid);
+        }
+    }
+
+    /// Reads the plans made since the last call, [`NEAR_KEYS_BATCH`] documents at a time.
+    async fn top_up(&mut self, tx: &mut crate::db::Tx) -> std::result::Result<(), sqlx::Error> {
+        loop {
+            let rows: Vec<(i64, Uuid, serde_json::Value)> = sqlx::query_as(
+                "SELECT id, pid, data FROM plans WHERE deleted_at IS NULL AND id > $1 ORDER BY id LIMIT $2",
+            )
+            .bind(self.read_to)
+            .bind(NEAR_KEYS_BATCH)
+            .fetch_all(tx.conn())
+            .await?;
+            if rows.is_empty() {
+                return Ok(());
+            }
+            for (id, pid, data) in rows {
+                self.read_to = id;
+                if let Ok(plan) = serde_json::from_value(data) {
+                    self.add(pid, &plan);
+                }
+            }
+        }
+    }
+}
+
+/// The visible plans a keyed row, which found none by its keys as written, shares a key with as the matcher compares
+/// them (AU-262).
+async fn near_key_hits(
+    tx: &mut crate::db::Tx,
+    plan: &project_portfolio_management_matcher::Plan,
+    run: &ImportRun<'_>,
+) -> std::result::Result<Vec<serde_json::Value>, RowErr> {
+    let mut near = run.near.lock().await;
+    near.top_up(tx).await?;
+    let pids: Vec<Uuid> = bulk::compared_keys(plan)
+        .iter()
+        .filter_map(|key| near.plans.get(key))
+        .flatten()
+        .copied()
+        .filter(|pid| !run.hidden.contains(pid))
+        .collect();
+    // Read again: the plan may have changed or gone since its key was read. The matcher decides.
+    let rows: Vec<PlanModel> = sqlx::query_as(
+        "SELECT * FROM plans WHERE deleted_at IS NULL AND pid = ANY($1) ORDER BY id LIMIT $2",
+    )
+    .bind(pids)
+    .bind(i64::try_from(IMPORT_CANDIDATE_LIMIT).unwrap_or(i64::MAX))
+    .fetch_all(tx.conn())
+    .await?;
+    Ok(matches_among(plan, &rows))
+}
+
 /// What one import job was asked to do, for each of its rows.
 struct ImportRun<'a> {
     /// What a keyless row that looks like a duplicate does.
@@ -1382,6 +1465,8 @@ struct ImportRun<'a> {
     hidden: std::collections::HashSet<Uuid>,
     /// The stages whose plans whoever asked reads in full; `None` for a job queued before this was recorded.
     unmasked_stages: Option<Vec<Option<String>>>,
+    /// The plans' keys as the matcher compares them.
+    near: tokio::sync::Mutex<NearKeys>,
 }
 
 impl ImportRun<'_> {
@@ -1514,21 +1599,19 @@ async fn duplicate_hits(
         ));
     };
     // A title must not find a hidden plan here either: held or created, the answer is the one no match gives. They
-    // are dropped before the limit, so they take no place from a duplicate that is visible (AU-70).
-    let candidates = index
-        // Hidden plans can take at most as many places as there are of them.
-        .candidates(
+    // are dropped before the places are shared and limited, so they take none from a visible duplicate (AU-70).
+    let mut routes = index
+        // Hidden plans can take at most as many places of a route as there are of them.
+        .candidate_routes(
             plan,
             super::plans::CHECK_DUPLICATES_CANDIDATE_SCAN
                 .min(IMPORT_CANDIDATE_LIMIT + run.hidden.len()),
         )
         .map_err(|e| RowErr::SearchUnavailable(e.to_string()))?;
-    let pids: Vec<Uuid> = candidates
-        .iter()
-        .filter_map(|s| Uuid::parse_str(s).ok())
-        .filter(|pid| !run.hidden.contains(pid))
-        .take(IMPORT_CANDIDATE_LIMIT)
-        .collect();
+    for route in routes.each_mut() {
+        route.retain(|pid| !run.hidden.contains(pid));
+    }
+    let pids = routes.share(IMPORT_CANDIDATE_LIMIT);
     Ok(matches_among(
         plan,
         &PlanModel::find_by_pids(ctx, &pids).await?,
@@ -1592,6 +1675,24 @@ fn refuse_bad_value(
     }
 }
 
+/// The plan an imported row makes of the stored `model`, whose payload is `held`.
+fn written_over(
+    held: &project_portfolio_management_matcher::Plan,
+    model: &PlanModel,
+    row: &project_portfolio_management_matcher::Plan,
+    d: &Decoded,
+    run: &ImportRun<'_>,
+) -> std::result::Result<project_portfolio_management_matcher::Plan, RowErr> {
+    // What the row does not state stays as stored (AU-250), the lead a masked export leaves out included (AU-252).
+    let mut merged =
+        bulk::overlay(held, row, &d.given).map_err(|e| RowErr::Internal(e.to_string()))?;
+    // A row from a masked export must not store the mask.
+    crate::privacy::restore_masked(held, &mut merged, run.shown_masked(model));
+    // Nor does a row move the phase, so a row differing only in that is unchanged.
+    merged.phase = model.phase_to_keep();
+    Ok(merged)
+}
+
 /// Fallible core of [`process_row`]. A row that succeeds is recorded here, in the transaction of its own writes.
 async fn process_row_inner(
     ctx: &AppContext,
@@ -1611,8 +1712,9 @@ async fn process_row_inner(
     // A pid that names nothing is an error, never a silent create.
     let mut existing: Option<PlanModel> = None;
     for key in &keys {
-        if let Some(m) = find_by_key(&mut crate::db::pool(ctx), key).await? {
-            existing = Some(m);
+        existing = find_by_key(&mut crate::db::pool(ctx), key).await?;
+        // A pid comes first and ends the search: one that names nothing must not reach a plan by another key (AU-261).
+        if existing.is_some() || matches!(key, Key::Pid(_)) {
             break;
         }
     }
@@ -1624,14 +1726,11 @@ async fn process_row_inner(
         });
     }
     if let Some(model) = existing {
+        // A key this row gives a plan is one a later row can differ from only in case.
+        run.near.lock().await.add(model.pid, plan);
         let current = model.to_plan()?;
-        // A row from a masked export must not store the mask.
-        let mut restored = plan.clone();
-        crate::privacy::restore_masked(&current, &mut restored, run.shown_masked(&model));
-        // Nor does a row move the phase, so a row differing only in that is unchanged.
-        restored.phase = model.phase_to_keep();
-        let plan = &restored;
-        if serde_json::to_value(&current).ok() == serde_json::to_value(plan).ok() {
+        let merged = written_over(&current, &model, plan, d, run)?;
+        if serde_json::to_value(&current).ok() == serde_json::to_value(&merged).ok() {
             let unchanged = RowOutcome::Unchanged;
             return if record_alone(ctx, run, d, &unchanged, Some(model.pid), &[]).await? {
                 Ok(())
@@ -1665,29 +1764,31 @@ async fn process_row_inner(
             return Err(RowErr::Meanwhile);
         }
     }
-    if review {
-        if hits.is_empty() {
-            hits = same_name_hits(&mut tx, plan, run).await?;
-        }
-        if !hits.is_empty() {
-            // The columns the insert set before SQ-1, no more.
-            sqlx::query(
-                "INSERT INTO review_queue_items
-                     (pid, status, provenance, candidate, matches, job_pid, source_line, resolved_by, resolved_at,
-                      resolution_pid, resolution_comment)
-                 VALUES ($1, 'pending', 'import', $2, $3, $4, $5, NULL, NULL, NULL, NULL)",
-            )
-            .bind(Uuid::new_v4())
-            .bind(serde_json::to_value(plan).unwrap_or_default())
-            .bind(serde_json::json!(hits))
-            .bind(run.job_pid)
-            .bind(i32::try_from(d.source_line).unwrap_or(i32::MAX))
-            .execute(tx.conn())
-            .await?;
-            record_written(&mut tx, run, d, &RowOutcome::Queued, None).await?;
-            tx.commit().await?;
-            return Ok(());
-        }
+    if review && hits.is_empty() {
+        hits = same_name_hits(&mut tx, plan, run).await?;
+    }
+    // A key that differs from a plan's only as the matcher ignores would make a certain duplicate (AU-262).
+    if !keys.is_empty() {
+        hits = near_key_hits(&mut tx, plan, run).await?;
+    }
+    if !hits.is_empty() {
+        // The columns the insert set before SQ-1, no more.
+        sqlx::query(
+            "INSERT INTO review_queue_items
+                 (pid, status, provenance, candidate, matches, job_pid, source_line, resolved_by, resolved_at,
+                  resolution_pid, resolution_comment)
+             VALUES ($1, 'pending', 'import', $2, $3, $4, $5, NULL, NULL, NULL, NULL)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(serde_json::to_value(plan).unwrap_or_default())
+        .bind(serde_json::json!(hits))
+        .bind(run.job_pid)
+        .bind(i32::try_from(d.source_line).unwrap_or(i32::MAX))
+        .execute(tx.conn())
+        .await?;
+        record_written(&mut tx, run, d, &RowOutcome::Queued, None).await?;
+        tx.commit().await?;
+        return Ok(());
     }
     // The plan, its event, its audit row and the row's record commit together, so a job that starts again after
     // this point does not create the plan a second time (AU-88).
@@ -1720,13 +1821,13 @@ async fn update_row(
     };
     let prepare = |locked: &PlanModel| -> std::result::Result<project_portfolio_management_matcher::Plan, RowErr> {
         let latest = locked.to_plan()?;
-        let mut prepared = raw_plan.clone();
-        crate::privacy::restore_masked(&latest, &mut prepared, run.shown_masked(locked));
-        prepared.phase = locked.phase_to_keep();
+        // Over the locked plan, so what the row does not state is not taken from an earlier reading of it.
+        let prepared = written_over(&latest, locked, raw_plan, d, run)?;
         refuse_bad_value(&prepared, Some(&latest))?;
         Ok(prepared)
     };
-    if current.parent_ref == raw_plan.parent_ref {
+    // Only a row that states another parent moves the plan.
+    if !d.given.contains("parent_ref") || current.parent_ref == raw_plan.parent_ref {
         super::plans::check_no_cycle(ctx, Some(model.pid), raw_plan)
             .await
             .map_err(cycle)?;
@@ -1742,7 +1843,8 @@ async fn update_row(
                     code: "not_found",
                     message: "the plan no longer exists".into(),
                 })?;
-        if locked.to_plan()?.parent_ref != current.parent_ref {
+        // A row that names no parent writes none over a newer one: the locked plan's stays (AU-250).
+        if d.given.contains("parent_ref") && locked.to_plan()?.parent_ref != current.parent_ref {
             return Err(RowErr::Row {
                 field: "parent_ref",
                 code: "moved",
@@ -2072,6 +2174,7 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         hidden: hidden_of(job),
         unmasked_stages: serde_json::from_value(job.params["unmasked_stages"].clone())
             .unwrap_or_default(),
+        near: tokio::sync::Mutex::default(),
     };
     // A job that starts again (its worker died, and the sweep re-queued it) takes up after the rows already
     // recorded: each was recorded in the transaction that wrote it, so none is written twice (AU-88).
@@ -2194,14 +2297,21 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         }
     }
     items.sort_by_key(|(pid, _)| *pid);
+    // A masked file does not name the lead at all, so importing it leaves every lead as it is (AU-252).
     let (body, ctype, name) = if job.format == "csv" {
-        (bulk::encode_csv(&items), "text/csv", "plans-export.csv")
+        let encode = if masked {
+            bulk::encode_masked_csv
+        } else {
+            bulk::encode_csv
+        };
+        (encode(&items), "text/csv", "plans-export.csv")
     } else {
-        (
-            bulk::encode_jsonl(&items),
-            "application/x-ndjson",
-            "plans-export.jsonl",
-        )
+        let encode = if masked {
+            bulk::encode_masked_jsonl
+        } else {
+            bulk::encode_jsonl
+        };
+        (encode(&items), "application/x-ndjson", "plans-export.jsonl")
     };
     let artifact = store_artifact(
         ctx,
@@ -2322,6 +2432,7 @@ mod tests {
         assert_eq!(unknown_field(&plan, None, &[], &hidden), Some("parent_ref"));
 
         let d = Decoded {
+            given: std::collections::BTreeSet::new(),
             row_number: 1,
             source_line: 2,
             result: Err(vec![]),

@@ -27,7 +27,7 @@ gate nor a weight.
 | Rule | Condition |
 |---|---|
 | **R-0** | Both records share a value on a *deterministic* identifier scheme. |
-| **R-1** | Both share `owner_org_id` (not blank) AND normalized `code` (not empty). |
+| **R-1** | Both share `owner_org_id` (one that names something) AND normalized `code` (not empty). |
 | **R-2** | A `same_as` URL overlaps (scheme and host compared without case, the rest exactly; one trailing slash ignored). |
 
 Deterministic schemes (`IdentifierScheme::is_deterministic`): `Uri`,
@@ -42,7 +42,7 @@ Deterministic schemes (`IdentifierScheme::is_deterministic`): `Uri`,
 | Name | 0.30 | Best Jaro-Winkler over `name` + `alternate_names` (alternate against alternate too, first 16 non-blank of each), + Soundex +0.05 bonus capped at 0.95. |
 | Goals | 0.15 | Jaccard over `fold_set` of goal **titles**. Skipped if both empty. |
 | Code | 0.15 | Within same `owner_org_id`: 1.0 if normalized codes equal else 0.0. Across owners: `None`. |
-| Owner org | 0.10 | `owner_org_id` case-folded exact → 1.0 else 0.0. `None` if either unset or blank. |
+| Owner org | 0.10 | `owner_org_id` case-folded exact → 1.0 else 0.0. `None` if either is unset or names nothing. |
 | Parent | 0.08 | Any plan with a containment link: same parent `parent_ref` (case-folded) → 1.0 else 0.0. `None` if either unset or blank (e.g. a root plan). |
 | Timeframe | 0.07 | Date proximity over `start_date` / `target_date` by Gaussian decay `exp(-(Δdays/σ)²/2)`, σ default 90 calendar days, averaged over comparable date pairs. `None` if no comparable pair. |
 | Keywords | 0.05 | Jaccard on `fold_set(keywords)`. |

@@ -15,6 +15,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import {
     PpmClient,
@@ -103,7 +104,7 @@
 
 {#if pack}
   <h2>{t("p.board.board_pack")}</h2>
-  <p class="muted">{t("p.board.window", { from: pack.window.from, to: pack.window.to })}</p>
+  <p class="muted">{t("p.board.window", { from: formatDate(pack.window.from), to: formatDate(pack.window.to) })}</p>
   <section class="tiles" data-testid="board-tiles">
     <div class="tile"><strong>{pack.health_now.portfolios["red"] ?? 0}</strong><span>{t("p.board.red_portfolios")}</span></div>
     <div class="tile"><strong>{pack.health_now.portfolios["amber"] ?? 0}</strong><span>{t("p.board.amber")}</span></div>

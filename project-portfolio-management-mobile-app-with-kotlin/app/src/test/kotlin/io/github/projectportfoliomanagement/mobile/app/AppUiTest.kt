@@ -70,7 +70,7 @@ class AppUiTest {
 
     @Before fun service() {
         service.on("GET", "$base/api/plans", 200, """[{"pid":"p1","name":"Alpha"},{"pid":"p2","name":"Beta"}]""")
-        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""")
+        service.on("GET", "$base/api/plans/search?q=beta", 200, """[{"pid":"p2","name":"Beta"}]""")
         service.on(
             "GET", "$base/api/plans/p1", 200,
             """{"name":"Alpha","kind":"Project","code":"A-1","status":{"Custom":"Paused for audit"},
@@ -154,10 +154,10 @@ class AppUiTest {
         assertEquals("Bearer tok", service.sent("GET", "$base/api/plans")!!.headers["Authorization"])
         checkScreen()
 
-        field("Search plans").performTextInput("bet")
+        field("Search plans").performTextInput("beta")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
-        assertNotNull(service.sent("GET", "$base/api/plans/search?q=bet"))
+        assertNotNull(service.sent("GET", "$base/api/plans/search?q=beta"))
         rule.onNodeWithText("Alpha").assertDoesNotExist()
         rule.onNodeWithText("Beta").assertExists()
     }
@@ -185,13 +185,13 @@ class AppUiTest {
         rule.onAllNodesWithText("Only the first", substring = true).assertCountEquals(0)
 
         service.on("GET", "$base/api/plans", 200, """[{"pid":"p1","name":"Alpha"},{"pid":"p2","name":"Beta"}]""", more)
-        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""", more)
+        service.on("GET", "$base/api/plans/search?q=beta", 200, """[{"pid":"p2","name":"Beta"}]""", more)
         service.on("GET", "$base/api/plans?parent=p1", 200, """[{"pid":"c1","name":"Alpha child"}]""", more)
         service.on(
             "GET", "$base/api/plans/p1/tasks", 200,
             """{"tasks":[{"pid":"t1","title":"Write it","status":"todo"}],"total":2001,"truncated":true}""", more,
         )
-        field("Search plans").performTextInput("bet")
+        field("Search plans").performTextInput("beta")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         rule.onNodeWithText("Only the first 1 plans are shown", substring = true).assertExists()
@@ -214,11 +214,11 @@ class AppUiTest {
         field("Search plans").performTextInput("quay")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
-        rule.onNodeWithText("No plans match “quay”.").assertExists()
+        rule.onNodeWithText("No plans match “quay”. Search finds whole words.").assertExists()
         rule.mainClock.autoAdvance = false
         field("Search plans").performTextInput("s")
         rule.mainClock.advanceTimeBy(100)
-        rule.onNodeWithText("No plans match “quay”.").assertExists()
+        rule.onNodeWithText("No plans match “quay”. Search finds whole words.").assertExists()
     }
 
     // AU-18: an empty stored date reads "Not set", as on iOS; a partial one is shown as stored.
@@ -551,15 +551,15 @@ class AppUiTest {
 
     // AU-150: as on iOS. The rows may answer an earlier search, and would be read as this one's.
     @Test fun aFailedLoadTakesTheOldRowsAway() {
-        service.on("GET", "$base/api/plans/search?q=bet", 503, "{}")
+        service.on("GET", "$base/api/plans/search?q=beta", 503, "{}")
         start()
         rule.onNodeWithText("Alpha").assertExists()
-        field("Search plans").performTextInput("bet")
+        field("Search plans").performTextInput("beta")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         rule.onNode(hasContentDescription("The service could not be reached", substring = true), useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Alpha").assertDoesNotExist()
-        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""")
+        service.on("GET", "$base/api/plans/search?q=beta", 200, """[{"pid":"p2","name":"Beta"}]""")
         rule.onNodeWithText("Try again").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Beta").assertExists()
@@ -711,6 +711,35 @@ class AppUiTest {
         rule.onNodeWithText("Alpha").assertExists()
     }
 
+    // AU-276: a new process has no sign-in under way, so the redirect that reaches it answers one that was lost.
+    @Test fun aRedirectToAProcessThatLostTheSignInSaysInterrupted() {
+        start(signedIn = false)
+        assertNull(graph.pending)
+        graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:/oauth2redirect?code=abc&state=lost"
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("The sign-in was interrupted", substring = true), useUnmergedTree = true).assertExists()
+        assertNull(service.sent("POST", "https://id.example.org/token"))
+        assertTrue(!graph.signedIn)
+        checkScreen()
+    }
+
+    @Test fun aRefusalFromTheProviderToAProcessThatLostTheSignInSaysInterrupted() {
+        start(signedIn = false)
+        graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:/oauth2redirect?error=access_denied&state=lost"
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("The sign-in was interrupted", substring = true), useUnmergedTree = true).assertExists()
+    }
+
+    // The provider sends the browser back after a sign-out with neither a code nor an error: that is not a lost sign-in.
+    @Test fun theReturnFromASignOutSaysNothingWasInterrupted() {
+        start(signedIn = false)
+        for (redirect in listOf("/oauth2redirect", "/oauth2redirect?state=x", "/oauth2redirect?session_state=code")) {
+            graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:$redirect"
+            rule.waitForIdle()
+            rule.onAllNodes(hasContentDescription("interrupted", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        }
+    }
+
     @Test fun aRedirectWithTheWrongStateIsRefused() {
         val id = "https://id.example.org"
         service.on(
@@ -735,6 +764,27 @@ class AppUiTest {
         rule.waitForIdle()
         rule.onNodeWithText("Local plan").assertExists()
         assertNull(service.sent("GET", "$dev/api/plans")!!.headers["Authorization"])
+    }
+
+    // AU-275: something answering at the address is not the service unless it says {"ok":true}.
+    @Test fun anAddressThatAnswersAsSomethingElseIsNotReady() {
+        graph = AppGraph(InMemorySettingsStore(), InMemoryTokenStore(), service, { }, io = Dispatchers.Unconfined)
+        rule.setContent { PpmTheme { PpmApp(graph) } }
+        rule.waitForIdle()
+        val answers = listOf(
+            200 to "<html><body>Welcome</body></html>", 200 to "", 200 to """{"ok":false}""", 200 to """{"ok":"true"}""",
+            404 to "Not Found",
+        )
+        for ((n, answer) in answers.withIndex()) {
+            service.on("GET", "https://site$n.example.org/_health/ready", answer.first, answer.second)
+            field("Service address").performTextClearanceAndInput("https://site$n.example.org")
+            rule.onNodeWithText("Check address").performScrollTo().performClick()
+            rule.waitForIdle()
+            rule.onNode(hasContentDescription("answered, but not as the portfolio service", substring = true), useUnmergedTree = true)
+                .assertExists("$answer")
+            rule.onAllNodes(hasContentDescription("is ready", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        }
+        checkScreen()
     }
 
     @Test fun theServerScreenChecksTheAddressAndRefusesPlainHttp() {

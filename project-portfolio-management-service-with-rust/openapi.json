@@ -34395,6 +34395,9 @@
           "204": {
             "description": "Withdrawn"
           },
+          "409": {
+            "description": "The review changed while this request ran; nothing is written"
+          },
           "422": {
             "description": "Already final"
           }
@@ -34440,6 +34443,9 @@
         "responses": {
           "200": {
             "description": "The updated invitation"
+          },
+          "409": {
+            "description": "The review changed while this request ran; nothing is written"
           },
           "422": {
             "description": "Illegal transition"
@@ -34499,6 +34505,9 @@
         "responses": {
           "200": {
             "description": "The submitted review"
+          },
+          "409": {
+            "description": "The review changed while this request ran; nothing is written"
           },
           "422": {
             "description": "Illegal transition / validation failure"

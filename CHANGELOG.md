@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Refuse the second of two steps on one review (AU-257).** A final verdict could be replaced or withdrawn by a request made at the same moment; it is now `409`. Verdicts already replaced are not repaired or detected.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

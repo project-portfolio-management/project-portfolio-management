@@ -427,6 +427,9 @@ right internal or external expert:
 | POST | `/api/reviews/{pid}/submit` | Verdict: `score` 0–100 (optional), `recommendation` advance/hold/reject, `comment` |
 | DELETE | `/api/reviews/{pid}` | Withdraw an invitation (a submitted verdict cannot be withdrawn) |
 
+A respond, submit or withdraw writes only if the review still has the status the request read: of two such requests
+made together, the later is `409` and changes nothing, so a verdict is not replaced or withdrawn (AU-257).
+
 Reviewers are `EntityRef` URNs (`person:` / `worker:` /
 `organization:`) — **never raw email**; an outside expert is a record in
 the person registry, so no contact detail is duplicated here.

@@ -225,7 +225,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
   plurality reports none), a `null` mean until somebody scores, and the
   count still outstanding. A review of a plan, or of a proposal that became
   one, is hidden with that plan from everyone but the invited reviewer:
-  the invitation is the disclosure decision.
+  the invitation is the disclosure decision. Of two steps made on one
+  review at the same time, the later is refused (`409`), so a verdict is
+  not replaced (AU-257).
 - **FR-16b Assignee management.** Assign / unassign a task
   (`…/tasks/{t_pid}/assign`; `null` unassigns) and read the open
   workload per assignee, which surfaces the **unassigned** pile rather

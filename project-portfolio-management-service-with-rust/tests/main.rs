@@ -150,6 +150,7 @@ mod public_roadmap_privacy;
 mod read_only_scope;
 mod references_privacy;
 mod report_schedules;
+mod review_verdict_races;
 mod saved_views;
 mod sinks;
 mod sqlx_layer;

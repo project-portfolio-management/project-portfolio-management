@@ -17,6 +17,8 @@ export const RELAYED_RESPONSE_HEADERS = [
   "retry-after",
   "link",
   "x-handling-mark",
+  "x-report-truncated",
+  "x-report-omitted-unreadable",
   "ratelimit-limit",
   "ratelimit-remaining",
   "ratelimit-reset",

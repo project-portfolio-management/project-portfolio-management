@@ -36337,7 +36337,7 @@
     },
     "/api/time-reports": {
       "get": {
-        "description": "All figures are whole minutes, and billable and non-billable are always carried apart (a combined total only ever appears beside the split). A figure with no evidence is null with a reason (no_entries), never zero. Dates are calendar dates (no zone); the default window is the last 90 calendar days. JSON, or CSV with format=csv. Plans the caller cannot read are omitted and counted; at most 20000 entries are read and the response says truncated if more exist.",
+        "description": "All figures are whole minutes, and billable and non-billable are always carried apart (a combined total only ever appears beside the split). A figure with no evidence is null with a reason (no_entries), never zero. Dates are calendar dates (no zone); the default window is the last 90 calendar days. JSON, or CSV with format=csv. Plans the caller cannot read are omitted and counted; at most 20000 entries are read and the response says truncated if more exist. A CSV has no field for that: x-report-truncated: true and a file name ending -truncated say it, and x-report-omitted-unreadable counts the entries omitted.",
         "parameters": [
           {
             "description": "person, plan, category, billable or month",

@@ -468,7 +468,7 @@ fn timesheet_paths() -> Value {
         },
         "/api/time-reports": {
             "get": op("timesheets", "Time grouped by person, plan, category, billable or month",
-                &format!("{units} Dates are calendar dates (no zone); the default window is the last 90 calendar days. JSON, or CSV with format=csv. Plans the caller cannot read are omitted and counted; at most 20000 entries are read and the response says truncated if more exist."),
+                &format!("{units} Dates are calendar dates (no zone); the default window is the last 90 calendar days. JSON, or CSV with format=csv. Plans the caller cannot read are omitted and counted; at most 20000 entries are read and the response says truncated if more exist. A CSV has no field for that: x-report-truncated: true and a file name ending -truncated say it, and x-report-omitted-unreadable counts the entries omitted."),
                 vec![query("group_by", true, "person, plan, category, billable or month"), query("from", false, "YYYY-MM-DD"), query("to", false, "YYYY-MM-DD"), query("plan", false, "Narrow to one plan"), query("person", false, "Narrow to one person URN"), query("format", false, "json (default) or csv")],
                 &[("200", "groups, split, total_minutes, reason, omitted_unreadable, truncated (or text/csv)"), ("422", "Unknown group_by, or from after to")])
         }

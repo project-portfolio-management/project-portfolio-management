@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **The CSV time report says what it left out (AU-271).** `GET /api/time-reports?format=csv` sent neither the
+  truncation nor the omitted count that the JSON answer carries. A cut report now has `x-report-truncated: true` and
+  the file name `time-report-truncated.csv`; omitted entries are counted in `x-report-omitted-unreadable`. Both headers
+  are exposed to cross-origin pages. The CSV body is unchanged, so a saved file whose name was changed, or a script that
+  ignores headers, still cannot tell; omitted entries are not named in the file. Not tested: the cross-origin header in
+  a browser.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

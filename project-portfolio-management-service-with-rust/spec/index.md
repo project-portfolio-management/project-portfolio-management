@@ -2108,6 +2108,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
     longest open are the last to be left out;
   - the evidence pack holds the 2,000 oldest audit rows of its window (`truncated`; a CSV says it in the header
     `x-report-truncated` and in its file name);
+  - `GET /api/time-reports` reads 20,000 entries; as CSV it says a cut in the header `x-report-truncated` and the file
+    name `time-report-truncated.csv`, and the entries left out as unreadable in `x-report-omitted-unreadable` (AU-271);
   - `GET /api/capacity-commitments` filters first and cuts after: it keeps the 1,000 latest months, oldest first (`truncated`);
   - `GET /api/tolerances` and the weekly digest measure at most 200 plans, only plans that have a tolerance, their own or
     inherited; the digest says when more have one (`plans_not_measured`, and a sentence in the message);

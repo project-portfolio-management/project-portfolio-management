@@ -23,7 +23,7 @@ use crate::models::_entities::{allocations, portfolio_drum as drums, skill_pools
 use crate::models::audit_logs::Model as AuditModel;
 use crate::portfolio_resources::is_placeholder;
 
-/// The capacity buffer in calendar days between one project's last drum use and the next project's start. Reads `PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS` (0 to 90); the flag is true when the setting was present but unusable and the default of 7 was used instead, so the response can say so.
+/// The capacity buffer in calendar days between a moved project's drum use and that of a project already placed which the drum could not carry with it. Reads `PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS` (0 to 90); the flag is true when the setting was present but unusable and the default of 7 was used instead, so the response can say so.
 fn buffer_days() -> (i64, bool) {
     match std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS") {
         Err(_) => (7, false),
@@ -292,7 +292,7 @@ async fn pipeline(
     let mut out = json!({
         "advisory": true, "capacity_buffer_days": buffer, "capacity_buffer_setting_unusable": unusable,
         "from": from, "months": months,
-        "note": "This is a proposal: no start date has been changed. Projects that ask the drum for capacity are taken in order of when they first need it, then by name; a project is moved later only when the projects already placed leave the drum without room for it, and then to after the last drum use of an earlier project plus the capacity buffer (calendar days). Capacity is the lowest monthly supply (the organization's own people and partners' commitments) of the drum pool in the window. Demand is firm allocations of people in the drum pool's roles on plans you may read; plans you may not read are not looked at, so they neither appear nor hold up another project.",
+        "note": "This is a proposal: no start date has been changed. Projects that ask the drum for capacity are taken in order of when they first need it, then by name; a project is moved later only when the projects already placed leave the drum without room for it, and then to after the end of an earlier project's drum use plus the capacity buffer (calendar days), keeping the same buffer before any later use, of the projects already placed, that the drum could not carry at the same time (a project placed later that keeps its own dates is not asked for it). Capacity is the lowest monthly supply (the organization's own people and partners' commitments) of the drum pool in the window. Demand is firm allocations of people in the drum pool's roles on plans you may read; plans you may not read are not looked at, so they neither appear nor hold up another project.",
     });
     let drum = match resolve(&ctx, &heat).await? {
         Ok(d) => d,

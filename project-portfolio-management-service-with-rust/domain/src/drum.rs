@@ -3,7 +3,9 @@
 //! Across a portfolio the **drum** is the constrained resource: here a skill pool (DP-10). Each project
 //! asks the drum for some capacity on some days; when the projects together ask for more than the drum
 //! has, the projects are **staggered**: a later project's start is proposed to move until the drum can
-//! carry it, leaving a **capacity buffer** (calendar days) after the earlier project's last drum use.
+//! carry it, with a **capacity buffer** (calendar days) clear of every use of the drum, before it and
+//! after it, of the projects already placed that the drum could not carry at the same time (AU-264). A
+//! project placed later that keeps its own dates is not asked for the buffer.
 //! Projects are taken in order of when they first need the drum, then by name. The proposal is a pure
 //! function of its input; nothing is ever moved.
 //!
@@ -79,18 +81,41 @@ fn load_at(day: Date, segs: &[Segment]) -> i64 {
         .sum()
 }
 
-/// The highest load on the days `moved` covers, with everything in `placed` counted. Load elsewhere is not its doing:
-/// a project that asks more than the drum has in March says nothing about June (AU-125).
-fn peak_within(moved: &[Segment], placed: &[Segment]) -> i64 {
-    // The load rises only where a segment starts, so these are the days to look at.
+/// Each segment's start with the whole load on that day. The load rises only where a segment starts. Quadratic in
+/// `placed`, so it is built once for a project and not for each start tried.
+fn rises(placed: &[Segment]) -> Vec<(Date, i64)> {
+    placed
+        .iter()
+        .map(|s| (s.start, load_at(s.start, placed)))
+        .collect()
+}
+
+/// Whether a day on which `moved` uses the drum is within `buffer` days of one on which, with everything in `placed`
+/// counted, the drum could not carry both. With no buffer: whether the drum is over its capacity on a day of `moved`.
+/// Load elsewhere is not its doing: a project that asks more than the drum has in March says nothing about June (AU-125).
+/// `rises` is [`rises`] of `placed`; with no buffer it is not needed and may be empty.
+fn crowds(
+    moved: &[Segment],
+    placed: &[Segment],
+    rises: &[(Date, i64)],
+    buffer: i64,
+    capacity: i64,
+) -> bool {
+    // So the days of `moved` to look at are its own starts, and the first days whose buffer reaches another start.
     moved
         .iter()
-        .chain(placed)
         .map(|s| s.start)
+        .chain(placed.iter().filter_map(|s| s.start.plus_days(-buffer)))
         .filter(|day| moved.iter().any(|m| m.start <= *day && *day <= m.end))
-        .map(|day| load_at(day, moved) + load_at(day, placed))
-        .max()
-        .unwrap_or(0)
+        .any(|day| {
+            let from = day.plus_days(-buffer).unwrap_or(day);
+            let near = rises
+                .iter()
+                .filter(|(start, _)| (*start - day).num_days().abs() <= buffer)
+                .map(|(_, load)| *load)
+                .fold(load_at(from, placed), i64::max);
+            load_at(day, moved) + near > capacity
+        })
 }
 
 /// The highest load, taken at every day a segment starts.
@@ -120,7 +145,8 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             p.plan,
         )
     });
-    let mut placed: Vec<(Uuid, String, Vec<Segment>)> = Vec::new();
+    // The flag says that the project was moved: its dates in `placed` are then proposals.
+    let mut placed: Vec<(Uuid, String, Vec<Segment>, bool)> = Vec::new();
     let mut out = Vec::new();
     for p in order {
         // `order` holds only projects with segments, so both are `Some`; a project without any is left out.
@@ -133,9 +159,9 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
         let own_peak = peak(&p.segments);
         let all_placed: Vec<Segment> = placed
             .iter()
-            .flat_map(|(_, _, s)| s.iter().copied())
+            .flat_map(|(_, _, s, _)| s.iter().copied())
             .collect();
-        let fits = |delay: i64| {
+        let fits = |delay: i64, buffer: i64, rises: &[(Date, i64)]| {
             // A move past the range of a `Date` is not a fit.
             let Some(moved) = p
                 .segments
@@ -145,7 +171,7 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             else {
                 return false;
             };
-            peak_within(&moved, &all_placed) <= capacity_milli
+            !crowds(&moved, &all_placed, rises, buffer, capacity_milli)
         };
         let placement = |outcome: Outcome, delay: i64, explanation: String| Placement {
             plan: p.plan,
@@ -165,7 +191,7 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             fte(own_peak)
         );
         if own_peak > capacity_milli {
-            placed.push((p.plan, p.name.clone(), p.segments.clone()));
+            placed.push((p.plan, p.name.clone(), p.segments.clone(), false));
             out.push(placement(
                 Outcome::ExceedsDrum,
                 0,
@@ -176,8 +202,9 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             ));
             continue;
         }
-        if fits(0) {
-            placed.push((p.plan, p.name.clone(), p.segments.clone()));
+        // A project that the drum carries where it is keeps its dates; only one that moves is given a buffer.
+        if fits(0, 0, &[]) {
+            placed.push((p.plan, p.name.clone(), p.segments.clone(), false));
             out.push(placement(
                 Outcome::AsPlanned,
                 0,
@@ -188,50 +215,58 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
         // Who it collides with where it is.
         let blockers: Vec<String> = placed
             .iter()
-            .filter(|(_, _, segs)| {
+            .filter(|(_, _, segs, _)| {
                 segs.iter().any(|a| {
                     p.segments
                         .iter()
                         .any(|b| a.start <= b.end && b.start <= a.end)
                 })
             })
-            .map(|(_, n, _)| n.clone())
+            .map(|(_, n, ..)| n.clone())
             .collect();
-        let mut candidates: Vec<(i64, String)> = placed
+        let mut candidates: Vec<(i64, String, Date, bool)> = placed
             .iter()
-            .flat_map(|(_, name, segs)| {
+            .flat_map(|(_, name, segs, proposed)| {
                 segs.iter().filter_map(move |s| {
                     let free_from = s.end.plus_days(1 + buffer_days)?;
-                    Some(((free_from - first).num_days(), name.clone()))
+                    Some((
+                        (free_from - first).num_days(),
+                        name.clone(),
+                        s.end,
+                        *proposed,
+                    ))
                 })
             })
-            // A later start only: a delay of 0 is where `fits(0)` already failed.
-            .filter(|(d, _)| (1..=MAX_DELAY_DAYS).contains(d))
+            // A later start only: a delay of 0 is where `fits` with no delay already failed.
+            .filter(|(d, ..)| (1..=MAX_DELAY_DAYS).contains(d))
             .collect();
         candidates.sort();
         candidates.dedup_by_key(|c| c.0);
         let more_starts = candidates.len() > MAX_CANDIDATES;
         candidates.truncate(MAX_CANDIDATES);
         // `fits` moved every segment, so the move below succeeds too; a miss reads as no slot.
+        let rising = rises(&all_placed);
         let slot = candidates
             .into_iter()
-            .find(|(d, _)| fits(*d))
-            .and_then(|(d, after)| {
+            .find(|(d, ..)| fits(*d, buffer_days, &rising))
+            .and_then(|(d, after, ends, proposed)| {
                 let moved = p
                     .segments
                     .iter()
                     .map(|s| shift(s, d))
                     .collect::<Option<Vec<Segment>>>()?;
-                Some((d, after, moved))
+                Some((d, after, ends, proposed, moved))
             });
-        if let Some((d, after, moved)) = slot {
+        if let Some((d, after, ends, proposed, moved)) = slot {
+            // A use that was itself moved has a date that no booking has.
+            let proposed = if proposed { "proposed " } else { "" };
             {
-                placed.push((p.plan, p.name.clone(), moved));
+                placed.push((p.plan, p.name.clone(), moved, true));
                 out.push(placement(
                     Outcome::Staggered,
                     d,
                     format!(
-                        "{needs}, while {} already use{} the drum in those days and it has {} FTE. Proposed: start {d} day{} later, after {after}'s last drum use plus a {buffer_days}-day capacity buffer. This is a proposal; no date has been changed.",
+                        "{needs}, while {} already use{} the drum in those days and it has {} FTE. Proposed: start {d} day{} later, after {after}'s {proposed}drum use that ends on {ends}, plus a {buffer_days}-day capacity buffer. This is a proposal; no date has been changed.",
                         blockers.join(" and "),
                         if blockers.len() == 1 { "s" } else { "" },
                         fte(capacity_milli),
@@ -241,7 +276,7 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             }
         } else {
             {
-                placed.push((p.plan, p.name.clone(), p.segments.clone()));
+                placed.push((p.plan, p.name.clone(), p.segments.clone(), false));
                 let found = if more_starts {
                     format!("none of the first {MAX_CANDIDATES} possible starts fits")
                 } else {
@@ -455,6 +490,158 @@ mod tests {
         let c = out.iter().find(|p| p.name == "C").unwrap();
         // A is placed first (earliest start, then name), B waits for A, C waits for both.
         assert!(c.proposed_first_use > d(3, 20), "{c:?}");
+    }
+
+    /// A project of several uses of the drum.
+    fn blocks(n: u128, name: &str, uses: &[(Date, Date, i64)]) -> Project {
+        Project {
+            plan: Uuid::from_u128(n),
+            name: name.into(),
+            segments: uses
+                .iter()
+                .map(|&(start, end, milli_fte)| Segment {
+                    start,
+                    end,
+                    milli_fte,
+                })
+                .collect(),
+        }
+    }
+
+    /// AU-264: Beta was put on 18 and 19 March, the day before Alpha takes the drum again, and was told it came after
+    /// "Alpha's last drum use plus a 7-day capacity buffer".
+    #[test]
+    fn the_buffer_is_kept_before_a_later_use_of_the_drum_too() {
+        let alpha = blocks(
+            1,
+            "Alpha",
+            &[(d(3, 1), d(3, 10), 1000), (d(3, 20), d(4, 10), 1000)],
+        );
+        let beta = project(2, "Beta", d(3, 1), d(3, 2), 1000);
+        let out = stagger(&[alpha, beta], 1000, 7);
+        assert_eq!(
+            out[1].proposed_first_use,
+            d(4, 18),
+            "{}",
+            out[1].explanation
+        );
+        assert!(
+            out[1].explanation.contains(
+                "after Alpha's drum use that ends on 2026-04-10, plus a 7-day capacity buffer"
+            ),
+            "{}",
+            out[1].explanation
+        );
+    }
+
+    /// A gap that holds the project with a buffer on each side is used, and the sentence names the use it follows.
+    #[test]
+    fn a_gap_wide_enough_for_both_buffers_is_used_and_the_use_before_it_is_named() {
+        let beta = || project(2, "Beta", d(3, 1), d(3, 2), 1000);
+        // Beta would be on 18 and 19 March: 27 March leaves 7 free days, 26 March only 6.
+        for (next, placed) in [(27, d(3, 18)), (26, d(4, 18))] {
+            let alpha = blocks(
+                1,
+                "Alpha",
+                &[(d(3, 1), d(3, 10), 1000), (d(3, next), d(4, 10), 1000)],
+            );
+            let out = stagger(&[alpha, beta()], 1000, 7);
+            assert_eq!(
+                out[1].proposed_first_use, placed,
+                "next use on {next} March"
+            );
+            if next == 27 {
+                assert!(
+                    out[1]
+                        .explanation
+                        .contains("after Alpha's drum use that ends on 2026-03-10,"),
+                    "{}",
+                    out[1].explanation
+                );
+            }
+        }
+    }
+
+    /// The buffer is measured from every day of the moved work, not only from where it starts.
+    #[test]
+    fn a_later_use_near_the_end_of_the_moved_work_is_seen() {
+        // Ten days from 18 March end on the 27th: 4 April leaves 7 free days, 3 April only 6.
+        for (next, placed) in [(4, d(3, 18)), (3, d(4, 12))] {
+            let alpha = blocks(
+                1,
+                "Alpha",
+                &[(d(3, 1), d(3, 10), 1000), (d(4, next), d(4, 4), 1000)],
+            );
+            let beta = project(2, "Beta", d(3, 1), d(3, 10), 1000);
+            let out = stagger(&[alpha, beta], 1000, 7);
+            assert_eq!(
+                out[1].proposed_first_use, placed,
+                "next use on {next} April"
+            );
+        }
+    }
+
+    /// A start offered by a short use is not taken while a longer one has only just ended.
+    #[test]
+    fn the_buffer_is_kept_after_a_longer_use_too() {
+        let ps = [
+            project(1, "Ant", d(3, 1), d(3, 3), 400),
+            project(2, "Bee", d(3, 1), d(3, 10), 600),
+            project(3, "Cat", d(3, 2), d(3, 3), 600),
+        ];
+        let out = stagger(&ps, 1000, 7);
+        assert_eq!(
+            out[2].proposed_first_use,
+            d(3, 18),
+            "{}",
+            out[2].explanation
+        );
+        assert!(
+            out[2]
+                .explanation
+                .contains("after Bee's drum use that ends on 2026-03-10,"),
+            "{}",
+            out[2].explanation
+        );
+    }
+
+    /// AU-264: the use a start follows may itself be a proposal, whose date no booking has.
+    #[test]
+    fn a_use_that_was_itself_moved_is_said_to_be_proposed() {
+        let ps = [
+            project(1, "Alpha", d(3, 1), d(3, 10), 1000),
+            project(2, "Beta", d(3, 1), d(3, 2), 1000),
+            project(3, "Gamma", d(3, 1), d(3, 2), 1000),
+        ];
+        let out = stagger(&ps, 1000, 7);
+        // Beta is booked to 2 March and proposed to 19 March.
+        assert!(
+            out[2]
+                .explanation
+                .contains("after Beta's proposed drum use that ends on 2026-03-19,"),
+            "{}",
+            out[2].explanation
+        );
+        assert!(
+            out[1]
+                .explanation
+                .contains("after Alpha's drum use that ends on 2026-03-10,"),
+            "{}",
+            out[1].explanation
+        );
+    }
+
+    /// No buffer is asked between two uses that the drum can carry at once.
+    #[test]
+    fn a_use_that_the_drum_can_share_needs_no_buffer() {
+        let alpha = blocks(
+            1,
+            "Alpha",
+            &[(d(3, 1), d(3, 10), 1000), (d(3, 20), d(4, 10), 400)],
+        );
+        let beta = project(2, "Beta", d(3, 1), d(3, 2), 600);
+        let out = stagger(&[alpha, beta], 1000, 7);
+        assert_eq!(out[1].proposed_first_use, d(3, 18));
     }
 
     #[test]

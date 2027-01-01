@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Keep the drum's capacity buffer before a later use as well as after an earlier one (AU-264).** A staggered project
+  could be proposed the day before another took the drum again, under a reason that said otherwise. Proposals can now be
+  later. The buffer is checked against the projects already placed only: a project taken later that keeps its own dates
+  gets no buffer and may sit directly beside a proposed use. Not verified in a browser.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

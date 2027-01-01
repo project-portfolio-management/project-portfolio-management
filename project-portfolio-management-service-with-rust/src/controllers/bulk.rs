@@ -1628,6 +1628,8 @@ async fn process_row_inner(
         // A row from a masked export must not store the mask.
         let mut restored = plan.clone();
         crate::privacy::restore_masked(&current, &mut restored, run.shown_masked(&model));
+        // A masked export names no lead, so a row without one leaves it alone (AU-252).
+        bulk::keep_unnamed_lead(&current, &mut restored, &d.given);
         // Nor does a row move the phase, so a row differing only in that is unchanged.
         restored.phase = model.phase_to_keep();
         let plan = &restored;
@@ -1722,6 +1724,7 @@ async fn update_row(
         let latest = locked.to_plan()?;
         let mut prepared = raw_plan.clone();
         crate::privacy::restore_masked(&latest, &mut prepared, run.shown_masked(locked));
+        bulk::keep_unnamed_lead(&latest, &mut prepared, &d.given);
         prepared.phase = locked.phase_to_keep();
         refuse_bad_value(&prepared, Some(&latest))?;
         Ok(prepared)
@@ -2194,14 +2197,21 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         }
     }
     items.sort_by_key(|(pid, _)| *pid);
+    // A masked file does not name the lead at all, so importing it leaves every lead as it is (AU-252).
     let (body, ctype, name) = if job.format == "csv" {
-        (bulk::encode_csv(&items), "text/csv", "plans-export.csv")
+        let encode = if masked {
+            bulk::encode_masked_csv
+        } else {
+            bulk::encode_csv
+        };
+        (encode(&items), "text/csv", "plans-export.csv")
     } else {
-        (
-            bulk::encode_jsonl(&items),
-            "application/x-ndjson",
-            "plans-export.jsonl",
-        )
+        let encode = if masked {
+            bulk::encode_masked_jsonl
+        } else {
+            bulk::encode_jsonl
+        };
+        (encode(&items), "application/x-ndjson", "plans-export.jsonl")
     };
     let artifact = store_artifact(
         ctx,
@@ -2322,6 +2332,7 @@ mod tests {
         assert_eq!(unknown_field(&plan, None, &[], &hidden), Some("parent_ref"));
 
         let d = Decoded {
+            given: std::collections::BTreeSet::new(),
             row_number: 1,
             source_line: 2,
             result: Err(vec![]),

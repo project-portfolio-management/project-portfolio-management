@@ -374,7 +374,9 @@ one. An import job has no token, so the stages whose plans its requester reads i
 queued; any other stage counts as redacted. Outer spaces around a redacted value are ignored (CSV cells are trimmed already). Any other value is stored
 as sent. Not covered: a create; a redacted row that does not find its plan by `pid` or identifier; a body with no
 redacted owner to recognise (no owner, or one too short to redact) sent by a caller who reads in full, which removes
-the lead if it omits it; and a bulk row of a job queued before the stages were recorded.
+the lead if it omits it (a bulk row removes it only by naming it empty: one without a `lead_ref` column or key keeps
+the stored lead, and a masked bulk export carries neither, AU-252; the per-plan `/export` and `/masked` answers still
+carry `lead_ref: null`, and sending one back still removes it); and a bulk row of a job queued before the stages were recorded.
 
 ### 9.2 Match / dedupe / merge
 

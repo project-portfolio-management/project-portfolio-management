@@ -227,7 +227,17 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
 
 - **Masked** (default) applies `privacy::mask_plan`: `lead_ref` dropped,
   owner organization fields partially hidden. Operational content is never
-  masked.
+  masked. The file does not name the lead at all (no CSV column, no JSONL key),
+  and **an import row that does not name `lead_ref` keeps the stored lead**
+  (AU-252), whoever asks, so importing a masked bulk export removes none. The per-plan
+  `GET /api/plans/{pid}/export` and `/masked` answers are not bulk files: they still carry `lead_ref: null`, and a
+  row or edit made from one removes the lead. To remove a
+  lead by import, name it as empty: `"lead_ref": null`, or a `lead_ref` column
+  with a blank cell. That takes a caller who reads the plan in full, and a row
+  that does not carry the owner still redacted (a redacted owner keeps the lead);
+  a `full` export gives such a row. A masked file exported before this rule
+  carries `lead_ref: null` or a blank cell, and still removes the lead of a plan
+  with no owner: export it again.
 - **`full`** requires `Action::Destructive` on the caller, because it
   carries people references (personal data).
 - **`include_soft_deleted=true`** requires the same gate.

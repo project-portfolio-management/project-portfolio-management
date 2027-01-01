@@ -9,6 +9,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **Importing an unchanged masked bulk export no longer removes a plan's lead** (AU-252). It did so for a plan with a
+  lead and no owner, where nothing showed that the row was masked. A masked bulk export now has no `lead_ref` column or key, and
+  an import row without one keeps the stored lead. **Behaviour changes:** a consumer that expects the `lead_ref` column
+  in a masked CSV will not find it (match columns by name); and leaving `lead_ref` out of a row no longer removes a
+  lead, so name it as empty (`null`, or a blank cell), from a full export or by a caller who reads in full (the masking
+  test names it so). Not done: a masked file exported before this change still carries an empty lead, and still removes
+  it; export it again. Leads already removed are not restored. **Not changed:** `GET /api/plans/{pid}/export`, when it
+  masks, still carries `record.lead_ref: null`, and `GET /api/plans/{pid}/masked` still carries `lead_ref: null`; a
+  caller who reads in full and sends such a record back (an edit, or an import row) still removes the lead of a plan
+  with no owner. This change does not keep other fields a row leaves out
+  (AU-250). Not run: the whole request suite, only the database suites that import.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

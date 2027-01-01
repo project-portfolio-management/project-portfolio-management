@@ -18,6 +18,16 @@ registry; a field nobody has checked says so.
 | Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
 | Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
 
+## v0.5.0
+
+| Field | Evidence |
+| --- | --- |
+| Version and commit | `v0.5.0`, commit `6c9a0d3d127375804fc62fff4e5a7357629d2268`; published 2027-01-01 |
+| Components | Service 0.5.0 (using domain 0.5.0, migration 0.2.2, datetime 0.2.0, matcher 0.3.1), web client 0.5.0, matcher 0.3.2. Published to crates.io: `project-portfolio-management 0.5.0`, `domain 0.5.0`, `migration 0.2.2`, `matcher 0.3.2`. Mobile apps remain outside the tag. |
+| Image | `ghcr.io/project-portfolio-management/project-portfolio-management:0.5.0`, digest `sha256:06f12ce9f59955eb66f7892d7c321d5dd39930dd6e0563e6a504c3a8fcd21b09` as the [release notes](https://github.com/project-portfolio-management/project-portfolio-management/releases/tag/v0.5.0) report it (not independently pulled); 13 release assets. |
+| CI | [Main CI](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/53198634041) and [Release](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/53203104688) succeeded on the tagged commit. [GitHub Pages](https://github.com/project-portfolio-management/project-portfolio-management.github.io/actions/runs/53206990731) deployed `6711608a`; the live site returned HTTP 200 with `0.5.0`. |
+| Open risks | The iOS accessibility audit failed in the Mobile workflow on the tagged commit (outside the release tag); dependency review fails on pull requests (AU-154); see the 1 January 2027 handoff in `tasks.md`. No deployed environment was upgraded: the upgrade from 0.4.4 was not rehearsed on one. |
+
 ## v0.4.4
 
 | Field | Value |

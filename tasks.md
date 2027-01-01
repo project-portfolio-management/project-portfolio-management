@@ -5664,3 +5664,53 @@ production rollout are still pending.
 - [x] **REL-8 — Publish the crates.** Published and verified on crates.io: `project-portfolio-management-domain` 0.4.1,
   `project-portfolio-management` 0.4.3, and `project-portfolio-management` 0.4.4 (with locked dependencies),
   alongside `matcher` 0.3.1, `datetime` 0.2.0, and `migration` 0.2.1.
+
+## Handoff, 1 January 2027
+
+`main` was at `d798a195`. Nineteen pull requests were opened from clean branches off `origin/main` (`d872ca83` / `d798a195`)
+and left open for maintainer review and merge per [AI_STATEMENT.md](AI_STATEMENT.md) §11 (no pull request was self-merged).
+Check the corresponding pull request before starting any item that still has an empty box on `main`.
+
+### Review queue from this session
+
+| Pull requests | Work awaiting review and CI status at handoff |
+| --- | --- |
+| #135–#144 | Dependabot Fedora registry, SA-11 erasure runbook, `DownloadWorker` removal, PQC-8 TLS check, WW-1 equity sign-off, AU-66 deleted-plan remnants, OF-14 proposal effects, OF-15 lesson adoption, OF-4b decision deadlines/returned, OF-3c risk mitigations — all real CI jobs green (repo-wide `dependency review` fails per REL-2) |
+| #146 | OF-5 priority and deliverable limits (migration `20261230000153`) — needs CI fixup below |
+| #147 | OF-6 milestone owner authority and hand-offs (migration `20261230000154`) — needs CI fixup below |
+| #149, #150, #151 | OF-7b line of sight (`20261230000155`), OF-9 stop checklists (`20261230000156`), OF-11 consultations (`20261230000157`) — all real CI jobs green |
+| #166 | Audit 2026-12-26 #07 / FR-11a real-time duplicate detection on `POST /api/plans` — needs CI fixup below |
+| #167 | OF-10 phase entry criteria and follow-up reviews (`20261230000158`) — needs CI fixup below |
+| #171, #174 | OF-12 forums, five-part papers and follow-through (`20261230000159`); SA-5 finance-gate census PDFs, 23 seeded routes and writes — CI queued/running at handoff |
+
+### Remaining work
+
+- [ ] **CI fixups and pending checks on open pull requests before merge.**
+  - **PR #146 (OF-5):** kill 1 surviving domain mutant (`domain/src/work_limits.rs:39:32`, `>` vs `>=` in
+    `normalize_period`, exact `max_len` boundary unit test where `len == max_len`) and lift `service` line coverage
+    from `97.55%` back to or above the `97.56%` floor (~8 lines).
+  - **PR #147 (OF-6):** kill 2 surviving domain mutants (`domain/src/milestones.rs:222:50` and `234:50`, `>` vs `>=`
+    in `validate_ownership`, exact max-length boundary unit tests).
+  - **PR #166 (FR-11a / audit #07):** update `scripts/restored-probe.sh` so the restore drill's second `POST /api/plans`
+    does not collide with the seeded probe plan (`409 Conflict` under FR-11a — pass `?force=true` or a distinct name).
+  - **PR #167 (OF-10):** lift `service` line coverage from `97.51%` back to or above the `97.56%` floor (~40 lines
+    in `src/controllers/phase_entry.rs` tests).
+  - **PR #171 (OF-12) and PR #174 (SA-5):** check CI results once queued runs finish; fix any failure before merge.
+- [ ] **Integration and reconciliation across open PRs.** Migrations `20261230000149` through `20261230000159` use
+  distinct, non-colliding timestamps across the OF PRs. Reconcile shared files (`CHANGELOG.md`, `tasks.md`,
+  `api-routes.txt`, `openapi.json`, `openapi_bodies.rs`, `plan-guard-census.txt`, `spec/14-implementation-status.md`,
+  `audit-view.ts`) and re-run `scripts/generate-openapi-bodies.py`, `scripts/generate-status.sh`, and OpenAPI blessings
+  as each branch merges into `main`.
+- [ ] **Rollback rehearsal (AU-131).** Unblocked and not yet run: rehearse the Compose/PostgreSQL 19 rollback guide in
+  `operations/upgrade-and-migration.md` (`v0.4.3` -> `backup.sh` -> upgrade to `v0.4.4` -> rollback to `v0.4.3` with
+  `restore.sh`, isolated Podman project, `down -v`), then record the dated rehearsal in
+  `operations/upgrade-and-migration.md`, `tasks.md`, and `CHANGELOG.md`.
+- [ ] **Owner-blocked, external-blocked and release-ops items (unchanged).**
+  - **Outcome follow-through decisions:** `OF-D1` (blocks `OF-1`), `OF-D2` (blocks `OF-2` and live effect-check wiring
+    in `OF-7b`), `OF-D3` (blocks `OF-4` step 4), `OF-D4` (blocks `OF-13`), and external workforce service (`OF-16`,
+    plus live `workforce_hold_ref` dispatch in `OF-9`).
+  - **Security & governance owner decisions:** `SA-R5` vs `FR-41` (remaining admin-without-finance question in `SA-5`),
+    `OQ-17` (blocks `RE-18` and `SA-7` audit hash chain layout), and `REL-1`–`REL-6` above.
+  - **Web/mobile follow-ups:** web and mobile screens for the new OF backend surfaces (`OF-3c`, `OF-4b`, `OF-5`,
+    `OF-6`, `OF-7b`, `OF-9`, `OF-10`, `OF-11`, `OF-12`, `OF-14`, `OF-15`) and `409` duplicate-confirmation prompts
+    for `FR-11a` (`MA-7`). Adoption of `axa-sveltekit-bff@0.1.0` was evaluated in session and awaits maintainer go-ahead.

@@ -1412,6 +1412,15 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   Counts only, as every scraper can read them. Tests: `metrics` (absent until
   published, then the three series) and `requests::event_outbox` (a
   running relay publishes a `failed` row's count).
+- [x] **A relay that is not running is seen (AU-268, 2027-01-01).** Where
+  a relay is to start, `ppm_event_relay_running` is `0` until it has its
+  outbox and its sink and `1` once it relays; it is `0` too where the relay
+  would not start (a Fluvio endpoint in a build without `fluvio`, or refused
+  TLS settings), and absent where no relay is to start. A relay that refuses
+  the outbox's schema therefore stays at `0`; only the relay refuses it, and
+  readiness does not change. `PpmEventRelayNotRunning` alerts per process
+  after 5 minutes at `0`. Tests: `metrics`, `tests/migrations.rs` (the older
+  guards, then the migrations), `alerts.test.yml`.
 - [x] **`task outbox_retry_failed` (2026-11-09).** Lists the outbox's
   `failed` events (count, and the first 50 with topic, kind, attempts and
   the last attempt's code) and changes nothing, unless `apply:true` with

@@ -54,12 +54,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **A misspelt `EVENT_TRANSPORT` stops the start (AU-266).** It was read as `memory`, which turned off durable
   events and webhooks without a word. **Operators:** a value other than `memory` or `outbox` that started before is now
   refused.
+- **A relay that is not running raises an alert (AU-268).** A relay that refused the schema retried with a warning while
+  no alert could fire. `/metrics.prom` now has `ppm_event_relay_running`, and `PpmEventRelayNotRunning` fires after
+  5 minutes at `0`. **Operators:** load the new alert rules.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
-  functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
-  for the index on a large backlog.
+  functions; the outbox relay of axa 0.31 does not connect to the older ones. The relay alone refuses: the service still
+  starts, and the relay tries again every 5 seconds, sending nothing. Run migrations before starting the new service,
+  and allow time for the index on a large backlog.
 
 ## 27 December (release 0.4.4)
 

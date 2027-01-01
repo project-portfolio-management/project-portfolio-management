@@ -124,6 +124,9 @@ For each row, in file order, independently (one failure never aborts):
      (`updated`, honouring record-level ABAC on the stored `stage`, so a
      gate-locked plan is refused as an error row, not silently skipped);
    - not found → `create_in_tx` (`created`).
+   - a supplied `pid` that names no live plan is an error row (`unknown_pid` on `pid`), and **no other key of the
+     row is tried** (AU-261): the row neither creates a plan nor changes the one its identifier or code names. To
+     load a file from another installation by those keys, take its `pid` column or keys out.
 
    **A row changes only what it states** (AU-250). Over a found plan, a row gives the values of the CSV columns it has
    a cell for, or of the keys of its JSONL object; every other field stays as stored (a row with fewer cells than the

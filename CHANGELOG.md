@@ -110,6 +110,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   JSONL keys, a repeated CSV header and CR-only line ends (AU-259). A CSV row with too few cells is still accepted.
 - **Service:** a bulk plan import now refuses a query parameter it does not have, `dry_run` above all, which used
   to import the file (AU-260). There is still no dry run of that import.
+- **Service:** a bulk import row whose `pid` names no live plan now fails instead of updating the plan its other keys
+  name (AU-261). Remove `pid` to load a file from another installation by those keys.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

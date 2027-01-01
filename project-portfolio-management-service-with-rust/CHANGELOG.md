@@ -152,6 +152,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `dedupe_mode`, which the API specification had listed. Other routes that ignore an unknown parameter are unchanged.
   Plans a past `dry_run` wrote are not removed.
 
+- **An import row with an unknown `pid` no longer overwrites another plan** (AU-261). A `pid` that named no live plan
+  was passed over for the row's identifier, or its owner and code, and the plan found that way was updated. The row now
+  fails with `unknown_pid`, and no other key is tried. This includes the `pid` of a deleted plan, and a file exported
+  from another installation: take the `pid` column or keys out to match such a file by its other keys. Not done:
+  plans an earlier import wrote over this way are not found or restored.
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

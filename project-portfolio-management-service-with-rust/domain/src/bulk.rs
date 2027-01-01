@@ -513,9 +513,33 @@ pub enum Key {
     },
 }
 
+/// What tools write where they have no identifier (AU-251).
+const PLACEHOLDERS: [&str; 9] = [
+    "n/a", "n.a.", "na", "tbd", "tbc", "none", "unknown", "null", "nil",
+];
+
+/// Whether an identifier value, an owner or a code names nothing: no letter or digit, a URL that is a scheme and no
+/// more, the all-zero UUID, or one of [`PLACEHOLDERS`], in any case or width, the spaces in it and a `#` before it
+/// aside. The matcher's rule of the same name says the same (spec §15 there); keep the two alike.
+fn names_nothing(value: &str) -> bool {
+    let mut value = project_portfolio_management_matcher::normalize::fold(value);
+    value.retain(|c| !c.is_whitespace());
+    let word = value.trim_start_matches('#');
+    // Not `Uuid::parse_str`, which refuses braced and `urn:uuid:` forms written without hyphens.
+    let digits = word
+        .trim_start_matches("urn:uuid:")
+        .trim_matches(['{', '}'])
+        .replace('-', "");
+    !value.chars().any(char::is_alphanumeric)
+        || value.ends_with("://")
+        || PLACEHOLDERS.contains(&word)
+        || (digits.len() == 32 && digits.bytes().all(|b| b == b'0'))
+}
+
 /// The keys a row offers, in precedence order: `pid`; every **deterministic**
 /// identifier; then `(owner_org_id, code)` — and only when the owner is
-/// present (a bare `code` is **not** a key). An empty result means keyless.
+/// present (a bare `code` is **not** a key). A placeholder value, owner or code is no key (AU-251).
+/// An empty result means keyless.
 #[must_use]
 pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
     let mut out = Vec::new();
@@ -523,7 +547,7 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
         out.push(Key::Pid(p));
     }
     for id in &plan.identifiers {
-        if id.scheme.is_deterministic() && !id.value.trim().is_empty() {
+        if id.scheme.is_deterministic() && !names_nothing(&id.value) {
             let scheme = serde_json::to_value(&id.scheme)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_string))
@@ -535,9 +559,9 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
         }
     }
     if let (Some(owner), Some(code)) = (plan.owner_org_id.as_deref(), plan.code.as_deref())
-        && !owner.trim().is_empty()
-        // A code with no letter or digit (`--`) names nothing (AU-44), as in the matcher's comparison.
-        && !project_portfolio_management_matcher::normalize::code(code).is_empty()
+        // A code with no letter or digit (`--`) names nothing (AU-44), nor does a placeholder owner or code (AU-251).
+        && !names_nothing(owner)
+        && !names_nothing(code)
     {
         out.push(Key::OwnerCode {
             owner: owner.trim().to_string(),
@@ -883,6 +907,103 @@ mod tests {
             p.code = Some(nothing.into());
             p.identifiers.clear();
             assert!(keys_of(None, &p).is_empty(), "{nothing:?}");
+        }
+    }
+
+    /// AU-251: what a tool writes where it has no identifier names no plan.
+    #[test]
+    fn a_placeholder_is_not_a_key() {
+        let of = |scheme: &str, value: &str| {
+            let plan: Plan = serde_json::from_value(json!({
+                "name": "x", "identifiers": [{ "scheme": scheme, "value": value }]
+            }))
+            .unwrap();
+            keys_of(None, &plan)
+        };
+        let owned = |code: &str| {
+            let plan: Plan = serde_json::from_value(
+                json!({ "name": "x", "owner_org_id": "organization:x", "code": code }),
+            )
+            .unwrap();
+            keys_of(None, &plan)
+        };
+        for nothing in [
+            "",
+            "  ",
+            "-",
+            " -- ",
+            "#",
+            "?",
+            "\u{200b}",
+            "N/A",
+            "n/a",
+            "NA",
+            " tbd ",
+            "None",
+            "Unknown",
+            "https://",
+            "Ｎ／Ａ",
+            "#N/A",
+            "N.A.",
+            "N / A",
+            "TBC",
+            "null",
+            "Nil",
+            "00000000-0000-0000-0000-000000000000",
+            "{00000000-0000-0000-0000-000000000000}",
+            "urn:uuid:00000000-0000-0000-0000-000000000000",
+            "00000000000000000000000000000000",
+            "{00000000000000000000000000000000}",
+            "urn:uuid:00000000000000000000000000000000",
+        ] {
+            assert!(of("JiraProjectKey", nothing).is_empty(), "{nothing:?}");
+            assert!(of("Uri", nothing).is_empty(), "{nothing:?}");
+            assert!(owned(nothing).is_empty(), "code {nothing:?}");
+        }
+        for real in [
+            "0",
+            "NAB",
+            "N-A-1",
+            "none-such",
+            "TBD2",
+            "urn:x",
+            "项目",
+            "#1",
+            "00000000-0000-0000-0000-000000000001",
+            "123e4567e89b12d3a456426614174000",
+        ] {
+            assert_eq!(of("JiraProjectKey", real).len(), 1, "{real:?}");
+            assert_eq!(owned(real).len(), 1, "code {real:?}");
+        }
+    }
+
+    // AU-251: a placeholder in place of an owner is no owner, so its codes are no key.
+    #[test]
+    fn a_placeholder_owner_makes_no_key() {
+        let owned = |owner: &str| {
+            let plan: Plan = serde_json::from_value(
+                json!({ "name": "x", "owner_org_id": owner, "code": "001" }),
+            )
+            .unwrap();
+            keys_of(None, &plan)
+        };
+        for nothing in [
+            "N/A",
+            "",
+            "  ",
+            "\u{200b}",
+            "-",
+            "#",
+            "n.a.",
+            "TBD",
+            "unknown",
+            "null",
+            "00000000-0000-0000-0000-000000000000",
+        ] {
+            assert!(owned(nothing).is_empty(), "owner {nothing:?}");
+        }
+        for real in ["organization:x", "NAB", "1"] {
+            assert_eq!(owned(real).len(), 1, "owner {real:?}");
         }
     }
 

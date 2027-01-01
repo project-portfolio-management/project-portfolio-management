@@ -660,7 +660,8 @@ GET  /api/plans/bulk-jobs       list (filter by kind/status)
 **Stable upsert key** = a deterministic external PM identifier
 (`JiraProjectKey` / `AsanaGid` / `TrelloBoardId` / `MsProjectId` /
 `GitHubProjectId` / `LinearId` / `Uri` / `Uuid`) or owner-scoped `code`
-(with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid`, each found by an index
+(with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid` (a placeholder such as
+`N/A` or `-` is no key, as identifier, owner or code, AU-251; root spec §5), each found by an index
 (AU-136; root spec §10); keyless rows run the
 normal duplicate detection → review queue (`provenance = import`),
 kind-agnostic. A row that finds its plan changes only the columns or keys it

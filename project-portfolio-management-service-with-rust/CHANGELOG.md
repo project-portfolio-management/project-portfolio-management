@@ -35,6 +35,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   caller who reads in full and sends such a record back (an edit, or an import row) still removes the lead of a plan
   with no owner. Not run: the whole request suite, only the database suites that import.
 
+- **A placeholder identifier, owner or code is no longer an import key** (AU-251). Rows that each carried `N/A` as a
+  Jira project key updated one another's plans. A value with no letter or digit, one ending `://`, the all-zero UUID,
+  and `n/a`, `n.a.`, `na`, `tbd`, `tbc`, `none`, `unknown`, `null` or `nil` (any case; spaces and a leading `#` aside)
+  no longer finds a plan, as an identifier, an owner or an owner's code. **Warning: `NA`, `TBD`, `TBC`, `NONE`,
+  `UNKNOWN`, `NULL` and `NIL` can be real keys, owners or codes, and no longer make a key.** Such a row needs its
+  `pid` or another key, or it is treated as keyless: held for review, or, with `on_keyless=create`, **created again
+  beside the plan it meant to update**. The service takes matcher 0.3.1 from crates.io, which still scores 1.0 two
+  plans that share such an identifier, or an owner (a placeholder one too) and a placeholder word such as `TBD` as
+  code (a code with no letter or digit it already ignores), so a keyless row may be held for review against the other.
+  Not done: plans an earlier import overwrote are not restored; no release of the matcher change. Not run: the whole
+  request suite, only the database suites that import.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

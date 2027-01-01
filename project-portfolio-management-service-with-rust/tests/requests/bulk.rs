@@ -578,6 +578,48 @@ async fn a_masked_export_keeps_the_lead_of_a_plan_with_no_owner() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-251: rows that carry a placeholder where an identifier goes are not one plan.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_placeholder_identifier_updates_no_plan() {
+    axa_test::own_process!();
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let before = plan_count(&request).await;
+        let rows = ["Roof repair", "Payroll audit", "Bridge survey"]
+            .map(|name| {
+                json!({ "name": name,
+                        "identifiers": [{ "scheme": "JiraProjectKey", "value": "N/A" }] })
+                .to_string()
+            })
+            .join("\n");
+        let (code, run) = import(&request, "jsonl", &rows, None, "create").await;
+        assert_eq!(code, 202, "{run}");
+        let j = job(&request, run["job_id"].as_str().expect("job id")).await;
+        assert_eq!(j["counts"]["updated"], 0, "{j}");
+        assert_eq!(j["counts"]["created"], 3, "{j}");
+        assert_eq!(plan_count(&request).await, before + 3);
+
+        // The same owner and a code that says there is none is no key either.
+        let row = |name: &str| {
+            json!({ "name": name, "code": "TBD",
+                    "owner_org_id": "organization:3f2c6b7e-0000-4000-8000-0000000000aa" })
+            .to_string()
+        };
+        let rows = [row("Harbour lights"), row("Orchard drainage")].join("\n");
+        let (_, run) = import(&request, "jsonl", &rows, None, "create").await;
+        let j = job(&request, run["job_id"].as_str().expect("job id")).await;
+        assert_eq!(j["counts"]["created"], 2, "{j}");
+        assert_eq!(j["counts"]["updated"], 0, "{j}");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 /// AU-31: the default export is the redacted one; importing it again must not store the redaction.
 #[tokio::test]
 #[serial]

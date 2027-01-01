@@ -13,6 +13,7 @@
   import { onMount } from "svelte";
   import { PpmClient, type MilestoneCalendar } from "#lib/api/ppm.js";
   import { t, i18n } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import { display } from "#lib/preferences.svelte.js";
   import { calendarLocale } from "#lib/week-start.js";
   import { exportLabels, searchAnnouncement } from "#lib/table-labels.js";
@@ -152,7 +153,7 @@
   <ul data-testid="milestone-list">
     {#each calendar.milestones as milestone (milestone.pid)}
       <li>
-        <strong>{milestone.due}</strong> — {enumLabel("milestone_kind", milestone.kind)}: {milestone.name}
+        <strong>{formatDate(milestone.due)}</strong> — {enumLabel("milestone_kind", milestone.kind)}: {milestone.name}
         <span class="muted">({milestone.item?.name ?? "—"}{milestone.done ? t("p.calendar.done") : ""})</span>
       </li>
     {:else}

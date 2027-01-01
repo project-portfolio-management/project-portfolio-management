@@ -56,7 +56,7 @@
     type EscalationRecordAction,
   } from "#lib/escalation-view.js";
   import { dimensionLabel } from "#lib/tolerance-view.js";
-  import { formatInteger } from "#lib/locale-format.js";
+  import { formatInteger, formatDateTime } from "#lib/locale-format.js";
   import { numberIn, type NumberBox } from "#lib/number-box.js";
   import { rebased } from "#lib/rebase.js";
 
@@ -396,7 +396,7 @@
               {#if open.omitted?.some((o) => o.name === "risk")}<p class="small">{t("p.escalations.risk_hidden")}</p>{/if}
               <ol>
                 {#each open.events ?? [] as ev, i (i)}
-                  <li class="small">{ev.at} — {eventLabel(ev.event)}, {t("l.escalation.level", { level: ev.level })}{ev.actor ? ` (${ev.actor})` : ""}{ev.note ? `: ${ev.note}` : ""}
+                  <li class="small">{formatDateTime(ev.at)} — {eventLabel(ev.event)}, {t("l.escalation.level", { level: ev.level })}{ev.actor ? ` (${ev.actor})` : ""}{ev.note ? `: ${ev.note}` : ""}
                     {#if ev.risk}
                       <div class="stood" data-testid="esc-risk">
                         <p>{t("p.escalations.risk_stood", { title: ev.risk.title, status: enumLabel("risk_status", ev.risk.status), probability: formatInteger(ev.risk.probability), impact: formatInteger(ev.risk.impact) })}</p>

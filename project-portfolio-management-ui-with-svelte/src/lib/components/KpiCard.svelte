@@ -131,7 +131,7 @@
   </header>
   <p class="small">
     {#if item.latest}
-      {t("c.KpiCard.on", { valueText: valueText(item.latest.value, k.unit), observed_on: item.latest.observed_on })}
+      {t("c.KpiCard.on", { valueText: valueText(item.latest.value, k.unit), observed_on: formatDate(item.latest.observed_on) })}
       {#if item.latest.note}· “{item.latest.note}”{/if}
     {:else}
       {t("c.KpiCard.no_reading_yet")}

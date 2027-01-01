@@ -9,6 +9,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Dates and times no longer appear as the service sends them in these places (AU-274). A table column of timestamps with no formatting of its own now
+  shows a date and time in the page's locale and the reader's time zone, which covers `/automations`, `/auditor`,
+  `/engineering`, `/board` and `/email-deliveries` (which showed UTC without saying so). The board pack's window,
+  the approval and escalation logs, milestone, KPI, calendar, capacity and CEO-dashboard dates, the S-curve and Gantt
+  captions, the network diagram's spoken labels, the over-capacity sentences and the issue lists' due dates use the
+  shared formatter too. The scan test now finds these forms. Tables show times to the minute; the exact value is still
+  in an export, except that the email deliveries' export now holds the full ISO instant instead of a cut UTC one. No
+  time-zone name is shown, as elsewhere in the app.
+- **Not covered:** the scan reads one line at a time, so a date passed on a line of its own or as a function's argument
+  is not seen, and some still show as ISO: for example the levelling move and project-finish sentences, the
+  critical-path Gantt's bar labels, the milestone "later than the original date" sentence, the assignment over-capacity
+  sentence, the KPI read-aloud summary, document "since" labels and the director pack's tables. Months shown as `2026-10` are unchanged. Checked in
+  Chromium only, against a stubbed service.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

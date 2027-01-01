@@ -388,7 +388,10 @@ A string that fills a count is a plural group (`<base>_one`, `<base>_other`, and
 a language uses them) chosen by `tn(base, count, values)` with `Intl.PluralRules` in the page's locale, as WPM's `tn`;
 code never picks `_one` with `n === 1`. A locale with no text for a group reads English by English's rules, as for any
 missing key. `tests/unit/locale-format.test.ts` scans `src/` (not the catalogues) for `toFixed`, `toLocale*`, a percent
-sign glued to a number, a timestamp sliced to a date and an ISO date field put straight into markup or a placeholder;
+sign glued to a number, a timestamp sliced to a date or cut by hand, an ISO date field (also one ending `.at` or
+`.due`, or a window's `from` and `to`) put straight into markup or a placeholder, and a date column that prints its
+value (AU-274). The scan reads one line at a time: a date passed on a line of its own, or as a function's argument, is
+not seen;
 `tests/unit/plurals.test.ts` holds the plural forms and scans `src/` for a plural form chosen by hand.
 Russian holds `_one`, `_few` and `_other` for every group (`many` reads `_other`), and `_one` shows the number, as it is also
 chosen for 21 (AU-49). Arabic holds `_one`, `_two`, `_few` (3 to 10), `_many` (11 to 99) and `_other` for every group, and 0
@@ -396,7 +399,8 @@ reads `_other`; Welsh holds `_two`, `_few` (3) and `_many` (6) wherever the numb
 `_other` does (AU-208): it is also the form for 0 in French, Portuguese, Hindi and Bengali (AU-142), and in a newer runtime in Vietnamese. Only "every day" does not, as its count is never 0.
 
 **Tables and chart labels (WW-1.16, 2026-10-31).** `DataTable` shows any plain column whose value is an ISO civil date
-as the locale's date (sorting and export keep the ISO value; a column with its own `format`, `cell` or `type` is left
+as the locale's date, and (AU-274) one whose value is a timestamp with its zone as a date and time in the reader's time
+zone, to the minute (sorting and export keep the ISO value; a column with its own `format`, `cell` or `type` is left
 alone); the critical-path Gantt's and the Gantt view's axis labels, the network diagram's early start and finish, the
 variance table's ranges (`formatDateRange`), the leveling table's moves and the calendar's week heading are
 locale-formatted, and every "→" meaning "becomes" or "then" is `arrow()`, which points along the writing direction.

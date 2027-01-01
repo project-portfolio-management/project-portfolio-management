@@ -9,6 +9,7 @@
   import { latestRequest } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import { PpmClient, type AvailabilityRange, type WorkCalendarView } from "#lib/api/ppm.js";
   import CalendarMonth from "#lib/components/CalendarMonth.svelte";
@@ -121,7 +122,7 @@
   <ul>
     {#each ranges as r (r.pid)}
       <li>
-        {t("p.me.calendar.to", { from: r.from, to: r.to, max_percent: r.max_percent, v: r.note ? ` (${r.note})` : "" })}
+        {t("p.me.calendar.to", { from: formatDate(r.from), to: formatDate(r.to), max_percent: r.max_percent, v: r.note ? ` (${r.note})` : "" })}
         <button type="button" onclick={() => void dropRange(r.pid)}>{t("p.me.calendar.remove")}</button>
       </li>
     {/each}

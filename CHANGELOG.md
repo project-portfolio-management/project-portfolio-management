@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Web client: timestamps and several dates that showed as the service sends them now use the page's locale and the
+  reader's time zone (AU-274),** including table columns of timestamps. Some sentences still show ISO dates; see the
+  web client's changelog. Checked in Chromium only.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

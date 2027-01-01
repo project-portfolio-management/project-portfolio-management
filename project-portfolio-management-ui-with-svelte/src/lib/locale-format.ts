@@ -137,6 +137,17 @@ export function isCivilDate(value: unknown): value is string {
   );
 }
 
+/** Whether `value` is an ISO timestamp with its zone ("2026-10-30T09:15:00Z", "…+01:00"): an instant. */
+export function isTimestamp(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(
+      value,
+    ) &&
+    instant(value) !== null
+  );
+}
+
 /**
  * An ISO date or timestamp as a date in the page's locale ("30 Oct 2026" in en-001, "30.10.2026" in de-001).
  * `null`, `undefined` or "" is "—"; text that is not an ISO date is shown as given.

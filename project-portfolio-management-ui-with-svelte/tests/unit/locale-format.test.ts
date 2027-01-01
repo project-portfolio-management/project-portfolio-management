@@ -14,6 +14,7 @@ import {
   formatDateRange,
   formatDate,
   formatDateTime,
+  isTimestamp,
   formatDecimal,
   formatInteger,
   formatMonth,
@@ -132,6 +133,26 @@ describe("dates in the page's locale", () => {
   });
 });
 
+describe("telling an instant from other text (AU-274)", () => {
+  it("takes a timestamp with its zone, and nothing else", () => {
+    for (const yes of [
+      "2026-10-30T09:15:00Z",
+      "2026-10-30T09:15:00.123456Z",
+      "2026-10-30T09:15:00+01:00",
+    ])
+      expect(isTimestamp(yes), yes).toBe(true);
+    for (const no of [
+      "2026-10-30",
+      "2026-10-30T09:15:00",
+      "2026-13-30T09:15:00Z",
+      "2026-10-30T09:15:00Z (late)",
+      null,
+      1,
+    ])
+      expect(isTimestamp(no), String(no)).toBe(false);
+  });
+});
+
 describe("numbers typed in the page's locale", () => {
   it("reads the locale's decimal mark, through money.ts's parser", () => {
     expect(parseNumber("2,5", "de-001")).toBe(2.5);
@@ -185,9 +206,12 @@ const ALLOW: Record<string, string> = {
     "SVG path coordinates, never shown",
   'src/routes/capacity-heatmap/+page.svelte:<td class={`cell tone-${v.tone}`} data-testid={`cell-${p.pool_pid ?? "none"}-${c.month}`} data-state={c.state}>':
     "a test id, never shown",
+  "src/lib/ceo-view.ts:key: `${d.at}-${i}`,": "a row key, never shown",
 };
 const CATALOGUES = /i18n\.svelte\.ts$|i18n-pages(?:\.[a-z]+)?\.ts$/;
-const FIELD = String.raw`[\w.?]*?(?:\w+_(?:on|at|date|start|end|until|from|due|day)\b|decide_by|remedy_by|as_of|\.date\b|\.on\b|\.month\b)`;
+const FIELD = String.raw`[\w.?]*?(?:\w+_(?:on|at|date|start|end|until|from|due|day)\b|decide_by|remedy_by|as_of|\.date\b|\.on\b|\.month\b|\.at\b|\.due\b)`;
+// A translation call up to one of its placeholders, whatever is called in the ones before it (AU-274).
+const CALL = String.raw`\btn?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?`;
 const RULES: [string, RegExp][] = [
   ["toFixed", /\.toFixed\(/],
   ["toLocale*", /\.toLocale(?:String|DateString|TimeString)\(/],
@@ -203,8 +227,19 @@ const RULES: [string, RegExp][] = [
   [
     "an ISO date in a placeholder",
     new RegExp(
-      String.raw`\btn?\([^)]*?\b\w+:\s*\(?${FIELD}(?!\()\s*(?:\?\?\s*[^,}]+)?\)?\s*[,}]`,
+      String.raw`${CALL}\b\w+:\s*\(?${FIELD}(?!\()\s*(?:\?\?\s*[^,}]+)?\)?\s*[,}]`,
     ),
+  ],
+  [
+    "a window's ends in a placeholder",
+    new RegExp(
+      String.raw`${CALL}\b(?:from|to|since|until):\s*(?:\w+\??\.)+(?:from|to|since|until)\b`,
+    ),
+  ],
+  ["a timestamp cut by hand", /\.replace\("T",/],
+  [
+    "a date column that prints its value",
+    /id: "(?:\w+_(?:at|on|date)|at|due)".*format:.*(?<![\w(])String\(v\)/,
   ],
   [
     "an ISO date in a template string",
@@ -245,7 +280,33 @@ describe("no hand-rolled number or date formatting in src/", () => {
     expect(handRolled('{t("p.x", { date: r.decide_by })}')).toHaveLength(1);
     expect(handRolled("{a.performed_at.slice(0, 16)}")).toHaveLength(1);
     expect(handRolled("new Date(x).toLocaleTimeString([])")).toHaveLength(1);
+    // AU-274: the lines the scan did not see.
+    for (const line of [
+      'const when = (v: unknown) => (typeof v === "string" ? v.slice(0, 16).replace("T", " ") : "");',
+      '<p class="muted">{t("p.board.window", { from: pack.window.from, to: pack.window.to })}</p>',
+      '<li class="small">{entry.at} — {happened(entry)}</li>',
+      '<li class="small">{ev.at} — {eventLabel(ev.event)}</li>',
+      '<span class="muted small">{m.due}</span>',
+      "<strong>{milestone.due}</strong> — {milestone.name}",
+      '<p class="small muted">{t("p.capacity.window", { from: view.from, to: view.to })}</p>',
+      '{t("c.CpmGantt.to_float_is_counted_in", { from: chart.from, to: chart.to })}',
+      'aria-label={t("c.NetworkDiagram.task_summary", { title: n.title ?? t("c.NetworkDiagram.task_fallback"), early_start: n.early_start })}',
+      '{t("c.SCurve.line_planned_value_to_earned", { from: g.from, to: g.to, money: money(curve.bac_minor, curve.currency) })}',
+      '{t("c.MilestoneCard.due", { due: item.due, kind: enumLabel("milestone_kind", item.kind) })}',
+      '{t("c.KpiCard.on", { valueText: valueText(item.latest.value, k.unit), observed_on: item.latest.observed_on })}',
+      '{t("p.me.calendar.to", { from: r.from, to: r.to, max_percent: r.max_percent })}',
+      'worst.to === worst.from ? "" : t("l.capacity_view.to", { to: worst.to });',
+      'v: s.to === s.from ? "" : t("l.capacity_view.to", { to: s.to }),',
+      ': t("l.scheduling_view.to", { from: r.from, to: r.to });',
+      '{ id: "due_date", header: t("p.issues.due_col"), format: (v) => (v ? String(v) : t("p.issues.no_due")), cell: dueCell },',
+    ])
+      expect(handRolled(line), line).toHaveLength(1);
     // …and not when the value goes through the module.
+    expect(
+      handRolled(
+        '{t("p.board.window", { from: formatDate(pack.window.from), to: formatDate(pack.window.to) })}',
+      ),
+    ).toEqual([]);
     expect(handRolled("<td>{formatDate(row.target_on)}</td>")).toEqual([]);
     expect(handRolled('{t("p.x.due", { day: formatDate(r.due_on) })}')).toEqual(
       [],

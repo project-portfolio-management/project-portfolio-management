@@ -30,7 +30,11 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const args = Object.fromEntries(
   process.argv.slice(3).reduce((acc, a, i, all) => {
-    if (a.startsWith("--")) acc.push([a.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : "true"]);
+    if (a.startsWith("--")) {
+      const split = a.indexOf("=");
+      if (split !== -1) acc.push([a.slice(2, split), a.slice(split + 1)]);
+      else acc.push([a.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : "true"]);
+    }
     return acc;
   }, []),
 );
@@ -38,6 +42,18 @@ const command = process.argv[2];
 const base = (args.base ?? "http://127.0.0.1:1241").replace(/\/$/, "");
 const stateFile = args.state ?? "load-test-state.json";
 
+function limit(name, max = Infinity) {
+  const raw = args[name];
+  if (raw === undefined) return null;
+  const value = Number(raw);
+  if (!raw.trim() || !Number.isFinite(value) || value < 0 || value > max) {
+    throw new Error(`--${name} must be ${max === 1 ? "a share between 0 and 1" : "a finite non-negative number"}`);
+  }
+  return value;
+}
+
+const p95Limit = limit("slo-p95-ms");
+const rateLimit = limit("max-error-rate", 1);
 const token = args.token && args.token !== "true" ? args.token : null;
 const authHeaders = token ? { authorization: `Bearer ${token}` } : {};
 
@@ -206,24 +222,32 @@ function oha(scn, seconds, concurrency) {
   if (out.status !== 0) throw new Error(`oha failed: ${out.stderr}`);
   const j = JSON.parse(out.stdout);
   const ms = (s) => (s === null || s === undefined ? null : Math.round(s * 10000) / 10);
+  for (const distribution of [j.statusCodeDistribution, j.errorDistribution]) {
+    for (const count of Object.values(distribution ?? {})) {
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error(`invalid oha count for ${scn.name}`);
+    }
+  }
   const total = Object.values(j.statusCodeDistribution ?? {}).reduce((x, y) => x + y, 0);
   const ok = Object.entries(j.statusCodeDistribution ?? {})
     .filter(([c]) => c.startsWith("2"))
     .reduce((x, [, n]) => x + n, 0);
+  // Requests still in flight when the timer ends are cut off by the tool.
+  const transportErrors = Object.entries(j.errorDistribution ?? {})
+    .filter(([why]) => !/deadline/i.test(why))
+    .reduce((x, [, n]) => x + n, 0);
+  if (!Number.isSafeInteger(total + transportErrors)) throw new Error(`invalid oha count for ${scn.name}`);
+  const latency = j.latencyPercentiles ?? {};
+  const p95 = latency.p95 * 1000;
   return {
     scenario: scn.name,
     requests: total,
+    attempts: total + transportErrors,
     rps: Math.round(j.summary.requestsPerSec),
-    p50_ms: ms(j.latencyPercentiles.p50),
-    p95_ms: ms(j.latencyPercentiles.p95),
-    p99_ms: ms(j.latencyPercentiles.p99),
+    p50_ms: ms(latency.p50),
+    p95_ms: total && Number.isFinite(latency.p95) && Number.isFinite(p95) && p95 >= 0 ? p95 : null,
+    p99_ms: ms(latency.p99),
     max_ms: ms(j.summary.slowest),
-    // Requests still in flight when the timer ends are cut off by the tool, not failures of the service.
-    errors:
-      total - ok +
-      Object.entries(j.errorDistribution ?? {})
-        .filter(([why]) => !/deadline/i.test(why))
-        .reduce((x, [, n]) => x + n, 0),
+    errors: total - ok + transportErrors,
     status: j.statusCodeDistribution,
   };
 }
@@ -239,7 +263,7 @@ function rssMb(pid) {
 
 function table(rows) {
   const head = "| Scenario | Requests | Req/s | p50 ms | p95 ms | p99 ms | Slowest ms | Errors |\n|---|---|---|---|---|---|---|---|";
-  const body = rows.map((r) => `| ${r.scenario} | ${r.requests} | ${r.rps} | ${r.p50_ms} | ${r.p95_ms} | ${r.p99_ms} | ${r.max_ms} | ${r.errors} |`);
+  const body = rows.map((r) => `| ${r.scenario} | ${r.requests} | ${r.rps} | ${r.p50_ms} | ${r.p95_ms?.toFixed(1) ?? "n/a"} | ${r.p99_ms} | ${r.max_ms} | ${r.errors} |`);
   return [head, ...body].join("\n");
 }
 
@@ -263,13 +287,20 @@ async function run() {
 
 /// The rows over `--slo-p95-ms` or `--max-error-rate`, each with why.
 function slo(rows) {
-  const p95 = args["slo-p95-ms"] ? Number(args["slo-p95-ms"]) : null;
-  const rate = args["max-error-rate"] ? Number(args["max-error-rate"]) : null;
   const out = [];
   for (const r of rows) {
-    if (p95 !== null && r.p95_ms > p95) out.push({ scenario: r.scenario, why: `p95 ${r.p95_ms} ms > ${p95} ms` });
-    const share = r.requests ? r.errors / r.requests : 1;
-    if (rate !== null && share > rate) out.push({ scenario: r.scenario, why: `error rate ${share.toFixed(4)} > ${rate}` });
+    if (r.requests === 0 && (p95Limit !== null || rateLimit !== null)) {
+      out.push({ scenario: r.scenario, why: "no HTTP responses" });
+      continue;
+    }
+    if (p95Limit !== null) {
+      if (r.p95_ms === null) out.push({ scenario: r.scenario, why: "no valid p95 measurement" });
+      else if (r.p95_ms > p95Limit) out.push({ scenario: r.scenario, why: `p95 ${r.p95_ms} ms > ${p95Limit} ms` });
+    }
+    if (rateLimit !== null) {
+      const share = r.errors / r.attempts;
+      if (share > rateLimit) out.push({ scenario: r.scenario, why: `error rate ${share.toFixed(4)} > ${rateLimit}` });
+    }
   }
   return out;
 }
@@ -286,7 +317,6 @@ async function ramp() {
   const state = loadState();
   const seconds = Number(args.seconds ?? 10);
   const max = Number(args["max-concurrency"] ?? 256);
-  const p95Limit = args["slo-p95-ms"] ? Number(args["slo-p95-ms"]) : Infinity;
   const steps = [];
   for (let c = 1; c <= max; c *= 2) steps.push(c);
   const out = [];
@@ -306,7 +336,11 @@ async function ramp() {
         why = `errors at ${c} connection${c === 1 ? "" : "s"}`;
         break;
       }
-      if (r.p95_ms > p95Limit) {
+      if (r.p95_ms === null) {
+        why = `no valid p95 at ${c} connections`;
+        break;
+      }
+      if (p95Limit !== null && r.p95_ms > p95Limit) {
         why = `p95 ${r.p95_ms} ms over the ${p95Limit} ms SLO at ${c} connection${c === 1 ? "" : "s"}`;
         break;
       }

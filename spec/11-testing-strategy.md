@@ -51,6 +51,14 @@ The [root agent guide](../AGENTS.md) lists the workspace and matcher formatting,
 commands, the PostgreSQL suites, the restore drill and the UI gates. Each behavioural change
 includes its specification, implementation and regression test in one commit.
 
+### Load test release gate (AU-231)
+
+For `load-test.mjs run`, each scenario with a configured limit needs at least one HTTP response.
+A latency limit also needs a finite, non-negative p95. Compare the measured latency before rounding.
+Divide failed attempts (non-2xx responses and transport errors) by all HTTP responses plus transport
+errors. Exclude requests cut off by the benchmark deadline from both counts. A missing measurement
+or exceeded limit fails the run and names the scenario. Reject invalid limits before generating load.
+
 ### 11.4 Coverage, and what it does not show
 
 Line coverage at `v0.3.1` (22 December 2026; [the audit](../docs/audits/2026-12-22.md) has the method):

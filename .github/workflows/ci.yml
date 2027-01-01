@@ -639,6 +639,7 @@ jobs:
         run: bash scripts/test-pre-push.sh
       - name: The tests of the local CI scripts, and of the choice of a base for the mutation jobs (AU-155)
         run: |
+          node scripts/test-load-gate.mjs
           bash scripts/test-ci-changes.sh
           bash scripts/test-ci-local.sh
           bash scripts/test-container-release-verify.sh

@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Bounded concurrent WPM supply fetches to 8 per request (`MAX_CONCURRENT_SUPPLY_FETCHES`) and drained
+  all `JoinSet` tasks even when one fails, populating explicit `unknown` readings for any pool whose
+  task failed so the capacity heatmap never silently falls back to local supply (26 Dec audit P2).
+  Verified with local mock HTTP and `JoinSet` unit tests; no live WPM deployment was tested.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

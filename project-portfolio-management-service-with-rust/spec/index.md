@@ -740,7 +740,9 @@ on `/plans/{pid}` (FB-6).
 Supply figures received are kept in process **by caller** (subject, else the SHA-256 of the token; never the
 token), recalled only for that caller when WPM cannot be reached, bounded at 1 000 callers × 2 400 figures
 (`KEPT_CALLERS_MAX`, `KEPT_FIGURES_PER_CALLER_MAX`); the views that make no call (director pack, drum, pipeline,
-start check) show `unknown` for a linked pool (§8.5a rule 4).
+start check) show `unknown` for a linked pool (§8.5a rule 4). Outbound supply fetches are bounded at
+`MAX_CONCURRENT_SUPPLY_FETCHES` (8) concurrent requests per call, and any failed fetch task yields an explicit
+`unknown` reading rather than aborting remaining pools or falling back to local supply.
 Code: `src/wpm_bridge.rs` (rules and the three calls), `src/controllers/capacity_heatmap.rs`,
 `src/controllers/people_impact.rs`, migration `m20261030_000099_peer_pool_link`. Test: `tests/wpm_bridge.rs` (a stand-in WPM on a local port).
 

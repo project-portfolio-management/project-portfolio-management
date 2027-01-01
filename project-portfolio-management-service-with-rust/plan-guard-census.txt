@@ -220,6 +220,7 @@ DELETE /api/me/planned-slots/{pid}	own
 POST /api/me/planned-slots/{pid}/delete	own
 GET /api/me/tasks	own
 GET /api/me/watching	own
+GET /api/meetings/follow-through	filters
 GET /api/milestone-signoffs	filters
 GET /api/milestone-slips	filters
 GET /api/milestones	filters

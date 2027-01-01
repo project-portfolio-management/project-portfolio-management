@@ -4583,13 +4583,96 @@ export interface RecordLink {
   pid: string;
 }
 
+/** Confidence in the evidence of a five-part decision paper (OF-12). */
+export type EvidenceConfidence = "low" | "medium" | "high" | "not_stated";
+
 /** One meeting in `GET /api/plans/{pid}/meetings`, newest first, without its items. */
 export interface MeetingSummary {
   pid: string;
   title: string;
+  forum?: string | null;
   scheduled_on: string;
   status: MeetingStatus;
   held_on: string | null;
+}
+
+/** One five-part decision paper attached to a meeting (OF-12). */
+export interface MeetingPaper {
+  pid: string;
+  meeting_pid: string;
+  title: string;
+  decision_wanted: string;
+  options: string;
+  exposure: string;
+  evidence_confidence: EvidenceConfidence;
+  if_nothing_decided: string;
+  link: { kind: string; pid: string; name: string | null } | null;
+  created_at: string;
+}
+
+/** `POST /api/plans/{pid}/meetings/{mid}/papers` body (OF-12). */
+export interface PaperBody {
+  title: string;
+  decision_wanted: string;
+  options: string;
+  exposure: string;
+  evidence_confidence: EvidenceConfidence;
+  if_nothing_decided: string;
+  link?: RecordLink;
+}
+
+/** `GET /api/plans/{pid}/meetings/{mid}/papers` response (OF-12). */
+export interface MeetingPapersResponse {
+  meeting_pid: string;
+  forum: string | null;
+  reads_paper_text: false;
+  papers: MeetingPaper[];
+}
+
+/** `GET /api/plans/{pid}/meetings/follow-through` and `GET /api/meetings/follow-through` response (OF-12). */
+export interface MeetingFollowThrough {
+  reads_paper_text: false;
+  derivation: Record<string, unknown>;
+  items_without_conclusion: Array<{
+    plan_pid: string;
+    plan_name: string;
+    meeting_pid: string;
+    meeting_title: string;
+    forum: string | null;
+    held_on: string | null;
+    link: RecordLink | null;
+    paper_pid?: string;
+    paper_title?: string;
+    sources: Array<"agenda" | "paper">;
+  }>;
+  open_actions: Array<{
+    plan_pid: string;
+    plan_name: string;
+    meeting_pid: string;
+    meeting_title: string;
+    forum: string | null;
+    held_on: string | null;
+    outcome_index: number;
+    text: string;
+    link: RecordLink | null;
+    task_pid: string | null;
+    task_status: string | null;
+    task_deleted: boolean;
+  }>;
+  items_in_multiple_forums: Array<{
+    plan_pid: string;
+    plan_name: string;
+    link: RecordLink;
+    forums: string[];
+    meeting_count: number;
+    meeting_pids: string[];
+  }>;
+  counts: {
+    items_without_conclusion: number;
+    open_actions: number;
+    items_in_multiple_forums: number;
+  };
+  truncated: boolean;
 }
 
 /** An agenda item or outcome as `GET …/meetings/{mid}` returns it; `link.name` is the record's own title now, `null`
@@ -4605,11 +4688,13 @@ export interface Meeting extends MeetingSummary {
   minutes: string | null;
   agenda: MeetingItem[];
   outcomes: Array<MeetingItem & { index: number; task_pid: string | null }>;
+  papers?: MeetingPaper[];
 }
 
 /** `POST /api/plans/{pid}/meetings` body. */
 export interface PlanMeetingBody {
   title: string;
+  forum?: string;
   scheduled_on: string;
   agenda?: Array<{ text: string; link?: RecordLink }>;
 }

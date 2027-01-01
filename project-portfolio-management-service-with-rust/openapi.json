@@ -12601,6 +12601,40 @@
         ]
       }
     },
+    "/api/meetings/follow-through": {
+      "get": {
+        "description": "`GET /api/meetings/follow-through` — portfolio follow-through across readable non-deleted plans (OF-12).",
+        "parameters": [
+          {
+            "description": "Optional forum name filter (case-insensitive exact match).",
+            "in": "query",
+            "name": "forum",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional plan pid filter (`404` when hidden or missing).",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/meetings/follow-through` — portfolio follow-through across readable non-deleted plans (OF-12)",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
     "/api/milestone-signoffs": {
       "get": {
         "description": "Inputs: the milestones, on plans the caller may read, that require sign-off, when each was delivered (marked done, or its linked tasks all done), and the sign-offs now in force. Each carries state (not_delivered, delivered_not_met or met), its delivered and met dates, the organizations outstanding, and the whole required set (organization_pid, name, and signed_on, null while outstanding), which PUT …/signoff-required replaces; totals give the number requiring sign-off, delivered, met, delivered-not-met and the met share of those delivered. The state is as now. Milestones listed by GET /api/milestones carry the same signoff object when they require sign-off.",
@@ -23384,6 +23418,12 @@
                     },
                     "type": "array"
                   },
+                  "forum": {
+                    "default": null,
+                    "description": "Optional governance forum that holds this meeting (OF-12, up to 120 characters).",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "scheduled_on": {
                     "description": "The date it is scheduled for.",
                     "format": "date",
@@ -23410,6 +23450,39 @@
           }
         },
         "summary": "`POST /api/plans/{pid}/meetings`: plan a meeting with its agenda (audited)",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
+    "/api/plans/{pid}/meetings/follow-through": {
+      "get": {
+        "description": "`GET /api/plans/{pid}/meetings/follow-through` — items with no conclusion, open actions from earlier meetings, and items considered in several forums for one plan (OF-12).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional forum name filter (case-insensitive exact match).",
+            "in": "query",
+            "name": "forum",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/plans/{pid}/meetings/follow-through` — items with no conclusion, open actions from earlier meetings, and items considered in several forums for one plan (OF-12)",
         "tags": [
           "meetings"
         ]
@@ -23576,6 +23649,135 @@
           }
         },
         "summary": "`POST /api/plans/{pid}/meetings/{mid}/held`: record the minutes and outcomes of a planned meeting, once (audited)",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
+    "/api/plans/{pid}/meetings/{mid}/papers": {
+      "get": {
+        "description": "`GET /api/plans/{pid}/meetings/{mid}/papers` — list five-part decision papers attached to a meeting (OF-12).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/plans/{pid}/meetings/{mid}/papers` — list five-part decision papers attached to a meeting (OF-12)",
+        "tags": [
+          "meetings"
+        ]
+      },
+      "post": {
+        "description": "`POST /api/plans/{pid}/meetings/{mid}/papers` — attach a five-part decision paper to a planned meeting (OF-12; `409` once held or cancelled; bounded at 25 papers per meeting).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "One five-part decision paper attached to a meeting (OF-12).\n\nThe service records the five structured parts without reading or summarizing external paper text.",
+                "properties": {
+                  "decision_wanted": {
+                    "description": "Part 1: the decision wanted from the forum (1–2000 characters).",
+                    "type": "string"
+                  },
+                  "evidence_confidence": {
+                    "description": "Part 4: confidence in the evidence (`low`, `medium`, `high`, or `not_stated`).",
+                    "type": "string"
+                  },
+                  "exposure": {
+                    "description": "Part 3: the exposure — risks, costs, or operational impact (1–2000 characters).",
+                    "type": "string"
+                  },
+                  "if_nothing_decided": {
+                    "description": "Part 5: what happens if nothing is decided (1–2000 characters).",
+                    "type": "string"
+                  },
+                  "link": {
+                    "default": null,
+                    "description": "Optional plan record the paper concerns (for follow-through and multi-forum tracking).",
+                    "nullable": true,
+                    "properties": {
+                      "kind": {
+                        "description": "One of [`LINK_KINDS`].",
+                        "type": "string"
+                      },
+                      "pid": {
+                        "description": "The record's `pid`.",
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "pid"
+                    ],
+                    "type": "object"
+                  },
+                  "options": {
+                    "description": "Part 2: the options considered (1–2000 characters).",
+                    "type": "string"
+                  },
+                  "title": {
+                    "description": "Short paper title (up to 200 characters).",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "decision_wanted",
+                  "options",
+                  "exposure",
+                  "evidence_confidence",
+                  "if_nothing_decided"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/meetings/{mid}/papers` — attach a five-part decision paper to a planned meeting (OF-12; `409` once held or cancelled; bounded at 25 papers per meeting)",
         "tags": [
           "meetings"
         ]

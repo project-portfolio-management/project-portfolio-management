@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [Unreleased]
+
+- Added `OF-12` (migration `20261230000159_meeting_forums_papers`): optional `forum` on meetings, append-only
+  five-part decision papers (`POST`/`GET /api/plans/{pid}/meetings/{mid}/papers`), and plan/portfolio follow-through
+  reports (`GET /api/plans/{pid}/meetings/follow-through`, `GET /api/meetings/follow-through`, `reads_paper_text: false`).
+  Not built: web UI screens (beyond `audit-view.ts`) and mobile screens.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

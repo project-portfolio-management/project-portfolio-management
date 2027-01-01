@@ -252,6 +252,7 @@ const ACTIONS: Record<string, Record<string, string>> = {
     meeting_planned: "planned",
     meeting_held: "held",
     meeting_cancelled: "cancelled",
+    meeting_paper_added: "added",
   },
   meeting_tasks: { meeting_tasks_created: "created" },
   milestone: {

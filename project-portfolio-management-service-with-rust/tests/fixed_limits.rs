@@ -390,6 +390,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/meetings.rs",
+        "render_follow_through_report",
+        3,
+        Says::Word("\"truncated\""),
+    ),
+    (
+        "controllers/meetings.rs",
         "references",
         4,
         Says::Word("\"truncated\""),

@@ -129,6 +129,10 @@ const UNREACHED: &[(&str, &str)] = &[
         "one meeting (an object, not a list); needs a meeting this census does not create",
     ),
     (
+        "/api/plans/{pid}/meetings/{mid}/papers",
+        "papers attached to one meeting (bounded at 25 per meeting); needs a meeting this census does not create",
+    ),
+    (
         "/api/plans/{pid}/meetings/{mid}/pdf",
         "one meeting as a PDF (not a list); needs a meeting this census does not create",
     ),

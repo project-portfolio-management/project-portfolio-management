@@ -21,4 +21,5 @@ pub struct Model {
     pub created_by: Option<String>,
     pub held_by: Option<String>,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    pub forum: Option<String>,
 }

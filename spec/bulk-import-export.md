@@ -107,8 +107,12 @@ For each row, in file order, independently (one failure never aborts):
       keyless row that would create a plan the file meant to update: AU-96);
    2. a **deterministic identifier** in `identifiers[]` (`JiraProjectKey`,
       `AsanaGid`, `TrelloBoardId`, `MsProjectId`, `GitHubProjectId`,
-      `LinearId`, `Uri`, `Uuid`) — globally unique;
-   3. `(owner_org_id, code)` — only when `owner_org_id` is present, and
+      `LinearId`, `Uri`, `Uuid`) — globally unique. **A placeholder is not a key** (AU-251): after NFKC, trimming and
+      lowercasing, a value with no letter or digit (`-`, `#`), one that ends `://` (a scheme and no more), the all-zero
+      UUID, or, with its spaces and any leading `#` removed, `n/a`, `n.a.`, `na`, `tbd`, `tbc`, `none`, `unknown`, `null`
+      or `nil`. The same holds for `code` below. Such a row is keyless unless it has another
+      key; the value is stored as written;
+   3. `(owner_org_id, code)` — only when `owner_org_id` is present and is not a placeholder (as above), and
       same-owner only. A `code` without an owner is **not** a key, nor is one with
       no letter or digit, such as `--` (AU-44): such a row is keyless.
 4. **Keyed row:** look up the existing plan.

@@ -213,9 +213,9 @@ impl MatchingEngine {
 /// organization-name comparison.
 ///
 /// `w` is the record to key. Returns the borrowed key, or `None` when
-/// `owner_org_id` is unset or blank (empty, or only white space and zero-width characters).
+/// `owner_org_id` is unset or names nothing (blank, punctuation only, or a placeholder, AU-251).
 fn owner_key(w: &Plan) -> Option<&str> {
-    w.owner_org_id.as_deref().filter(|s| !is_blank(s))
+    w.owner_org_id.as_deref().filter(|s| !names_nothing(s))
 }
 
 /// Whether `s` shows nothing: empty, or only white space and zero-width characters (which Unicode does not count
@@ -224,6 +224,27 @@ fn is_blank(s: &str) -> bool {
     s.chars().all(|c| {
         c.is_whitespace() || matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
     })
+}
+
+/// What tools write where they have no value (spec §15).
+const PLACEHOLDERS: [&str; 9] = [
+    "n/a", "n.a.", "na", "tbd", "tbc", "none", "unknown", "null", "nil",
+];
+
+/// Whether an identifier value, `code`, `owner_org_id` or `same_as` URL names nothing: no letter or digit, a URL that
+/// is a scheme and no more, the all-zero UUID, or one of [`PLACEHOLDERS`], the spaces in it and a `#` before it aside.
+fn names_nothing(value: &str) -> bool {
+    let mut value = normalize::fold(value);
+    value.retain(|c| !c.is_whitespace());
+    let word = value.trim_start_matches('#');
+    let digits = word
+        .trim_start_matches("urn:uuid:")
+        .trim_matches(['{', '}'])
+        .replace('-', "");
+    !value.chars().any(char::is_alphanumeric)
+        || value.ends_with("://")
+        || PLACEHOLDERS.contains(&word)
+        || (digits.len() == 32 && digits.bytes().all(|b| b == b'0'))
 }
 
 /// Decide whether the deterministic short-circuit fires for `a` vs `b`
@@ -239,10 +260,10 @@ fn deterministic_match(a: &Plan, b: &Plan) -> bool {
         if !ai.scheme.is_deterministic() {
             continue;
         }
-        let av = normalize::fold(&ai.value);
-        if av.is_empty() {
+        if names_nothing(&ai.value) {
             continue;
         }
+        let av = normalize::fold(&ai.value);
         for bi in &b.identifiers {
             if ai.scheme == bi.scheme && av == normalize::fold(&bi.value) {
                 return true;
@@ -251,15 +272,16 @@ fn deterministic_match(a: &Plan, b: &Plan) -> bool {
     }
 
     // R-1 — same owner + same normalized code. Requires all four of
-    // {owner key, code} on both sides; the non-empty guard stops two
-    // records with blank codes matching spuriously.
+    // {owner key, code} on both sides; a code that names nothing (blank,
+    // punctuation only, or a placeholder, AU-251) on either side is none.
     if let (Some(ak), Some(bk), Some(ac), Some(bc)) = (
         owner_key(a),
         owner_key(b),
         a.code.as_deref(),
         b.code.as_deref(),
     ) && ak == bk
-        && !normalize::code(ac).is_empty()
+        && !names_nothing(ac)
+        && !names_nothing(bc)
         && normalize::code(ac) == normalize::code(bc)
     {
         return true;
@@ -267,15 +289,15 @@ fn deterministic_match(a: &Plan, b: &Plan) -> bool {
 
     // R-2 — any same_as URL overlaps (folded + trailing-slash-trimmed).
     for au in &a.same_as {
-        let an = normalize::url(au);
-        // SEC-M2: skip trivial / non-identity URLs — empty, or a bare
-        // root `"/"` (`normalize::url` deliberately keeps a lone slash
-        // non-empty) — so two different plans sharing only `"/"` do
-        // not short-circuit to a certain match.
-        if an.is_empty() || an == "/" {
+        // SEC-M2 / AU-251: a URL that names nothing (empty, a bare root `"/"`,
+        // `"#"`, a scheme alone) is no identity, so two different plans that
+        // share only it do not short-circuit to a certain match. Both sides are
+        // asked, as `"https://"` and `"https:/"` normalize alike.
+        if names_nothing(au) {
             continue;
         }
-        for bu in &b.same_as {
+        let an = normalize::url(au);
+        for bu in b.same_as.iter().filter(|bu| !names_nothing(bu)) {
             if an == normalize::url(bu) {
                 return true;
             }
@@ -347,11 +369,11 @@ fn code_score(a: &Plan, b: &Plan) -> Option<f64> {
     let (Some(ac), Some(bc)) = (a.code.as_deref(), b.code.as_deref()) else {
         return None;
     };
-    // A code with no letter or digit in it is missing, not a code that differs or agrees.
-    let (ac, bc) = (normalize::code(ac), normalize::code(bc));
-    if ac.is_empty() || bc.is_empty() {
+    // A code with no letter or digit in it, or a placeholder, is missing, not a code that differs or agrees.
+    if names_nothing(ac) || names_nothing(bc) {
         return None;
     }
+    let (ac, bc) = (normalize::code(ac), normalize::code(bc));
     match (owner_key(a), owner_key(b)) {
         (Some(ak), Some(bk)) if ak == bk => {
             if ac == bc {
@@ -814,6 +836,146 @@ mod tests {
         url_a.same_as = vec!["https://pm.example.com/p/APOLLO".into()];
         url_b.same_as = vec!["https://pm.example.com/p/APOLLO".into()];
         assert!(deterministic_match(&url_a, &url_b));
+    }
+
+    // AU-251: what a tool writes where it has no identifier is not identity evidence, under R-0 or R-2.
+    #[test]
+    fn a_placeholder_identifier_or_url_does_not_short_circuit() {
+        let engine = MatchingEngine::default_config();
+        let with = |name: &str, value: &str| {
+            let mut p = project(name);
+            p.identifiers = vec![PlanIdentifier {
+                scheme: IdentifierScheme::JiraProjectKey,
+                value: value.into(),
+            }];
+            p.same_as = vec![value.into()];
+            p
+        };
+        for nothing in [
+            "-",
+            "#",
+            " -- ",
+            "N/A",
+            "n/a",
+            "na",
+            "TBD",
+            "None",
+            " unknown ",
+            "https://",
+            "Ｎ／Ａ",
+            "#N/A",
+            "N.A.",
+            "N / A",
+            "TBC",
+            "null",
+            "Nil",
+            "00000000-0000-0000-0000-000000000000",
+            "{00000000-0000-0000-0000-000000000000}",
+            "urn:uuid:00000000-0000-0000-0000-000000000000",
+            "00000000000000000000000000000000",
+            "{00000000000000000000000000000000}",
+            "urn:uuid:00000000000000000000000000000000",
+        ] {
+            let (a, b) = (with("Roof repair", nothing), with("Payroll audit", nothing));
+            assert!(!deterministic_match(&a, &b), "{nothing:?}");
+            assert!(!engine.match_plans(&a, &b).is_match, "{nothing:?}");
+        }
+        // Each rule alone, so that neither hides the other.
+        for value in ["N/A", "#"] {
+            let (mut a, mut b) = (with("Roof repair", value), with("Payroll audit", value));
+            a.same_as.clear();
+            b.same_as.clear();
+            assert!(!deterministic_match(&a, &b), "R-0 {value:?}");
+            let (mut a, mut b) = (with("Roof repair", value), with("Payroll audit", value));
+            a.identifiers.clear();
+            b.identifiers.clear();
+            assert!(!deterministic_match(&a, &b), "R-2 {value:?}");
+        }
+        // The same value in either order, and a value that only holds a placeholder's letters is a real one.
+        let mut bare = project("Roof repair");
+        bare.same_as = vec!["https:/".into()];
+        let mut scheme_only = project("Payroll audit");
+        scheme_only.same_as = vec!["https://".into()];
+        assert!(!deterministic_match(&bare, &scheme_only));
+        assert!(!deterministic_match(&scheme_only, &bare));
+        for real in [
+            "NAB",
+            "N-A-1",
+            "none-such",
+            "0",
+            "#1",
+            "00000000-0000-0000-0000-000000000001",
+            "123e4567e89b12d3a456426614174000",
+        ] {
+            let (a, b) = (with("Roof repair", real), with("Payroll audit", real));
+            assert!(deterministic_match(&a, &b), "{real:?}");
+        }
+    }
+
+    // AU-251: a placeholder in place of a code is no code, under R-1 and in the code component.
+    #[test]
+    fn a_placeholder_code_proves_nothing() {
+        let engine = MatchingEngine::default_config();
+        let with = |name: &str, code: &str| {
+            let mut p = project(name);
+            p.owner_org_id = Some("org:1".into());
+            p.code = Some(code.into());
+            p
+        };
+        for nothing in ["TBD", "N/A", "NA", "none", "unknown", "null", "#N/A"] {
+            let r = engine.match_plans(
+                &with("Roof repair", nothing),
+                &with("Payroll audit", nothing),
+            );
+            assert!(!r.breakdown.deterministic_match, "{nothing:?}");
+            assert_eq!(r.breakdown.code_score, None, "{nothing:?}");
+            assert!(!r.is_match, "{nothing:?} got {}", r.score);
+        }
+        // One placeholder is enough, whichever side holds it.
+        let (a, b) = (with("Roof repair", "N-A"), with("Payroll audit", "N/A"));
+        for (a, b) in [(&a, &b), (&b, &a)] {
+            let r = engine.match_plans(a, b);
+            assert!(!r.breakdown.deterministic_match);
+            assert_eq!(r.breakdown.code_score, None);
+        }
+        // A code that only holds a placeholder's letters is a real one.
+        let r = engine.match_plans(&with("Roof repair", "NAB"), &with("Payroll audit", "NAB"));
+        assert!(r.breakdown.deterministic_match);
+        // The component still scores two real codes that differ.
+        let r = engine.match_plans(&with("Roof repair", "NAB"), &with("Payroll audit", "NBA"));
+        assert_eq!(r.breakdown.code_score, Some(0.0));
+    }
+
+    // AU-251: a placeholder in place of an owner is no owner: no R-1, no code or owner component.
+    #[test]
+    fn a_placeholder_owner_proves_nothing() {
+        let engine = MatchingEngine::default_config();
+        let with = |name: &str, owner: &str| {
+            let mut p = project(name);
+            p.owner_org_id = Some(owner.into());
+            p.code = Some("001".into());
+            p
+        };
+        for nothing in ["N/A", "TBD", "-", "#", "unknown", "null"] {
+            let r = engine.match_plans(
+                &with("Roof repair", nothing),
+                &with("Payroll audit", nothing),
+            );
+            assert!(!r.breakdown.deterministic_match, "{nothing:?}");
+            assert_eq!(r.breakdown.code_score, None, "{nothing:?}");
+            assert_eq!(r.breakdown.owner_org_score, None, "{nothing:?}");
+            assert!(!r.is_match, "{nothing:?} got {}", r.score);
+        }
+        // One placeholder is enough, whichever side holds it: nothing to compare, not a mismatch.
+        let (a, b) = (with("Roof repair", "org:1"), with("Payroll audit", "N/A"));
+        for (a, b) in [(&a, &b), (&b, &a)] {
+            let r = engine.match_plans(a, b);
+            assert_eq!(r.breakdown.code_score, None);
+            assert_eq!(r.breakdown.owner_org_score, None);
+        }
+        // A real owner still short-circuits.
+        let r = engine.match_plans(&with("Roof repair", "NAB"), &with("Payroll audit", "NAB"));
+        assert!(r.breakdown.deterministic_match);
     }
 
     // Pins the goals component: shared goal titles (folded) score 1.0.

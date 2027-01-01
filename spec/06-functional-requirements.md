@@ -67,7 +67,7 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
     (`Uri`, `Uuid`, `JiraProjectKey`, `AsanaGid`, `TrelloBoardId`,
     `MsProjectId`, `GitHubProjectId`, `LinearId`); the owner-scoped
     `Code` / `LocalId` and `Custom` are **excluded**;
-  - **R-1**: same `owner_org_id`, not blank, + equal normalized `code`, not empty;
+  - **R-1**: same `owner_org_id`, one that names something, + equal normalized `code`, not empty;
   - **R-2**: any `same_as` URL overlap, the scheme and host compared without case and the rest exactly
     (AU-97). The service has this from the matcher release after 0.2.2; with 0.2.2 the whole URL is lowercased.
 - **FR-8** Probabilistic components (matcher), renormalized weighted
@@ -78,7 +78,7 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
   | Name | 0.30 | Best Jaro-Winkler over `name` + `alternate_names` (alternate against alternate too, first 16 non-blank of each); Soundex +0.05 bonus capped at 0.95 |
   | Goals | 0.15 | Jaccard over folded goal *titles* |
   | Code | 0.15 | Same `owner_org_id`: 1.0/0.0; differing or missing owner: skipped |
-  | Owner org | 0.10 | `owner_org_id` exact `EntityRef`; skipped when either unset or blank |
+  | Owner org | 0.10 | `owner_org_id` exact `EntityRef`; skipped when either is unset or names nothing |
   | Parent | 0.08 | `parent_ref` exact parent-plan match; skipped when either unset |
   | Timeframe | 0.07 | Date proximity over `start_date` / `target_date`; skipped when no dates |
   | Keywords | 0.05 | Jaccard over folded sets |

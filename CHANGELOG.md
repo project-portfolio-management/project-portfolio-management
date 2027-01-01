@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Service and matcher:** a placeholder such as `N/A`, `-` or `TBD` is no longer an import key, as identifier, owner or
+  code, so rows that carry one no longer overwrite each other (AU-251). The matcher ignores it too, as an identifier,
+  owner, code or `same_as` URL, but that reaches the service only with a matcher release. A real key, owner or code
+  spelled `NA`, `TBD`, `NONE` or the like no longer counts (the service changelog lists them). Plans already
+  overwritten are not restored.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

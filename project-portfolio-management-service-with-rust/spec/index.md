@@ -2042,6 +2042,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   data-subject tools cover them. The same tracker inside a director pack leaves all three people fields out, as it
   leaves out the evidence notes and links: a pack names no one. Test: `tests/organizations.rs` (the tracker shows them;
   the pack's `outcomes` holds neither subject).
+- **A measure can be picked once per request** (AU-227). `POST /api/scorecards/{pid}/from-template` rejects a
+  repeated key with 422 before creating any KPIs, even when the thresholds differ. Separate requests can
+  still use the same template. The template itself has distinct keys and English names.
 - **A template measure keeps its key.** `GET /api/scorecard-template` gives each measure's `name` as the service's
   English and a stable `key`. A KPI made by `POST /api/scorecards/{pid}/from-template` is stored under that English name
   and, since migration `20261118000116_kpi_template_key`, keeps the key in `kpis.template_key` (null for a KPI made any
@@ -2057,6 +2060,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   may read draws on the allocation), `not_on_a_line` (allocated but planned on no line) or `lines_over_plan` (the lines
   plan more than was allocated); both are null when every unit is traced (`domain/src/ledger.rs` `untraced_reason`).
   Tests: `untraced_money_says_why_as_a_code` (domain), `tests/organizations.rs`.
+- **Ledger CSV** (AU-227). `POST /api/ledger/reconcile` skips one optional UTF-8 byte-order mark at the
+  start of the file before reading the first non-empty line. The size limit includes the mark. Parse
+  errors keep the file's line numbers. A mark inside a cost code remains data.
 - **A ledger row is matched by budget line.** Cost codes mapped to one line are taken together, since the register holds
   one figure for the line; the answer names them all (AU-170). Test: `two_codes_on_one_line_reconcile_together` (domain).
 - **What a request decides holds when it writes** (AU-134, AU-174). A check that decides a write is made in the write's

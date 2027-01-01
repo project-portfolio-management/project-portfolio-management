@@ -1719,7 +1719,7 @@ fn ledger_paths() -> Value {
         },
         "/api/ledger/reconcile": {
             "post": op("financials", "Set a CSV ledger export beside the register (writes nothing)",
-                "Body: CSV text with a header naming cost_code, amount_minor and currency (other columns are ignored; up to 5,000 rows and 1 MB). Each row's code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. Unmatched codes (not mapped, or mapped to a line the caller may not read) are listed with their amount and row count, a row in another currency than its line is a mismatch, and reconciled is true only when every row matched with no difference. Every malformed row is reported with its line number.",
+                "Body: CSV text with an optional leading UTF-8 byte-order mark and a header naming cost_code, amount_minor and currency (other columns are ignored; up to 5,000 rows and 1 MB). Each row's code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. Unmatched codes (not mapped, or mapped to a line the caller may not read) are listed with their amount and row count, a row in another currency than its line is a mismatch, and reconciled is true only when every row matched with no difference. Every malformed row is reported with its line number.",
                 vec![], &[("200", "rows, report"), ("422", "A bad header, malformed rows, or amounts too large to total")])
         }
     })
@@ -1753,8 +1753,8 @@ fn scorecard_paths() -> Value {
         },
         "/api/scorecards/{pid}/from-template": {
             "post": op("kpis", "Create the picked template measures as KPIs, with your targets, on the scorecard",
-                "Body: measures [{key, target_value, red_value}], each key from the template; the red line must lie on the worse side of the target. The KPIs are portfolio-level and quarterly; each is named with the measure's English name and keeps its key as template_key (on GET /api/kpis, GET /api/kpis/{pid}, the scorecard and the tracker), so a client can name it in the reader's language. Audited.",
-                vec![uuid_param("pid")], &[("200", "scorecard_pid, kpi_pids"), ("404", "Unknown scorecard"), ("422", "A key not in the template, or thresholds that contradict the direction")])
+                "Body: measures [{key, target_value, red_value}], each template key at most once per request. The red line must lie on the worse side of the target. The KPIs are portfolio-level and quarterly; each is named with the measure's English name and keeps its key as template_key (on GET /api/kpis, GET /api/kpis/{pid}, the scorecard and the tracker), so a client can name it in the reader's language. Audited.",
+                vec![uuid_param("pid")], &[("200", "scorecard_pid, kpi_pids"), ("404", "Unknown scorecard"), ("422", "A repeated or unknown template key, or thresholds that contradict the direction")])
         },
         "/api/deescalation": {
             "get": op("kpis", "The de-escalation tracker: level, criteria, evidence and consecutive quarters met",

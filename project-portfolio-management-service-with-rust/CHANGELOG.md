@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Ledger reconciliation accepts one leading UTF-8 byte-order mark. Parse errors keep the original line numbers.
+  A scorecard template request that repeats a measure key fails with 422 before any KPI is created (AU-227).
+  Separate requests can still use the same key. Existing KPIs were not changed. A milestone's due rule
+  still fires once per rule and milestone across reschedules, as specified.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

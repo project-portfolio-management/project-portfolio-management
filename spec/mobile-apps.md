@@ -27,6 +27,10 @@ UI; the dashboards, governance, scheduling, cost, merge and administration scree
 | MA-1.5 | Move a task to another status | `PATCH /api/plans/{pid}/tasks/{tid}` with `{"status": …}` |
 | MA-1.6 | New plan: name (required), kind, status, code, start and target dates | `POST /api/plans` |
 
+The search (MA-1.3) is the service's, which matches **whole words**: a plan is found by any one whole word typed, in any
+letter case, and part of a word (`harb` for *Harbour*) finds nothing. The apps still search as the person types, so a search
+that finds nothing says that it finds whole words (AU-277).
+
 The answer of the address check belongs to the address that was checked: editing the address takes the answer away, an
 answer that arrives after an edit is dropped, and one check runs at a time (the button is off while one runs)
 (AU-102).

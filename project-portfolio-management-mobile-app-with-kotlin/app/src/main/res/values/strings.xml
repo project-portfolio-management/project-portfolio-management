@@ -60,8 +60,8 @@
     <string name="plans_title">Plans</string>
     <string name="plans_search">Search plans</string>
     <string name="plans_none">There are no active plans.</string>
-    <string name="plans_none_found">No plans match “%1$s”.</string>
-    <string name="plans_cut">Only the first %1$d plans are shown. To find another, search for more of its name.</string>
+    <string name="plans_none_found">No plans match “%1$s”. Search finds whole words.</string>
+    <string name="plans_cut">Only the first %1$d plans are shown. To find another, search for more words of its name.</string>
     <string name="plans_open">Open plan</string>
     <string name="plans_new">New plan</string>
 

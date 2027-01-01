@@ -52,7 +52,9 @@ public actor StubService {
         case (.get, 3) where parts[0...2] == ["api", "plans", "search"]:
             let q = request.query["q", default: ""].trimmingCharacters(in: .whitespaces).lowercased()
             if q.isEmpty { return problem(400, "query parameter `q` is required") }
-            return json(200, plans.filter { $0.name.lowercased().contains(q) }.map(ref))
+            // As the service: any one whole word, never part of one (AU-277).
+            let wanted = Self.words(q)
+            return json(200, plans.filter { !Self.words($0.name).isDisjoint(with: wanted) }.map(ref))
         case (.get, 3) where parts[0...1] == ["api", "plans"]:
             guard let plan = plans.first(where: { $0.pid == parts[2] }) else { return notFound() }
             return json(200, plan.json)
@@ -113,6 +115,10 @@ public actor StubService {
         plans.append(StoredPlan(pid: pid, json: object))
         tasks[pid] = []
         return json(201, ["pid": pid, "name": name])
+    }
+
+    private static func words(_ text: String) -> Set<String> {
+        Set(text.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init))
     }
 
     private func ref(_ plan: StoredPlan) -> [String: Any] {

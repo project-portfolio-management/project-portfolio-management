@@ -15,6 +15,7 @@ import type {
 } from "./api/ppm";
 import { t, tn } from "./i18n.svelte.js";
 import { formatDate } from "./locale-format.js";
+import { money as formatMoney } from "./money.js";
 import { calendarDays } from "./units.js";
 
 /** `8000` → `"0.80"`; `null` → `"—"`. Two decimals, half-up, integer arithmetic. */
@@ -372,7 +373,7 @@ export function sCurve(
         y: y(p.ev_minor ?? 0),
         label: t("l.ev_view.earned", {
           date: formatDate(p.date),
-          ev_minor: p.ev_minor,
+          ev_minor: formatMoney(p.ev_minor, curve.currency),
         }),
       })),
     ac: curve.points
@@ -382,7 +383,7 @@ export function sCurve(
         y: y(p.ac_minor ?? 0),
         label: t("l.ev_view.spent", {
           date: formatDate(p.date),
-          ac_minor: p.ac_minor,
+          ac_minor: formatMoney(p.ac_minor, curve.currency),
         }),
       })),
     bacY: y(curve.bac_minor),

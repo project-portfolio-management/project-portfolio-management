@@ -591,6 +591,12 @@ describe("SCurve", () => {
     expect(root.querySelectorAll("polyline.pv")).toHaveLength(1);
     expect(root.querySelectorAll("circle.ev")).toHaveLength(1);
     expect(root.querySelectorAll("rect.ac")).toHaveLength(1);
+    expect(root.querySelector("circle.ev title")?.textContent).toContain(
+      "£800.00",
+    );
+    expect(root.querySelector("rect.ac title")?.textContent).toContain(
+      "£900.00",
+    );
     expect(root.querySelectorAll("line.bac")).toHaveLength(1);
     expect(root.querySelector("svg")?.getAttribute("role")).toBe("img");
     const text = root.textContent ?? "";

@@ -1618,8 +1618,9 @@ On `/plans/[pid]/earned-value`, below the figures:
   the deployment's thresholds, shown on the page.
 - **Over time** (`SCurve`): the planned-value line is the whole baseline; earned
   value (●) and actual cost (■) are **dots only on days they were recorded**, never
-  joined or filled in; a table under the picture holds every number; a button records
-  today's figures now (the scheduler records them daily).
+  joined or filled in. Each dot's tooltip shows the date and formats the amount in
+  the reader's locale and the curve's currency, just like the table below the chart.
+  A button records today's figures now (the scheduler records them daily).
 - **This plan and everything beneath it**: totals per currency, SPI and CPI from the
   totals (no CPI when some plan's cost is unknown), and a count of plans with no
   figures.

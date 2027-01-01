@@ -325,9 +325,19 @@ describe("sCurve", () => {
     expect(g.ev).toHaveLength(1);
     expect(g.ac).toHaveLength(1);
     expect(g.ev[0]!.x).toBeCloseTo(320);
-    expect(g.ev[0]!.label).toBe("11 Jan 2026: earned 80000");
+    expect(g.ev[0]!.label).toBe("11 Jan 2026: earned £800.00");
+    expect(g.ac[0]!.label).toBe("11 Jan 2026: spent £900.00");
     expect(g.bacY).toBe(0);
     expect(g.pv.startsWith("0.0,260.0")).toBe(true);
+  });
+  it("uses the curve's currency precision even for a recorded zero", () => {
+    const g = sCurve({
+      ...curve,
+      currency: "KWD",
+      points: [{ ...curve.points[1]!, ev_minor: 1234, ac_minor: 0 }],
+    })!;
+    expect(g.ev[0]!.label).toMatch(/earned KWD\s1\.234$/);
+    expect(g.ac[0]!.label).toMatch(/spent KWD\s0\.000$/);
   });
   it("never joins or invents earned value between snapshots", () => {
     const g = sCurve({

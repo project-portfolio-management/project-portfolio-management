@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- S-curve tooltips now show earned value and actual cost in the same currency
+  format as the table (AU-228). Chart positions and service data are unchanged.
+  Native browser tooltip appearance was not checked.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

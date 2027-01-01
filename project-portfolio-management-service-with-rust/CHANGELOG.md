@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **The plan schedule's critical marks read the link type (AU-265).** `on_critical_path` and `critical_path` of
+  `GET /api/plans/{pid}/schedule` were a longest chain that treated every link as finish-to-start; they are now the
+  children the answer's own `cpm` block calls critical, and the old computation is removed. What changes besides link
+  types: `critical_path` can hold several parallel chains; the plan itself is never marked; undated children are never
+  marked; a child with spare days before the next one starts is no longer marked; with no links, the children that finish
+  last are marked, not the longest one. Not changed: the `cpm` block counts a child's calendar days as business days, so
+  under a plan calendar with days off the marks follow that too. The web client needed no code change. Not verified: the
+  schedule and Gantt pages in a browser against this service. Database suites run: `requests::`, `cross_plan::` and `private_aggregates::`
+  (435 passed), which include the new test in `tests/requests/visibility.rs`; the other database suites were not run.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -702,7 +702,7 @@ code. Landed 2026-07-18 (T-PPM-A, §13).
 |---|---|---|
 | POST / GET | `/api/dependencies` | Plan-to-plan dependencies (self/duplicate/cycle refused) |
 | DELETE | `/api/dependencies/{pid}` | Remove a dependency |
-| GET | `/api/plans/{pid}/schedule` | Violations + critical path (memoized longest-duration DFS) + undated members |
+| GET | `/api/plans/{pid}/schedule` | Violations + `cpm` block + the critical marks taken from it (AU-265) + undated members |
 | POST / GET | `/api/plans/{pid}/milestones` | Milestones with overdue flags |
 | POST | `/api/plans/{pid}/milestones/{m_pid}/complete` | Mark complete (`done_at` stamped) |
 | POST / GET | `/api/plans/{pid}/allocations` | Per-person allocation |
@@ -1590,8 +1590,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   `…_000006_visibility` (`plan_dependencies`, `milestones`,
   `allocations`, `report_definitions`); pure rules in
   `src/visibility.rs` (flexible-date parsing `YYYY[-MM[-DD]]`,
-  DFS cycle detection, finish-start violation checks with lag, a
-  memoized longest-duration critical path, the documented RAG
+  DFS cycle detection, finish-start violation checks with lag (the
+  longest-chain critical path it also held was removed by AU-265:
+  the marks now come from `src/cpm.rs`), the documented RAG
   heuristic, window-overlap capacity sums, RFC-4180 CSV escaping —
   7 DB-free unit tests); `controllers/visibility/` (dependencies
   with self/duplicate/cycle refusal; `GET
@@ -2323,6 +2324,17 @@ required**: no peer is refused for lacking it. No document says the project is q
 
 **Not built:** a metric of the group each connection agreed (guidance rule 9): neither sqlx, `redis`, `lettre` nor
 `reqwest` tells the service. Signatures (tokens, certificates, releases) are unchanged.
+
+## Critical marks on the plan schedule (PPM-6, AU-265, 2027-01-01)
+
+`GET /api/plans/{pid}/schedule` marks `on_critical_path` on the children that its own `cpm` block calls `critical` (total
+float zero or less) and lists them in `critical_path`, by early start and then as the children are listed. Each link's type
+(`fs`, `ss`, `ff`, `sf`) and lag, the planned start and the plan's calendar are therefore read as `cpm` reads them. The list
+is the set of critical items and need not be one chain: `cpm.critical_chains` has the chains. The plan the schedule is of
+is a summary and is never marked, a child without both dates is not marked, and with a dependency cycle nothing is marked.
+`violations` still judges finish-to-start links only. Checked by
+`controllers::visibility::dependencies::tests::the_marks_read_the_link_type` and
+`requests::visibility::the_schedule_marks_follow_the_link_type`.
 
 ## Critical chain ordering (CC-1, AU-91, 2026-12-10)
 

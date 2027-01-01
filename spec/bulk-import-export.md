@@ -116,6 +116,16 @@ For each row, in file order, independently (one failure never aborts):
      (`updated`, honouring record-level ABAC on the stored `stage`, so a
      gate-locked plan is refused as an error row, not silently skipped);
    - not found → `create_in_tx` (`created`).
+
+   **A row changes only what it states** (AU-250). Over a found plan, a row gives the values of the CSV columns it has
+   a cell for, or of the keys of its JSONL object; every other field stays as stored (a row with fewer cells than the
+   header states nothing about the columns it does not reach). A stated field that is empty is **cleared**: a blank
+   CSV cell, a JSONL `null`, or `[]` for a list (`null` for a list is still a `decode` error). A **full** export
+   states every field, so importing it unchanged changes nothing, with two exceptions older than this rule: an empty
+   string in a text field such as `owner_org_name` comes back from CSV as none, and a `code` or `owner_org_id` stored
+   with outer spaces comes back trimmed (§9). The default **masked** export carries no lead to compare with: importing
+   it still removes the lead of a plan that has no owner (AU-252). A row still has to carry `name`. A create takes
+   the row as it is, and so does a row held for review.
 5. **Keyless row:** run the normal duplicate detection
    (`SearchIndex::candidates` → matcher). No match → `create_in_tx`.
    A match above threshold → **`review_queue`** (§5.1), counted
@@ -256,7 +266,7 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
   written, outer spaces kept and JSON-looking text such as `[2026]` left as
   text; the natural key's columns (`code`, `owner_org_id`) are text too, never
   read as JSON, but trimmed, since a row is matched by the trimmed key; any other scalar cell is trimmed, and a `status` cell may be a tagged
-  value such as `{"Custom":"Paused"}`; a blank cell is no value. **Every repeated or nested field**
+  value such as `{"Custom":"Paused"}`; a blank cell is no value (over a found plan it clears that field, §5). **Every repeated or nested field**
   (`alternate_names`, `goals`, `keywords`, `tags`, `identifiers`,
   `same_as`, `relationships`) is one cell of **compact JSON**, so CSV is
   also lossless. Unknown columns are an `unmapped_field` error record per

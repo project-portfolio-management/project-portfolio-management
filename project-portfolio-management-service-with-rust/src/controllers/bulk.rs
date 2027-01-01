@@ -1592,6 +1592,24 @@ fn refuse_bad_value(
     }
 }
 
+/// The plan an imported row makes of the stored `model`, whose payload is `held`.
+fn written_over(
+    held: &project_portfolio_management_matcher::Plan,
+    model: &PlanModel,
+    row: &project_portfolio_management_matcher::Plan,
+    d: &Decoded,
+    run: &ImportRun<'_>,
+) -> std::result::Result<project_portfolio_management_matcher::Plan, RowErr> {
+    // What the row does not state stays as stored (AU-250).
+    let mut merged =
+        bulk::overlay(held, row, &d.given).map_err(|e| RowErr::Internal(e.to_string()))?;
+    // A row from a masked export must not store the mask.
+    crate::privacy::restore_masked(held, &mut merged, run.shown_masked(model));
+    // Nor does a row move the phase, so a row differing only in that is unchanged.
+    merged.phase = model.phase_to_keep();
+    Ok(merged)
+}
+
 /// Fallible core of [`process_row`]. A row that succeeds is recorded here, in the transaction of its own writes.
 async fn process_row_inner(
     ctx: &AppContext,
@@ -1625,13 +1643,8 @@ async fn process_row_inner(
     }
     if let Some(model) = existing {
         let current = model.to_plan()?;
-        // A row from a masked export must not store the mask.
-        let mut restored = plan.clone();
-        crate::privacy::restore_masked(&current, &mut restored, run.shown_masked(&model));
-        // Nor does a row move the phase, so a row differing only in that is unchanged.
-        restored.phase = model.phase_to_keep();
-        let plan = &restored;
-        if serde_json::to_value(&current).ok() == serde_json::to_value(plan).ok() {
+        let merged = written_over(&current, &model, plan, d, run)?;
+        if serde_json::to_value(&current).ok() == serde_json::to_value(&merged).ok() {
             let unchanged = RowOutcome::Unchanged;
             return if record_alone(ctx, run, d, &unchanged, Some(model.pid), &[]).await? {
                 Ok(())
@@ -1720,13 +1733,13 @@ async fn update_row(
     };
     let prepare = |locked: &PlanModel| -> std::result::Result<project_portfolio_management_matcher::Plan, RowErr> {
         let latest = locked.to_plan()?;
-        let mut prepared = raw_plan.clone();
-        crate::privacy::restore_masked(&latest, &mut prepared, run.shown_masked(locked));
-        prepared.phase = locked.phase_to_keep();
+        // Over the locked plan, so what the row does not state is not taken from an earlier reading of it.
+        let prepared = written_over(&latest, locked, raw_plan, d, run)?;
         refuse_bad_value(&prepared, Some(&latest))?;
         Ok(prepared)
     };
-    if current.parent_ref == raw_plan.parent_ref {
+    // Only a row that states another parent moves the plan.
+    if !d.given.contains("parent_ref") || current.parent_ref == raw_plan.parent_ref {
         super::plans::check_no_cycle(ctx, Some(model.pid), raw_plan)
             .await
             .map_err(cycle)?;
@@ -1742,7 +1755,8 @@ async fn update_row(
                     code: "not_found",
                     message: "the plan no longer exists".into(),
                 })?;
-        if locked.to_plan()?.parent_ref != current.parent_ref {
+        // A row that names no parent writes none over a newer one: the locked plan's stays (AU-250).
+        if d.given.contains("parent_ref") && locked.to_plan()?.parent_ref != current.parent_ref {
             return Err(RowErr::Row {
                 field: "parent_ref",
                 code: "moved",
@@ -2322,6 +2336,7 @@ mod tests {
         assert_eq!(unknown_field(&plan, None, &[], &hidden), Some("parent_ref"));
 
         let d = Decoded {
+            given: std::collections::BTreeSet::new(),
             row_number: 1,
             source_line: 2,
             result: Err(vec![]),

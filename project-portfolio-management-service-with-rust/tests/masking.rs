@@ -335,7 +335,9 @@ async fn mask_obligation_redacts_reads_and_exports() {
                 .execute(project_portfolio_management::db::pool(&ctx))
                 .await
                 .expect("stage");
-            let row = json!({ "pid": pid, "kind": "Project", "name": "Led, renamed" });
+            // The row names the lead as empty: one that leaves it out states nothing about it.
+            let row =
+                json!({ "pid": pid, "kind": "Project", "name": "Led, renamed", "lead_ref": null });
             let (k, v) = auth_header(&mint(&kid, attrs));
             let run = request
                 .post("/api/plans/import?format=jsonl")

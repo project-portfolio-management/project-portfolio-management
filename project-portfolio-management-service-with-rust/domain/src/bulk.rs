@@ -204,6 +204,9 @@ pub struct Decoded {
     pub row_number: usize,
     /// Physical line the row starts on.
     pub source_line: usize,
+    /// The fields the row states: the CSV columns it has a cell for, or the keys of its JSON object. Empty for a
+    /// row that could not be read.
+    pub given: std::collections::BTreeSet<String>,
     /// The plan and its optional `pid`, or every problem found.
     pub result: Result<(Option<String>, Plan), Vec<RowError>>,
 }
@@ -282,8 +285,12 @@ pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
         }
         let row = out.len() + 1;
         let line = i + 1;
+        let mut given = std::collections::BTreeSet::new();
         let result = match serde_json::from_str::<Value>(raw) {
-            Ok(Value::Object(o)) => plan_of(o, row, line),
+            Ok(Value::Object(o)) => {
+                given = o.keys().cloned().collect();
+                plan_of(o, row, line)
+            }
             Ok(_) => Err(vec![err(
                 row,
                 line,
@@ -302,6 +309,7 @@ pub fn decode_jsonl(text: &str) -> Vec<Decoded> {
         out.push(Decoded {
             row_number: row,
             source_line: line,
+            given,
             result,
         });
     }
@@ -371,13 +379,43 @@ pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
         } else {
             Err(errors)
         };
+        // A short row has no cell for its last columns, so it states nothing about them.
+        let given = columns
+            .iter()
+            .zip(&rec.cells)
+            .map(|(name, _)| name.clone())
+            .collect();
         out.push(Decoded {
             row_number: row,
             source_line: rec.line,
+            given,
             result,
         });
     }
     Ok(out)
+}
+
+/// `row` written over `stored`: a field named in `given` takes the row's value, and every other one stays as stored
+/// (AU-250). A field the row states as empty (a blank CSV cell, a JSON `null` or `[]`) is therefore cleared.
+///
+/// # Errors
+///
+/// When a plan cannot be written as JSON or read back.
+pub fn overlay(
+    stored: &Plan,
+    row: &Plan,
+    given: &std::collections::BTreeSet<String>,
+) -> Result<Plan, serde_json::Error> {
+    let mut merged = serde_json::to_value(stored)?;
+    let row = serde_json::to_value(row)?;
+    if let (Some(merged), Some(row)) = (merged.as_object_mut(), row.as_object()) {
+        for (field, value) in row {
+            if given.contains(field) {
+                merged.insert(field.clone(), value.clone());
+            }
+        }
+    }
+    serde_json::from_value(merged)
 }
 
 /// Encode plans (with their pids) as JSONL: the plan object plus `pid`.
@@ -920,6 +958,51 @@ mod tests {
     fn a_string_in_a_json_column_is_written_as_json() {
         let text = encode_csv(&[(Uuid::nil(), json!({ "name": "A", "tags": "x" }))]);
         assert!(text.contains("\"\"\"x\"\"\""), "{text}");
+    }
+
+    #[test]
+    fn a_row_states_the_cells_and_keys_it_has() {
+        let rows = decode_csv("pid,name,code,tags\n,N,\n,N,,\n").unwrap();
+        let given = |i: usize| rows[i].given.iter().map(String::as_str).collect::<Vec<_>>();
+        assert_eq!(
+            given(0),
+            ["code", "name", "pid"],
+            "a short row has no tags cell"
+        );
+        assert_eq!(given(1), ["code", "name", "pid", "tags"]);
+
+        let rows = decode_jsonl("{\"name\":\"N\",\"code\":null}\nnot json\n");
+        assert_eq!(
+            rows[0].given.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["code", "name"]
+        );
+        assert!(rows[1].given.is_empty());
+    }
+
+    /// AU-250: what a row does not state stays as stored; what it states as empty is cleared.
+    #[test]
+    fn a_row_changes_only_what_it_states() {
+        let stored: Plan = serde_json::from_value(rich()).unwrap();
+        let row = decode_jsonl(r#"{"name":"New","code":null,"tags":[]}"#).remove(0);
+        let (_, plan) = row.result.unwrap();
+        let merged = overlay(&stored, &plan, &row.given).unwrap();
+        let mut wanted = serde_json::to_value(&stored).unwrap();
+        wanted["name"] = json!("New");
+        wanted["code"] = Value::Null;
+        wanted["tags"] = json!([]);
+        assert_eq!(serde_json::to_value(&merged).unwrap(), wanted);
+
+        // A row that states nothing changes nothing, whatever its plan holds.
+        let merged = overlay(
+            &stored,
+            &Plan::new("Other"),
+            &std::collections::BTreeSet::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(&merged).unwrap(),
+            serde_json::to_value(&stored).unwrap()
+        );
     }
 
     #[test]

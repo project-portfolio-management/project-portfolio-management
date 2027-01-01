@@ -378,6 +378,141 @@ async fn export_masks_by_default_and_a_zero_row_export_is_still_audited() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// A plan with every field an import row might leave out.
+fn full_plan(name: &str) -> Value {
+    json!({ "kind": "Project", "name": name, "alternate_names": ["Old title"], "code": "KEEP-1",
+            "owner_org_id": "organization:3f2c6b7e-0000-4000-8000-0000000000aa",
+            "owner_org_name": "Acme Corporation Ltd",
+            "lead_ref": "person:3f2c6b7e-0000-4000-8000-000000000001", "status": "Active",
+            "goals": [{ "title": "Keep this goal" }], "start_date": "2026-01-05", "target_date": "2026-06-30",
+            "keywords": ["kept"], "tags": ["kept-tag"], "in_language": "en-GB",
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": "KEEPME" }],
+            "same_as": ["https://pm.example.com/p/keep"] })
+}
+
+async fn made(request: &axum_test::TestServer, plan: &Value) -> (String, Value) {
+    let made: Value = request.post("/api/plans").json(plan).await.json();
+    let pid = made["pid"].as_str().expect("pid").to_string();
+    let stored: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+    (pid, stored)
+}
+
+async fn counts(request: &axum_test::TestServer, format: &str, body: &str) -> Value {
+    let (code, run) = import(request, format, body, None, "review").await;
+    assert_eq!(code, 202, "{run}");
+    job(request, run["job_id"].as_str().expect("job id")).await["counts"].clone()
+}
+
+/// AU-250: an import row changes only the columns or keys it carries.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_partial_import_row_keeps_what_it_leaves_out() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let (parent, _) = made(&request, &json!({ "name": "Partial row parent" })).await;
+        let mut plan = full_plan("Partial row plan");
+        plan["parent_ref"] = json!(parent);
+        let (pid, before) = made(&request, &plan).await;
+        let get = || async {
+            request
+                .get(&format!("/api/plans/{pid}"))
+                .await
+                .json::<Value>()
+        };
+
+        // Only three columns: every other field stays.
+        let csv = format!("pid,name,status\n{pid},Partial row renamed,Completed\n");
+        assert_eq!(counts(&request, "csv", &csv).await["updated"], 1);
+        let mut expected = before.clone();
+        expected["name"] = json!("Partial row renamed");
+        expected["status"] = json!("Completed");
+        assert_eq!(
+            get().await,
+            expected,
+            "a CSV without a column keeps the field"
+        );
+
+        // The same for a JSONL line without a key.
+        let line = json!({ "pid": pid, "name": "Partial row renamed again" }).to_string();
+        assert_eq!(counts(&request, "jsonl", &line).await["updated"], 1);
+        expected["name"] = json!("Partial row renamed again");
+        assert_eq!(
+            get().await,
+            expected,
+            "a JSONL line without a key keeps the field"
+        );
+
+        // A row that states nothing new changes nothing.
+        assert_eq!(counts(&request, "jsonl", &line).await["unchanged"], 1);
+
+        // A short row has no cell for its last columns, so they are not stated either.
+        let csv = format!("pid,name,code,tags\n{pid},Partial row renamed again\n");
+        assert_eq!(counts(&request, "csv", &csv).await["unchanged"], 1);
+
+        // A column that is there with a blank cell clears the field.
+        let csv = format!("pid,name,code,tags\n{pid},Partial row renamed again,,\n");
+        assert_eq!(counts(&request, "csv", &csv).await["updated"], 1);
+        expected["code"] = Value::Null;
+        expected["tags"] = json!([]);
+        assert_eq!(get().await, expected, "a blank cell clears the field");
+
+        // As does a JSONL key given as null, or as an empty list.
+        let line = json!({ "pid": pid, "name": "Partial row renamed again",
+                           "start_date": null, "parent_ref": null, "keywords": [] })
+        .to_string();
+        assert_eq!(counts(&request, "jsonl", &line).await["updated"], 1);
+        expected["start_date"] = Value::Null;
+        expected["parent_ref"] = Value::Null;
+        expected["keywords"] = json!([]);
+        assert_eq!(get().await, expected, "null and [] clear the field");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-250: a full export imported again changes nothing, in either format.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_full_export_imports_again_unchanged() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let (parent, _) = made(&request, &full_plan("Whole round trip full")).await;
+        made(&request, &json!({ "name": "Whole round trip bare" })).await;
+        // A parent, a relationship, a phase and a status that is not one of the fixed words.
+        made(
+            &request,
+            &json!({ "name": "Whole round trip child", "parent_ref": parent, "phase": "Executing",
+                     "status": { "Custom": "Paused" },
+                     "relationships": [{ "relation": "DependsOn", "plan_id": parent }] }),
+        )
+        .await;
+        for format in ["csv", "jsonl"] {
+            let exported: Value = request
+                .post("/api/plans/export")
+                .json(&json!({ "name_like": "Whole round trip", "format": format, "masking_profile": "full" }))
+                .await
+                .json();
+            let eid = exported["job_id"].as_str().expect("job id");
+            let file = request
+                .get(&format!("/api/plans/export/{eid}/download"))
+                .await
+                .text();
+            let counts = counts(&request, format, &file).await;
+            assert_eq!(counts["unchanged"], 3, "{format}: {counts}\n{file}");
+        }
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 /// AU-31: the default export is the redacted one; importing it again must not store the redaction.
 #[tokio::test]
 #[serial]

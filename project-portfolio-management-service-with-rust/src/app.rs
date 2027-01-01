@@ -554,6 +554,7 @@ impl App {
             .add_route(controllers::ledger::routes())
             .add_route(controllers::deescalation::routes())
             .add_route(controllers::cutover::routes())
+            .add_route(controllers::phase_entry::routes())
             .add_route(controllers::deployment_moves::routes())
             .add_route(controllers::start_control::routes())
             .add_route(controllers::email_deliveries::routes())

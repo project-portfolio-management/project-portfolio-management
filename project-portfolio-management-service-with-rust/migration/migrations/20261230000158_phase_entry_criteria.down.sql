@@ -1,0 +1,12 @@
+DROP TRIGGER IF EXISTS phase_entry_reviews_guard ON phase_entry_reviews;
+DROP FUNCTION IF EXISTS phase_entry_reviews_guard();
+DROP TRIGGER IF EXISTS phase_entry_cosignatures_guard ON phase_entry_cosignatures;
+DROP FUNCTION IF EXISTS phase_entry_cosignatures_guard();
+DROP TRIGGER IF EXISTS phase_entry_criteria_guard ON phase_entry_criteria;
+DROP FUNCTION IF EXISTS phase_entry_criteria_guard();
+DROP TRIGGER IF EXISTS phase_entry_assessments_guard ON phase_entry_assessments;
+DROP FUNCTION IF EXISTS phase_entry_assessments_guard();
+DROP TABLE IF EXISTS phase_entry_reviews;
+DROP TABLE IF EXISTS phase_entry_cosignatures;
+DROP TABLE IF EXISTS phase_entry_criteria;
+DROP TABLE IF EXISTS phase_entry_assessments;

@@ -480,6 +480,18 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Described("the nearest 200 that the caller may see are compared, the best first"),
     ),
     (
+        "controllers/phase_entry.rs",
+        "list",
+        1,
+        Says::Word("\"truncated\""),
+    ),
+    (
+        "controllers/phase_entry.rs",
+        "portfolio_readiness",
+        2,
+        Says::Word("\"truncated\""),
+    ),
+    (
         "controllers/portfolio_resources.rs",
         "hours",
         2,

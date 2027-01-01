@@ -159,6 +159,11 @@ async fn set_phase(
     let plan_pid = plan.pid;
     plan.set_phase_on(&mut tx, to).await?;
 
+    // OF-10: schedule a follow-up review if a published phase-entry assessment exists for `to`.
+    // Phase never gates an operational write: unmet criteria are recorded as a finding only.
+    let follow_up_review =
+        super::phase_entry::schedule_follow_up_on(&mut tx, &caller, plan_pid, to.token()).await?;
+
     AuditModel::record_on(tx.conn(), plan_pid, "phase_changed", caller.actor(), None)
         .await
         .map_err(super::audit_failed)?;
@@ -190,6 +195,7 @@ async fn set_phase(
     format::json(serde_json::json!({
         "phase": to.token(),
         "next_phase": rules::next_phase(Some(to)).map(PlanPhase::token),
+        "follow_up_review": follow_up_review,
     }))
 }
 

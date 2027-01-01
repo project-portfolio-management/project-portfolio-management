@@ -14089,6 +14089,40 @@
         ]
       }
     },
+    "/api/phase-entry/readiness": {
+      "get": {
+        "description": "`GET /api/phase-entry/readiness` — portfolio readiness findings and pending follow-up reviews across readable non-deleted plans (OF-10). Finding only; phase never gates writes.",
+        "parameters": [
+          {
+            "description": "Optional target phase filter (`initiating`..`closing`).",
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional plan pid filter (404 if hidden or missing).",
+            "in": "query",
+            "name": "plan",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/phase-entry/readiness` — portfolio readiness findings and pending follow-up reviews across readable non-deleted plans (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
     "/api/plan-templates": {
       "get": {
         "description": "Plain list of stored templates without their snapshots.",
@@ -24748,6 +24782,396 @@
         "summary": "Advance one step, or move back with a stated reason",
         "tags": [
           "phase"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry": {
+      "get": {
+        "description": "`GET /api/plans/{pid}/phase-entry` — list phase-entry assessments, criteria, co-signatures, readiness findings and scheduled follow-up reviews for a plan (OF-10).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`GET /api/plans/{pid}/phase-entry` — list phase-entry assessments, criteria, co-signatures, readiness findings and scheduled follow-up reviews for a plan (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      },
+      "post": {
+        "description": "`POST /api/plans/{pid}/phase-entry` — create a draft phase-entry criteria set for a phase (OF-10).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`POST /api/plans/{pid}/phase-entry` body (OF-10).",
+                "properties": {
+                  "criteria": {
+                    "description": "Entry criteria (1 to 50 non-empty items); frozen once published.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "follow_up_days": {
+                    "default": null,
+                    "description": "Calendar days after entering `target_phase` until the follow-up review is due (1–365; default 30).",
+                    "format": "int32",
+                    "nullable": true,
+                    "type": "integer"
+                  },
+                  "target_phase": {
+                    "description": "Target phase (`initiating`, `planning`, `executing`, `controlling`, `closing`).",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "target_phase",
+                  "criteria"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/phase-entry` — create a draft phase-entry criteria set for a phase (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry/{aid}/cosign": {
+      "post": {
+        "description": "`POST /api/plans/{pid}/phase-entry/{aid}/cosign` — co-sign the current evidence digest for a required role (OF-10).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`POST /api/plans/{pid}/phase-entry/{aid}/cosign` body (OF-10).",
+                "properties": {
+                  "role": {
+                    "description": "Co-signing role; caller's token must carry it in `phase_entry_role` or `cutover_role`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/phase-entry/{aid}/cosign` — co-sign the current evidence digest for a required role (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry/{aid}/criteria": {
+      "put": {
+        "description": "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria` — replace criteria while `draft` (`409` once published).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria` body (OF-10).",
+                "properties": {
+                  "criteria": {
+                    "description": "Replacement criteria list (1 to 50 non-empty items); permitted only while `draft`.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "criteria"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria` — replace criteria while `draft` (`409` once published)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark": {
+      "put": {
+        "description": "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark` — mark a frozen criterion met or unmet (OF-10).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark` body (OF-10).",
+                "properties": {
+                  "evidence": {
+                    "default": null,
+                    "description": "Supporting evidence text (optional; up to 2000 characters).",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "met": {
+                    "description": "Whether the criterion is met (`true` or `false`).",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "met"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark` — mark a frozen criterion met or unmet (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry/{aid}/new-version": {
+      "post": {
+        "description": "`POST /api/plans/{pid}/phase-entry/{aid}/new-version` — supersede a published assessment and create version+1 as a draft carrying its criteria (OF-10).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/phase-entry/{aid}/new-version` — supersede a published assessment and create version+1 as a draft carrying its criteria (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry/{aid}/publish": {
+      "post": {
+        "description": "`POST /api/plans/{pid}/phase-entry/{aid}/publish` — freeze criteria and required co-signing roles (OF-10).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/plans/{pid}/phase-entry/{aid}/publish` — freeze criteria and required co-signing roles (OF-10)",
+        "tags": [
+          "phase_entry"
+        ]
+      }
+    },
+    "/api/plans/{pid}/phase-entry/{aid}/reviews/{rid}": {
+      "put": {
+        "description": "`PUT /api/plans/{pid}/phase-entry/{aid}/reviews/{rid}` — record findings for a scheduled follow-up review (once; final).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`PUT /api/plans/{pid}/phase-entry/{aid}/reviews/{rid}` body (OF-10).",
+                "properties": {
+                  "findings": {
+                    "description": "Post-transition follow-up review findings (required; 1–2000 characters).",
+                    "type": "string"
+                  },
+                  "reviewed_on": {
+                    "default": null,
+                    "description": "Optional completion date (defaults to deployment today; must be on or after transition and not in the future).",
+                    "format": "date",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "findings"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`PUT /api/plans/{pid}/phase-entry/{aid}/reviews/{rid}` — record findings for a scheduled follow-up review (once; final)",
+        "tags": [
+          "phase_entry"
         ]
       }
     },

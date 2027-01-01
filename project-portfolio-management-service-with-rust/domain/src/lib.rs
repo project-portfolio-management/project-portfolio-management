@@ -132,6 +132,7 @@ pub mod onboarding;
 pub mod openapi_more;
 pub mod pdf;
 pub mod phase;
+pub mod phase_entry;
 pub mod plan_access;
 pub mod plan_links;
 pub mod plan_roles;

@@ -702,6 +702,8 @@ static_pid_queries!(
         "objective_links",
         "onboarding_cases",
         "peer_demand_sends",
+        "phase_entry_assessments",
+        "phase_entry_reviews",
         "phase_transitions",
         "plan_access_settings",
         "plan_frameworks",

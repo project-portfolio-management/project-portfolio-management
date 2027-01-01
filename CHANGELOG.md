@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Phase entry criteria and post-transition follow-up reviews (`OF-10`):** migration
+  `20261230000158_phase_entry_criteria` adds `phase_entry_assessments`, `phase_entry_criteria`,
+  `phase_entry_cosignatures`, and `phase_entry_reviews` with DB immutability triggers (allowing RG-6
+  pseudonymisation on actor columns and retention purge on delete). Extends EX-6's frozen, evidence-digest-bound
+  co-signed criteria to entry into any project phase (`POST`/`GET /api/plans/{pid}/phase-entry`,
+  `PUT …/{aid}/criteria`, `POST …/{aid}/publish`, `PUT …/{aid}/criteria/{n}/mark`, `POST …/{aid}/cosign`,
+  `POST …/{aid}/new-version`, `PUT …/{aid}/reviews/{rid}`) and adds `GET /api/phase-entry/readiness`
+  (`phase_gates_writes: false`). `PUT /api/plans/{pid}/phase` never refuses a transition on unmet criteria and
+  automatically schedules a follow-up review when a published assessment exists for the entered phase. Mapped
+  `phase_entry_*` audit actions in UI `audit-view.ts`. **Not built / not verified:** web UI screens (beyond
+  `audit-view.ts`), UI API TypeScript types, mobile app screens, and end-to-end authenticated `phase_entry_role` /
+  `cutover_role` token-claim `403`/`200` enforcement on `POST …/cosign`.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

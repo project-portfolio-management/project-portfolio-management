@@ -3,7 +3,7 @@
 //! module checks the names. DB-free.
 
 use project_portfolio_management::{
-    cutover, deescalation, deployment_moves, effort, financial_year, modules,
+    cutover, deescalation, deployment_moves, effort, financial_year, modules, phase_entry,
     register_completeness, start_control, working_time,
 };
 
@@ -25,6 +25,10 @@ fn each_domain_setting_is_read_from_its_own_variable() {
             ("PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE", "7"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS", "3"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_CUTOVER_COSIGNERS", "dpo"),
+            (
+                "PROJECT_PORTFOLIO_MANAGEMENT_PHASE_ENTRY_COSIGNERS",
+                "qa_lead",
+            ),
             ("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "yes"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT", "12"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_MINUTES_PER_DAY", "450"),
@@ -46,6 +50,7 @@ fn each_domain_setting_is_read_from_its_own_variable() {
     assert_eq!(effort::min_group_people(), 7);
     assert_eq!(deescalation::required_quarters(), (3, false));
     assert_eq!(cutover::required_roles(), ["dpo"]);
+    assert_eq!(phase_entry::required_roles(), ["qa_lead"]);
     assert!(register_completeness::enforced());
     assert_eq!(start_control::limit(), (Some(12), false));
     assert_eq!(working_time::minutes_per_day(), 450);

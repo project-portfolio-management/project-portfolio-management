@@ -63,6 +63,8 @@ pub const TAKES_NO_BODY: &[&str] = &[
     "post /api/plans/{pid}/lessons/{lpid}/withdraw",
     "post /api/plans/{pid}/links/{lpid}/delete",
     "post /api/plans/{pid}/meetings/{mid}/cancel",
+    "post /api/plans/{pid}/phase-entry/{aid}/new-version",
+    "post /api/plans/{pid}/phase-entry/{aid}/publish",
     "post /api/plans/{pid}/risks/{risk_pid}/escalate",
     "post /api/plans/{pid}/roadmap/items/{ipid}/delete",
     "post /api/plans/{pid}/sprints/{s_pid}/notes/{n_pid}/convert",
@@ -347,6 +349,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/organizations", "organizations", "`GET /api/organizations`"),
     ("post", "/api/organizations", "organizations", "`POST /api/organizations`"),
     ("put", "/api/organizations/{pid}", "organizations", "`PUT /api/organizations/{pid}` — rename, change kind, retire or restore."),
+    ("get", "/api/phase-entry/readiness", "phase_entry", "`GET /api/phase-entry/readiness` — portfolio readiness findings and pending follow-up reviews across readable non-deleted plans (OF-10). Finding only; phase never gates writes."),
     ("get", "/api/plan-templates", "plan_templates", "`GET /api/plan-templates` — name, description and size, not the snapshot. A template of a plan the caller cannot see is left out."),
     ("delete", "/api/plan-templates/{pid}", "plan_templates", "`POST /api/plan-templates/{pid}/delete` (and `DELETE`) — soft-delete."),
     ("get", "/api/plan-templates/{pid}", "plan_templates", "`GET /api/plan-templates/{pid}` — the full snapshot."),
@@ -558,6 +561,14 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/people-impact", "people_impact", "`GET /api/plans/{pid}/people-impact[?months=N]` — the workforce service's people impact for the plan, passed through with `source: \"wpm\"`, or `unknown` with the reason."),
     ("get", "/api/plans/{pid}/performance", "value", "`GET /api/plans/{pid}/performance` — the six-dimension view."),
     ("put", "/api/plans/{pid}/phase", "phase", "`PUT /api/plans/{pid}/phase` — advance one step, or move back with a stated reason."),
+    ("get", "/api/plans/{pid}/phase-entry", "phase_entry", "`GET /api/plans/{pid}/phase-entry` — list phase-entry assessments, criteria, co-signatures, readiness findings and scheduled follow-up reviews for a plan (OF-10)."),
+    ("post", "/api/plans/{pid}/phase-entry", "phase_entry", "`POST /api/plans/{pid}/phase-entry` — create a draft phase-entry criteria set for a phase (OF-10)."),
+    ("post", "/api/plans/{pid}/phase-entry/{aid}/cosign", "phase_entry", "`POST /api/plans/{pid}/phase-entry/{aid}/cosign` — co-sign the current evidence digest for a required role (OF-10)."),
+    ("put", "/api/plans/{pid}/phase-entry/{aid}/criteria", "phase_entry", "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria` — replace criteria while `draft` (`409` once published)."),
+    ("put", "/api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark", "phase_entry", "`PUT /api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark` — mark a frozen criterion met or unmet (OF-10)."),
+    ("post", "/api/plans/{pid}/phase-entry/{aid}/new-version", "phase_entry", "`POST /api/plans/{pid}/phase-entry/{aid}/new-version` — supersede a published assessment and create version+1 as a draft carrying its criteria (OF-10)."),
+    ("post", "/api/plans/{pid}/phase-entry/{aid}/publish", "phase_entry", "`POST /api/plans/{pid}/phase-entry/{aid}/publish` — freeze criteria and required co-signing roles (OF-10)."),
+    ("put", "/api/plans/{pid}/phase-entry/{aid}/reviews/{rid}", "phase_entry", "`PUT /api/plans/{pid}/phase-entry/{aid}/reviews/{rid}` — record findings for a scheduled follow-up review (once; final)."),
     ("get", "/api/plans/{pid}/phase-history", "phase", "`GET /api/plans/{pid}/phase-history` — the transitions and the time spent in each phase, **every phase present even at zero**."),
     ("get", "/api/plans/{pid}/planned-gates", "programme_gates", "`GET /api/plans/{pid}/planned-gates`."),
     ("put", "/api/plans/{pid}/planned-gates/{gate}", "programme_gates", "`PUT /api/plans/{pid}/planned-gates/{gate}` — the date the plan expects its review at a gate."),
@@ -921,6 +932,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/notifications", crate::controllers::collaboration::NotificationParams),
         query!("get", "/api/okrs", crate::controllers::okr::OkrParams),
         query!("get", "/api/organization-roles", crate::controllers::issue_configuration::ListParams),
+        query!("get", "/api/phase-entry/readiness", crate::controllers::phase_entry::ReadinessQuery),
         query!("get", "/api/plans", crate::controllers::plans::ListParams),
         query!("post", "/api/plans", crate::controllers::plans::CreateParams),
         query!("get", "/api/plans/bulk-jobs", crate::controllers::bulk::JobListParams),
@@ -1212,6 +1224,11 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/objectives", crate::controllers::strategy::LinkPayload);
     body!("post", "/api/plans/{pid}/onboarding/cases", crate::controllers::onboarding::CaseBody);
     body!("put", "/api/plans/{pid}/phase", crate::controllers::phase::PhasePayload);
+    body!("post", "/api/plans/{pid}/phase-entry", crate::controllers::phase_entry::CreateBody);
+    body!("post", "/api/plans/{pid}/phase-entry/{aid}/cosign", crate::controllers::phase_entry::CosignBody);
+    body!("put", "/api/plans/{pid}/phase-entry/{aid}/criteria", crate::controllers::phase_entry::ReplaceCriteriaBody);
+    body!("put", "/api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark", crate::controllers::phase_entry::MarkBody);
+    body!("put", "/api/plans/{pid}/phase-entry/{aid}/reviews/{rid}", crate::controllers::phase_entry::CompleteReviewBody);
     body!("put", "/api/plans/{pid}/planned-gates/{gate}", crate::controllers::programme_gates::PlannedBody);
     body!("put", "/api/plans/{pid}/primary-aim", crate::controllers::confidence::PrimaryBody);
     body!("post", "/api/plans/{pid}/programme-status", crate::controllers::programme_gates::StatusBody);

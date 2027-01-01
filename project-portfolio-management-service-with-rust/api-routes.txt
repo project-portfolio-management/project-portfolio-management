@@ -235,6 +235,7 @@ PUT /api/organization-roles/{key}
 GET /api/organizations
 POST /api/organizations
 PUT /api/organizations/{pid}
+GET /api/phase-entry/readiness
 GET /api/plan-templates
 DELETE /api/plan-templates/{pid}
 GET /api/plan-templates/{pid}
@@ -448,6 +449,14 @@ POST /api/plans/{pid}/onboarding/cases
 GET /api/plans/{pid}/people-impact
 GET /api/plans/{pid}/performance
 PUT /api/plans/{pid}/phase
+GET /api/plans/{pid}/phase-entry
+POST /api/plans/{pid}/phase-entry
+POST /api/plans/{pid}/phase-entry/{aid}/cosign
+PUT /api/plans/{pid}/phase-entry/{aid}/criteria
+PUT /api/plans/{pid}/phase-entry/{aid}/criteria/{n}/mark
+POST /api/plans/{pid}/phase-entry/{aid}/new-version
+POST /api/plans/{pid}/phase-entry/{aid}/publish
+PUT /api/plans/{pid}/phase-entry/{aid}/reviews/{rid}
 GET /api/plans/{pid}/phase-history
 GET /api/plans/{pid}/planned-gates
 PUT /api/plans/{pid}/planned-gates/{gate}

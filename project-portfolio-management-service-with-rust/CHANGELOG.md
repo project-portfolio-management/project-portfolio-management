@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Added unit tests for under-99% service and datetime modules (`AU-156` slice c): `relay::publish` and child-process `relay::spawn` / `stop_and_wait`, `auth::policy::spawn_policy_watcher_with`, `auth::verifier` (`bearer_token`, `bearer_claims`, child-process `request_claims`, unreadable key file, and malformed Keycloak config), `scheduler::spawn_with`, and `datetime::postgres` binary encoding and OIDs. Verified locally with `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --workspace --lib`, and `--features keycloak` targeted verifier tests. Not verified locally: DB-free and DB-backed integration tests (`--test main`), full-workspace `cargo-llvm-cov` totals (measured in CI's `coverage` job), and `cargo doc` on Rust `1.101.0` (blocked on `main` until PR #129 merges).
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

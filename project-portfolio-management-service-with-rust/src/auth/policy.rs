@@ -38,14 +38,15 @@ pub(super) const POLICY_WATCH_SECS: u64 = 15;
 /// nothing to watch, and environment variables do not change under a
 /// running process.
 pub fn spawn_policy_watcher() {
-    let Some(path) = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY_FILE")
-        .ok()
-        .map(|p| p.trim().to_string())
-        .filter(|p| !p.is_empty())
-    else {
-        return;
-    };
-    watch_file(
+    let raw = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY_FILE").ok();
+    let _ = spawn_policy_watcher_with(raw.as_deref());
+}
+
+/// [`spawn_policy_watcher`] with the setting's value given, so a test can verify both the no-op and active paths
+/// directly and abort the spawned handle when done.
+pub(super) fn spawn_policy_watcher_with(raw: Option<&str>) -> Option<tokio::task::JoinHandle<()>> {
+    let path = raw.map(str::trim).filter(|p| !p.is_empty())?.to_string();
+    let handle = watch_file(
         path,
         std::time::Duration::from_secs(POLICY_WATCH_SECS),
         reload_policy,
@@ -54,6 +55,7 @@ pub fn spawn_policy_watcher() {
         secs = POLICY_WATCH_SECS,
         "watching the ABAC policy file for changes"
     );
+    Some(handle)
 }
 
 /// Poll `path`'s last-modified time every `every` and call `on_change` each time it differs from the last poll (a file
@@ -222,5 +224,20 @@ mod tests {
             }
             assert!(child.status().unwrap().success(), "policy child {case}");
         }
+    }
+
+    #[tokio::test]
+    async fn spawn_policy_watcher_with_starts_only_for_non_blank_paths() {
+        assert!(spawn_policy_watcher_with(None).is_none());
+        assert!(spawn_policy_watcher_with(Some("")).is_none());
+        assert!(spawn_policy_watcher_with(Some("   ")).is_none());
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("policy.json");
+        std::fs::write(&file, r#"{"rules":[]}"#).unwrap();
+        let handle = spawn_policy_watcher_with(file.to_str())
+            .expect("non-blank path must spawn watcher task");
+        assert!(!handle.is_finished());
+        handle.abort();
     }
 }

@@ -24,6 +24,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Operators:** migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
   functions; axa 0.31 refuses to start on the older ones. Run migrations before starting the new service, and allow time
   for the index on a large backlog.
+- **Service unit coverage (`AU-156` slice c):** added DB-free unit tests for `relay`, `auth::policy`, `auth::verifier`,
+  `scheduler`, and `datetime::postgres`. Verified locally with `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --workspace --lib`, and
+  `--features keycloak` verifier tests; `--test main`, `cargo doc` (needs PR #129), and live `cargo-llvm-cov` totals
+  were not run locally.
 
 ## 27 December (release 0.4.4)
 

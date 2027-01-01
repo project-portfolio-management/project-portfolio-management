@@ -14,6 +14,7 @@
   import { PpmClient, type MilestoneCalendar } from "#lib/api/ppm.js";
   import { t, i18n } from "#lib/i18n.svelte.js";
   import { display } from "#lib/preferences.svelte.js";
+  import { formatShortWeekday } from "#lib/locale-format.js";
   import { calendarLocale } from "#lib/week-start.js";
   import { exportLabels, searchAnnouncement } from "#lib/table-labels.js";
   import { lazyArray } from "#lib/lazy.js";
@@ -88,7 +89,7 @@
       v === "month" || v === "agenda" ? `${MONTHS[Number(anchorDate.slice(5, 7)) - 1]} ${anchorDate.slice(0, 4)}` : v === "day" ? start : `${start} – ${end}`,
     periodAnnouncement: (v: Mode, start: string, end: string) => t("p.calendar.showing", { view: viewName(v), start, end }),
     weekday: (wd: number) => WEEKDAY_NAMES[sundayFirst(wd)] ?? "",
-    weekdayAbbr: (wd: number) => (WEEKDAY_NAMES[sundayFirst(wd)] ?? "").slice(0, 3),
+    weekdayAbbr: formatShortWeekday,
     // A cell's name starts with exactly the text it shows (the day number and its milestones), then says the full date (WCAG 2.5.3).
     day: (date: string, wd: number) =>
       `${shownOn(date)}. ${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${date.slice(0, 4)}, ${WEEKDAY_NAMES[sundayFirst(wd)] ?? ""}`,

@@ -91,6 +91,39 @@ async function stubMilestones(page: Page) {
   );
 }
 
+for (const locale of ["cy-001", "vi-001"]) {
+  test(`working and delivery calendars distinguish all seven weekdays in ${locale}`, async ({
+    page,
+  }) => {
+    await stub(page, { body: "" });
+    await stubMilestones(page);
+    for (const [path, id] of [
+      ["me/calendar", "calendar-month"],
+      ["calendar", "milestone-calendar"],
+    ] as const) {
+      await page.goto(`/${locale}/${path}`);
+      const cal = page.getByTestId(id);
+      const headings = cal.locator("thead th abbr");
+      await expect(headings).toHaveCount(7);
+      const expected = await cal
+        .locator("tbody tr")
+        .first()
+        .locator("td[data-date]")
+        .evaluateAll((cells, tag) => {
+          const fmt = new Intl.DateTimeFormat(tag, {
+            weekday: "short",
+            timeZone: "UTC",
+          });
+          return cells.map((cell) =>
+            fmt.format(new Date(cell.getAttribute("data-date") + "T00:00:00Z")),
+          );
+        }, locale);
+      expect(new Set(expected).size).toBe(7);
+      await expect(headings).toHaveText(expected);
+    }
+  });
+}
+
 test.describe("delivery calendar", () => {
   test("shows milestones in the month, marks a done one in words, and switches to the agenda with typed fields", async ({
     page,

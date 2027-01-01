@@ -470,7 +470,9 @@ or downloaded, so a system without one shows the browser's fallback. Arabic is t
 the week on the page's locale's day (Monday for the `-001` world locales and `de-de` and `zh-cn`, by CLDR), or on the day
 the person chooses on the Display page (`weekStart`: Monday, Sunday or Saturday, kept with the other display
 preferences on the device and the account). `src/lib/week-start.ts` holds the rule; the choice reaches Lily's
-CalendarView as the locale's `-u-fw-` extension. **Limits:** a browser without `Intl.Locale` week information (Firefox
+CalendarView as the locale's `-u-fw-` extension. Both calendar grids use the locale's short
+weekday names from `Intl.DateTimeFormat` and keep the full names on the headings and days (AU-223).
+The weekday number is Sunday-based regardless of which column comes first. **Limits:** a browser without `Intl.Locale` week information (Firefox
 at the time of writing) uses Lily's region table and ignores the choice; week numbers, timesheet weeks, the critical-path
 Gantt's weekly ticks and the API's week buckets stay ISO 8601 weeks (Monday first), the stated default; the weekday
 editors of a working pattern list Monday first because that is the order of the stored seven-day mask.

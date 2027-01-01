@@ -215,6 +215,13 @@ export function formatDayMonth(
   }).format(at.date);
 }
 
+/** Lily numbers Sunday as zero. Start on a known Sunday and stay in UTC for every reader. */
+export function formatShortWeekday(weekday: number, loc?: string): string {
+  return dtf(locale(loc), { weekday: "short", timeZone: "UTC" }).format(
+    Date.UTC(2026, 10, 1 + weekday),
+  );
+}
+
 /**
  * A day of the week with its day and month ("Mon 9 Nov", "Mo., 9. Nov.", "11月9日周一"), for the heads of a week's
  * columns (the timesheet, NC-1 slice 6). A civil date is read in UTC, so it is the same day everywhere.

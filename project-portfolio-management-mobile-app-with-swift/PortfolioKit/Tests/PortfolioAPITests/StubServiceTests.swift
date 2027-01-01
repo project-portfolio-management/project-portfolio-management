@@ -17,6 +17,13 @@ import Testing
         #expect(try await client.searchPlans("quay").plans.map(\.pid) == [StubFixtures.quayPID])
     }
 
+    /// AU-277: the service's search has no prefix query, so the stub has none either.
+    @Test(arguments: [("harb", false), ("arbour", false), ("HARBOUR", true), ("harb redevelopment", true)])
+    func aSearchFindsWholeWordsOnly(query: String, found: Bool) async throws {
+        let pids = try await client.searchPlans(query).plans.map(\.pid)
+        #expect(pids.contains(StubFixtures.harbourPID) == found)
+    }
+
     @Test func movesATask() async throws {
         let moved = try await client.moveTask(planPID: StubFixtures.harbourPID, taskPID: StubFixtures.surveyTaskPID, to: .done)
         #expect(moved.status == .done)

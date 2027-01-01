@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-277, 2027-01-01): the service's search matches whole words and the app searches as the person types, so "harb" said only that no
+plans match. That message now adds "Search finds whole words.", and the note on a cut list asks for more words of the name. The screen
+tests scripted an answer to "bet" that the service does not give; they search for a whole word now. A screen test of the words (failed
+before). **Not done:** the search itself is unchanged, so part of a word still finds nothing. The Android stub answers what each test
+tells it and does not search. Not run on a device. The new English words are machine-written (by an AI model) and no person has reviewed them.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

@@ -9,6 +9,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — part of a word found nothing, without saying why (AU-277, 2027-01-01)
+
+The service's search matches whole words, and the app searches as the person types, so "harb" said only that no plans match. That message
+now adds "Search finds whole words.", and the note on a cut list asks for more words of the name. The stub matched parts of words, which
+hid this; it now matches any one whole word of the name. Tests (failed before).
+
+- **Not done:** the search itself is unchanged, so part of a word still finds nothing. The stub searches the name only and does not copy
+  the service's query syntax or its limit on a word's length. VoiceOver was not tried. The new English words are machine-written (by an AI
+  model) and no person has reviewed them.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

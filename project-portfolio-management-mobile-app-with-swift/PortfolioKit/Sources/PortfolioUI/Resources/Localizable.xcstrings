@@ -764,7 +764,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the first %lld plans are shown. To find another, search for more of its name."
+            "value": "Only the first %lld plans are shown. To find another, search for more words of its name."
           }
         }
       }
@@ -800,7 +800,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No plans match “%@”."
+            "value": "No plans match “%@”. Search finds whole words."
           }
         }
       }

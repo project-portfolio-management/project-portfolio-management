@@ -70,7 +70,7 @@ class AppUiTest {
 
     @Before fun service() {
         service.on("GET", "$base/api/plans", 200, """[{"pid":"p1","name":"Alpha"},{"pid":"p2","name":"Beta"}]""")
-        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""")
+        service.on("GET", "$base/api/plans/search?q=beta", 200, """[{"pid":"p2","name":"Beta"}]""")
         service.on(
             "GET", "$base/api/plans/p1", 200,
             """{"name":"Alpha","kind":"Project","code":"A-1","status":{"Custom":"Paused for audit"},
@@ -154,10 +154,10 @@ class AppUiTest {
         assertEquals("Bearer tok", service.sent("GET", "$base/api/plans")!!.headers["Authorization"])
         checkScreen()
 
-        field("Search plans").performTextInput("bet")
+        field("Search plans").performTextInput("beta")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
-        assertNotNull(service.sent("GET", "$base/api/plans/search?q=bet"))
+        assertNotNull(service.sent("GET", "$base/api/plans/search?q=beta"))
         rule.onNodeWithText("Alpha").assertDoesNotExist()
         rule.onNodeWithText("Beta").assertExists()
     }
@@ -185,13 +185,13 @@ class AppUiTest {
         rule.onAllNodesWithText("Only the first", substring = true).assertCountEquals(0)
 
         service.on("GET", "$base/api/plans", 200, """[{"pid":"p1","name":"Alpha"},{"pid":"p2","name":"Beta"}]""", more)
-        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""", more)
+        service.on("GET", "$base/api/plans/search?q=beta", 200, """[{"pid":"p2","name":"Beta"}]""", more)
         service.on("GET", "$base/api/plans?parent=p1", 200, """[{"pid":"c1","name":"Alpha child"}]""", more)
         service.on(
             "GET", "$base/api/plans/p1/tasks", 200,
             """{"tasks":[{"pid":"t1","title":"Write it","status":"todo"}],"total":2001,"truncated":true}""", more,
         )
-        field("Search plans").performTextInput("bet")
+        field("Search plans").performTextInput("beta")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         rule.onNodeWithText("Only the first 1 plans are shown", substring = true).assertExists()
@@ -214,11 +214,11 @@ class AppUiTest {
         field("Search plans").performTextInput("quay")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
-        rule.onNodeWithText("No plans match “quay”.").assertExists()
+        rule.onNodeWithText("No plans match “quay”. Search finds whole words.").assertExists()
         rule.mainClock.autoAdvance = false
         field("Search plans").performTextInput("s")
         rule.mainClock.advanceTimeBy(100)
-        rule.onNodeWithText("No plans match “quay”.").assertExists()
+        rule.onNodeWithText("No plans match “quay”. Search finds whole words.").assertExists()
     }
 
     // AU-18: an empty stored date reads "Not set", as on iOS; a partial one is shown as stored.
@@ -551,15 +551,15 @@ class AppUiTest {
 
     // AU-150: as on iOS. The rows may answer an earlier search, and would be read as this one's.
     @Test fun aFailedLoadTakesTheOldRowsAway() {
-        service.on("GET", "$base/api/plans/search?q=bet", 503, "{}")
+        service.on("GET", "$base/api/plans/search?q=beta", 503, "{}")
         start()
         rule.onNodeWithText("Alpha").assertExists()
-        field("Search plans").performTextInput("bet")
+        field("Search plans").performTextInput("beta")
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         rule.onNode(hasContentDescription("The service could not be reached", substring = true), useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Alpha").assertDoesNotExist()
-        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""")
+        service.on("GET", "$base/api/plans/search?q=beta", 200, """[{"pid":"p2","name":"Beta"}]""")
         rule.onNodeWithText("Try again").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Beta").assertExists()

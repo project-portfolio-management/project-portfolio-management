@@ -734,7 +734,9 @@ sentiment.
 
 - **FR-34 Strategic performance metrics.** `GET /api/plans/{pid}/performance`
   and the portfolio-wide `GET /api/performance`, organized in the six
-  dimensions the source framework uses:
+  dimensions the source framework uses. **Built so far:** the per-plan route
+  with NPS and the schedule and cost performance indices; there is no
+  portfolio-wide route (§9.2c).
 
   | Dimension | Metric | Formula | State |
   |---|---|---|---|
@@ -857,7 +859,11 @@ sentiment.
   standard aggregate with its **response count and response rate**. A
   score without them is not reportable — an NPS of 100 from two
   respondents is not a finding. Responses store a role, never an
-  identity (§5.9.6).
+  identity (§5.9.6). **Built so far:** NPS and CSAT answers are recorded,
+  and NPS is reported with its response count. **Not built:** a CSAT
+  aggregate (no rule yet says which of the 0–10 answers count as satisfied),
+  so CSAT answers are stored and no route reports them; and the response
+  rate, as the number of people asked is not recorded.
 
 ### 6.4d Scheduling, cost, people and governance extensions — service
 

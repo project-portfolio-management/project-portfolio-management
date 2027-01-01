@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Documentation
+
+- **CSAT answers are recorded and not reported (AU-269).** The specification said the stakeholder aggregate covered NPS
+  and CSAT with a response count and rate. Only NPS is reported, with its count. This corrects the claim rather than
+  building the report: which of the 0 to 10 answers count as satisfied is not decided, and the number of people asked is
+  not recorded, so there can be no rate. CSAT answers are still accepted and stored, and no route reads them back. The
+  API table for value, performance, TPC and controls now lists the routes that are mounted; it listed reads, edits,
+  deletes and a portfolio-wide performance route that are not. Only that table was checked: the other tables of the API
+  specification were not corrected.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

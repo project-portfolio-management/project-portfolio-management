@@ -181,34 +181,30 @@ which §1.6 exists to prevent.
 
 ### 9.2c Service REST API — value realization and performance (§6.4c)
 
-**Built.** Corrections to the table: the value routes are `POST`-only
-writes (`POST /api/plans/{pid}/{business-case,value-points,adoption,satisfaction}`)
-read back through `GET …/value-realization` and `GET …/performance`;
-there is **no** `GET /api/performance` portfolio route and no `PUT` or
-`DELETE` on business-case targets. TPC: `POST`/`GET /api/plans/{pid}/tpc`,
-`GET …/tpc/report`, `GET /api/tpc` (no `DELETE`). Controls:
-`POST`/`GET /api/plans/{pid}/controls`, `POST …/controls/register-standard`,
-`DELETE /api/controls/{pid}`, `POST`/`GET /api/controls/{pid}/readings`,
-`POST /api/readings/{pid}/actions`, `POST /api/actions/{pid}/convert`
-(task conversion only), coverage at `GET /api/plans/{pid}/controls/coverage`
-and `GET /api/controls/coverage` (no `PUT`, no `close`, no `GET` on
-actions). `GET /api/capacity/utilization` is mounted from `effort.rs`.
+**Built.** The table lists the mounted routes. Not built: reading a
+business-case target, value point, adoption snapshot or satisfaction answer
+back one by one (the value records are read only through
+`…/value-realization` and `…/performance`); editing or removing any of
+them; a portfolio-wide performance route; a `?rollup=true` on value
+realization; editing or removing a control other than by `DELETE`; listing
+or closing the actions on a reading. `GET /api/capacity/utilization` is
+mounted from `effort.rs`.
 
 | Method | Path | Purpose | FR |
 |---|---|---|---|
-| GET/POST | `/api/plans/{pid}/business-case` · PUT/DELETE `…/{t_pid}` | Charter / gate-approved targets, with the approval that set them | FR-33 |
-| GET/POST | `/api/plans/{pid}/value-points` | Observed value, each carrying its `method` and the first-measurable flag | FR-33 |
-| GET/POST | `/api/plans/{pid}/adoption` | Adoption snapshots (active ÷ target, with definition + window) | FR-33 |
-| GET | `/api/plans/{pid}/value-realization` | Transformation ROI · Value Realization Rate · Time to Value · Adoption Rate · Performance to Business Case; `?rollup=true` walks the subtree | FR-33 |
-| GET | `/api/plans/{pid}/performance` · `/api/performance` | The six-dimension metric set, per plan and portfolio-wide | FR-34 |
+| POST | `/api/plans/{pid}/business-case` | Charter / gate-approved targets, with the approval that set them | FR-33 |
+| POST | `/api/plans/{pid}/value-points` | Observed value, each carrying its `method` and the first-measurable flag | FR-33 |
+| POST | `/api/plans/{pid}/adoption` | Adoption snapshots (active ÷ target, with definition + window) | FR-33 |
+| GET | `/api/plans/{pid}/value-realization` | Transformation ROI · Time to Value · the latest Adoption Rate · the business-case targets | FR-33 |
+| GET | `/api/plans/{pid}/performance` | NPS with its response count, and the schedule and cost performance indices. Of the six dimensions, strategic, quality-and-risk and people are not in it; no response rate, and no CSAT figure | FR-34 |
 | GET | `/api/capacity/utilization?by=plan\|team\|person` | Effort against declared capacity at all three levels, each with its numerator, denominator and the period's queue figures; suppressed below the capacity floor. Per-assignee cycle time / throughput / flow efficiency remain **absent** | FR-35 |
-| GET/POST | `/api/plans/{pid}/satisfaction` | NPS / CSAT responses; the aggregate always carries response count and rate | FR-36 |
-| GET/POST | `/api/plans/{pid}/tpc` · DELETE `…/{t_pid}` | TPC observations: DIPP, EMV, CEC, PI numerator/denominator | FR-37 |
+| POST | `/api/plans/{pid}/satisfaction` | Record an NPS or CSAT answer. NPS is reported by `…/performance`; **CSAT answers are stored and no route reports them** | FR-36 |
+| GET/POST | `/api/plans/{pid}/tpc` | TPC observations: DIPP, EMV, CEC, PI numerator/denominator | FR-37 |
 | GET | `/api/plans/{pid}/tpc/report` | Derived DIPP + progress index + the stored-vs-computed divergence finding | FR-37 |
 | GET | `/api/tpc` | Portfolio triage ranked by DIPP descending, within one currency | FR-37 |
-| GET/POST | `/api/plans/{pid}/controls` · PUT/DELETE `…/{c_pid}` | Control register: standard, timing, source, cadence | FR-38 |
+| GET/POST | `/api/plans/{pid}/controls` · DELETE `/api/controls/{c_pid}` · POST `/api/plans/{pid}/controls/register-standard` | Control register: standard, timing, source, cadence | FR-38 |
 | GET/POST | `/api/controls/{c_pid}/readings` | Append-only readings with verdict + gap | FR-38 |
-| GET/POST | `/api/readings/{r_pid}/actions` · POST `…/{a_pid}/close` | The action a failing reading provoked; converts to a task or issue | FR-38 |
+| POST | `/api/readings/{r_pid}/actions` · POST `/api/actions/{a_pid}/convert` | The action a failing reading provoked; converts to a task or issue | FR-38 |
 | GET | `/api/plans/{pid}/controls/coverage` · `/api/controls/coverage` | What is **not** controlled: never-read controls, overdue cadences, phases with no controls, unanswered failures | FR-39 |
 
 **Response conventions**, uniform across both: every ratio ships its

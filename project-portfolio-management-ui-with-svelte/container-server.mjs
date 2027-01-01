@@ -15,6 +15,8 @@ const fallback = (process.env.UI_PROTOCOL ?? "http").toLowerCase();
 http
   .createServer((req, res) => {
     if (!req.headers["x-forwarded-proto"]) req.headers["x-forwarded-proto"] = fallback;
+    // SvelteKit's hooks set the security headers on what they render; the handler serves the built files itself.
+    res.setHeader("x-content-type-options", "nosniff");
     handler(req, res, () => {
       res.statusCode = 404;
       res.end();

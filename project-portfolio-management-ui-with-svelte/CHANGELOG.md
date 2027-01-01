@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- The container serves the built assets with `X-Content-Type-Options: nosniff`, as it does the pages (AU-279).
+- The `locale` cookie is `HttpOnly`: no page script reads it.
+
 ## [0.4.4] - 2026-12-27
 
 Version alignment with service `0.4.4` to supersede `v0.4.3` after fixing GHCR provenance-attestation credentials in

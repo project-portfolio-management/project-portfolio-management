@@ -141,6 +141,12 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   TLS. The front-end sets the same set and a strict CSP (no `'unsafe-inline'`
   for scripts or style elements). CORS is an **explicit allow-list** of exact
   origins; with none configured, only same-origin callers are served.
+- **NFR-13a — Dynamic scan (AU-279).** On every CI run the `zap` job scans the running stack passively with OWASP ZAP:
+  the API from its OpenAPI document, signed in with a test token made for the run, and the web client as a visitor who
+  is not signed in. A finding that `.zap/rules.tsv` does not list, with its reason, fails the job. So does a scan in
+  which too few URLs answer `200`: a scan of refusals proves nothing. So does a successful response under `/api/`
+  (but not `/api/public/`) whose `Cache-Control` has `public`, or a `max-age` or `s-maxage` above zero, and no
+  `no-store`. No active attack is made.
 - **NFR-14 — Rate limiting.** Requests are rate limited per caller (credential,
   else client address): a general limit and a tighter one for expensive routes. Each allows its burst in a fixed window
   as long as its per-minute rate takes to earn that burst, counted by `axa-ratelimit`, so a client can send up to twice

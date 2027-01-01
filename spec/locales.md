@@ -113,8 +113,8 @@ links and `page.url` keep it. A path whose first segment is not a supported loca
 For a bare GET (the root `/`, a bookmark, the magic-link email) the reader's locale is, in
 order:
 
-1. the **remembered choice** — the `locale` cookie (server) or `mxi.case.locale` in
-   `localStorage` (client), set whenever a localized page is served or the picker is used;
+1. the **remembered choice** — the `locale` cookie (server; `HttpOnly`, as page scripts do not read it) or
+   `mxi.case.locale` in `localStorage` (client), set whenever a localized page is served or the picker is used;
 2. the browser's language — `Accept-Language` on the server; `navigator.languages`, then
    `navigator.language`, in the client;
 3. `en-001`.

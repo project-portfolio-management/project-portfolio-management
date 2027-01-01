@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **The ZAP scans now scan something (AU-279).** The `zap` job scanned three URLs and passed. It now scans the API from
+  its OpenAPI document with a test token, and the web client, and fails if fewer than 70 API or 100 web URLs answer
+  `200` (89 to 92 and 1630 seen locally, on an empty database). It also fails on a successful `/api/` response, outside
+  `/api/public/`, whose `Cache-Control` has `public`, or a `max-age` or `s-maxage` above zero, and no `no-store`.
+  Fixed on the way: the web client's built assets lacked `nosniff`, and its `locale` cookie was not `HttpOnly`. Not done
+  or verified: no hosted run; no active scan; the web client is not scanned signed in; many operations answer `4xx` to
+  the values ZAP makes up.
+
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

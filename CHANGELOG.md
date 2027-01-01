@@ -67,6 +67,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Web client: timestamps and several dates that showed as the service sends them now use the page's locale and the
   reader's time zone (AU-274),** including table columns of timestamps. Some sentences still show ISO dates; see the
   web client's changelog. Checked in Chromium only.
+- **The weekly and gating mutation runs accept known endless loops (AU-278).** Run 52744292046 had 29 timeouts and no
+  survivor, so it could not pass. Seven are loops that cannot end, listed in the service's
+  `.cargo/mutants-loops.txt`, each with the source line it changes and its reason. The tests now catch the other 22: the gamma sampler stops a debug build after a thousand
+  rejections running, and slow tests fail sooner. An unlisted timeout and a survivor still fail. Not verified: a hosted
+  run; the fourth shard of that run (shard 3; its runner was lost, and it has no log) was not run to the end here, so it
+  may yet time out on a mutant that is not listed.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

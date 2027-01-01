@@ -132,6 +132,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   (AU-255). **Clients** that relied on leaving one out to remove it must send `null`. What was already erased is not
   restored, and the audit entry still does not record either field.
 
+- `domain`: the schedule-risk gamma sampler asserts, in debug builds, that it has not rejected a thousand draws
+  running; a release build is unchanged. With the list of known looping mutants (`.cargo/mutants-loops.txt`, AU-278)
+  and faster-failing tests, this is meant to stop the weekly mutation run failing on timeouts it can never clear. Not
+  verified on a hosted runner.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

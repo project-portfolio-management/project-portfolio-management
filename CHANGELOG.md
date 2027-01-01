@@ -18,6 +18,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Extended finance-gate census (`SA-5`, non-admin remainder):** `tests/finance_gate.rs` now decodes and scans PDF
+  text streams (`pdf::text_of`, checking both raw minor units and formatted major-unit currency) across
+  `/api/board/pack.pdf`, `/api/plans/{pid}/summary.pdf`, `/api/director-packs/{pid}/pdf`, and
+  `/api/plans/{pid}/meetings/{mid}/pdf`; seeds prerequisite records for 23 previously `UNREAD` routes (`cost-risk`,
+  `joint-risk`, `director-packs`, `director-pack-schedules`, `meetings`, `scenarios/evaluate`, `proposals`,
+  `objectives`/`key-results`, `kpis`, `risks/scores`, `issues`, `milestones`, `status-cadence`, `thresholds`, `triage`,
+  shrinking `UNREAD` from 75 to 52); and verifies write responses (`POST /api/plans/{pid}/sandbox/preview`,
+  `PUT /api/plans/{pid}`, `change-requests`, `director-packs`, `scenarios`) withhold rates and labour costs from
+  non-finance writers. **Not changed / not verified:** open owner question `SA-R5` vs `FR-41` (whether `access=admin`
+  without `finance` sees rates or subject exports), the remaining 52 `UNREAD` routes, the remaining write routes, and
+  the SSE `/live` stream. Verified against PostgreSQL 19 (`finance_gate::`) plus `fmt`, `clippy`, and DB-free checks.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

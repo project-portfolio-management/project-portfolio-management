@@ -254,6 +254,17 @@ fn holds(text: &str, amounts: &[i64]) -> bool {
         .any(|word| word.parse::<i64>().is_ok_and(|n| amounts.contains(&n)))
 }
 
+/// Whether `text` holds any of `amounts` formatted as major-unit currency (e.g. `9,876.53` or `9876.53`),
+/// as PDF tables and director-pack text render money via `director_pack_text::money`.
+fn holds_formatted_money(text: &str, amounts: &[i64]) -> bool {
+    amounts.iter().any(|&minor| {
+        let grouped = project_portfolio_management::director_pack_text::money(minor, "GBP");
+        let bare = grouped.strip_prefix("GBP ").unwrap_or(&grouped);
+        let ungrouped = format!("{}.{:02}", minor / 100, (minor % 100).abs());
+        text.contains(bare) || text.contains(&ungrouped)
+    })
+}
+
 /// SA-5: the census of the reads that give out a rate, or a cost worked out from one. Amounts no other figure has are stored, and every
 /// mounted `GET` is asked twice: the finance area sees them on exactly the routes named here, and a caller with
 /// every other right on the plan sees them on none.
@@ -292,11 +303,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/compliance/audit/verify",
         "/api/compliance/records/verify",
         "/api/controls/{pid}/readings",
-        "/api/cost-risk",
         "/api/custom-fields/search",
-        "/api/director-pack-schedules",
-        "/api/director-packs/{pid}",
-        "/api/director-packs/{pid}/pdf",
         "/api/documents/{pid}",
         "/api/documents/{pid}/in-force",
         "/api/documents/{pid}/versions/{version}",
@@ -307,13 +314,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/governance-frameworks/{pid}",
         "/api/governance-frameworks/{pid}/versions",
         "/api/key-persons",
-        "/api/key-results/{pid}/check-ins",
-        "/api/kpis/{pid}",
-        "/api/kpis/{pid}/readings",
         "/api/me/notification-sinks/{pid}/deliveries",
-        "/api/milestones/{pid}",
-        "/api/objectives/{pid}/alignment",
-        "/api/objectives/{pid}/key-results",
         "/api/onboarding/cases/{pid}",
         "/api/plan-templates/{pid}",
         "/api/plan-templates/{pid}/plans",
@@ -324,34 +325,21 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/plans/{pid}/access-records",
         "/api/plans/{pid}/benefits/{benefit}/validations",
         "/api/plans/{pid}/burndown",
-        "/api/plans/{pid}/cost-risk",
         "/api/plans/{pid}/escalations/{epid}",
         "/api/plans/{pid}/escalations/{epid}/acknowledgement",
         "/api/plans/{pid}/escalations/{epid}/resolution",
-        "/api/plans/{pid}/issues/{issue_pid}",
-        "/api/plans/{pid}/joint-risk",
-        "/api/plans/{pid}/meetings/{mid}",
-        "/api/plans/{pid}/meetings/{mid}/pdf",
         "/api/plans/{pid}/references",
-        "/api/plans/{pid}/risks/{risk_pid}/scores",
         "/api/plans/{pid}/roadmap",
         "/api/plans/{pid}/sprints/{s_pid}/notes",
-        "/api/plans/{pid}/status-cadence",
         "/api/plans/{pid}/template-diff",
-        "/api/plans/{pid}/thresholds",
-        "/api/plans/{pid}/triage",
         "/api/process-executions/{pid}",
         "/api/processes/{pid}",
-        "/api/proposals/{pid}",
-        "/api/proposals/{pid}/duplicates",
-        "/api/proposals/{pid}/lessons",
         "/api/public/roadmaps",
         "/api/public/roadmaps/{slug}",
         "/api/report-schedules/{pid}/latest",
         "/api/reports/{pid}/run",
         "/api/resource-plan/role-tasks",
         "/api/scenarios/compare",
-        "/api/scenarios/{pid}/evaluate",
         "/api/scorecards/{pid}",
         "/api/sprints/{pid}/ceremonies",
         "/api/sprints/{pid}/commitment",
@@ -377,13 +365,22 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
     // Both may read the audit feed, so that it is the rows' own rule that is seen there.
     // Both are the person whose time is priced, so each route about "me" is about them.
     let me = WHO.trim_start_matches("person:");
-    let writer = bearer(&kid, me, &[("access", "write"), ("audit", "feed")]);
+    let writer = bearer(
+        &kid,
+        me,
+        &[
+            ("access", "write"),
+            ("audit", "feed"),
+            ("directorpack", "editor"),
+        ],
+    );
     let fin = bearer(
         &kid,
         me,
         &[
             ("access", "write"),
             ("audit", "feed"),
+            ("directorpack", "editor"),
             ("finance", "cost_rates"),
         ],
     );
@@ -429,22 +426,84 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
              &ac=labour&model=wsjf&recipient={WHO}"
         );
         // A change that makes the task a day longer, whose forecast prices that day.
-        let change = json!({ "title": "Longer", "description": "A second day", "reason": "The crane is slow", "kind": "schedule",
+        let change_body = json!({ "title": "Longer", "description": "A second day", "reason": "The crane is slow", "kind": "schedule",
             "edits": [{ "op": "duration", "task_pid": task, "duration_days": 2 }] });
-        let change = pid(&call(request.post(&format!("{own}/change-requests")).json(&change), &writer).await);
+        let change_resp = call(request.post(&format!("{own}/change-requests")).json(&change_body), &writer).await;
+        assert!(!holds(&change_resp.to_string(), &amounts), "change-request create leaked cost: {change_resp}");
+        let change = pid(&change_resp);
+
+        // SA-5: check non-finance write responses (sandbox preview, plan update, director pack, scenario).
+        let sandbox_edits = json!({ "edits": [{ "op": "duration", "task_pid": task, "duration_days": 2 }] });
+        let sb_writer = call(request.post(&format!("{own}/sandbox/preview")).json(&sandbox_edits), &writer).await;
+        assert_eq!(sb_writer["cost_impact"], withheld, "sandbox preview must withhold cost without finance: {sb_writer}");
+        assert!(!holds(&sb_writer.to_string(), &amounts), "sandbox preview leaked cost: {sb_writer}");
+        let sb_fin = call(request.post(&format!("{own}/sandbox/preview")).json(&sandbox_edits), &fin).await;
+        assert_eq!(sb_fin["cost_impact"]["available"], true, "sandbox preview shows cost to finance: {sb_fin}");
+        assert!(holds(&sb_fin.to_string(), &amounts), "sandbox preview for finance must carry priced labour: {sb_fin}");
+        let updated_plan = call(request.put(&own).json(&json!({ "kind": "Project", "name": "Site", "parent_ref": hub, "description": "Checked" })), &writer).await;
+        assert!(!holds(&updated_plan.to_string(), &amounts), "plan update leaked cost: {updated_plan}");
+
+        // Seed additional non-finance records so previously UNREAD routes (including PDFs and cost-risk) are actively checked.
+        let line = pid(&call(request.post(&format!("{own}/budget-lines")).json(&json!({ "category": "capex", "description": "Budget", "currency": "GBP", "planned_minor": 10_000 })), &writer).await);
+        call(request.put(&format!("{own}/budget-lines/{line}/estimate")).json(&json!({ "low_minor": 8_000, "high_minor": 15_000 })), &writer).await;
+        let milestone = pid(&call(request.post(&format!("{own}/milestones")).json(&json!({ "name": "Gate M", "due": "2026-10-20" })), &writer).await);
+        let risk = pid(&call(request.post(&format!("{own}/risks")).json(&json!({ "title": "Supply risk", "probability": 3, "impact": 4 })), &writer).await);
+        let issue = pid(&call(request.post(&format!("{own}/issues")).json(&json!({ "title": "Access issue", "severity": "med" })), &writer).await);
+        let meeting = pid(&call(request.post(&format!("{own}/meetings")).json(&json!({ "title": "Board", "scheduled_on": "2026-10-10" })), &writer).await);
+        call(request.post(&format!("{own}/meetings/{meeting}/held")).json(&json!({ "minutes": "Reviewed." })), &writer).await;
+        let objective = pid(&call(request.post("/api/objectives").json(&json!({ "title": "Deliver safely", "period": "2026-Q4" })), &writer).await);
+        let kr = pid(&call(request.post(&format!("/api/objectives/{objective}/key-results")).json(&json!({ "title": "Zero incidents", "metric": "number", "direction": "increase", "start_value": 0, "target_value": 10 })), &writer).await);
+        let kpi = pid(&call(request.post("/api/kpis").json(&json!({ "name": "On-time", "unit": "percent", "direction": "higher_better", "target_value": 90, "red_value": 50 })), &writer).await);
+        let proposal = pid(&call(request.post("/api/proposals").json(&json!({ "title": "Phase 2", "kind_target": "Project" })), &writer).await);
+        let scenario_resp = call(request.post("/api/scenarios").json(&json!({ "name": "Base", "plan_pids": [plan] })), &writer).await;
+        assert!(!holds(&scenario_resp.to_string(), &amounts), "scenario create leaked cost: {scenario_resp}");
+        let scenario = pid(&scenario_resp);
+        let dpack_raw = request
+            .post("/api/director-packs")
+            .add_header(writer.0.clone(), writer.1.clone())
+            .json(&json!({ "period": "2026-10", "audience": "board" }))
+            .await;
+        assert_eq!(dpack_raw.status_code(), 201, "{}", dpack_raw.text());
+        let dpack_resp: Value = dpack_raw.json();
+        assert!(!holds(&dpack_resp.to_string(), &amounts), "director pack create leaked cost: {dpack_resp}");
+        let dpack = pid(&dpack_resp);
+        call(request.put(&format!("{own}/status-cadence")).json(&json!({ "cadence_days": 14 })), &writer).await;
+        call(request.put(&format!("/api/plans/{hub}/thresholds")).json(&json!({ "kind": "confidence_red_packs", "count": 2 })), &writer).await;
+        call(request.put(&format!("/api/plans/{hub}/triage")).json(&json!({ "outcome": "finish", "reason": "Routine delivery on track" })), &writer).await;
+
         let mut given = std::collections::BTreeSet::new();
         let mut leaked = Vec::new();
         let mut unanswered = std::collections::BTreeMap::new();
         let mut not_read = std::collections::BTreeMap::new();
         let mut read = std::collections::BTreeSet::new();
+        let mut pdfs_checked = std::collections::BTreeSet::new();
         for path in include_str!("../api-routes.txt").lines().filter_map(|l| l.strip_prefix("GET ")) {
             // An open stream has no end to read to; it sends events, which the feed below lists.
             if path.ends_with("/live") {
                 continue;
             }
-            let url = path.replace("{t_pid}", &task).replace("{tpid}", &task).replace("{cr}", &change);
-            // The audit route takes the id of any record: here the rate table's.
-            let id = if path == "/api/plans/{pid}/audit" { &table } else { &plan };
+            let url = path
+                .replace("{t_pid}", &task)
+                .replace("{tpid}", &task)
+                .replace("{cr}", &change)
+                .replace("{mid}", &meeting)
+                .replace("{risk_pid}", &risk)
+                .replace("{issue_pid}", &issue);
+            // Each top-level resource route takes its own seeded pid; programme routes take `hub`; plan-scoped routes take `plan`.
+            let id = match path {
+                "/api/plans/{pid}/audit" => &table,
+                "/api/plans/{pid}/thresholds" | "/api/plans/{pid}/triage" => &hub,
+                "/api/director-packs/{pid}" | "/api/director-packs/{pid}/pdf" => &dpack,
+                "/api/milestones/{pid}" => &milestone,
+                "/api/objectives/{pid}/alignment" | "/api/objectives/{pid}/key-results" => &objective,
+                "/api/key-results/{pid}/check-ins" => &kr,
+                "/api/kpis/{pid}" | "/api/kpis/{pid}/readings" => &kpi,
+                "/api/proposals/{pid}"
+                | "/api/proposals/{pid}/duplicates"
+                | "/api/proposals/{pid}/lessons" => &proposal,
+                "/api/scenarios/{pid}/evaluate" => &scenario,
+                _ => &plan,
+            };
             let url = url.replace("{pid}", id).replace(['{', '}'], "");
             let url = match path {
                 "/api/cost-rates/lookup" => format!("{url}?person_ref={WHO}&date=2026-10-05"),
@@ -464,7 +523,16 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
                 if status >= 500 || [401, 429].contains(&status) {
                     unanswered.insert(path, status);
                 }
-                if !holds(&String::from_utf8_lossy(r.as_bytes()), &amounts) {
+                let bytes = r.as_bytes();
+                let mut found = holds(&String::from_utf8_lossy(bytes), &amounts);
+                if status == 200 && bytes.starts_with(b"%PDF") {
+                    pdfs_checked.insert(path);
+                    let decoded = project_portfolio_management::pdf::text_of(bytes);
+                    found = found
+                        || holds(&decoded, &amounts)
+                        || holds_formatted_money(&decoded, &amounts);
+                }
+                if !found {
                     continue;
                 }
                 if finance {
@@ -474,6 +542,14 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
                 }
             }
         }
+        assert!(
+            holds_formatted_money("Total GBP 9,876.53", &amounts),
+            "formatted-money PDF detector sanity check"
+        );
+        assert!(
+            pdfs_checked.len() >= 4,
+            "expected at least 4 PDF endpoints decoded and scanned (/api/board/pack.pdf, /api/plans/{{pid}}/summary.pdf, /api/director-packs/{{pid}}/pdf, /api/plans/{{pid}}/meetings/{{mid}}/pdf): {pdfs_checked:?}"
+        );
         not_read.retain(|path, _| !read.contains(path));
         assert_eq!(not_read.keys().copied().collect::<Vec<_>>(), UNREAD, "{not_read:?}");
         assert_eq!(unanswered, std::collections::BTreeMap::new(), "routes that did not answer, so they show nothing");

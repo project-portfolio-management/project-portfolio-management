@@ -540,6 +540,30 @@ async fn connect(uri: &str, stopped: &mut watch::Receiver<bool>) -> Option<Outbo
     }
 }
 
+/// The relay's task: connect to the outbox at `uri`, wait for `sink`, then relay until `stopped` turns `true`.
+/// `ppm_event_relay_running` is `0` until both are there, so a relay that refuses the schema, or cannot reach the
+/// database or the broker, is seen (AU-268).
+pub async fn serve(
+    uri: &str,
+    sink: impl Future<Output = Option<Arc<dyn EventSink>>>,
+    mut stopped: watch::Receiver<bool>,
+) {
+    say_running(false);
+    let Some(outbox) = connect(uri, &mut stopped).await else {
+        return;
+    };
+    let Some(sink) = sink.await else {
+        return;
+    };
+    say_running(true);
+    run(outbox, sink, stopped).await;
+}
+
+/// Put whether the relay is relaying into `/metrics.prom` (`ppm_event_relay_running`).
+fn say_running(running: bool) {
+    crate::metrics::Metrics::with(|m| m.publish_relay_running(running));
+}
+
 /// Whether [`spawn`] starts the relay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
@@ -633,6 +657,7 @@ pub fn spawn(ctx: &axa::AppContext) {
              `--features fluvio` (falling back to the logging sink would mark outbox rows \
              published without ever reaching a real broker)"
             );
+            say_running(false);
             return;
         }
     }
@@ -646,6 +671,7 @@ pub fn spawn(ctx: &axa::AppContext) {
             Ok(tls) => tls,
             Err(reason) => {
                 tracing::error!("{reason}; the relay will NOT start");
+                say_running(false);
                 return;
             }
         },
@@ -669,28 +695,25 @@ pub fn spawn(ctx: &axa::AppContext) {
         webhook_targets = webhook_targets.len(),
         "starting the outbox relay"
     );
-    let (stop, mut stopped) = watch::channel(false);
+    let (stop, stopped) = watch::channel(false);
     if STOP.set(stop).is_err() {
         tracing::error!("the event-outbox relay was already started; not starting a second");
         return;
     }
     let uri = ctx.config.database.uri.clone();
     let ctx = ctx.clone();
-    let handle = tokio::spawn(async move {
-        let Some(outbox) = connect(&uri, &mut stopped).await else {
-            return;
-        };
-        let Some(primary) = build_sink(endpoint.as_deref(), tls, &mut stopped).await else {
-            return;
-        };
+    let mut sink_stopped = stopped.clone();
+    let sink = async move {
+        let primary = build_sink(endpoint.as_deref(), tls, &mut sink_stopped).await?;
         let sink = with_webhooks(
             primary,
             webhook_targets,
             crate::compliance::mac::is_enabled(),
             |targets| Box::new(crate::webhooks::WebhookSink::new(targets, ctx)),
         );
-        run(outbox, Arc::from(sink), stopped).await;
-    });
+        Some(Arc::from(sink))
+    };
+    let handle = tokio::spawn(async move { serve(&uri, sink, stopped).await });
     let _ = HANDLE.set(std::sync::Mutex::new(Some(handle)));
 }
 

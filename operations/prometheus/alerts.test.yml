@@ -114,12 +114,36 @@ tests:
               summary: No relay has read the outbox for over 2 minutes
               description: "The relay reads every 30 s; the last read was 8m 0s ago. A relay may be stuck."
 
+  - name: a relay that has not started fires per process, one that has or soon does not
+    interval: 1m
+    input_series:
+      - series: ppm_event_relay_running{instance="refused"}
+        values: "0x20"
+      - series: ppm_event_relay_running{instance="running"}
+        values: "1x20"
+      - series: ppm_event_relay_running{instance="slow-start"}
+        values: "0x2 1x18"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PpmEventRelayNotRunning
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PpmEventRelayNotRunning
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: refused }
+            exp_annotations:
+              summary: An event relay that was to start is not running
+              description: "No event is sent by this process. Its log says why: run `db migrate` if the outbox is older than this version, else check the database, the broker and the relay's settings."
+
   - name: no relay, no outbox alerts
     interval: 1m
     input_series: []
     alert_rule_test:
       - eval_time: 10m
         alertname: PpmEventOutboxStatsStale
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PpmEventRelayNotRunning
         exp_alerts: []
 
   - name: many refusals fire the authentication alert, a few do not

@@ -97,7 +97,8 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   `agents/share/observability.md` (shared family guidance, not in this repository).
   **Alert rules ship with the service:** `operations/prometheus/alerts.yml` alerts on audit rows not written,
   visibility lookups failing closed, five or more lockouts in 15 minutes, more than 5% of requests answering `5xx`
-  for 10 minutes, a failed scheduled job, and, while a relay runs, failed outbox rows, an event owed for over
+  for 10 minutes, a failed scheduled job, a process whose event relay was to start and has not started within
+  5 minutes, and, while a relay runs, failed outbox rows, an event owed for over
   5 minutes and outbox counts not refreshed for 2 minutes. A unit test fails if a rule names a metric the service
   does not register, and CI runs `promtool check rules` and the rules' own unit tests. Thresholds are starting
   points, not measured. The scrape itself (`up`), the database and the broker are not covered.

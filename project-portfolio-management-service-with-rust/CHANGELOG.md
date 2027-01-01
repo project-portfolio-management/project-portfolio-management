@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A relay that is not running raises an alert (AU-268).** A relay that refused the outbox's schema (before migration
+  `20261230000148`) retried every 5 seconds with a warning, while readiness stayed green and `/metrics.prom` had no
+  outbox series, so no rule could fire. A process whose relay is to start now exports `ppm_event_relay_running`: `0`
+  until it has its outbox and its sink, `1` once it relays, and `0` where it would not start (a Fluvio endpoint without
+  the feature, or refused TLS settings). The new `PpmEventRelayNotRunning` rule fires per process after 5 minutes at `0`.
+- Not covered: readiness is unchanged. Once at `1` it stays there, so a database or broker lost later, or a relay task
+  that dies, is left to the backlog and stale-count rules, which take the `max()` over all relays. Where no relay is to
+  start the series is absent and nothing alerts. No test drives the Fluvio, TLS or unreachable-broker paths, or the
+  readiness answer on the old schema.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

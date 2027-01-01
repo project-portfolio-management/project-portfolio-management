@@ -4252,8 +4252,13 @@ not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-
   transition, as a readiness **finding** (phase never gates an operational write). **Not covered:** any refusal.
 - [ ] **OF-11 (M) — What we heard, what we decided.** A consultation record on a plan; closing with an unanswered theme is
   refused; counts by group follow the small-group rules (FR-36). **Not covered:** collecting the answers.
-- [ ] **OF-12 (M) — Forums, papers and follow-through.** A forum on a meeting, a five-part paper, and the reports of items with no
-  conclusion, open actions from earlier meetings and one item in several forums. **Not covered:** reading paper text.
+- [x] **OF-12 (M) — Forums, papers and follow-through.** A forum on a meeting, a five-part paper, and the reports of items with no
+  conclusion, open actions from earlier meetings and one item in several forums. **Built 2026-12-30** (migration
+  `20261230000159_meeting_forums_papers`, `domain/src/meetings.rs`, `src/controllers/meetings.rs`,
+  `tests/requests/meetings.rs`): optional `forum` on meetings, append-only five-part papers
+  (`POST`/`GET /api/plans/{pid}/meetings/{mid}/papers`), and plan/portfolio follow-through reads
+  (`GET /api/plans/{pid}/meetings/follow-through`, `GET /api/meetings/follow-through`, `reads_paper_text: false`).
+  **Not built:** web and mobile UI screens. **Not covered:** reading paper text.
 - [ ] **OF-13 (M) — The team's view beside the lead's.** An anonymous periodic confidence answer shown as a distribution with a
   minimum group size beside the lead's and the independent view, never blended. **Blocked by:** OF-D4. **Not covered:**
   identifying anyone.

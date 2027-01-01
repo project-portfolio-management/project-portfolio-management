@@ -317,6 +317,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/me/planned-slots/{pid}/delete", "planner", "`POST /api/me/planned-slots/{pid}/delete` (and `DELETE`) — remove one of the caller's own slots. Another person's slot is `404`, identically."),
     ("get", "/api/me/tasks", "my_work", "`GET /api/me/tasks` — see the module docs."),
     ("get", "/api/me/watching", "watchers", "`GET /api/me/watching` — what the caller follows, newest first."),
+    ("get", "/api/meetings/follow-through", "meetings", "`GET /api/meetings/follow-through` — portfolio follow-through across readable non-deleted plans (OF-12)."),
     ("get", "/api/milestone-signoffs", "milestone_signoffs", "`GET /api/milestone-signoffs` — for the plans you can read."),
     ("get", "/api/milestone-slips", "milestone_slips", "`GET /api/milestone-slips` — milestones moved later more than once, in the plans you can read."),
     ("get", "/api/milestones", "milestones", "`GET /api/milestones` — the portfolio view."),
@@ -534,9 +535,12 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/plans/{pid}/masked", "plans", "The masked view of a plan.  `GET /api/plans/{pid}/masked`. Returns `200` with the record redacted per [`crate::privacy::mask_plan`] — `lead_ref` dropped, `owner_org_id` / `owner_org_name` masked to their tail — regardless of the caller's policy. `404` for an unknown pid.  Distinct from the `mask` obligation on `GET /{pid}`: that one is the deployment deciding what a caller may see, while this endpoint is a caller *asking* for the redacted form."),
     ("get", "/api/plans/{pid}/meetings", "meetings", "`GET /api/plans/{pid}/meetings`: the plan's meetings, newest first, without their items."),
     ("post", "/api/plans/{pid}/meetings", "meetings", "`POST /api/plans/{pid}/meetings`: plan a meeting with its agenda (audited)."),
+    ("get", "/api/plans/{pid}/meetings/follow-through", "meetings", "`GET /api/plans/{pid}/meetings/follow-through` — items with no conclusion, open actions from earlier meetings, and items considered in several forums for one plan (OF-12)."),
     ("get", "/api/plans/{pid}/meetings/{mid}", "meetings", "`GET /api/plans/{pid}/meetings/{mid}`: one meeting with its agenda, minutes and outcomes, each linked record named as it is now (or marked as no longer there)."),
     ("post", "/api/plans/{pid}/meetings/{mid}/cancel", "meetings", "`POST /api/plans/{pid}/meetings/{mid}/cancel`: cancel a planned meeting (audited); `409` once held or cancelled."),
     ("post", "/api/plans/{pid}/meetings/{mid}/held", "meetings", "`POST /api/plans/{pid}/meetings/{mid}/held`: record the minutes and outcomes of a planned meeting, once (audited). A meeting that is held or cancelled is a record and answers `409`."),
+    ("get", "/api/plans/{pid}/meetings/{mid}/papers", "meetings", "`GET /api/plans/{pid}/meetings/{mid}/papers` — list five-part decision papers attached to a meeting (OF-12)."),
+    ("post", "/api/plans/{pid}/meetings/{mid}/papers", "meetings", "`POST /api/plans/{pid}/meetings/{mid}/papers` — attach a five-part decision paper to a planned meeting (OF-12; `409` once held or cancelled; bounded at 25 papers per meeting)."),
     ("get", "/api/plans/{pid}/meetings/{mid}/pdf", "meetings", "`GET /api/plans/{pid}/meetings/{mid}/pdf`: the meeting as a PDF: agenda, and once held the minutes and outcomes. It states the meeting's own dates and not the moment of rendering, so two renders are byte-identical."),
     ("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/commit", "meeting_actions", "`POST …/task-proposals/commit`: create every proposed task in one transaction, or none (audited). A proposal that is not ready, or an outcome that already has a task, is `422` and nothing is written."),
     ("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/preview", "meeting_actions", "`POST …/task-proposals/preview`: judge each proposal against the minutes and the plan; nothing is written."),
@@ -916,6 +920,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("delete", "/api/me/notification-prefs", crate::controllers::notification_prefs::ResetParams),
         query!("get", "/api/me/plan", crate::controllers::planner::PlanParams),
         query!("get", "/api/me/tasks", crate::controllers::my_work::MyTasksParams),
+        query!("get", "/api/meetings/follow-through", crate::controllers::meetings::FollowThroughQuery),
         query!("get", "/api/milestone-slips", crate::controllers::milestone_slips::SlipParams),
         query!("get", "/api/milestones", crate::controllers::milestones::ListParams),
         query!("get", "/api/notifications", crate::controllers::collaboration::NotificationParams),
@@ -953,6 +958,7 @@ pub fn queries() -> Vec<(&'static str, &'static str, Value)> {
         query!("get", "/api/plans/{pid}/leveling", crate::controllers::leveling::LevelingParams),
         query!("get", "/api/plans/{pid}/links", crate::controllers::plan_links::ListQuery),
         query!("get", "/api/plans/{pid}/live", crate::controllers::live::LiveParams),
+        query!("get", "/api/plans/{pid}/meetings/follow-through", crate::controllers::meetings::PlanFollowThroughQuery),
         query!("get", "/api/plans/{pid}/onboarding/cases", crate::controllers::onboarding::ListParams),
         query!("get", "/api/plans/{pid}/people-impact", crate::controllers::people_impact::Query),
         query!("get", "/api/plans/{pid}/raci", crate::controllers::raci::MatrixParams),
@@ -1200,6 +1206,7 @@ pub fn attach(paths: &mut Value) {
     body!("post", "/api/plans/{pid}/links", crate::controllers::plan_links::LinkBody);
     body!("post", "/api/plans/{pid}/meetings", crate::controllers::meetings::PlanBody);
     body!("post", "/api/plans/{pid}/meetings/{mid}/held", crate::controllers::meetings::HeldBody);
+    body!("post", "/api/plans/{pid}/meetings/{mid}/papers", crate::meetings::PaperIn);
     body!("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/commit", crate::controllers::meeting_actions::ProposalsBody);
     body!("post", "/api/plans/{pid}/meetings/{mid}/task-proposals/preview", crate::controllers::meeting_actions::ProposalsBody);
     body!("post", "/api/plans/{pid}/milestones", crate::controllers::visibility::MilestonePayload);

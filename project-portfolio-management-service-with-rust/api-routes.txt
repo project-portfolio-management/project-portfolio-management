@@ -205,6 +205,7 @@ DELETE /api/me/planned-slots/{pid}
 POST /api/me/planned-slots/{pid}/delete
 GET /api/me/tasks
 GET /api/me/watching
+GET /api/meetings/follow-through
 GET /api/milestone-signoffs
 GET /api/milestone-slips
 GET /api/milestones
@@ -424,9 +425,12 @@ GET /api/plans/{pid}/live
 GET /api/plans/{pid}/masked
 GET /api/plans/{pid}/meetings
 POST /api/plans/{pid}/meetings
+GET /api/plans/{pid}/meetings/follow-through
 GET /api/plans/{pid}/meetings/{mid}
 POST /api/plans/{pid}/meetings/{mid}/cancel
 POST /api/plans/{pid}/meetings/{mid}/held
+GET /api/plans/{pid}/meetings/{mid}/papers
+POST /api/plans/{pid}/meetings/{mid}/papers
 GET /api/plans/{pid}/meetings/{mid}/pdf
 POST /api/plans/{pid}/meetings/{mid}/task-proposals/commit
 POST /api/plans/{pid}/meetings/{mid}/task-proposals/preview

@@ -331,6 +331,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/plans/{pid}/issues/{issue_pid}",
         "/api/plans/{pid}/joint-risk",
         "/api/plans/{pid}/meetings/{mid}",
+        "/api/plans/{pid}/meetings/{mid}/papers",
         "/api/plans/{pid}/meetings/{mid}/pdf",
         "/api/plans/{pid}/references",
         "/api/plans/{pid}/risks/{risk_pid}/scores",

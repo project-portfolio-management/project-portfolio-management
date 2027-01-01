@@ -697,6 +697,7 @@ static_pid_queries!(
         "issues",
         "kpis",
         "lessons",
+        "meeting_papers",
         "meetings",
         "milestones",
         "objective_links",

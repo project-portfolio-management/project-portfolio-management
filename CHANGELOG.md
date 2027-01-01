@@ -18,6 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Meeting forums, five-part decision papers, and follow-through reports (`OF-12`):** migration
+  `20261230000159_meeting_forums_papers` adds optional `meetings.forum` and append-only `meeting_papers` (with DB
+  trigger blocking submission after a meeting is held/cancelled and blocking edits/deletes except RG-6
+  pseudonymisation on `submitted_by` and retention purge). Adds `POST`/`GET /api/plans/{pid}/meetings/{mid}/papers`
+  (recording `decision_wanted`, `options`, `exposure`, `evidence_confidence`, and `if_nothing_decided` without reading
+  external paper text) and follow-through reads `GET /api/plans/{pid}/meetings/follow-through` and
+  `GET /api/meetings/follow-through` reporting items without conclusion, open actions from earlier meetings, and items
+  considered in several forums. Mapped `meeting_paper_added` in UI `audit-view.ts`. **Not built / not verified:**
+  web UI screens (beyond `audit-view.ts`) and mobile app screens.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

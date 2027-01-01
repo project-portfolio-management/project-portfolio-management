@@ -117,6 +117,7 @@ const AGGREGATES: &[&str] = &[
     "/api/portfolio-pipeline",
     "/api/milestone-signoffs",
     "/api/milestone-slips",
+    "/api/meetings/follow-through",
     "/api/start-queue",
     "/api/deescalation",
     "/api/funding-allocations",
@@ -532,6 +533,25 @@ async fn seed(
     )
     .await
     .json();
+    // Held meeting with an open action, for /api/meetings/follow-through (OF-12).
+    let mtg: Value = post(
+        format!("/api/plans/{p}/meetings"),
+        json!({ "title": format!("{name} board"), "forum": "Programme Board", "scheduled_on": "2026-10-15" }),
+    )
+    .await
+    .json();
+    post(
+        format!(
+            "/api/plans/{p}/meetings/{}/held",
+            mtg["pid"].as_str().unwrap()
+        ),
+        json!({
+            "minutes": "Reviewed open work.",
+            "outcomes": [{ "kind": "action", "text": format!("{name} open action") }]
+        }),
+    )
+    .await
+    .assert_status_ok();
     for due in ["2026-10-21", "2026-10-22"] {
         request
             .put(&format!(
@@ -852,6 +872,8 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
         }
         assert_eq!(request.get(&format!("/api/financials/forecast?plan={}", secret.plan)).add_header(bob.0.clone(), bob.1.clone()).await.status_code(), 404);
         assert_eq!(request.get(&format!("/api/financials/forecast?plan={}", secret.plan)).add_header(alice.0.clone(), alice.1.clone()).await.status_code(), 200);
+        assert_eq!(request.get(&format!("/api/meetings/follow-through?plan={}", secret.plan)).add_header(bob.0.clone(), bob.1.clone()).await.status_code(), 404);
+        assert_eq!(request.get(&format!("/api/meetings/follow-through?plan={}", secret.plan)).add_header(alice.0.clone(), alice.1.clone()).await.status_code(), 200);
 
         // A scenario that names the private plan evaluates, for a non-member, as if it did not.
         let eval_with: Value = request.get(&format!("/api/scenarios/{scen_b}/evaluate")).add_header(bob.0.clone(), bob.1.clone()).await.json();

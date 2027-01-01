@@ -91,6 +91,7 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("lessons", "recorded_by"),
     ("meetings", "created_by"),
     ("meetings", "held_by"),
+    ("meeting_papers", "submitted_by"),
     ("plan_status_cadences", "set_by"),
     ("status_updates", "posted_by"),
     ("escalations", "raised_by"),

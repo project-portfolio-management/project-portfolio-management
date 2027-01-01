@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **A scheduled job's first failure now alerts (AU-280).** `scheduled_job_runs_total` had no series for a job and
+  outcome until it was first counted, so `PpmScheduledJobFailed` saw no rise on the first failure after a restart. Every
+  pair now starts at 0. Not covered: a failure before Prometheus has scraped the new process once (the scheduler waits one
+  period, at least a minute, before its first run). Not verified: against a running Prometheus.
+
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

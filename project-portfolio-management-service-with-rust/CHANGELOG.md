@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A malformed import file is no longer accepted silently** (AU-259). A CSV row with more cells than the header, and
+  a JSONL key the format does not have, now fail their row (`decode`, `unmapped_field`). A CSV header that names a
+  column twice, and a carriage return outside quotes with no line feed after it (so also a file with CR line ends
+  only), now fail the job, and nothing in the file is imported. A leading UTF-8 byte order mark is ignored. Not
+  refused: a CSV row with fewer cells than the header; an unknown key inside a nested value (a goal, an identifier); a
+  key written twice in one JSONL object (the last is read). Nothing repairs plans an earlier import made from shifted
+  rows.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

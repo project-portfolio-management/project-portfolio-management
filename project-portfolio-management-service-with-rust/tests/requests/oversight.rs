@@ -167,7 +167,7 @@ async fn compliance_and_risk_views_name_each_material_finding() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
         let plan: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({
                 "kind": "Project",
                 "name": "Overdue governed plan",
@@ -204,7 +204,7 @@ async fn compliance_and_risk_views_name_each_material_finding() {
             .await
             .assert_status_ok();
         request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({
                 "kind": "Project",
                 "name": "Overdue unreviewed plan",

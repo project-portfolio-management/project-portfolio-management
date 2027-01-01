@@ -148,8 +148,12 @@ is expressed by `parent_ref`, never by a collection boundary.
    **and** must not introduce a containment cycle (a plan may not be its
    own ancestor); `422` on any problem, **all reported together** — also
    enforced on update. Real-time duplicate detection on create returns
-   `409 Conflict` with candidate matches (kind-agnostic) when duplicates
-   are found. Rules in [`domain/src/validation.rs`](../domain/src/validation.rs).
+   `409 Conflict` (`application/problem+json`, RFC 9457, with `{ error, code: "duplicate_detected", detail, candidates }`,
+   kind-agnostic, filtered to plans the caller can read, failing closed with `503` if visibility lookup fails)
+   when duplicates are found; `?force=true` bypasses the check for deliberate near-duplicates (FR-11a).
+   Because Tantivy updates after commit and is node-local, concurrent creates and multi-replica indexing
+   have an eventual-consistency window; when the search index is uninitialized, the service logs a warning
+   and proceeds. Rules in [`domain/src/validation.rs`](../domain/src/validation.rs).
    With `?modules_preset=personal`, the plan, module selection, audits and any outbox row commit together.
    Only then may the service publish creation and index the plan (AU-247).
 2. `GET /api/plans` — list active (cap 100), `{pid, name}`. `GET

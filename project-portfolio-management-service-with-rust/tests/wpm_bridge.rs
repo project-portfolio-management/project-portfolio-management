@@ -212,7 +212,7 @@ async fn the_bridge_keeps_one_owner_per_fact() {
     });
     request::<App, _, _>(|request, ctx| async move {
         macro_rules! with { ($rb:expr) => { $rb.add_header(writer.0.clone(), writer.1.clone()) }; }
-        let prog: Value = with!(request.post("/api/plans")).json(&json!({ "kind": "Program", "name": format!("Care {tag}") })).await.json();
+        let prog: Value = with!(request.post("/api/plans?force=true")).json(&json!({ "kind": "Program", "name": format!("Care {tag}") })).await.json();
         let prog = prog["pid"].as_str().unwrap().to_string();
         let pool: Value = with!(request.post("/api/skill-pools")).json(&json!({ "name": pool_name, "roles": [role] })).await.json();
         let pool = pool["pid"].as_str().unwrap().to_string();
@@ -424,7 +424,7 @@ async fn the_bridge_keeps_one_owner_per_fact() {
         assert_eq!(impacts().last().unwrap().1, format!("programme=thing:{prog}"));
         assert!(v["plan_ends_on"].is_null() && v["plan_ends_on_reason"].as_str().unwrap().contains("not a full date"), "{v}");
         // The private-plan guard: a non-member gets 404 and WPM is not asked.
-        let secret: Value = with!(request.post("/api/plans")).json(&json!({ "kind": "Program", "name": format!("Secret {tag}") })).await.json();
+        let secret: Value = with!(request.post("/api/plans?force=true")).json(&json!({ "kind": "Program", "name": format!("Secret {tag}") })).await.json();
         let secret = secret["pid"].as_str().unwrap().to_string();
         with!(request.put(&format!("/api/plans/{secret}/access"))).json(&json!({ "private": true, "members": [] })).await.assert_status_ok();
         let outsider = auth_header(&mint(&kid, "3f2c6b7e-0000-4000-8000-0000000000b2", &[("access", "write")]));

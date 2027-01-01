@@ -146,7 +146,7 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         assert_eq!(listed["organizations"].as_array().unwrap().len(), 2);
 
         // ── commitments name an organization ──
-        let prog: Value = with!(request.post("/api/plans"), writer).json(&json!({ "kind": "Program", "name": "Care" })).await.json();
+        let prog: Value = with!(request.post("/api/plans?force=true"), writer).json(&json!({ "kind": "Program", "name": "Care" })).await.json();
         let prog = prog["pid"].as_str().unwrap().to_string();
         let pool: Value = with!(request.post("/api/skill-pools"), writer).json(&json!({ "name": "Engineering", "roles": ["Developer"] })).await.json();
         let pool = pool["pid"].as_str().unwrap().to_string();
@@ -192,7 +192,7 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         assert_ne!(with!(request.get(&format!("/api/director-packs/{pk}")), other_user).await.status_code(), 200);
 
         // ── EX-4: a milestone is met only with its partners' sign-off ──
-        let proj: Value = with!(request.post("/api/plans"), writer).json(&json!({ "kind": "Project", "name": "Go-live" })).await.json();
+        let proj: Value = with!(request.post("/api/plans?force=true"), writer).json(&json!({ "kind": "Project", "name": "Go-live" })).await.json();
         let proj = proj["pid"].as_str().unwrap().to_string();
         let ms: Value = with!(request.post(&format!("/api/plans/{proj}/milestones")), writer).json(&json!({ "name": "Cutover", "due": "2026-12-01" })).await.json();
         let mp = ms["pid"].as_str().unwrap().to_string();
@@ -521,7 +521,7 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         let mkprog = |name: &'static str| {
             let (request, writer) = (&request, writer.clone());
             async move {
-                let v: Value = request.post("/api/plans").add_header(writer.0, writer.1).json(&json!({ "kind": "Program", "name": name })).await.json();
+                let v: Value = request.post("/api/plans?force=true").add_header(writer.0, writer.1).json(&json!({ "kind": "Program", "name": name })).await.json();
                 v["pid"].as_str().unwrap().to_string()
             }
         };
@@ -576,12 +576,12 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT") };
 
         // ── EX-5: a deployment's go-live date is under change control ──
-        let platform: Value = with!(request.post("/api/plans"), writer).json(&json!({ "kind": "Program", "name": "Platform" })).await.json();
+        let platform: Value = with!(request.post("/api/plans?force=true"), writer).json(&json!({ "kind": "Program", "name": "Platform" })).await.json();
         let platform = platform["pid"].as_str().unwrap().to_string();
         let mkdep = |name: &'static str| {
             let (request, writer, platform) = (&request, writer.clone(), platform.clone());
             async move {
-                let v: Value = request.post("/api/plans").add_header(writer.0, writer.1).json(&json!({ "kind": "Project", "name": name, "parent_ref": platform })).await.json();
+                let v: Value = request.post("/api/plans?force=true").add_header(writer.0, writer.1).json(&json!({ "kind": "Project", "name": name, "parent_ref": platform })).await.json();
                 v["pid"].as_str().unwrap().to_string()
             }
         };

@@ -116,7 +116,8 @@ async fn denied_reader_never_sees_the_plan_via_list_search_or_check_duplicates()
         "rules": [
             { "effect": "deny", "actions": ["read"],
               "when": { "dept": ["outsider"], "resource.stage": ["g0_concept"] } },
-            { "effect": "allow", "actions": ["write"], "when": { "access": ["write"] } }
+            { "effect": "allow", "actions": ["write"], "when": { "access": ["write"] } },
+            { "effect": "allow", "actions": ["destructive"], "when": { "access": ["admin"] } }
         ]
     });
     unsafe {
@@ -143,14 +144,14 @@ async fn denied_reader_never_sees_the_plan_via_list_search_or_check_duplicates()
         // create/gate-review/check-duplicates POSTs.
         let (wk, wv) = auth_header(&mint(&kid, &[("access", &["write"])]));
         let gated = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(wk.clone(), wv.clone())
             .json(&gated_plan())
             .await;
         assert_eq!(gated.status_code(), 200);
         let gated_pid = gated.json::<Value>()["pid"].as_str().unwrap().to_string();
         let ordinary = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(wk.clone(), wv.clone())
             .json(&ordinary_plan())
             .await;
@@ -241,6 +242,31 @@ async fn denied_reader_never_sees_the_plan_via_list_search_or_check_duplicates()
             "check-duplicates must not surface a denied plan even as a duplicate hit: {dup_hits:?}"
         );
 
+        // FR-11a: `POST /api/plans` uses the same visibility filter, so creating a plan matching a
+        // denied plan does NOT return 409 (which would leak the denied plan's existence).
+        let outsider_create = request
+            .post("/api/plans")
+            .add_header(out_k.clone(), out_v.clone())
+            .json(&gated_plan())
+            .await;
+        assert_eq!(
+            outsider_create.status_code(),
+            200,
+            "create must not return 409 for a plan the caller cannot read: {}",
+            outsider_create.text()
+        );
+        let outsider_created_pid = outsider_create.json::<Value>()["pid"]
+            .as_str()
+            .expect("outsider created pid")
+            .to_string();
+        // Clean up the outsider's created plan so the unrestricted assertions below see the exact same two plans.
+        let (del_k, del_v) = auth_header(&mint(&kid, &[("access", &["admin"])]));
+        request
+            .delete(&format!("/api/plans/{outsider_created_pid}"))
+            .add_header(del_k, del_v)
+            .await
+            .assert_status_ok();
+
         // The unrestricted caller sees both everywhere — the omission is
         // scoped to the denied caller, not a blanket regression.
         let (ok_k, ok_v) = auth_header(&mint(&kid, &[]));
@@ -311,7 +337,7 @@ async fn hidden_candidates_take_no_place_from_a_visible_duplicate() {
         let create = |body: Value| {
             let (request, k, v) = (&request, k.clone(), v.clone());
             async move {
-                let r = request.post("/api/plans").add_header(k, v).json(&body).await;
+                let r = request.post("/api/plans?force=true").add_header(k, v).json(&body).await;
                 assert_eq!(r.status_code(), 200, "{}", r.text());
                 r.json::<Value>()["pid"].as_str().expect("pid").to_string()
             }
@@ -388,7 +414,7 @@ async fn hidden_candidates_take_no_place_from_a_visible_duplicate_in_an_import()
         let create = |body: Value| {
             let (request, k, v) = (&request, k.clone(), v.clone());
             async move {
-                let r = request.post("/api/plans").add_header(k, v).json(&body).await;
+                let r = request.post("/api/plans?force=true").add_header(k, v).json(&body).await;
                 assert_eq!(r.status_code(), 200, "{}", r.text());
                 r.json::<Value>()["pid"].as_str().expect("pid").to_string()
             }
@@ -464,7 +490,7 @@ async fn the_commitments_list_filters_first_and_cuts_after() {
         let mut plans = Vec::new();
         for body in [gated_plan(), ordinary_plan()] {
             let (k, v) = auth_header(&mint(&kid, &[("access", &["write"])]));
-            let made = request.post("/api/plans").add_header(k, v).json(&body).await;
+            let made = request.post("/api/plans?force=true").add_header(k, v).json(&body).await;
             assert_eq!(made.status_code(), 200, "{}", made.text());
             plans.push(made.json::<Value>()["pid"].as_str().expect("pid").to_string());
         }

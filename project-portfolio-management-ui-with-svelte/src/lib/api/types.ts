@@ -286,3 +286,25 @@ export interface ScoredRef {
   /** Whether the score clears the match threshold. */
   is_match: boolean;
 }
+
+/**
+ * RFC 9457 `409 Conflict` body returned by `POST /api/plans` when likely
+ * visible duplicates are detected (FR-11a). Re-send with `?force=true` to
+ * create anyway.
+ */
+export interface DuplicateConflictBody {
+  /** RFC 9457 problem type URI. */
+  type?: string;
+  /** RFC 9457 short summary. */
+  title?: string;
+  /** HTTP status code (`409`). */
+  status?: 409;
+  /** Machine code (`"duplicate_detected"`). */
+  error: "duplicate_detected";
+  /** Problem code (`"duplicate_detected"`). */
+  code: "duplicate_detected";
+  /** Human-readable explanation. */
+  detail: string;
+  /** Visible likely duplicates sorted by score descending. */
+  candidates: ScoredRef[];
+}

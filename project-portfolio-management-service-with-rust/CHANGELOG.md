@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+- Implemented real-time duplicate detection on `POST /api/plans` (`FR-11a`, audit 2026-12-26 #07): returns RFC 9457
+  `409 Conflict` (`application/problem+json`) with `{ error, code: "duplicate_detected", detail, candidates }` when
+  visible likely duplicates exist, bypassed with `?force=true` for deliberate near-duplicates. Plans hidden by privacy,
+  handling marks, or record-level ABAC never cause a `409`, and a failed visibility lookup fails closed with
+  `503 Service Unavailable`. When the Tantivy search index is unavailable at request time, creation proceeds with a
+  warning log; two concurrent creates with distinct idempotency keys are not serialized across a transaction boundary
+  (the pre-insert check is best-effort against the live search index). Added PostgreSQL 19 regression tests in
+  `tests/requests/plans.rs`, `tests/handling_marks.rs`, `tests/list_search_check_duplicates_authz.rs`, and
+  `tests/requests/privacy_lookup_failure.rs`. Not built: web/mobile UI 409 override prompts. Verified locally against
+  PostgreSQL 19 (all affected service DB suites plus `fmt`, `clippy`, `doc`, `--workspace --lib`, and `--test main`).
+  Not verified: full web Playwright suite and mobile builds.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

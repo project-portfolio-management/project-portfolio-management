@@ -17,7 +17,7 @@ async fn a_plans_currencies_commit_together_and_a_failure_is_reported() {
         let db = project_portfolio_management::db::pool(&ctx);
         let plan = || async {
             let p: Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "kind": "Project", "name": "Two currencies" }))
                 .await
                 .json();
@@ -104,7 +104,7 @@ async fn a_currency_whose_figures_cannot_be_worked_out_is_named_not_dropped() {
     request::<App, _, _>(|request, ctx| async move {
         let db = project_portfolio_management::db::pool(&ctx);
         let p: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Program", "name": "Left out" }))
             .await
             .json();

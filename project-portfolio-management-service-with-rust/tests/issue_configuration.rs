@@ -117,7 +117,7 @@ fn triage_workflow(name: &str, issue_type: Option<&str>, plan: Option<&str>) -> 
 
 async fn new_plan(request: &axum_test::TestServer, who: &Header, name: &str) -> String {
     let created: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .add_header(who.0.clone(), who.1.clone())
         .json(&json!({ "kind": "Project", "name": name }))
         .await

@@ -20,7 +20,7 @@ async fn a_project_follows_its_own_ways_of_working_or_inherits_its_programmes() 
                 if let Some(p) = parent {
                     body["parent_ref"] = json!(p);
                 }
-                let plan: Value = request.post("/api/plans").json(&body).await.json();
+                let plan: Value = request.post("/api/plans?force=true").json(&body).await.json();
                 plan["pid"].as_str().expect("pid").to_string()
             }
         };
@@ -146,7 +146,7 @@ async fn governance_is_followed_separately_from_ways_of_working() {
                 if let Some(p) = parent {
                     body["parent_ref"] = json!(p);
                 }
-                let plan: Value = request.post("/api/plans").json(&body).await.json();
+                let plan: Value = request.post("/api/plans?force=true").json(&body).await.json();
                 plan["pid"].as_str().expect("pid").to_string()
             }
         };

@@ -14370,6 +14370,16 @@
       "post": {
         "parameters": [
           {
+            "description": "Bypass real-time duplicate detection (FR-11a) for deliberate near-duplicates.",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Start the plan with a module preset (`personal`: tasks and time\nonly) instead of the deployment default.",
             "in": "query",
             "name": "modules_preset",
@@ -14400,8 +14410,84 @@
             },
             "description": "Created"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "properties": {
+                    "candidates": {
+                      "items": {
+                        "properties": {
+                          "confidence": {
+                            "type": "string"
+                          },
+                          "is_match": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "pid": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "pid",
+                          "name",
+                          "score",
+                          "confidence",
+                          "is_match"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "code": {
+                      "enum": [
+                        "duplicate_detected"
+                      ],
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "enum": [
+                        "duplicate_detected"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "code",
+                    "detail",
+                    "candidates"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Likely visible duplicate plan(s) detected (FR-11a); RFC 9457 application/problem+json carrying error, code: \"duplicate_detected\", detail, and candidates. Pass ?force=true to create anyway."
+          },
           "422": {
             "description": "Validation failure: blank name, a containment cycle, or a malformed goal/identifier/parent_ref/in_language"
+          },
+          "503": {
+            "description": "Visibility lookup failed during duplicate checking; creation fails closed"
           }
         },
         "summary": "Create a plan",

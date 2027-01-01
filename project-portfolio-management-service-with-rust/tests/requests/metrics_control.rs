@@ -17,7 +17,7 @@ use serial_test::serial;
 macro_rules! create_plan {
     ($request:expr, $name:expr) => {{
         let created: Value = $request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "name": $name }))
             .await
             .json();

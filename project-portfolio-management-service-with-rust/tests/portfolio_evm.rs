@@ -122,7 +122,7 @@ async fn earned_value_over_the_threshold_keeps_its_promises() {
             async move {
                 let mut b = json!({ "kind": kind, "name": name });
                 if let Some(p) = parent { b["parent_ref"] = json!(p); }
-                let v: Value = request.post("/api/plans").add_header(writer.0.clone(), writer.1.clone()).json(&b).await.json();
+                let v: Value = request.post("/api/plans?force=true").add_header(writer.0.clone(), writer.1.clone()).json(&b).await.json();
                 v["pid"].as_str().unwrap().to_string()
             }
         };

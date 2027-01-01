@@ -153,6 +153,18 @@ async fn a_plan_marked_above_your_clearance_does_not_exist_for_you() {
         assert_eq!(r.status_code(), 200);
         assert_eq!(r.header("x-handling-mark"), "Confidential");
         assert!(with!(request.get("/api/plans"), high).await.text().contains(&p));
+        // FR-11a: duplicate detection on create sees the Confidential plan for `high` (409)
+        // but never leaks it to `mid`, whose clearance is below Confidential (200).
+        let cleared_dup = with!(request.post("/api/plans"), high)
+            .json(&json!({ "kind": "Project", "name": "Cabinet paper" }))
+            .await;
+        assert_eq!(cleared_dup.status_code(), 409, "cleared caller hits duplicate check: {}", cleared_dup.text());
+        let uncleared_create = with!(request.post("/api/plans"), mid)
+            .json(&json!({ "kind": "Project", "name": "Cabinet paper" }))
+            .await;
+        assert_eq!(uncleared_create.status_code(), 200, "handling-marked plan must not leak via 409: {}", uncleared_create.text());
+        let uncleared_pid = uncleared_create.json::<Value>()["pid"].as_str().unwrap().to_string();
+        with!(request.delete(&format!("/api/plans/{uncleared_pid}")), high).await.assert_status_ok();
         // The unmarked plan is still everyone's.
         assert_eq!(with!(request.get(&format!("/api/plans/{q}")), mid).await.status_code(), 200);
 

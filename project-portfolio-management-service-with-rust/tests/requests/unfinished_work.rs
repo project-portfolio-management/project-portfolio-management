@@ -159,7 +159,7 @@ async fn a_status_reminder_that_fails_is_tried_again_and_then_given_up_on() {
         for (n, (table, condition)) in STEPS.into_iter().enumerate() {
             let who = person_with_a_sink(&ctx).await;
             let plan: serde_json::Value = request
-                .post("/api/plans")
+                .post("/api/plans?force=true")
                 .json(&json!({ "kind": "Project", "name": format!("Reminded {n}") }))
                 .await
                 .json();

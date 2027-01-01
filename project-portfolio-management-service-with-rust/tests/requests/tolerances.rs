@@ -33,7 +33,11 @@ async fn a_project_has_tolerances_it_sets_or_inherits_shown_as_red_amber_green()
                     if let Some(t) = target {
                         body["target_date"] = json!(t);
                     }
-                    let plan: Value = request.post("/api/plans").json(&body).await.json();
+                    let plan: Value = request
+                        .post("/api/plans?force=true")
+                        .json(&body)
+                        .await
+                        .json();
                     plan["pid"].as_str().expect("pid").to_string()
                 }
             };
@@ -217,7 +221,7 @@ async fn a_project_has_tolerances_it_sets_or_inherits_shown_as_red_amber_green()
 async fn schedule_slip_is_held_against_the_latest_schedule_baseline() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Baselined" })).await.json();
+        let plan: Value = request.post("/api/plans?force=true").json(&json!({ "kind": "Project", "name": "Baselined" })).await.json();
         let p = plan["pid"].as_str().expect("pid").to_string();
         let a: Value = request.post(&format!("/api/plans/{p}/tasks")).json(&json!({ "title": "A", "start_date": "2026-11-02", "duration_days": 5 })).await.json();
         let b: Value = request.post(&format!("/api/plans/{p}/tasks")).json(&json!({ "title": "B", "duration_days": 5 })).await.json();

@@ -423,13 +423,21 @@ pub(crate) struct CreateParams {
     /// only) instead of the deployment default.
     #[serde(default)]
     modules_preset: Option<String>,
+    /// Bypass real-time duplicate detection (FR-11a) for deliberate near-duplicates.
+    #[serde(default)]
+    force: bool,
 }
 
 /// Create a plan. `POST /api/plans`.
 ///
+/// Unless `?force=true` is set, checks the search index for likely visible duplicates
+/// (FR-11a, kind-agnostic, filtered by caller visibility) and returns `409 Conflict`
+/// with `{ error, code, detail, candidates }` when matches exist.
+///
 /// # Errors
 ///
-/// `422` on validation failure or a containment cycle.
+/// `409` on likely visible duplicates (unless `force=true`); `422` on validation failure or a containment cycle;
+/// `503` when the visibility lookup fails during duplicate checking.
 #[debug_handler]
 async fn create(
     State(ctx): State<AppContext>,
@@ -457,6 +465,38 @@ async fn create(
             ));
         }
     };
+    if !params.force {
+        match matching_visible_duplicates(&ctx, &caller, &wi).await? {
+            None => {
+                tracing::warn!(
+                    "search index unavailable during POST /api/plans; skipping FR-11a duplicate check"
+                );
+            }
+            Some(candidates) => {
+                if super::plan_access::lookup_failed() {
+                    return Ok(super::problem(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "unavailable",
+                        "could not check who may see candidate duplicates; try again",
+                    )
+                    .into_response());
+                }
+                if !candidates.is_empty() {
+                    let candidates_val = serde_json::to_value(&candidates).map_err(|e| {
+                        Error::string(&format!("serialize duplicate candidates: {e}"))
+                    })?;
+                    return Ok(super::problem(
+                        StatusCode::CONFLICT,
+                        "duplicate_detected",
+                        "likely duplicate plan(s) found; pass ?force=true to create anyway",
+                    )
+                    .with_extension("error", serde_json::Value::from("duplicate_detected"))
+                    .with_extension("candidates", candidates_val)
+                    .into_response());
+                }
+            }
+        }
+    }
     let mut tx = crate::db::begin(&ctx).await?;
     let model = streaming::create_in_tx(&mut tx, &wi, caller.actor()).await?;
     if modules.is_some() {
@@ -1041,6 +1081,35 @@ async fn visible_candidates(
     Ok(visible)
 }
 
+/// Score blocked visible candidates from the search index against `query`, returning `None`
+/// when the search index is not initialized, or `Some(hits)` sorted descending by score.
+async fn matching_visible_duplicates(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    query: &Plan,
+) -> Result<Option<Vec<ScoredRef>>> {
+    let Some(index) = crate::search::engine() else {
+        return Ok(None);
+    };
+    let engine = MatchingEngine::new(MatchConfig::default());
+    let found = index.candidates(query, CHECK_DUPLICATES_CANDIDATE_SCAN)?;
+    let mut hits: Vec<ScoredRef> = Vec::new();
+    for row in visible_candidates(ctx, caller, &parse_pids(&found)).await? {
+        let r = engine.match_plans(query, &row.to_plan()?);
+        if r.is_match {
+            hits.push(ScoredRef {
+                pid: row.pid.to_string(),
+                name: row.name.clone(),
+                score: r.score,
+                confidence: format!("{:?}", r.confidence),
+                is_match: r.is_match,
+            });
+        }
+    }
+    hits.sort_by(|a, b| score_desc(a.score, b.score));
+    Ok(Some(hits))
+}
+
 /// Find stored plans matching the query above the threshold.
 /// `POST /api/plans/check-duplicates`.
 ///
@@ -1068,14 +1137,13 @@ async fn check_duplicates(
     Json(query): Json<Plan>,
 ) -> Result<Response> {
     validate(&query)?;
-    let engine = MatchingEngine::new(MatchConfig::default());
     // Blocking, not scanning: the index supplies plausible candidates,
     // so a duplicate's reachability depends on how similar it is rather
     // than on how recently it was inserted. An unavailable index is
     // surfaced rather than silently answering "no duplicates", which
     // would let a caller create a duplicate believing it had been
     // checked.
-    let Some(index) = crate::search::engine() else {
+    let Some(hits) = matching_visible_duplicates(&ctx, &caller, &query).await? else {
         return Err(Error::CustomError(
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorDetail::new(
@@ -1084,21 +1152,6 @@ async fn check_duplicates(
             ),
         ));
     };
-    let found = index.candidates(&query, CHECK_DUPLICATES_CANDIDATE_SCAN)?;
-    let mut hits: Vec<ScoredRef> = Vec::new();
-    for row in visible_candidates(&ctx, &caller, &parse_pids(&found)).await? {
-        let r = engine.match_plans(&query, &row.to_plan()?);
-        if r.is_match {
-            hits.push(ScoredRef {
-                pid: row.pid.to_string(),
-                name: row.name.clone(),
-                score: r.score,
-                confidence: format!("{:?}", r.confidence),
-                is_match: r.is_match,
-            });
-        }
-    }
-    hits.sort_by(|a, b| score_desc(a.score, b.score));
     format::json(hits)
 }
 

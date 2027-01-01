@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 async fn create_plan(request: &axum_test::TestServer, kind: &str, name: &str) -> String {
     let p: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": kind, "name": name }))
         .await
         .json();
@@ -499,7 +499,7 @@ async fn wave6_cutover_templates_and_oversight_edges() {
     request::<App, _, _>(|request, ctx| async move {
         let prog = create_plan(&request, "Program", "Wave6 Governance Programme").await;
         let child: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Wave6 Child Project", "parent_pid": prog }))
             .await
             .json();

@@ -27,7 +27,7 @@ async fn a_cross_site_write_is_refused_unless_its_origin_is_listed() {
         let body = json!({ "kind": "Project", "name": "Cross-site check" });
         // A server's request, with neither header: passes.
         request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&body)
             .await
             .assert_status_ok();
@@ -35,7 +35,7 @@ async fn a_cross_site_write_is_refused_unless_its_origin_is_listed() {
         let (n, v) = h("sec-fetch-site", "cross-site");
         let (on, ov) = h("origin", "https://evil.example");
         let r = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(n.clone(), v.clone())
             .add_header(on.clone(), ov.clone())
             .json(&body)
@@ -47,7 +47,7 @@ async fn a_cross_site_write_is_refused_unless_its_origin_is_listed() {
             "{refusal}"
         );
         let r = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(on, ov)
             .json(&body)
             .await;
@@ -63,7 +63,7 @@ async fn a_cross_site_write_is_refused_unless_its_origin_is_listed() {
         // A listed origin may write, and gets its CORS grant.
         let (lo, lv) = h("origin", EDITOR);
         let r = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(n, v)
             .add_header(lo, lv)
             .json(&body)
@@ -73,7 +73,7 @@ async fn a_cross_site_write_is_refused_unless_its_origin_is_listed() {
         // A same-origin browser write passes.
         let (s, sv) = h("sec-fetch-site", "same-origin");
         request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .add_header(s, sv)
             .json(&body)
             .await

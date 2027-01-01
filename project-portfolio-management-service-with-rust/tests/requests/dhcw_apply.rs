@@ -13,7 +13,7 @@ use serial_test::serial;
 
 async fn plan(request: &axum_test::TestServer, kind: &str, name: &str) -> String {
     let p: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": kind, "name": name }))
         .await
         .json();

@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 async fn create_plan(request: &axum_test::TestServer, kind: &str, name: &str) -> String {
     let created: Value = request
-        .post("/api/plans")
+        .post("/api/plans?force=true")
         .json(&json!({ "kind": kind, "name": name }))
         .await
         .json();
@@ -232,7 +232,7 @@ async fn start_control_and_programme_gates_cover_child_tree_rollups_and_bottlene
     request::<App, _, _>(|request, _ctx| async move {
         let prog = create_plan(&request, "Program", "Care Programme").await;
         let child: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Care Ward", "parent_ref": prog }))
             .await
             .json();
@@ -698,7 +698,7 @@ async fn bulk_reject_sweep_automation_edges_plan_model_and_datetime_text_decode(
             422
         );
         let child: Value = request
-            .post("/api/plans")
+            .post("/api/plans?force=true")
             .json(&json!({ "kind": "Project", "name": "Child Plan", "parent_ref": p }))
             .await
             .json();

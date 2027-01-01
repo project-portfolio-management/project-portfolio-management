@@ -27,8 +27,8 @@ async fn made(request: &axum_test::TestServer, path: &str, body: Value) -> Strin
 async fn a_record_of_one_plan_is_not_reachable_through_another_plans_path() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {
-        let a = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Plan A" })).await;
-        let b = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Plan B" })).await;
+        let a = made(&request, "/api/plans?force=true", json!({ "kind": "Project", "name": "Plan A" })).await;
+        let b = made(&request, "/api/plans?force=true", json!({ "kind": "Project", "name": "Plan B" })).await;
         // Plan B's records.
         let task = made(&request, &format!("/api/plans/{b}/tasks"), json!({ "title": "B task" })).await;
         let component = made(&request, &format!("/api/plans/{b}/components"), json!({ "name": "B component" })).await;

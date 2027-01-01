@@ -31,7 +31,7 @@ async fn large_totals_are_right_or_refused_and_never_panic() {
             answer.assert_status_success();
             answer.json::<Value>()["pid"].as_str().expect("pid").to_string()
         };
-        let plan = async |name: &str| made("/api/plans", json!({ "kind": "Project", "name": name, "tags": ["must"] })).await;
+        let plan = async |name: &str| made("/api/plans?force=true", json!({ "kind": "Project", "name": name, "tags": ["must"] })).await;
         let line = async |plan: &str, amount: i64| {
             let body = json!({ "category": "capex", "description": "Hall", "currency": "GBP", "planned_minor": amount });
             made(&format!("/api/plans/{plan}/budget-lines"), body).await
@@ -120,7 +120,7 @@ async fn money_that_does_not_total_is_refused_wherever_it_is_added_up() {
             assert_eq!(PANICS.load(Ordering::SeqCst), 0, "{url}: no panic");
             answer.json::<Value>()
         };
-        let programme = made("/api/plans", json!({ "kind": "Program", "name": "Works" })).await;
+        let programme = made("/api/plans?force=true", json!({ "kind": "Program", "name": "Works" })).await;
         let own = format!("/api/plans/{programme}");
         let source = made("/api/funding-sources", json!({ "name": "Grant" })).await;
         let given = json!({ "funding_source_pid": source, "amount_minor": 1, "currency": "GBP", "allocated_on": "2026-04-01" });
@@ -222,7 +222,7 @@ async fn an_estimate_at_completion_that_does_not_fit_is_absent() {
         };
         // A baseline that has ended, and one with periods to come, which do not add to the cost either.
         for ends in ["2026-01-31", "2099-12-31"] {
-        let vast = made("/api/plans", json!({ "kind": "Project", "name": "Vast" })).await;
+        let vast = made("/api/plans?force=true", json!({ "kind": "Project", "name": "Vast" })).await;
         let vast = format!("/api/plans/{vast}");
         let period = json!({ "period_start": "2026-01-01", "period_end": ends, "planned_minor": i64::MAX });
         made(&format!("{vast}/budget-baselines"), json!({ "currency": "GBP", "periods": [period] })).await;

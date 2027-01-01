@@ -86,7 +86,7 @@ HTTPS is required for the service and the issuer, except for those same developm
 | `401` | Signs out and asks the person to sign in again |
 | `403` | Says the person is not allowed to do this, and shows the rule the service names in the body |
 | `404` | Says the plan or task is not there (it may have been deleted or merged) |
-| `409` on create | Says a plan like this already exists (the service's create gives no such answer today) |
+| `409` on create (`duplicate_detected`) | Says a plan like this already exists, lists the visible candidate matches, and lets the user confirm creation with `?force=true` (FR-11a; candidate listing and `?force=true` confirmation not yet built — see MA-7) |
 | `409` on create, with the code `idempotency_in_progress` | Says the first try may still be running, and to wait and press **Create plan** again in the same form, which sends the same key and cannot make a second plan. The service gives this code for a whole day when the first try was lost, so the words also say what to do if the message stays: look in the list before opening a new form (AU-146) |
 | `409` on create, with the code `idempotency_answer_not_kept` | Says an earlier try may have created the plan, and to look for it in the list before trying again in a new form (AU-146) |
 | `422` on a form | Shows every problem the service lists, beside the field it names where it names one, with Lily's `ErrorSummary` |
@@ -167,7 +167,7 @@ The two apps do the same (AU-150), except here. A new difference is added to thi
 
 ## MA-7 Not built in the first slice
 
-Editing or deleting a plan, goals, issues, comments, the board as columns, sprints, notifications, offline storage (which MA-8.8 forbids for record text),
+Editing or deleting a plan, duplicate-candidate listing and `?force=true` confirmation on `POST /api/plans` `409 duplicate_detected` (FR-11a), goals, issues, comments, the board as columns, sprints, notifications, offline storage (which MA-8.8 forbids for record text),
 push notifications, locales other than English, tablet layouts beyond the system's default adaptation (MA-8.1),
 managed app configuration and managed distribution (MA-8.3), store packaging and signing, and a CI job on an Android-emulator runner. Each is a later item, not a promise.
 Built since (AG-11, 2026-12-18): `.github/workflows/mobile.yml` builds and tests both apps when their files change, the iOS UI tests on

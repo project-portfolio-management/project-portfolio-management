@@ -66,6 +66,10 @@ GET  /api/plans/bulk-jobs      the caller's newest 200 jobs (an admin: everyone'
 GET  /api/plans/bulk-jobs/{id}/errors   the per-row error report (§6)
 ```
 
+The import's query parameters are `format` and `on_keyless`. Any other is `400`, and nothing is stored: a
+`dry_run` that was passed over would write what its sender meant only to rehearse (AU-260). A dry run of this
+import and a `dedupe_mode` are not built.
+
 `POST` returns `202` after inserting the job row (and, for import,
 storing the uploaded source), never after the work. A job carries what was
 hidden from its caller, so a `POST` whose visibility lookup fails answers

@@ -594,6 +594,44 @@ async fn an_export_whose_audit_row_cannot_be_written_publishes_no_file() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-260: a parameter the import does not have, `dry_run` above all, is refused before anything is stored.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_import_refuses_a_parameter_it_does_not_have() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let jobs = || async {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM bulk_jobs")
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        let (before, jobs_before) = (plan_count(&request).await, jobs().await);
+        for query in [
+            "dry_run=true",
+            "dry_run=false",
+            "format=jsonl&dedupe_mode=skip",
+            "on_keyles=review",
+        ] {
+            let response = request
+                .post(&format!("/api/plans/import?{query}"))
+                .content_type("text/plain")
+                .bytes(Bytes::from(json!({ "name": "Only rehearsed" }).to_string()))
+                .await;
+            assert_eq!(response.status_code(), 400, "{query}: {}", response.text());
+        }
+        assert_eq!(plan_count(&request).await, before, "nothing was written");
+        assert_eq!(jobs().await, jobs_before, "no job was queued");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

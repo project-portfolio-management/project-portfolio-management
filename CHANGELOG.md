@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+- **Service:** a bulk plan import now refuses a query parameter it does not have, `dry_run` above all, which used
+  to import the file (AU-260). There is still no dry run of that import.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

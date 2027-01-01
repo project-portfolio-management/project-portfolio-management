@@ -737,6 +737,27 @@ class AppUiTest {
         assertNull(service.sent("GET", "$dev/api/plans")!!.headers["Authorization"])
     }
 
+    // AU-275: something answering at the address is not the service unless it says {"ok":true}.
+    @Test fun anAddressThatAnswersAsSomethingElseIsNotReady() {
+        graph = AppGraph(InMemorySettingsStore(), InMemoryTokenStore(), service, { }, io = Dispatchers.Unconfined)
+        rule.setContent { PpmTheme { PpmApp(graph) } }
+        rule.waitForIdle()
+        val answers = listOf(
+            200 to "<html><body>Welcome</body></html>", 200 to "", 200 to """{"ok":false}""", 200 to """{"ok":"true"}""",
+            404 to "Not Found",
+        )
+        for ((n, answer) in answers.withIndex()) {
+            service.on("GET", "https://site$n.example.org/_health/ready", answer.first, answer.second)
+            field("Service address").performTextClearanceAndInput("https://site$n.example.org")
+            rule.onNodeWithText("Check address").performScrollTo().performClick()
+            rule.waitForIdle()
+            rule.onNode(hasContentDescription("answered, but not as the portfolio service", substring = true), useUnmergedTree = true)
+                .assertExists("$answer")
+            rule.onAllNodes(hasContentDescription("is ready", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        }
+        checkScreen()
+    }
+
     @Test fun theServerScreenChecksTheAddressAndRefusesPlainHttp() {
         service.on("GET", "https://other.example.org/_health/ready", 200, """{"ok":true}""")
         graph = AppGraph(InMemorySettingsStore(), InMemoryTokenStore(), service, { }, io = Dispatchers.Unconfined)

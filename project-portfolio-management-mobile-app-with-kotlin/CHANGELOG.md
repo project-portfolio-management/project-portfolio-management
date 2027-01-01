@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-275, 2027-01-01): "Check address" accepted any site that answered. It now says the service is ready only when the answer is a
+success whose JSON has `"ok": true`. Another successful answer, and a `404`, say that the address answered but not as the portfolio
+service. A screen test (failed before). **Not done:** another site that answers `{"ok": true}` at `/_health/ready` is still accepted.
+**Save** does not check the address. A `401`, `403` or other status is said as an unexpected answer, as before. Not tried against a running
+service or run on a device, and TalkBack was not tried. The new English words are machine-written (by an AI model) and no person has reviewed them.
+
 Updated AndroidX Activity Compose to 1.13.1, Lifecycle to 2.11.1 and Core KTX to 1.20.0.
 The Compose BOM stays aligned with Lily. Device accessibility tests were not run for this update.
 

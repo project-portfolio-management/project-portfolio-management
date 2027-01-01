@@ -997,6 +997,18 @@
         }
       }
     },
+    "server.notTheService": {
+      "comment": "Error after the readiness check: something else answered at the address",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address answered, but not as the portfolio service. Check the address, with any path it needs."
+          }
+        }
+      }
+    },
     "server.ready": {
       "comment": "Success message after the readiness check",
       "extractionState": "manual",

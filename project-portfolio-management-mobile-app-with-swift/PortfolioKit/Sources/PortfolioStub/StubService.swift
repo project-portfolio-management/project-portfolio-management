@@ -44,7 +44,7 @@ public actor StubService {
         let parts = request.path.split(separator: "/").map { $0.removingPercentEncoding ?? String($0) }
         switch (request.method, parts.count) {
         case (.get, 2) where parts == ["_health", "ready"]:
-            return json(200, ["status": "ok"])
+            return json(200, ["ok": true])
         case (.get, 2) where parts == ["api", "plans"]:
             let parent = request.query["parent"]
             let rows = plans.filter { $0.parent == parent }.map(ref)

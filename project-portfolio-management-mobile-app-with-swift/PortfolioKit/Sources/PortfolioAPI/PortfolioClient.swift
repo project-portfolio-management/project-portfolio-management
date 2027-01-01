@@ -18,9 +18,16 @@ public struct PortfolioClient: Sendable {
         self.token = token
     }
 
-    /// `GET /_health/ready`: succeeds when the service at this address is up and ready.
-    public func checkReady() async throws(APIError) {
-        _ = try await send(Endpoints.ready(base: baseURL))
+    /// `GET /_health/ready`: true when the service at this address says it is ready, `{"ok":true}` (MA-1.1). False when
+    /// something else answered, with a success or a `404`. No answer, and any other status, throws.
+    public func checkReady() async throws(APIError) -> Bool {
+        struct Ready: Decodable { let ok: Bool }
+        let response: HTTPResponse
+        do { response = try await send(Endpoints.ready(base: baseURL)) } catch {
+            if case .notFound = error { return false }
+            throw error
+        }
+        return (try? JSONDecoder().decode(Ready.self, from: response.body))?.ok == true
     }
 
     public func listPlans(parent: String? = nil) async throws(APIError) -> PlanPage {

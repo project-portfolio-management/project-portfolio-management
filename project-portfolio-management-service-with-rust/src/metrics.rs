@@ -318,14 +318,24 @@ impl OutboxGauges {
     }
 }
 
-/// A labelled counter has no series until it is first counted, and `increase()` sees no rise in a series that first
-/// appears at 1: without these the failed-job alert misses the first failure after a restart (AU-280).
-fn start_at_zero(scheduled_job_runs_total: &IntCounterVec) {
+/// The counter of scheduled job runs, registered, with every series at 0. A labelled counter has no series until it is
+/// first counted, and `increase()` sees no rise in a series that first appears at 1: without these the failed-job alert
+/// misses the first failure after a restart (AU-280).
+fn scheduled_job_runs(registry: &Registry) -> Result<IntCounterVec, prometheus::Error> {
+    let runs = IntCounterVec::new(
+        Opts::new(
+            "scheduled_job_runs_total",
+            "Runs of the jobs the service schedules for itself, labeled by job and outcome.",
+        ),
+        &["job", "outcome"],
+    )?;
+    registry.register(Box::new(runs.clone()))?;
     for job in crate::scheduled_jobs::ALL {
         for outcome in ["ok", "failed"] {
-            scheduled_job_runs_total.with_label_values(&[job.name(), outcome]);
+            runs.with_label_values(&[job.name(), outcome]);
         }
     }
+    Ok(runs)
 }
 
 impl Metrics {
@@ -384,14 +394,6 @@ impl Metrics {
             &["method", "path", "status"],
         )?;
 
-        let scheduled_job_runs_total = IntCounterVec::new(
-            Opts::new(
-                "scheduled_job_runs_total",
-                "Runs of the jobs the service schedules for itself, labeled by job and outcome.",
-            ),
-            &["job", "outcome"],
-        )?;
-
         for collector in [
             Box::new(plan_created_total.clone()) as Box<dyn prometheus::core::Collector>,
             Box::new(plan_updated_total.clone()),
@@ -405,8 +407,7 @@ impl Metrics {
             registry.register(collector)?;
         }
         registry.register(Box::new(http_requests_total.clone()))?;
-        registry.register(Box::new(scheduled_job_runs_total.clone()))?;
-        start_at_zero(&scheduled_job_runs_total);
+        let scheduled_job_runs_total = scheduled_job_runs(&registry)?;
 
         let allocator_allocated_bytes = Gauge::with_opts(Opts::new(
             "ppm_allocator_allocated_bytes",

@@ -570,6 +570,32 @@ pub const fn start_decision(
     }
 }
 
+/// What to say when settings ask for delivery and this process does none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Idle {
+    /// The relay switch or webhook targets are set under the `memory` transport, which stores no event.
+    NothingStored,
+    /// Webhook targets are set under `outbox`, but the relay switch is off here, and only a relay sends them.
+    NoRelayHere,
+}
+
+/// Which [`Idle`] applies, from what [`spawn`] reads: the transport, the relay switch and whether any webhook target is
+/// configured. `None` when nothing asks for delivery, or the relay is to start.
+#[must_use]
+pub const fn idle_settings(outbox_transport: bool, enabled: bool, webhooks: bool) -> Option<Idle> {
+    if outbox_transport {
+        if webhooks && !enabled {
+            Some(Idle::NoRelayHere)
+        } else {
+            None
+        }
+    } else if enabled || webhooks {
+        Some(Idle::NothingStored)
+    } else {
+        None
+    }
+}
+
 /// `primary`, with webhook delivery beside it when `targets` names any. Webhooks are signed, so with no integrity-MAC
 /// key (`mac_enabled` false) they do not start, which is logged at `error`, and the primary runs alone. `webhooks`
 /// builds the webhook sink from the targets.
@@ -618,8 +644,25 @@ pub fn with_webhooks(
 /// relay still starts either way.
 pub fn spawn(ctx: &axa::AppContext) {
     let endpoint = fluvio_endpoint();
+    let outbox_transport = crate::streaming::transport().is_outbox();
+    let webhook_targets = crate::webhooks::targets();
+    match idle_settings(
+        outbox_transport,
+        relay_enabled(),
+        !webhook_targets.is_empty(),
+    ) {
+        Some(Idle::NothingStored) => tracing::error!(
+            "the event relay or webhooks are configured but PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT is not `outbox`: \
+             no event is stored, the relay will NOT start and no webhook is sent"
+        ),
+        Some(Idle::NoRelayHere) => tracing::warn!(
+            "webhooks are configured but PROJECT_PORTFOLIO_MANAGEMENT_EVENT_RELAY is off: this process sends none; \
+             events wait in the outbox until a process with the relay on sends them"
+        ),
+        None => {}
+    }
     match start_decision(
-        crate::streaming::transport().is_outbox(),
+        outbox_transport,
         relay_enabled(),
         endpoint.as_deref(),
         cfg!(feature = "fluvio"),
@@ -662,7 +705,6 @@ pub fn spawn(ctx: &axa::AppContext) {
             "this setting no longer deletes anything: every event is kept as a record (axa-outbox 0.2); unset it"
         );
     }
-    let webhook_targets = crate::webhooks::targets();
     tracing::info!(
         interval_secs = interval,
         fluvio_endpoint = endpoint.as_deref().unwrap_or("(none — LoggingSink)"),
@@ -698,6 +740,27 @@ pub fn spawn(ctx: &axa::AppContext) {
 mod tests {
     use super::*;
     use std::sync::Mutex;
+
+    /// AU-266: a relay or webhooks that are asked for and cannot run are reported, not passed over in silence.
+    #[test]
+    fn a_relay_or_webhooks_that_cannot_run_are_named() {
+        for (outbox, enabled, webhooks, says) in [
+            (false, false, false, None),
+            (false, true, false, Some(Idle::NothingStored)),
+            (false, false, true, Some(Idle::NothingStored)),
+            (false, true, true, Some(Idle::NothingStored)),
+            (true, false, false, None),
+            (true, false, true, Some(Idle::NoRelayHere)),
+            (true, true, false, None),
+            (true, true, true, None),
+        ] {
+            assert_eq!(
+                idle_settings(outbox, enabled, webhooks),
+                says,
+                "outbox {outbox}, relay {enabled}, webhooks {webhooks}"
+            );
+        }
+    }
 
     fn settings<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |name| {

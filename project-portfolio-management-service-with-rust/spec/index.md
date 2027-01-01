@@ -1380,6 +1380,14 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   and a dead relay's claim taken back and sent, or left `failed` as
   abandoned when it had no attempts left), `outbox_audit`,
   `webhook_redelivery`.
+- [x] **A misspelt event transport is refused (AU-266, 2027-01-01).**
+  `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT` is `memory` or `outbox`
+  (any case); any other word stops start-up and names the setting, where it
+  read as `memory` and turned off durable events and webhooks. A server that
+  starts with the relay switch on or webhook targets set under `memory` logs
+  an `error` that neither will run; under `outbox` with targets set and the
+  relay switch off it logs a `warn` that this process sends no webhook, as
+  another may. Tests: `settings::tests`, `relay::tests`.
 - [x] **The outbox in `/metrics.prom` (2026-11-09).** While the relay
   runs it reads `axa::outbox::Outbox::stats` every 30 seconds and sets
   `ppm_event_outbox_rows{status}` (`pending`, `claimed`, `held`, `failed`, `tampered`),
@@ -2273,7 +2281,7 @@ replaced by the default, the nearest bound or "off". `0` where the range starts 
 | `SUPPRESSION_FLOOR_MINUTES` | 0 to 100 000 | 2 400 |
 | `MIN_GROUP_PEOPLE` | 2 to 1 000 | 5 |
 
-Thirteen settings are words or patterns, not numbers, and follow the same rule (`src/settings.rs`, `CHOICES`): absent or blank takes the reader's
+Some settings are words or patterns, not numbers, and follow the same rule (`src/settings.rs`, `CHOICES`): absent or blank takes the reader's
 default; any other value that is not one of its words stops start-up and names the setting.
 
 | Setting (`PROJECT_PORTFOLIO_MANAGEMENT_` …) | Valid values | Absent |
@@ -2287,6 +2295,7 @@ default; any other value that is not one of its words stops start-up and names t
 | `SCHEDULE_HEALTH_THRESHOLDS` | a JSON object whose fields, if present, are whole numbers inside their ranges | the preset |
 | `DEFAULT_MODULES` | `all`, or a comma-separated list of known module names | every module |
 | `ERASURE_POLICY` | `pseudonymise` or `delete`, any case | `pseudonymise` |
+| `EVENT_TRANSPORT` | `memory` or `outbox`, any case | `memory` |
 
 The ranges are the implementer's, chosen wide so no working deployment is refused (RCA-DECL-3: they need the
 maintainers' review). A value that used to be accepted and is now refused: `BULK_TTL_HOURS=0` (was raised to 1),

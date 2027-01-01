@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A misspelt event transport stops the start (AU-266).** `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT` accepts
+  `memory` or `outbox`, in any case; any other word was read as `memory`, so no event was stored, no relay ran and no
+  webhook was sent, with no log line. A server that starts with the relay switched on or webhook targets set under
+  `memory` now logs an `error`; under `outbox` with webhook targets and the relay off it logs a `warn`, as another
+  process may run the relay. **Operators:** a deployment with any other value now stops at start.
+- Not verified: no test captures the two log lines or boots the service with the bad value; the tests cover the
+  setting check and the choice of message. A value that is not valid UTF-8 still reads as unset, as for every setting.
+  Webhook targets under `outbox` with the relay off everywhere are still not sent, and no metric or alert says so.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

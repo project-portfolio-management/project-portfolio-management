@@ -1,0 +1,15 @@
+# Mutants of the domain crate that loop without end, so no test can report them: cargo-mutants can only time them out
+# (AU-278; spec/local-ci-cd.md, "Mutation test outcomes"). scripts/run-mutants.sh accepts a timeout only if it is here.
+#
+# An entry is the line of mutants.out/timeout.txt without its line and column numbers, then " @ " and the text of the
+# source line the mutant changes (in backticks, without its indent), then " # " and why the loop cannot end. The source
+# text is there because one function can hold the same mutant on a line where it ends. An entry accepts one mutant: two
+# alike need two entries. Add one only after reading the loop. A test that is merely slow under a mutant is not an endless loop: make it fail sooner instead.
+
+domain/src/buffers.rs: replace += with *= in isqrt_ceil @ `n += 1;` # `n` starts at 0 and 0 * 1 stays 0, so `n * n < x` holds for ever
+domain/src/buffers.rs: replace += with *= in feeding_chains @ `head += 1;` # `head` stays 0, so the first task is queued into `order` for ever
+domain/src/modules.rs: replace += with *= in percent_decode_segment @ `i += 3;` # `i += 3` as `i *= 3`: a segment that starts with an escape leaves `i` at 0
+domain/src/modules.rs: replace += with *= in percent_decode_segment @ `i += 1;` # `i += 1` as `i *= 1`: a plain first byte leaves `i` at 0
+domain/src/pdf.rs: replace > with < in wrap @ `while w.chars().count() > width {` # a word shorter than the width: all of it is taken, and the empty rest is still shorter
+domain/src/task_rollup.rs: replace == with != in refused_parents @ `if refused.len() == before {` # when nothing is refused, nothing changes between passes
+domain/src/mspdi_exceptions.rs: replace / with % in Exception::by_month @ `let year = i32::try_from(months_on / 12)` # a yearly January date before the start is never pushed; the only exit left is `months_on` overflowing i64, after about 10^17 passes

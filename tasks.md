@@ -5664,3 +5664,40 @@ production rollout are still pending.
 - [x] **REL-8 — Publish the crates.** Published and verified on crates.io: `project-portfolio-management-domain` 0.4.1,
   `project-portfolio-management` 0.4.3, and `project-portfolio-management` 0.4.4 (with locked dependencies),
   alongside `matcher` 0.3.1, `datetime` 0.2.0, and `migration` 0.2.1.
+
+## Handoff, 29 December 2026
+
+`main` was at `4807e918` with release 0.4.4. The following work is on review branches.
+Check the corresponding pull request before starting an item that still has an empty box on `main`.
+
+### Review queue
+
+| Pull requests | Work awaiting review |
+| --- | --- |
+| #92, #93, #97, #113, #114 | Podman chaos evidence, load gates and duplicate-check timings, demo shutdown and the local Cargo wrapper |
+| #94, #111 | Branch and release review, local web client builds and upgrade commands |
+| #95, #96, #99, #100, #105 | Levelling priority, part-time capacity, overloaded days, cross-plan dependencies and task moves |
+| #98, #101–103, #106, #107, #110 | Canonical links, calendars, table sorting, RTL charts, S-curve amounts, URI identifiers and imports |
+| #104, #108, #109, #112 | Mobile task visibility, iOS server settings, Android contrast and the iOS contrast test |
+
+- [ ] **Integration order.** Review #95 before #96 and #96 before #99. Review #93 before #114.
+  Check each child branch's base and diff after its parent lands, especially after a squash.
+  Other branches above target `main`. Reconcile shared changelog and task edits and regenerate status after combining tests.
+- [ ] **CI follow-up (REL-2, AU-154).** Dependency review failed on #92–115. A repository administrator
+  needs to check dependency graph availability and access, then rerun the failed check. Both iOS jobs
+  on #109 were [cancelled](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52430185590).
+  Rerun them before relying on that branch's mobile results.
+- [ ] **Coverage (AU-156).** [PR #115](https://github.com/project-portfolio-management/project-portfolio-management/pull/115)
+  adds mobile coverage in `8a4cc66e`. Check the three [Mobile job summaries](https://github.com/project-portfolio-management/project-portfolio-management/actions/runs/52493984849)
+  before closing slice (b). Mobile CI was queued at handoff. Local results were 41.47% for the Swift package
+  on macOS, 85.14% for the iOS simulator UI suite (only `PortfolioUI` and the app entry point)
+  and 90.01% for Android debug unit tests including Robolectric. All 13 simulator UI tests passed.
+  No physical device tests ran. See `COVERAGE.md` on the branch for denominators and commands.
+  Next, collect Playwright coverage alongside the web unit figure (a). Service coverage (c) and
+  checks for the remaining web modules (d) are still open.
+- [ ] **Load testing (PR-9).** #114 measured single-node duplicate checks and isolated candidate
+  retrieval up to 50,000 plans. Agree the board-pack opening target before timing a representative mix.
+  Target-scale HTTP traffic and cross-replica behaviour remain unverified.
+- [ ] **Release operations.** REL-1 to REL-6 above still need follow-up. Read #94 before any branch
+  cleanup. Preserve `router-order` for review and confirm Codefloe's default branch with the owner.
+  The published image and documentation do not establish a production deployment.

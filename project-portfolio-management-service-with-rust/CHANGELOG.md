@@ -100,6 +100,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   start the series is absent and nothing alerts. No test drives the Fluvio, TLS or unreachable-broker paths, or the
   readiness answer on the old schema.
 
+- `scheduled_job_runs_total` is exposed at 0 for every job and outcome from start-up, so the
+  `PpmScheduledJobFailed` alert sees the first failure after a restart (AU-280).
+
 
 ### Fixed — a long name with no space is found and checked for duplicates (AU-253)
 

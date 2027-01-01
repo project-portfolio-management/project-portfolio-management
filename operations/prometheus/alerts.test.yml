@@ -61,15 +61,24 @@ tests:
               summary: More than 5% of requests fail with a server error
               description: "10% of requests answered 5xx over the last 5 minutes."
 
+  # The series as the service exposes them (AU-280): each job and outcome is at 0 from the start, and counts up from
+  # there. `exceptions_digest` is the shape before that, a series first seen at 1: increase() finds no rise in it, so no
+  # alert is expected for it, which is why the service starts every pair at 0.
   - name: a failed scheduled job fires per job, an ok one does not
     interval: 1m
     input_series:
       - series: scheduled_job_runs_total{job="retention_purge",outcome="failed"}
-        values: "0 1 1"
-      - series: scheduled_job_runs_total{job="flow_export",outcome="ok"}
-        values: "0 1 2"
+        values: "0x5 1x60"
+      - series: scheduled_job_runs_total{job="retention_purge",outcome="ok"}
+        values: "0x65"
+      - series: scheduled_job_runs_total{job="tolerance_escalations",outcome="failed"}
+        values: "0x65"
+      - series: scheduled_job_runs_total{job="threshold_sweep",outcome="ok"}
+        values: "0x5 1x60"
+      - series: scheduled_job_runs_total{job="exceptions_digest",outcome="failed"}
+        values: "_x5 1x60"
     alert_rule_test:
-      - eval_time: 2m
+      - eval_time: 10m
         alertname: PpmScheduledJobFailed
         exp_alerts:
           - exp_labels: { severity: warning, job: retention_purge }

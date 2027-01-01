@@ -332,7 +332,8 @@ matcher payload (§5.6); every mutation audits (§6.6).
   and retention, a week for the digest). A replica claims a job in a short transaction that takes a PostgreSQL advisory
   lock and writes a `scheduled_job_runs` row; one that finds a run started within the interval skips, so several
   replicas run a job once. Each run is audited at its start and its end as `system:scheduler` and counted in
-  `scheduled_job_runs_total{job,outcome}`. Retention is a dry run unless
+  `scheduled_job_runs_total{job,outcome}`, where every job and outcome is there at `0` from start-up, so that
+  `increase()` sees the first failure after a restart (AU-280). Retention is a dry run unless
   `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is on. Not built: a notice to the plan lead on an automatic
   escalation (who the plan lead is is owner question §70.6); an endpoint to read the runs.
   **Trying again (AU-138).** A job that failed runs again within its interval after 1, 5, 25 and 125 minutes, five runs

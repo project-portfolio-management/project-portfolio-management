@@ -318,6 +318,16 @@ impl OutboxGauges {
     }
 }
 
+/// A labelled counter has no series until it is first counted, and `increase()` sees no rise in a series that first
+/// appears at 1: without these the failed-job alert misses the first failure after a restart (AU-280).
+fn start_at_zero(scheduled_job_runs_total: &IntCounterVec) {
+    for job in crate::scheduled_jobs::ALL {
+        for outcome in ["ok", "failed"] {
+            scheduled_job_runs_total.with_label_values(&[job.name(), outcome]);
+        }
+    }
+}
+
 impl Metrics {
     /// Construct the full metric set and register every collector into a
     /// fresh [`Registry`].
@@ -396,6 +406,7 @@ impl Metrics {
         }
         registry.register(Box::new(http_requests_total.clone()))?;
         registry.register(Box::new(scheduled_job_runs_total.clone()))?;
+        start_at_zero(&scheduled_job_runs_total);
 
         let allocator_allocated_bytes = Gauge::with_opts(Opts::new(
             "ppm_allocator_allocated_bytes",
@@ -827,6 +838,22 @@ mod tests {
             body.contains("# TYPE http_requests_total counter"),
             "missing http_requests_total; got: {body}"
         );
+    }
+
+    /// Every job and outcome pair is there from the start, at 0 (AU-280): `increase()` sees no rise in a series that
+    /// first appears at 1, so the failed-job alert would miss the first failure after a restart.
+    #[test]
+    fn every_scheduled_job_and_outcome_starts_at_zero() {
+        let text = Metrics::isolated().render().unwrap();
+        for job in crate::scheduled_jobs::ALL {
+            for outcome in ["ok", "failed"] {
+                let line = format!(
+                    r#"scheduled_job_runs_total{{job="{}",outcome="{outcome}"}} 0"#,
+                    job.name()
+                );
+                assert!(text.lines().any(|l| l == line), "no {line} in {text}");
+            }
+        }
     }
 
     /// The exposed content type matches the Prometheus text format version

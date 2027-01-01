@@ -227,6 +227,68 @@ async fn a_task_writer_acts_on_the_task_as_it_is_when_it_writes() {
     .await;
 }
 
+/// AU-219: a writer that waited for a move must not restore a source-plan record.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn old_plan_writers_wait_for_a_move_and_then_refuse_the_task() {
+    axa_test::own_process!();
+    // SAFETY: this test runs alone in a fresh process.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let create = |name| {
+            request
+                .post("/api/plans")
+                .json(&json!({"kind":"Project", "name":name}))
+        };
+        let source: Value = create("Source").await.json();
+        let target: Value = create("Target").await.json();
+        let p = source["pid"].as_str().unwrap();
+        let to = uuid::Uuid::parse_str(target["pid"].as_str().unwrap()).unwrap();
+        let m: Value = request
+            .post(&format!("/api/plans/{p}/milestones"))
+            .json(&json!({"name":"Gate", "due":"2026-10-20"}))
+            .await
+            .json();
+        let milestone = m["pid"].as_str().unwrap();
+        for edit in ["ccpm-estimate", "raci", "milestone"] {
+            let task: Value = request
+                .post(&format!("/api/plans/{p}/tasks"))
+                .json(&json!({"title":edit, "duration_days":7, "start_date":"2026-10-05"}))
+                .await
+                .json();
+            let t = task["pid"].as_str().unwrap();
+            let (url, body, expected) = match edit {
+                "ccpm-estimate" => (
+                    format!("tasks/{t}/{edit}"),
+                    json!({"aggressive_days":5,"safe_days":9}),
+                    404,
+                ),
+                "raci" => (
+                    format!("tasks/{t}/{edit}"),
+                    json!({"assignments":[{"person_ref":ANA,"roles":"R"}]}),
+                    404,
+                ),
+                _ => (
+                    format!("milestones/{milestone}/tasks"),
+                    json!({"task_pids":[t]}),
+                    422,
+                ),
+            };
+            let write = async {
+                request
+                    .put(&format!("/api/plans/{p}/{url}"))
+                    .json(&body)
+                    .await
+                    .status_code()
+                    .as_u16()
+            };
+            let status = after_change(&ctx, &format!("plan_pid = '{to}'"), t, write).await;
+            assert_eq!(status, expected, "{edit}");
+        }
+    })
+    .await;
+}
+
 /// AU-129: an amount recorded while another is being recorded adds to it, and neither is lost.
 #[tokio::test]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main task_write_races:: -- --ignored`"]

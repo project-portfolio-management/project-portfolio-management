@@ -175,3 +175,133 @@ async fn bulk_edit_copy_and_move_report_every_item_and_reconcile() {
     })
     .await;
 }
+
+// Every new table with both keys needs an explicit decision on a task move.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn task_move_accounts_for_tables_with_both_plan_and_task_keys() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT table_name::text FROM information_schema.columns
+             WHERE table_schema = 'public' AND column_name IN ('task_pid', 'plan_pid')
+             GROUP BY table_name HAVING count(*) = 2 ORDER BY table_name",
+        )
+        .fetch_all(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(
+            tables,
+            [
+                "deployment_moves",    // A request stays. Approval rechecks the plan.
+                "plan_links",          // External URLs remain scoped to the original plan.
+                "raci_assignments",    // Live rows follow the task.
+                "risks",               // A register risk belongs to its plan.
+                "task_ccpm_estimates", // The estimate follows the task.
+                "task_transitions",    // Historical.
+                "time_entries",        // Work recorded against the original plan.
+            ]
+        );
+    })
+    .await;
+}
+
+async fn linked_milestone(
+    request: &axum_test::TestServer,
+    plan: &str,
+    name: &str,
+    tasks: &[&str],
+) -> String {
+    let m: Value = request
+        .post(&format!("/api/plans/{plan}/milestones"))
+        .json(&json!({ "name": name, "due": "2026-10-20" }))
+        .await
+        .json();
+    let pid = m["pid"].as_str().unwrap();
+    request
+        .put(&format!("/api/plans/{plan}/milestones/{pid}/tasks"))
+        .json(&json!({ "task_pids": tasks }))
+        .await
+        .assert_status_ok();
+    pid.to_string()
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn task_move_carries_estimates_and_live_roles_and_detaches_source_milestones_atomically() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let a = plan(&request, "Source").await;
+        let b = plan(&request, "Target").await;
+        let t = task(
+            &request, &a, json!({"title": "Move", "start_date": "2026-10-05", "duration_days": 7}),
+        ).await;
+        let other = task(&request, &a, json!({"title":"Stay"})).await;
+        let solo = linked_milestone(&request, &a, "Solo", &[&t]).await;
+        let shared = linked_milestone(&request, &a, "Shared", &[&t, &other]).await;
+        let person = "person:3f2c6b7e-0000-4000-8000-0000000000a1";
+        for roles in ["C", "RA"] {
+            request.put(&format!("/api/plans/{a}/tasks/{t}/raci"))
+                .json(&json!({"assignments":[{"person_ref":person,"roles":roles}]})).await.assert_status_ok();
+        }
+        let estimate = |plan: &str| format!("/api/plans/{plan}/tasks/{t}/ccpm-estimate");
+        request.put(&estimate(&a)).json(&json!({"aggressive_days":5,"safe_days":9})).await.assert_status_ok();
+
+        // Force the last write to fail. Retrying must find all the original records.
+        let db = project_portfolio_management::db::pool(&ctx);
+        sqlx::raw_sql("CREATE FUNCTION refuse_task_move() RETURNS trigger AS $$
+            BEGIN RAISE EXCEPTION 'test: refuse move audit'; END; $$ LANGUAGE plpgsql;
+            CREATE TRIGGER refuse_move BEFORE INSERT ON audit_logs FOR EACH ROW
+            WHEN (NEW.action = 'task_moved_plan') EXECUTE FUNCTION refuse_task_move();")
+            .execute(db).await.unwrap();
+        let body = json!({"ids":[t],"to_plan_pid":b});
+        let refused = request.post("/api/tasks/move").json(&body).await;
+        sqlx::raw_sql("DROP TRIGGER refuse_move ON audit_logs; DROP FUNCTION refuse_task_move();")
+            .execute(db).await.unwrap();
+        let refusal: Value = refused.json();
+        assert_eq!(counts(&refusal), (1, 0, 1));
+
+        let mv: Value = request.post("/api/tasks/move").json(&body).await.json();
+        assert_eq!(counts(&mv), (1, 1, 0), "{mv}");
+        let note = mv["results"][0]["note"].as_str().unwrap_or_default();
+        for change in ["critical-chain estimate", "RACI roles moved: 2", "milestones detached: 2", "1 to manual"] {
+            assert!(note.contains(change), "{mv}");
+        }
+        let matrix: Value = request.get(&format!("/api/plans/{b}/raci")).await.json();
+        assert_eq!(matrix["rows"][0]["cells"][person], "RA");
+        let old: Value = request.get(&format!("/api/plans/{a}/raci")).await.json();
+        assert_eq!(old["people"], json!([]));
+        let archived: String = sqlx::query_scalar("SELECT plan_pid::text FROM raci_assignments WHERE task_pid = $1 AND deleted_at IS NOT NULL")
+            .bind(uuid::Uuid::parse_str(&t).unwrap()).fetch_one(db).await.unwrap();
+        assert_eq!(archived, a);
+        for days in [5, 4] {
+            if days == 4 {
+                // Reproduce an old move: the estimate exists but still belongs to A.
+                sqlx::query("UPDATE task_ccpm_estimates SET plan_pid = $1 WHERE task_pid = $2")
+                    .bind(uuid::Uuid::parse_str(&a).unwrap())
+                    .bind(uuid::Uuid::parse_str(&t).unwrap())
+                    .execute(db).await.unwrap();
+                request.put(&estimate(&b)).json(&json!({"aggressive_days":4,"safe_days":9})).await.assert_status_ok();
+            }
+            let estimates: Value = request.get(&format!("/api/plans/{b}/ccpm-estimates")).await.json();
+            assert_eq!(estimates["tasks"][0]["aggressive"], json!({"days":days,"source":"recorded"}));
+        }
+        let empty: Value = request.get(&format!("/api/milestones/{solo}")).await.json();
+        assert_eq!(empty["completion_mode"], "manual");
+        assert_eq!(empty["linked_tasks"], 0);
+        let remaining: Value = request.get(&format!("/api/milestones/{shared}")).await.json();
+        assert_eq!(remaining["completion_mode"], "linked");
+        assert_eq!(remaining["linked_tasks"], 1);
+        assert_eq!(remaining["links"][0]["task_pid"], other);
+        request.put(&format!("/api/plans/{a}/milestones/{shared}/tasks"))
+            .json(&json!({"task_pids":[other]})).await.assert_status_ok();
+        let audit: Value = sqlx::query_scalar("SELECT snapshot FROM audit_logs WHERE entity_pid = $1 AND action = 'task_moved_plan'")
+            .bind(uuid::Uuid::parse_str(&t).unwrap()).fetch_one(db).await.unwrap();
+        assert_eq!(audit["raci_roles_moved"], 2);
+        assert_eq!(audit["estimates_moved"], 1);
+        assert_eq!(audit["milestones_detached"], 2);
+        assert_eq!(audit["milestones_reset"], 1);
+    }).await;
+}

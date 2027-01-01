@@ -42,12 +42,14 @@ async fn set(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let t_pid = super::parse_pid(&t_pid)?;
+    // Serialize estimate edits with a plan move, including the first insert.
+    let mut tx = crate::db::begin(&ctx).await?;
     let task: tasks::Model = sqlx::query_as(
-        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(t_pid)
     .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     let problems = est::problems(
@@ -61,10 +63,9 @@ async fn set(
     let existing: Option<rows::Model> =
         sqlx::query_as("SELECT * FROM task_ccpm_estimates WHERE task_pid = $1 LIMIT 1")
             .bind(t_pid)
-            .fetch_optional(crate::db::pool(&ctx))
+            .fetch_optional(tx.conn())
             .await?;
     let was = existing.as_ref().map(|r| (r.aggressive_days, r.safe_days));
-    let mut tx = crate::db::begin(&ctx).await?;
     match (
         existing,
         b.aggressive_days.is_none() && b.safe_days.is_none(),
@@ -77,12 +78,14 @@ async fn set(
         }
         (None, true) => {}
         (Some(r), false) => {
-            // `fetch_one`: an update that finds no row is an error, as before SQ-1.
+            // Older moves left the unique row on the former plan (AU-219).
             sqlx::query_scalar::<_, i64>(
-                "UPDATE task_ccpm_estimates SET aggressive_days = $1, safe_days = $2 WHERE id = $3 RETURNING id",
+                "UPDATE task_ccpm_estimates SET aggressive_days = $1, safe_days = $2, plan_pid = $3
+                 WHERE id = $4 RETURNING id",
             )
             .bind(b.aggressive_days)
             .bind(b.safe_days)
+            .bind(task.plan_pid)
             .bind(r.id)
             .fetch_one(tx.conn())
             .await?;

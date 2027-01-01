@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- When a task changes plan, its recorded critical-chain estimate and live
+  RACI roles follow it. Source milestones stop waiting for it, returning to
+  manual completion if no task remains. The move reports these changes and
+  audits them together (AU-219). Re-saving an estimate left in a former
+  plan makes it visible again. A pending deployment approval cannot change
+  a task in its new plan. No bulk repair of earlier moves, change to
+  plan links or schedule risks, or live deployment check.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

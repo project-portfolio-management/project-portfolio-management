@@ -8,6 +8,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import { money, type EvSeries } from "#lib/api/ppm.js";
   import { sCurve } from "#lib/ev-view.js";
 
@@ -39,7 +40,7 @@
       <DataTable label={t("c.SCurve.date")} columns={columns} rows={curve.points} rowId={(r) => String(r.date)} sortable={false} />
     </details>
     <figcaption class="small">
-      {t("c.SCurve.line_planned_value_to_earned", { from: g.from, to: g.to, snapshots: curve.snapshots, money: money(curve.bac_minor, curve.currency) })}
+      {t("c.SCurve.line_planned_value_to_earned", { from: formatDate(g.from), to: formatDate(g.to), snapshots: curve.snapshots, money: money(curve.bac_minor, curve.currency) })}
     </figcaption>
   </figure>
 {:else}

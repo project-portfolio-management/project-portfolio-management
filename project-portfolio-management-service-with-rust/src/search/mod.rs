@@ -31,7 +31,7 @@
 //! would silently reintroduce the per-kind collection boundary the
 //! service's data model removed. See `AGENTS.md` golden rule 5.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
@@ -124,6 +124,30 @@ pub enum SearchMode {
     Fuzzy,
     /// Soundex codes — names that sound alike.
     Phonetic,
+}
+
+/// What each route of [`SearchEngine::candidate_routes`] found, each in its own order.
+pub struct CandidateRoutes {
+    /// Plans that hold every word of one of the query's identifier values.
+    pub identifier: Vec<Uuid>,
+    /// Plans found by fuzzy and phonetic name terms and by identifier words.
+    pub words: Vec<Uuid>,
+    /// Plans found by character pairs.
+    pub pairs: Vec<Uuid>,
+}
+
+impl CandidateRoutes {
+    /// Each route, to cut down to what the caller may see. A plan that may not be seen is taken out here, before the
+    /// places are shared, so that it takes none (AU-58, AU-70).
+    pub fn each_mut(&mut self) -> [&mut Vec<Uuid>; 3] {
+        [&mut self.identifier, &mut self.words, &mut self.pairs]
+    }
+
+    /// At most `limit` candidates of the routes, in the order of `shared_places`.
+    #[must_use]
+    pub fn share(self, limit: usize) -> Vec<Uuid> {
+        shared_places(self.identifier, self.words, self.pairs, limit)
+    }
 }
 
 /// High-level search facade over a [`PlanIndex`].
@@ -292,7 +316,7 @@ impl SearchEngine {
                 // cannot leave the record indexed twice.
                 writer.delete_term(Term::from_field_text(s.pid, &pid_str));
                 if let Some(plan) = plan {
-                    writer.add_document(doc!(
+                    let mut document = doc!(
                         s.pid => pid_str,
                         s.name => plan.name.clone(),
                         s.alternate_names => plan.alternate_names.join(" "),
@@ -312,7 +336,11 @@ impl SearchEngine {
                             .as_ref()
                             .map_or_default(|t| format!("{t:?}").to_lowercase()),
                         s.active => "true",
-                    ))?;
+                    );
+                    for pair in name_grams(plan) {
+                        document.add_text(s.name_grams, pair);
+                    }
+                    writer.add_document(document)?;
                 }
                 Ok(())
             })?;
@@ -453,8 +481,8 @@ impl SearchEngine {
     /// **Blocking query** for duplicate detection: the candidate set an
     /// incoming plan should be scored against.
     ///
-    /// Union of three retrieval routes, because a duplicate can present
-    /// as any one of them:
+    /// Four retrieval routes, because a duplicate can present as any one of
+    /// them:
     ///
     /// 1. fuzzy name / alternate-name tokens (a re-named or abbreviated
     ///    plan),
@@ -462,7 +490,13 @@ impl SearchEngine {
     ///    the matcher's deterministic short-circuits; a record filed
     ///    under a completely different name is *only* reachable this
     ///    way),
-    /// 3. phonetic codes of the name (a name transcribed by ear).
+    /// 3. phonetic codes of the name (a name transcribed by ear),
+    /// 4. half or more of the character pairs of a name in a script written
+    ///    without spaces (such a name is one long word to the routes above).
+    ///
+    /// The plans with the query's identifier come first, then the others as
+    /// `shared_places` orders them. A caller that hides plans from its user
+    /// takes them out of [`Self::candidate_routes`] instead, before sharing.
     ///
     /// Deliberately **not** filtered by `kind`: the matcher is
     /// kind-agnostic (see the module doc and `AGENTS.md` golden rule 5)
@@ -474,6 +508,16 @@ impl SearchEngine {
     ///
     /// When the search fails.
     pub fn candidates(&self, plan: &Plan, limit: usize) -> Result<Vec<String>> {
+        let found = self.candidate_routes(plan, limit)?.share(limit);
+        Ok(found.iter().map(Uuid::to_string).collect())
+    }
+
+    /// The routes of [`Self::candidates`], each asked on its own for at most `depth` plans.
+    ///
+    /// # Errors
+    ///
+    /// When a search fails.
+    pub fn candidate_routes(&self, plan: &Plan, depth: usize) -> Result<CandidateRoutes> {
         let searcher = self.index.reader().searcher();
         let s = self.index.schema();
         let mut sub: Vec<(Occur, Box<dyn Query>)> = Vec::new();
@@ -510,10 +554,70 @@ impl SearchEngine {
             ));
         }
 
-        if sub.is_empty() {
-            return Ok(Vec::new());
+        let run = |query: Option<BooleanQuery>| -> Result<Vec<Uuid>> {
+            let Some(query) = query else {
+                return Ok(Vec::new());
+            };
+            let pids = self.collect_pids(&searcher, &query, depth)?;
+            Ok(pids.iter().filter_map(|pid| pid.parse().ok()).collect())
+        };
+        // Each route is asked on its own: their scores do not compare. A fuzzy term adds one, whatever it matched, and
+        // each shared pair adds to a score, so in one list either could push the others past the limit (AU-253).
+        Ok(CandidateRoutes {
+            identifier: run(self.identifier_query(plan))?,
+            words: run((!sub.is_empty()).then(|| BooleanQuery::new(sub)))?,
+            pairs: run(self.pair_query(plan))?,
+        })
+    }
+
+    /// The plans that hold every word of one of the identifier values of `plan`; `None` when it has no such word.
+    fn identifier_query(&self, plan: &Plan) -> Option<BooleanQuery> {
+        let s = self.index.schema();
+        let mut values: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        for identifier in &plan.identifiers {
+            let words: Vec<(Occur, Box<dyn Query>)> = tokenize(&identifier.value)
+                .iter()
+                .map(|word| {
+                    let term = Term::from_field_text(s.identifiers, word);
+                    let q: Box<dyn Query> =
+                        Box::new(TermQuery::new(term, IndexRecordOption::Basic));
+                    (Occur::Must, q)
+                })
+                .collect();
+            if !words.is_empty() {
+                values.push((Occur::Should, Box::new(BooleanQuery::new(words))));
+            }
         }
-        self.collect_pids(&searcher, &BooleanQuery::new(sub), limit)
+        (!values.is_empty()).then(|| BooleanQuery::new(values))
+    }
+
+    /// The plans that hold at least half of the character pairs of one of the names of `plan`; `None` when no name has a
+    /// pair. A word of a script written without spaces is a whole phrase, which a near-duplicate matches only within
+    /// `FUZZY_DISTANCE` (AU-253).
+    fn pair_query(&self, plan: &Plan) -> Option<BooleanQuery> {
+        let s = self.index.schema();
+        let mut names: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        for name in std::iter::once(&plan.name).chain(&plan.alternate_names) {
+            let pairs = character_pairs(name);
+            if pairs.is_empty() {
+                continue;
+            }
+            let least = pairs.len().div_ceil(2);
+            let clauses = pairs
+                .iter()
+                .map(|pair| {
+                    let term = Term::from_field_text(s.name_grams, pair);
+                    let q: Box<dyn Query> =
+                        Box::new(TermQuery::new(term, IndexRecordOption::Basic));
+                    (Occur::Should, q)
+                })
+                .collect();
+            names.push((
+                Occur::Should,
+                Box::new(BooleanQuery::with_minimum_required_clauses(clauses, least)),
+            ));
+        }
+        (!names.is_empty()).then(|| BooleanQuery::new(names))
     }
 
     /// Document and segment counts for the live index.
@@ -723,12 +827,80 @@ impl SearchEngine {
     }
 }
 
+/// One place in this many, among those that no identifier takes, is kept for the next plan found by character pairs.
+const PAIR_SHARE: usize = 4;
+
+/// At most `limit` candidates, each once: `exact` first; then `others` and `pairs` in turn, every [`PAIR_SHARE`]th place for
+/// the next of `pairs`, and a list that has no more leaves its places to the other. The share holds along the whole list,
+/// so a caller that takes only its beginning has it too.
+fn shared_places(exact: Vec<Uuid>, others: Vec<Uuid>, pairs: Vec<Uuid>, limit: usize) -> Vec<Uuid> {
+    let mut found = exact;
+    found.truncate(limit);
+    let mut seen: HashSet<Uuid> = found.iter().copied().collect();
+    let (mut others, mut pairs) = (others.into_iter(), pairs.into_iter());
+    let mut turn = 0_usize;
+    while found.len() < limit {
+        turn += 1;
+        let (first, second) = if turn.is_multiple_of(PAIR_SHARE) {
+            (&mut pairs, &mut others)
+        } else {
+            (&mut others, &mut pairs)
+        };
+        let Some(pid) = first
+            .find(|pid| !seen.contains(pid))
+            .or_else(|| second.find(|pid| !seen.contains(pid)))
+        else {
+            break;
+        };
+        seen.insert(pid);
+        found.push(pid);
+    }
+    found
+}
+
 /// Every name-ish string on the plan, space-joined — the text the
 /// phonetic field and the blocking query are built from.
 fn name_text(plan: &Plan) -> String {
     let mut parts = vec![plan.name.clone()];
     parts.extend(plan.alternate_names.iter().cloned());
     parts.join(" ")
+}
+
+/// Whether `c` is of a script written without spaces between words: Thai, Lao, Myanmar, Khmer, kana or Han.
+fn is_unspaced(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0E00}'..='\u{0EFF}'
+            | '\u{1000}'..='\u{109F}'
+            | '\u{1780}'..='\u{17FF}'
+            | '\u{3040}'..='\u{30FF}'
+            | '\u{31F0}'..='\u{31FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{F900}'..='\u{FAFF}'
+            | '\u{FF66}'..='\u{FF9F}'
+            | '\u{20000}'..='\u{3FFFF}'
+    )
+}
+
+/// The pairs of adjacent characters of those words of `name` that have a character of an unspaced script.
+fn character_pairs(name: &str) -> BTreeSet<String> {
+    let mut pairs = BTreeSet::new();
+    for word in tokenize(name) {
+        if word.chars().any(is_unspaced) {
+            let chars: Vec<char> = word.chars().collect();
+            pairs.extend(chars.windows(2).map(String::from_iter));
+        }
+    }
+    pairs
+}
+
+/// The [`character_pairs`] of the name and of each alternate name.
+fn name_grams(plan: &Plan) -> BTreeSet<String> {
+    std::iter::once(&plan.name)
+        .chain(&plan.alternate_names)
+        .flat_map(|name| character_pairs(name))
+        .collect()
 }
 
 /// Identifier values, space-joined. Schemes are not indexed: a caller
@@ -894,6 +1066,234 @@ mod tests {
             .unwrap();
         assert_eq!(hits, vec![pid.to_string()]);
         assert_eq!(total, 1);
+    }
+
+    /// Two names of 40 bytes or more with no space in them: each is one token (AU-253).
+    const LONG_CHINESE: &str = "北京市朝阳区老旧小区供水管网更新改造工程项目";
+    const LONG_JAPANESE: &str = "基幹業務システム刷新および移行計画";
+
+    /// AU-253: a long name with no space is found, exactly and with a typo, and is a candidate.
+    #[test]
+    fn a_long_name_without_spaces_is_found() {
+        let (engine, _dir) = engine_in_temp();
+        for name in [
+            LONG_CHINESE,
+            LONG_JAPANESE,
+            "Donaudampfschifffahrtsgesellschaftskapitaensprogramm",
+        ] {
+            assert!(name.len() >= 40, "{name}");
+            let pid = index(&engine, &Plan::new(name)).to_string();
+            for mode in [SearchMode::Exact, SearchMode::Fuzzy] {
+                let (hits, _) = engine.search_page(name, mode, None, 10, 0).unwrap();
+                assert!(hits.contains(&pid), "{mode:?} {name}: {hits:?}");
+            }
+            let hits = engine.candidates(&Plan::new(name), 10).unwrap();
+            assert!(hits.contains(&pid), "candidates {name}: {hits:?}");
+        }
+    }
+
+    /// AU-253: a name in a script written without spaces that differs by more than the two edits of a fuzzy term is a
+    /// candidate when it shares at least half of the query's character pairs, and one that shares only a common word is not.
+    #[test]
+    fn a_near_duplicate_of_an_unspaced_name_is_a_candidate() {
+        let (engine, _dir) = engine_in_temp();
+        let chinese = index(&engine, &Plan::new(LONG_CHINESE)).to_string();
+        let mut other = Plan::new("Orchard");
+        other.alternate_names = vec![LONG_JAPANESE.into()];
+        let japanese = index(&engine, &other).to_string();
+        for (query, pid) in [
+            (
+                "北京市朝阳区老旧小区供水管网更新改造二期工程建设项目",
+                &chinese,
+            ),
+            ("基幹業務システムの全面刷新および移行計画", &japanese),
+        ] {
+            let hits = engine.candidates(&Plan::new(query), 10).unwrap();
+            assert_eq!(hits, vec![pid.clone()], "{query}");
+        }
+        let unrelated = Plan::new("上海市浦东新区智慧交通信号控制系统建设项目");
+        assert_eq!(
+            engine.candidates(&unrelated, 10).unwrap(),
+            Vec::<String>::new()
+        );
+    }
+
+    /// AU-253: the pair route takes one place in four of those no identifier takes. Each shared pair adds to a score and a
+    /// fuzzy term adds one, so in one list many names of one template would push a plan found by identifier or alternate
+    /// name past the limit.
+    #[test]
+    fn the_pair_route_takes_no_place_from_the_other_routes() {
+        let (engine, _dir) = engine_in_temp();
+        let jira = |value: &str| PlanIdentifier {
+            scheme: IdentifierScheme::JiraProjectKey,
+            value: value.into(),
+        };
+        let mut by_identifier = Plan::new("Orchard");
+        by_identifier.identifiers = vec![jira("APOLLO")];
+        let mut by_alternate_name = Plan::new("Harbour");
+        by_alternate_name.alternate_names = vec!["Zeppelin".into()];
+        let templated: Vec<Plan> = (1..=60)
+            .map(|i| {
+                Plan::new(format!(
+                    "北京市朝阳区第{i}号老旧小区供水管网更新改造建设项目"
+                ))
+            })
+            .collect();
+        // Others, so that the pairs of the template are not in most plans, which would give them next to no weight.
+        let others: Vec<Plan> = (0..200)
+            .map(|i| Plan::new(format!("filler{i:03}")))
+            .collect();
+        engine
+            .write_plans(
+                templated
+                    .iter()
+                    .chain(&others)
+                    .map(|plan| (Uuid::new_v4(), Some(plan))),
+            )
+            .unwrap();
+        let by_identifier = index(&engine, &by_identifier).to_string();
+        let by_alternate_name = index(&engine, &by_alternate_name).to_string();
+
+        let mut query = Plan::new("北京市朝阳区老旧小区供水管网更新改造建设项目");
+        query.alternate_names = vec!["Zeppelin".into()];
+        query.identifiers = vec![jira("APOLLO")];
+        let hits = engine.candidates(&query, 50).unwrap();
+        assert!(hits.contains(&by_identifier), "identifier: {hits:?}");
+        assert!(
+            hits.contains(&by_alternate_name),
+            "alternate name: {hits:?}"
+        );
+        // The pairs fill their share and what the other routes leave, each plan once.
+        assert_eq!(hits.len(), 50);
+        assert_eq!(hits.iter().collect::<HashSet<_>>().len(), 50);
+    }
+
+    /// AU-253: a fuzzy term of one or two characters matches every word as short, so the fuzzy route alone can have more
+    /// plans than the limit. A share of the places is kept for the pairs, near the start of the list too, and a plan with
+    /// the query's identifier stays first.
+    #[test]
+    fn a_plan_found_only_by_pairs_is_not_pushed_out_by_fuzzy_hits() {
+        let (engine, _dir) = engine_in_temp();
+        let short: Vec<Plan> = (0..60)
+            .map(|i| Plan::new(format!("道路照明工程{i:02}（一期）")))
+            .collect();
+        engine
+            .write_plans(short.iter().map(|plan| (Uuid::new_v4(), Some(plan))))
+            .unwrap();
+        let near = index(&engine, &Plan::new("供水管网更新改造与修复")).to_string();
+        let mut query = Plan::new("供水管网改造（一期）");
+        let hits = engine.candidates(&query, 50).unwrap();
+        assert!(hits.contains(&near), "near-duplicate: {hits:?}");
+        assert_eq!(hits.len(), 50, "the places not used go to the other routes");
+        // check-duplicates asks for more than it scores, and takes the beginning.
+        let hits = engine.candidates(&query, 2000).unwrap();
+        assert!(
+            hits.iter().take(50).any(|pid| *pid == near),
+            "near the start: {hits:?}"
+        );
+
+        let mut by_identifier = Plan::new("Orchard");
+        by_identifier.identifiers = vec![PlanIdentifier {
+            scheme: IdentifierScheme::JiraProjectKey,
+            value: "APOLLO-7".into(),
+        }];
+        let by_identifier_pid = index(&engine, &by_identifier).to_string();
+        query.identifiers = by_identifier.identifiers;
+        assert_eq!(
+            engine.candidates(&query, 1).unwrap(),
+            vec![by_identifier_pid]
+        );
+    }
+
+    /// AU-253: a plan that more than one route finds is a candidate once.
+    #[test]
+    fn a_plan_that_two_routes_find_is_a_candidate_once() {
+        let (engine, _dir) = engine_in_temp();
+        let mut plan = Plan::new("北京市老旧小区供水管网改造工程");
+        plan.identifiers = vec![PlanIdentifier {
+            scheme: IdentifierScheme::JiraProjectKey,
+            value: "APOLLO".into(),
+        }];
+        // Found by its identifier, by a fuzzy term and by its pairs.
+        let all = index(&engine, &plan).to_string();
+        // Found by a fuzzy term and by its pairs.
+        let two = index(&engine, &Plan::new("北京市老旧小区供水管网改造项目")).to_string();
+        // Found by its pairs only.
+        let pairs = index(
+            &engine,
+            &Plan::new("北京市老旧小区供水管网更新改造修复工程"),
+        )
+        .to_string();
+        let hits = engine.candidates(&plan, 10).unwrap();
+        assert_eq!(hits.len(), 3, "{hits:?}");
+        assert_eq!(
+            hits.iter().cloned().collect::<HashSet<_>>(),
+            HashSet::from([all, two, pairs])
+        );
+    }
+
+    /// AU-253: an index made before the long names were kept is made again, and no longer says that it is complete, so the
+    /// next start fills it from the database.
+    #[test]
+    fn an_index_from_before_is_made_again_and_is_not_complete() {
+        use tantivy::schema::{FAST, STORED, STRING, Schema, TEXT};
+
+        let dir = TempDir::new().unwrap();
+        // The schema of 0.4.4.
+        let mut old = Schema::builder();
+        old.add_text_field("pid", STRING | STORED);
+        for name in [
+            "name",
+            "alternate_names",
+            "name_phonetic",
+            "identifiers",
+            "keywords",
+            "tags",
+            "goals",
+            "owner_org_name",
+        ] {
+            old.add_text_field(name, TEXT);
+        }
+        for name in ["code", "owner_org_id", "kind", "status"] {
+            old.add_text_field(name, STRING);
+        }
+        old.add_text_field("active", STRING | FAST);
+        let index_before = tantivy::Index::create_in_dir(dir.path(), old.build()).unwrap();
+        let mut writer: IndexWriter = index_before.writer(15_000_000).unwrap();
+        writer.add_document(TantivyDocument::default()).unwrap();
+        writer.commit().unwrap();
+        drop(writer);
+        std::fs::write(dir.path().join(COMPLETE_FILE), "42").unwrap();
+
+        let engine = SearchEngine::new(dir.path()).unwrap();
+        assert_eq!(engine.complete_through(), None);
+        assert_eq!(engine.stats().unwrap().num_docs, 0);
+        let pid = index(&engine, &Plan::new(LONG_CHINESE)).to_string();
+        let (hits, _) = engine
+            .search_page(LONG_CHINESE, SearchMode::Exact, None, 10, 0)
+            .unwrap();
+        assert_eq!(hits, vec![pid]);
+
+        // The same schema again is kept, with what it holds and its mark.
+        engine.set_complete(Some(7)).unwrap();
+        drop(engine);
+        let engine = SearchEngine::new(dir.path()).unwrap();
+        assert_eq!(engine.complete_through(), Some(7));
+        assert_eq!(engine.stats().unwrap().num_docs, 1);
+    }
+
+    /// AU-253: an index another process is writing to is not made again under it.
+    #[test]
+    fn an_index_in_use_is_not_made_again() {
+        let dir = TempDir::new().unwrap();
+        let mut old = tantivy::schema::Schema::builder();
+        old.add_text_field("pid", tantivy::schema::STRING | tantivy::schema::STORED);
+        let index_before = tantivy::Index::create_in_dir(dir.path(), old.build()).unwrap();
+        let writer: IndexWriter = index_before.writer(15_000_000).unwrap();
+        std::fs::write(dir.path().join(COMPLETE_FILE), "42").unwrap();
+        assert!(SearchEngine::new(dir.path()).is_err());
+        assert!(dir.path().join(COMPLETE_FILE).exists());
+        drop(writer);
     }
 
     /// Writers that share a commit (CQ-10) still each see their own write once they return, and

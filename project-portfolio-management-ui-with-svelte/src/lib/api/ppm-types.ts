@@ -5634,12 +5634,22 @@ export interface UtilizationFigure {
   at_or_over_capacity: boolean;
 }
 
-/** `GET /api/capacity/utilization`: one figure for the team, a list by person. The `note` is English. */
+/** One plan's group figure, with `by=plan`. */
+export interface PlanUtilizationFigure extends UtilizationFigure {
+  plan_pid: string;
+  people_counted: number;
+}
+
+/** `GET /api/capacity/utilization`: one figure for the team, a list by person (and by plan, which no page asks for).
+ * The `note` is English. */
 export interface Utilization {
   by: string;
   window_days: number;
-  utilization: UtilizationFigure | UtilizationFigure[];
+  utilization:
+    UtilizationFigure | UtilizationFigure[] | PlanUtilizationFigure[];
   people_counted?: number;
+  /** With `by=plan`: the plans refused by the readability check made after the entries are read. */
+  omitted_unreadable?: number;
   suppression: { floor_minutes: number; min_group_people: number };
   /** True when there were more entries or non-working periods than the service reads. */
   truncated?: boolean;

@@ -191,3 +191,49 @@ test("choosing one of a plan's records says which kinds were cut", async ({
     "Issues: the list stops at 3. There may be more.",
   ]);
 });
+
+// AU-273: the proposals list is cut too, on its own page and on the roadmap.
+const proposal = (i: number) => ({
+  pid: `p${i}`,
+  title: `Proposal ${i}`,
+  summary: null,
+  kind_target: "projects",
+  sponsor_ref: null,
+  strategic_rationale: null,
+  requested_minor: null,
+  currency: null,
+  status: "draft",
+  promoted_plan_pid: null,
+  external_ask: false,
+  tradeoff: null,
+});
+
+for (const [count, said] of [
+  [200, true],
+  [199, false],
+] as const)
+  test(`the intake board with ${count} proposals ${said ? "says" : "does not say"} that the list stops`, async ({
+    page,
+  }) => {
+    await page.route("**/api/proposals*", (r) =>
+      r.fulfill({ json: many(count, proposal) }),
+    );
+    await page.goto("/en-001/proposals");
+    await expect(page.getByRole("rowheader").first()).toBeVisible();
+    if (said)
+      await expect(stops(page)).toHaveText(
+        "The list stops at 200. There may be more.",
+      );
+    else await expect(stops(page)).toHaveCount(0);
+  });
+
+test("the roadmap names which of its two lists stops", async ({ page }) => {
+  await page.route("**/api/ideas*", (r) => r.fulfill({ json: [idea(1)] }));
+  await page.route("**/api/proposals*", (r) =>
+    r.fulfill({ json: many(200, proposal) }),
+  );
+  await page.goto("/en-001/roadmap");
+  await expect(stops(page)).toHaveText(
+    "Proposal: the list stops at 200. There may be more.",
+  );
+});

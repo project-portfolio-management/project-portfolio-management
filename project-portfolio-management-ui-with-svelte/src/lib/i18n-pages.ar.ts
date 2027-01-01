@@ -6444,10 +6444,14 @@ export const PAGES_AR: Record<PageKey, string> &
   "p.commitments.committed_hint":
     "رقم من 0 إلى 1000، مكتوب بالطريقة التي تكتب بها الأرقام. الصفر يسحب رقم طلب أُرسل إلى خدمة القوى العاملة.",
   "p.commitments.delivered": "المُسلَّم (مكافئ الدوام الكامل، اختياري)",
-  "p.commitments.delivered_hint": "ما سُلِّم فعلًا، إن كان معروفًا.",
+  "p.commitments.delivered_hint":
+    "ما سُلِّم فعلًا، إن كان معروفًا. إذا تُرك فارغًا، يبقى الرقم المحفوظ من قبل.",
   "p.commitments.fte_invalid":
     "رقم من 0 إلى 1000، مكتوب بالطريقة التي تكتب بها الأرقام.",
   "p.commitments.note": "ملاحظة (اختياري)",
+  "p.commitments.note_hint": "إذا تُركت فارغة، تبقى الملاحظة المحفوظة من قبل.",
+  "p.commitments.clear_delivered": "إزالة رقم المُسلَّم المحفوظ",
+  "p.commitments.clear_note": "إزالة الملاحظة المحفوظة",
   "p.commitments.save": "حفظ الالتزام",
   "p.commitments.saved": "تم الحفظ: {pool}، {plan}، {month}.",
   "p.commitments.not_found": "لم يُعثر على هذا البرنامج، أو لا يمكنك قراءته.",

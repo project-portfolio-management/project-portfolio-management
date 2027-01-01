@@ -25,6 +25,8 @@ const form = (over: Partial<CommitmentForm> = {}): CommitmentForm => ({
   committed: "1.5",
   delivered: "",
   note: "",
+  clearDelivered: false,
+  clearNote: false,
   ...over,
 });
 
@@ -38,6 +40,26 @@ const send = (over: Partial<PeerDemandSend>): PeerDemandSend => ({
 
 afterEach(() => {
   i18n.set("en-001");
+});
+
+// AU-255: the service keeps a delivered figure or a note the body leaves out; `null` is how one is removed.
+describe("readForm and what is already saved (AU-255)", () => {
+  it("leaves a blank delivered figure and note out, so what is saved stays", () => {
+    const body = readForm(form({ note: "  " }), "en-001").body;
+    expect(body).not.toHaveProperty("delivered_fte");
+    expect(body).not.toHaveProperty("note");
+  });
+
+  it("sends null for each one ticked to be removed, whatever its box still holds", () => {
+    expect(
+      readForm(form({ clearDelivered: true, delivered: "lots" }), "en-001"),
+    ).toMatchObject({ problems: [], body: { delivered_fte: null } });
+    expect(
+      readForm(form({ clearNote: true, note: "old" }), "en-001").body,
+    ).toMatchObject({ note: null });
+    const one = readForm(form({ clearNote: true, delivered: "1" }), "en-001");
+    expect(one.body).toMatchObject({ delivered_fte: 1, note: null });
+  });
 });
 
 describe("readForm", () => {

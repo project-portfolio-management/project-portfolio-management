@@ -146,6 +146,55 @@ async fn import_is_idempotent_reports_every_bad_row_and_reconciles() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-261: a `pid` that names no live plan ends the row. Its other keys are not tried, so it cannot write over the
+/// plan they name.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_row_with_an_unknown_pid_does_not_fall_through_to_another_key() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let keys = json!({
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": format!("K{tag}") }],
+            "owner_org_id": format!("organization:{tag}"),
+            "code": "C-1",
+        });
+        let mut held = keys.clone();
+        held["name"] = json!(format!("Held {tag}"));
+        let made = request.post("/api/plans").json(&held).await;
+        made.assert_status_ok();
+        let pid = made.json::<Value>()["pid"]
+            .as_str()
+            .expect("pid")
+            .to_string();
+        let before = plan_count(&request).await;
+
+        // A pid from nowhere, beside the identifier and the owner's code of the plan above.
+        let mut row = keys.clone();
+        row["pid"] = json!(uuid::Uuid::new_v4().to_string());
+        row["name"] = json!("Written over");
+        let (_, r) = import(&request, "jsonl", &row.to_string(), None, "create").await;
+        let st = job(&request, r["job_id"].as_str().expect("job id")).await;
+        assert_eq!(st["counts"]["failed"], 1, "{st}");
+        assert_eq!(st["counts"]["updated"], 0, "{st}");
+        assert_eq!(st["counts"]["created"], 0, "{st}");
+        let report = request
+            .get(st["errors_url"].as_str().expect("a report"))
+            .await
+            .text();
+        assert!(report.contains(",pid,unknown_pid,"), "{report}");
+        let seen: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+        assert_eq!(seen["name"], held["name"], "{seen}");
+        assert_eq!(plan_count(&request).await, before);
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
@@ -215,6 +264,139 @@ async fn a_keyless_duplicate_is_held_for_review_and_never_created_or_merged() {
             job(&request, j2["job_id"].as_str().unwrap()).await["counts"]["created"],
             1
         );
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-262: two held rows with one key, or a key given to a plan since the row was held, must not be confirmed into two
+/// plans with that key.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_held_row_whose_key_a_plan_has_since_is_not_confirmed() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let jira = |name: &str, key: String| {
+            json!({ "name": format!("{name} {tag}"),
+                    "identifiers": [{ "scheme": "JiraProjectKey", "value": key }] })
+        };
+        for body in [
+            jira("Billing", format!("BILL{tag}")),
+            jira("Payroll", format!("PAY{tag}")),
+        ] {
+            request
+                .post("/api/plans")
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        let held = |row: Value| {
+            let request = &request;
+            async move {
+                let (_, r) = import(request, "jsonl", &row.to_string(), None, "create").await;
+                let st = job(request, r["job_id"].as_str().expect("job id")).await;
+                assert_eq!(st["counts"]["queued_for_review"], 1, "{st}");
+                let queue: Value = request
+                    .get(st["review_url"].as_str().expect("a queue"))
+                    .await
+                    .json();
+                queue[0]["pid"].as_str().expect("an item").to_string()
+            }
+        };
+        let confirm = |item: String| {
+            let request = &request;
+            async move {
+                request
+                    .post(&format!("/api/plans/review-queue/{item}/confirm"))
+                    .await
+                    .status_code()
+                    .as_u16()
+            }
+        };
+        // The same row held by two imports: one confirmation makes the plan, the other is refused.
+        let first = held(jira("Invoices", format!("bill{tag}"))).await;
+        let second = held(jira("Invoices", format!("bill{tag}"))).await;
+        let before = plan_count(&request).await;
+        assert_eq!(confirm(first).await, 200);
+        assert_eq!(confirm(second.clone()).await, 409);
+        assert_eq!(plan_count(&request).await, before + 1);
+        // A plan given the key after the row was held.
+        let third = held(jira("Wages", format!("pay{tag}"))).await;
+        request
+            .post("/api/plans")
+            .json(&jira("Pensions", format!("pay{tag}")))
+            .await
+            .assert_status_ok();
+        assert_eq!(confirm(third).await, 409);
+        assert_eq!(plan_count(&request).await, before + 2);
+        // A refused item is still there to reject.
+        request
+            .post(&format!("/api/plans/review-queue/{second}/reject"))
+            .await
+            .assert_status_ok();
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-262: a key that differs from a plan's only in what the matcher ignores would make a certain duplicate. The row
+/// is held for review, whatever `on_keyless` says; it is neither created nor written over the plan.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_key_that_differs_only_in_case_is_held_for_review() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let jira = |name: &str, key: String| {
+            json!({ "name": format!("{name} {tag}"),
+                    "identifiers": [{ "scheme": "JiraProjectKey", "value": key }] })
+        };
+        let owned = |name: &str, code: String| {
+            json!({ "name": format!("{name} {tag}"), "owner_org_id": format!("organization:{tag}"),
+                    "code": code })
+        };
+        for body in [
+            jira("Billing", format!("BILL{tag}")),
+            owned("Ledger", format!("LG-{tag}")),
+        ] {
+            request
+                .post("/api/plans")
+                .json(&body)
+                .await
+                .assert_status_ok();
+        }
+        let before = plan_count(&request).await;
+        // Against stored plans, and against a plan an earlier row of the same file made.
+        let file = [
+            jira("Invoices", format!("bill{tag}")),
+            owned("Journal", format!("lg {tag}")),
+            jira("Payroll", format!("PAY{tag}")),
+            jira("Wages", format!("pay{tag}")),
+        ]
+        .map(|v| v.to_string())
+        .join("\n");
+        let (_, r) = import(&request, "jsonl", &file, None, "create").await;
+        let st = job(&request, r["job_id"].as_str().expect("job id")).await;
+        assert_eq!(st["counts"]["created"], 1, "{st}");
+        assert_eq!(st["counts"]["queued_for_review"], 3, "{st}");
+        assert_eq!(st["counts"]["updated"], 0, "{st}");
+        assert_eq!(plan_count(&request).await, before + 1);
+        let queue: Value = request
+            .get(st["review_url"].as_str().expect("a queue"))
+            .await
+            .json();
+        for item in queue.as_array().expect("items") {
+            assert_eq!(item["matches"].as_array().map(Vec::len), Some(1), "{item}");
+        }
     })
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
@@ -378,6 +560,248 @@ async fn export_masks_by_default_and_a_zero_row_export_is_still_audited() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// A plan with every field an import row might leave out.
+fn full_plan(name: &str) -> Value {
+    json!({ "kind": "Project", "name": name, "alternate_names": ["Old title"], "code": "KEEP-1",
+            "owner_org_id": "organization:3f2c6b7e-0000-4000-8000-0000000000aa",
+            "owner_org_name": "Acme Corporation Ltd",
+            "lead_ref": "person:3f2c6b7e-0000-4000-8000-000000000001", "status": "Active",
+            "goals": [{ "title": "Keep this goal" }], "start_date": "2026-01-05", "target_date": "2026-06-30",
+            "keywords": ["kept"], "tags": ["kept-tag"], "in_language": "en-GB",
+            "identifiers": [{ "scheme": "JiraProjectKey", "value": "KEEPME" }],
+            "same_as": ["https://pm.example.com/p/keep"] })
+}
+
+async fn made(request: &axum_test::TestServer, plan: &Value) -> (String, Value) {
+    let made: Value = request.post("/api/plans").json(plan).await.json();
+    let pid = made["pid"].as_str().expect("pid").to_string();
+    let stored: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+    (pid, stored)
+}
+
+async fn counts(request: &axum_test::TestServer, format: &str, body: &str) -> Value {
+    let (code, run) = import(request, format, body, None, "review").await;
+    assert_eq!(code, 202, "{run}");
+    job(request, run["job_id"].as_str().expect("job id")).await["counts"].clone()
+}
+
+/// AU-250: an import row changes only the columns or keys it carries.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_partial_import_row_keeps_what_it_leaves_out() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let (parent, _) = made(&request, &json!({ "name": "Partial row parent" })).await;
+        let mut plan = full_plan("Partial row plan");
+        plan["parent_ref"] = json!(parent);
+        let (pid, before) = made(&request, &plan).await;
+        let get = || async {
+            request
+                .get(&format!("/api/plans/{pid}"))
+                .await
+                .json::<Value>()
+        };
+
+        // Only three columns: every other field stays.
+        let csv = format!("pid,name,status\n{pid},Partial row renamed,Completed\n");
+        assert_eq!(counts(&request, "csv", &csv).await["updated"], 1);
+        let mut expected = before.clone();
+        expected["name"] = json!("Partial row renamed");
+        expected["status"] = json!("Completed");
+        assert_eq!(
+            get().await,
+            expected,
+            "a CSV without a column keeps the field"
+        );
+
+        // The same for a JSONL line without a key.
+        let line = json!({ "pid": pid, "name": "Partial row renamed again" }).to_string();
+        assert_eq!(counts(&request, "jsonl", &line).await["updated"], 1);
+        expected["name"] = json!("Partial row renamed again");
+        assert_eq!(
+            get().await,
+            expected,
+            "a JSONL line without a key keeps the field"
+        );
+
+        // A row that states nothing new changes nothing.
+        assert_eq!(counts(&request, "jsonl", &line).await["unchanged"], 1);
+
+        // A short row has no cell for its last columns, so they are not stated either.
+        let csv = format!("pid,name,code,tags\n{pid},Partial row renamed again\n");
+        assert_eq!(counts(&request, "csv", &csv).await["unchanged"], 1);
+
+        // A column that is there with a blank cell clears the field.
+        let csv = format!("pid,name,code,tags\n{pid},Partial row renamed again,,\n");
+        assert_eq!(counts(&request, "csv", &csv).await["updated"], 1);
+        expected["code"] = Value::Null;
+        expected["tags"] = json!([]);
+        assert_eq!(get().await, expected, "a blank cell clears the field");
+
+        // As does a JSONL key given as null, or as an empty list.
+        let line = json!({ "pid": pid, "name": "Partial row renamed again",
+                           "start_date": null, "parent_ref": null, "keywords": [] })
+        .to_string();
+        assert_eq!(counts(&request, "jsonl", &line).await["updated"], 1);
+        expected["start_date"] = Value::Null;
+        expected["parent_ref"] = Value::Null;
+        expected["keywords"] = json!([]);
+        assert_eq!(get().await, expected, "null and [] clear the field");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-250: a full export imported again changes nothing, in either format.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_full_export_imports_again_unchanged() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let (parent, _) = made(&request, &full_plan("Whole round trip full")).await;
+        made(&request, &json!({ "name": "Whole round trip bare" })).await;
+        // A parent, a relationship, a phase and a status that is not one of the fixed words.
+        made(
+            &request,
+            &json!({ "name": "Whole round trip child", "parent_ref": parent, "phase": "Executing",
+                     "status": { "Custom": "Paused" },
+                     "relationships": [{ "relation": "DependsOn", "plan_id": parent }] }),
+        )
+        .await;
+        for format in ["csv", "jsonl"] {
+            let exported: Value = request
+                .post("/api/plans/export")
+                .json(&json!({ "name_like": "Whole round trip", "format": format, "masking_profile": "full" }))
+                .await
+                .json();
+            let eid = exported["job_id"].as_str().expect("job id");
+            let file = request
+                .get(&format!("/api/plans/export/{eid}/download"))
+                .await
+                .text();
+            let counts = counts(&request, format, &file).await;
+            assert_eq!(counts["unchanged"], 3, "{format}: {counts}\n{file}");
+        }
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-252: a masked export does not name the lead, so importing it keeps the lead of a plan with no owner to tell the
+/// mask by. A row that names the lead as empty still removes it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_masked_export_keeps_the_lead_of_a_plan_with_no_owner() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let lead = "person:3f2c6b7e-0000-4000-8000-000000000001";
+        let made: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Led with no owner", "lead_ref": lead }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().expect("pid").to_string();
+        let run = |format: &'static str, body: String| {
+            let request = &request;
+            async move {
+                let (code, run) = import(request, format, &body, None, "review").await;
+                assert_eq!(code, 202, "{run}");
+                job(request, run["job_id"].as_str().expect("job id")).await["counts"].clone()
+            }
+        };
+        let get = || async {
+            request
+                .get(&format!("/api/plans/{pid}"))
+                .await
+                .json::<Value>()
+        };
+        for format in ["jsonl", "csv"] {
+            let exported: Value = request
+                .post("/api/plans/export")
+                .json(&json!({ "name_like": "Led with no owner", "format": format }))
+                .await
+                .json();
+            let eid = exported["job_id"].as_str().expect("job id");
+            let file = request
+                .get(&format!("/api/plans/export/{eid}/download"))
+                .await
+                .text();
+            let counts = run(format, file.clone()).await;
+            assert_eq!(get().await["lead_ref"], lead, "{format}: {file}");
+            assert_eq!(counts["unchanged"], 1, "{format}: {counts}");
+            assert!(!file.contains("lead_ref"), "{format}: {file}");
+        }
+
+        // Naming the lead as empty removes it: a JSON null, or a blank cell in a lead_ref column.
+        let line =
+            json!({ "pid": pid, "name": "Led with no owner", "kind": "Project", "lead_ref": null });
+        assert_eq!(run("jsonl", line.to_string()).await["updated"], 1);
+        assert_eq!(get().await["lead_ref"], Value::Null);
+        let csv = format!("pid,kind,name,lead_ref\n{pid},Project,Led with no owner,{lead}\n");
+        assert_eq!(run("csv", csv).await["updated"], 1);
+        assert_eq!(get().await["lead_ref"], lead);
+        let csv = format!("pid,kind,name,lead_ref\n{pid},Project,Led with no owner,\n");
+        assert_eq!(run("csv", csv).await["updated"], 1);
+        assert_eq!(get().await["lead_ref"], Value::Null);
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-251: rows that carry a placeholder where an identifier goes are not one plan.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_placeholder_identifier_updates_no_plan() {
+    axa_test::own_process!();
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let before = plan_count(&request).await;
+        let rows = ["Roof repair", "Payroll audit", "Bridge survey"]
+            .map(|name| {
+                json!({ "name": name,
+                        "identifiers": [{ "scheme": "JiraProjectKey", "value": "N/A" }] })
+                .to_string()
+            })
+            .join("\n");
+        let (code, run) = import(&request, "jsonl", &rows, None, "create").await;
+        assert_eq!(code, 202, "{run}");
+        let j = job(&request, run["job_id"].as_str().expect("job id")).await;
+        assert_eq!(j["counts"]["updated"], 0, "{j}");
+        assert_eq!(j["counts"]["created"], 3, "{j}");
+        assert_eq!(plan_count(&request).await, before + 3);
+
+        // The same owner and a code that says there is none is no key either.
+        let row = |name: &str| {
+            json!({ "name": name, "code": "TBD",
+                    "owner_org_id": "organization:3f2c6b7e-0000-4000-8000-0000000000aa" })
+            .to_string()
+        };
+        let rows = [row("Harbour lights"), row("Orchard drainage")].join("\n");
+        let (_, run) = import(&request, "jsonl", &rows, None, "create").await;
+        let j = job(&request, run["job_id"].as_str().expect("job id")).await;
+        assert_eq!(j["counts"]["created"], 2, "{j}");
+        assert_eq!(j["counts"]["updated"], 0, "{j}");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 /// AU-31: the default export is the redacted one; importing it again must not store the redaction.
 #[tokio::test]
 #[serial]
@@ -426,6 +850,81 @@ async fn re_importing_a_masked_export_keeps_what_was_hidden() {
         }
     })
     .await;
+}
+
+/// AU-259: data the format cannot hold is refused, never read as something else or passed over.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_malformed_import_is_refused_and_writes_nothing() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let before = plan_count(&request).await;
+        let run = |format: &'static str, body: String| {
+            let request = &request;
+            async move {
+                let (code, r) = import(request, format, &body, None, "create").await;
+                assert_eq!(code, 202, "{r}");
+                job(request, r["job_id"].as_str().expect("job id")).await
+            }
+        };
+
+        // Rows that fail one by one.
+        for (format, body, field) in [
+            (
+                "csv",
+                format!("name,code,owner_org_id\nAcme, Inc {tag},AC-1,org-1\n"),
+                ",,decode,",
+            ),
+            (
+                "jsonl",
+                json!({ "name": format!("Dated {tag}"), "targetDate": "2027-01-01" }).to_string(),
+                ",targetDate,unmapped_field,",
+            ),
+        ] {
+            let st = run(format, body).await;
+            assert_eq!(st["status"], "completed_with_errors", "{st}");
+            assert_eq!(st["counts"]["failed"], 1, "{st}");
+            assert_eq!(st["counts"]["created"], 0, "{st}");
+            let report = request
+                .get(st["errors_url"].as_str().expect("a report"))
+                .await
+                .text();
+            assert!(report.contains(field), "{report}");
+        }
+
+        // Files that cannot be read at all.
+        for body in [
+            format!("name,code,name\nOne {tag},x,Two {tag}\n"),
+            format!("name\rOne {tag}\rTwo {tag}\r"),
+        ] {
+            let st = run("csv", body).await;
+            assert_eq!(st["status"], "failed", "{st}");
+            assert!(st["failure_reason"].is_string(), "{st}");
+        }
+        assert_eq!(plan_count(&request).await, before, "nothing was written");
+
+        // A byte order mark is not data.
+        for (format, body) in [
+            ("csv", format!("\u{feff}name\nMarked csv {tag}\n")),
+            (
+                "jsonl",
+                format!(
+                    "\u{feff}{}\n",
+                    json!({ "name": format!("Marked jsonl {tag}") })
+                ),
+            ),
+        ] {
+            let st = run(format, body).await;
+            assert_eq!(st["counts"]["created"], 1, "{st}");
+        }
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
 #[tokio::test]
@@ -589,6 +1088,44 @@ async fn an_export_whose_audit_row_cannot_be_written_publishes_no_file() {
         }
         let root = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR").unwrap();
         assert_eq!(files(std::path::Path::new(&root)), 0, "no file is left in the store");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// AU-260: a parameter the import does not have, `dry_run` above all, is refused before anything is stored.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_import_refuses_a_parameter_it_does_not_have() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let jobs = || async {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM bulk_jobs")
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        let (before, jobs_before) = (plan_count(&request).await, jobs().await);
+        for query in [
+            "dry_run=true",
+            "dry_run=false",
+            "format=jsonl&dedupe_mode=skip",
+            "on_keyles=review",
+        ] {
+            let response = request
+                .post(&format!("/api/plans/import?{query}"))
+                .content_type("text/plain")
+                .bytes(Bytes::from(json!({ "name": "Only rehearsed" }).to_string()))
+                .await;
+            assert_eq!(response.status_code(), 400, "{query}: {}", response.text());
+        }
+        assert_eq!(plan_count(&request).await, before, "nothing was written");
+        assert_eq!(jobs().await, jobs_before, "no job was queued");
     })
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };

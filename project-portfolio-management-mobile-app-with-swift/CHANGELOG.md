@@ -9,6 +9,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — "Check address" accepted any site that answered (AU-275, 2027-01-01)
+
+It now says the service is ready only when the answer is a success whose JSON has `"ok": true`. Another successful answer, and a `404`,
+say that the address answered but not as the portfolio service. The stub's readiness answer is now the service's. View-model tests (failed
+before).
+
+- **Not done:** another site that answers `{"ok": true}` at `/_health/ready` is still accepted. **Save and continue** does not check the
+  address. A `401`, `403` or other status is said as an unexpected answer, as before. Not tried against a running service, and VoiceOver
+  was not tried. The new English words are machine-written (by an AI model) and no person has reviewed them.
+
+### Fixed — part of a word found nothing, without saying why (AU-277, 2027-01-01)
+
+The service's search matches whole words, and the app searches as the person types, so "harb" said only that no plans match. That message
+now adds "Search finds whole words.", and the note on a cut list asks for more words of the name. The stub matched parts of words, which
+hid this; it now matches any one whole word of the name. Tests (failed before).
+
+- **Not done:** the search itself is unchanged, so part of a word still finds nothing. The stub searches the name only and does not copy
+  the service's query syntax or its limit on a word's length. VoiceOver was not tried. The new English words are machine-written (by an AI
+  model) and no person has reviewed them.
+
 ### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
 
 A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a

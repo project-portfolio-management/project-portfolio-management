@@ -9,7 +9,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t } from "#lib/i18n.svelte.js";
-  import { formatPercentValue } from "#lib/locale-format.js";
+  import { formatPercentValue, formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import { PpmClient, type CapacityView } from "#lib/api/ppm.js";
   import CapacityMeter from "#lib/components/CapacityMeter.svelte";
@@ -62,7 +62,7 @@
 </form>
 
 {#if view}
-  <p class="small muted">{t("p.capacity.window", { from: view.from, to: view.to })}</p>
+  <p class="small muted">{t("p.capacity.window", { from: formatDate(view.from), to: formatDate(view.to) })}</p>
   <ul class="legend small" aria-label={t("p.capacity.legend")}>
     <li><span class="mk">○</span> {t("p.capacity.within_capacity")}</li>
     <li><span class="mk">◐</span> {t("p.capacity.within_capacity_but_committing_the")}</li>

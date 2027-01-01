@@ -176,10 +176,10 @@ is expressed by `parent_ref`, never by a collection boundary.
 7. `POST /api/plans/check-duplicates` — match a query against stored
    active plans; return those above threshold, ranked. The 200 candidates
    scored are the search index's first 200 **that the caller can see**: a
-   hidden one takes no place (AU-58). It reads at most 2,000 of the index's
-   candidates to find them, so a duplicate behind more hidden ones than
+   hidden one takes no place (AU-58). It reads at most 2,000 candidates of each
+   of the index's routes to find them, so a duplicate behind more hidden ones than
    that is not found, and the answer does not say so. A keyless row of a bulk import is checked the same way, against
-   the first 50 candidates that are not private or marked out of the importer's reach, of at most 2,000 read (AU-70). `POST
+   the first 50 candidates that are not private or marked out of the importer's reach, of at most 2,000 read from each route (AU-70). `POST
    /api/plans/deduplicate` — batch scan of active plans into the review
    queue (status `Pending`/`Confirmed`/`Rejected`/`AutoMerged`).
 8. `POST /api/plans/merge` — fold a duplicate into **any** survivor
@@ -196,7 +196,7 @@ is expressed by `parent_ref`, never by a collection boundary.
    each check for a containment cycle and write while holding one lock (`plan_reparent`), so two at once cannot link
    plans into a loop; a merge also reads both plans again once it holds the lock (AU-75). The merge record is written
    in the same transaction, and one that cannot be written refuses the merge (AU-80). An edit that keeps the parent it read
-   locks the plan and reads its parent again; a plan moved meanwhile answers `409`, and a bulk-import row for it fails as `moved` (AU-80). `GET /api/plans/merges/recent` — merge history.
+   locks the plan and reads its parent again; a plan moved meanwhile answers `409`, and a bulk-import row that names the parent it read for it fails as `moved` (AU-80); a row that names no parent is applied and the new parent stays (AU-250). `GET /api/plans/merges/recent` — merge history.
 9. Operational sub-resource CRUD on **any** plan (separate tables keyed
    by the parent plan `pid`):
 - **Goals** — `…/plans/{pid}/goals` (also part of the matcher payload
@@ -374,7 +374,9 @@ one. An import job has no token, so the stages whose plans its requester reads i
 queued; any other stage counts as redacted. Outer spaces around a redacted value are ignored (CSV cells are trimmed already). Any other value is stored
 as sent. Not covered: a create; a redacted row that does not find its plan by `pid` or identifier; a body with no
 redacted owner to recognise (no owner, or one too short to redact) sent by a caller who reads in full, which removes
-the lead if it omits it; and a bulk row of a job queued before the stages were recorded.
+the lead if it omits it (a bulk row removes it only by naming it empty: one without a `lead_ref` column or key keeps
+the stored lead, and a masked bulk export carries neither, AU-252; the per-plan `/export` and `/masked` answers still
+carry `lead_ref: null`, and sending one back still removes it); and a bulk row of a job queued before the stages were recorded.
 
 ### 9.2 Match / dedupe / merge
 
@@ -426,6 +428,9 @@ right internal or external expert:
 | POST | `/api/reviews/{pid}/respond` | Accept / decline |
 | POST | `/api/reviews/{pid}/submit` | Verdict: `score` 0–100 (optional), `recommendation` advance/hold/reject, `comment` |
 | DELETE | `/api/reviews/{pid}` | Withdraw an invitation (a submitted verdict cannot be withdrawn) |
+
+A respond, submit or withdraw writes only if the review still has the status the request read: of two such requests
+made together, the later is `409` and changes nothing, so a verdict is not replaced or withdrawn (AU-257).
 
 Reviewers are `EntityRef` URNs (`person:` / `worker:` /
 `organization:`) — **never raw email**; an outside expert is a record in
@@ -512,7 +517,13 @@ components — `roi` (25 %), `strategic_alignment` (20 %),
 `priority` (10 %, from the `moscow:<band>` tag), `momentum` (5 %) —
 tunable via `PROJECT_PORTFOLIO_MANAGEMENT_SMART_SCORE_WEIGHTS` (a
 complete map summing to 10 000 basis points; anything else is warned
-about and ignored wholesale). **Absent evidence is absent, not zero**:
+about and ignored wholesale). `strategic_alignment` is the weight of the
+plan's heaviest objective link over the greatest weight a link takes
+(`strategy::MAX_OBJECTIVE_WEIGHT`, 5), so weight 1 is 0.2 and weight 5 is 1.0
+(AU-254). A link of weight 5 therefore never lowers a score. A lighter link
+counts as weaker alignment and can lower one, as a low review score can; so
+can the weight 3 that setting a primary aim gives an unlinked plan.
+**Absent evidence is absent, not zero**:
 a missing component is dropped, the rest renormalize, every gap is
 named in `missing`, and `coverage` reports how much of the weight had
 data behind it. No evidence at all ⇒ `score: null` and band `unscored`,
@@ -529,6 +540,12 @@ reported as no ROI evidence rather than silently summed.
 the count behind each, and `ready` is simply "no check failed". The
 funnel reports every phase even at zero, and items whose phase cannot be
 resolved are counted separately rather than absorbed.
+
+**Canvas item promotion** (`POST /api/canvases/{pid}/items/{item_pid}/promote`,
+to an idea, risk or objective): an item is promoted once. The write requires an
+item that is still live and unpromoted, so of two promotions made together one
+is `409` and leaves no target and no audit row, and an item deleted meanwhile is
+`409` too (AU-258).
 
 ### 9.5 Audit / events / docs / metrics
 
@@ -648,7 +665,7 @@ The five uniform endpoints on the plans collection
 ([`agents/share/bulk-import-export.md`](../../spec/bulk-import-export.md) §4):
 
 ```text
-POST /api/plans/import         202 {job_id}
+POST /api/plans/import         202 {job_id}   ?format, on_keyless; any other parameter (dry_run) is 400 (AU-260)
 GET  /api/plans/import/{id}     status + counts + errors_url + review_url
 POST /api/plans/export         202 {job_id}
 GET  /api/plans/export/{id}     status + download_url
@@ -658,10 +675,17 @@ GET  /api/plans/bulk-jobs       list (filter by kind/status)
 **Stable upsert key** = a deterministic external PM identifier
 (`JiraProjectKey` / `AsanaGid` / `TrelloBoardId` / `MsProjectId` /
 `GitHubProjectId` / `LinearId` / `Uri` / `Uuid`) or owner-scoped `code`
-(with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid`, each found by an index
+(with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid` (a placeholder such as
+`N/A` or `-` is no key, as identifier, owner or code, AU-251; root spec §5), each found by an index
 (AU-136; root spec §10); keyless rows run the
 normal duplicate detection → review queue (`provenance = import`),
-kind-agnostic. CSV flattens every repeated/nested field to a
+kind-agnostic. A row that finds its plan changes only the columns or keys it
+has; one it has and leaves empty clears the field (AU-250; root spec §5). A JSONL key that is no column, and a CSV row with more cells
+than its header, fail their row; a CSV header that names a column twice, or a
+CR with no LF, fails the job; a byte order mark is ignored (AU-259; root spec
+§9). A row whose `pid` names no live plan fails with `unknown_pid`, and its other keys are not tried (AU-261; root spec §5).
+A keyed row that found no plan, but shares an identifier or owner code with one as the matcher compares them (case, for one), is held for review rather than created (AU-262; root spec §5).
+CSV flattens every repeated/nested field to a
 JSON-in-cell. **Every CSV the service writes defuses formulas** (CQ-1,
 `src/csv_cell.rs`): a cell starting with `=`, `+`, `-`, `@`, a tab or a
 carriage return is prefixed with `'`, except a plain signed decimal number;
@@ -702,7 +726,7 @@ code. Landed 2026-07-18 (T-PPM-A, §13).
 |---|---|---|
 | POST / GET | `/api/dependencies` | Plan-to-plan dependencies (self/duplicate/cycle refused) |
 | DELETE | `/api/dependencies/{pid}` | Remove a dependency |
-| GET | `/api/plans/{pid}/schedule` | Violations + critical path (memoized longest-duration DFS) + undated members |
+| GET | `/api/plans/{pid}/schedule` | Violations + `cpm` block + the critical marks taken from it (AU-265) + undated members |
 | POST / GET | `/api/plans/{pid}/milestones` | Milestones with overdue flags |
 | POST | `/api/plans/{pid}/milestones/{m_pid}/complete` | Mark complete (`done_at` stamped) |
 | POST / GET | `/api/plans/{pid}/allocations` | Per-person allocation |
@@ -727,9 +751,13 @@ Landed 2026-07-18 (T-PPM-B, §13). Scheduled report runs are built
 | PUT | `/api/skill-pools/{pid}/peer-link` | Link a skill pool to the workforce service's pool (`peer_pool_ref`, a UUID) or clear it (`null`); clearing or changing it withdraws every figure sent to the old pool (`peer_demand_withdrawals`, FB-5) |
 | GET | `/api/skill-pools` | Each pool with its `peer_pool_ref` (`null` when not linked) |
 | GET | `/api/capacity-heatmap` | For a linked pool: WPM's supply with its source, time and status; what was entered here beside it, never added |
-| PUT | `/api/capacity-commitments` | For a demand commitment on a linked pool: also sends the programme's total to WPM with `sent_at` (`peer_demand_send`); a total of zero is sent as `fte_centi: 0`, the withdrawal (FB-5) |
+| PUT | `/api/capacity-commitments` | Sets a commitment (rules below). For a demand commitment on a linked pool: also sends the programme's total to WPM with `sent_at` (`peer_demand_send`); a total of zero is sent as `fte_centi: 0`, the withdrawal (FB-5) |
 | GET | `/api/capacity-commitments` | Each demand commitment on a linked pool, or with a send recorded, carries `peer_demand_send` `{outcome, detail, fte_centi, peer_event_id, at}` (`null` on a linked pool with none) |
 | GET | `/api/plans/{pid}/people-impact` | WPM's people impact for the plan (`?months=1..36`), passed through with `source: "wpm"`, or `unknown` with a reason (FB-4) |
+
+There is one commitment per pool, programme, organization, kind and month. Setting it again replaces
+`committed_fte`. A `delivered_fte` or `note` left out of the body keeps what is stored; `null` removes it, and so does a
+blank `note` (AU-255). On the first save, left out means not recorded.
 
 The rules (one owner per fact, the caller's own token, stub-first, zero sent as the withdrawal) are the entity spec's §8.5a.
 The base URL is `PROJECT_PORTFOLIO_MANAGEMENT_WORKER_SERVICE_URL` (unset or empty: stub mode, nothing is called). It
@@ -821,7 +849,7 @@ for unrelated reasons.
 | POST / GET | `/api/plans/{pid}/sprints` | Time-boxed sprints (`ends_on >= starts_on`) |
 | GET | `/api/plans/{pid}/burndown?sprint=` | Remaining-per-day from real `done_at` stamps only — no ideal line |
 | GET | `/api/plans/{pid}/velocity` | Per-sprint done counts + point sums (never compare across teams/plans) |
-| POST / GET | `/api/plans/{pid}/sprints/{s_pid}/notes` | Retro (`went_well`/`improve`/`action`) + feedback; `action`/`feedback` convertible once into a task |
+| POST / GET | `/api/plans/{pid}/sprints/{s_pid}/notes` | Retro (`went_well`/`improve`/`action`) + feedback; `action`/`feedback` convertible once into a task, in the workflow's initial state |
 | GET | `/api/plans/{pid}/standup` | Audit-derived last-24h digest; `risks_raised_estate_wide` counts every plan the caller may see |
 | POST | `/api/devops/events` | Ingest deploy / incident / recovery |
 | GET | `/api/devops/metrics` | DORA-style, derived only from ingested events |
@@ -1380,6 +1408,14 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   and a dead relay's claim taken back and sent, or left `failed` as
   abandoned when it had no attempts left), `outbox_audit`,
   `webhook_redelivery`.
+- [x] **A misspelt event transport is refused (AU-266, 2027-01-01).**
+  `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT` is `memory` or `outbox`
+  (any case); any other word stops start-up and names the setting, where it
+  read as `memory` and turned off durable events and webhooks. A server that
+  starts with the relay switch on or webhook targets set under `memory` logs
+  an `error` that neither will run; under `outbox` with targets set and the
+  relay switch off it logs a `warn` that this process sends no webhook, as
+  another may. Tests: `settings::tests`, `relay::tests`.
 - [x] **The outbox in `/metrics.prom` (2026-11-09).** While the relay
   runs it reads `axa::outbox::Outbox::stats` every 30 seconds and sets
   `ppm_event_outbox_rows{status}` (`pending`, `claimed`, `held`, `failed`, `tampered`),
@@ -1390,6 +1426,15 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   Counts only, as every scraper can read them. Tests: `metrics` (absent until
   published, then the three series) and `requests::event_outbox` (a
   running relay publishes a `failed` row's count).
+- [x] **A relay that is not running is seen (AU-268, 2027-01-01).** Where
+  a relay is to start, `ppm_event_relay_running` is `0` until it has its
+  outbox and its sink and `1` once it relays; it is `0` too where the relay
+  would not start (a Fluvio endpoint in a build without `fluvio`, or refused
+  TLS settings), and absent where no relay is to start. A relay that refuses
+  the outbox's schema therefore stays at `0`; only the relay refuses it, and
+  readiness does not change. `PpmEventRelayNotRunning` alerts per process
+  after 5 minutes at `0`. Tests: `metrics`, `tests/migrations.rs` (the older
+  guards, then the migrations), `alerts.test.yml`.
 - [x] **`task outbox_retry_failed` (2026-11-09).** Lists the outbox's
   `failed` events (count, and the first 50 with topic, kind, attempts and
   the last attempt's code) and changes nothing, unless `apply:true` with
@@ -1590,8 +1635,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   `…_000006_visibility` (`plan_dependencies`, `milestones`,
   `allocations`, `report_definitions`); pure rules in
   `src/visibility.rs` (flexible-date parsing `YYYY[-MM[-DD]]`,
-  DFS cycle detection, finish-start violation checks with lag, a
-  memoized longest-duration critical path, the documented RAG
+  DFS cycle detection, finish-start violation checks with lag (the
+  longest-chain critical path it also held was removed by AU-265:
+  the marks now come from `src/cpm.rs`), the documented RAG
   heuristic, window-overlap capacity sums, RFC-4180 CSV escaping —
   7 DB-free unit tests); `controllers/visibility/` (dependencies
   with self/duplicate/cycle refusal; `GET
@@ -1736,7 +1782,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   read under that lock, so a move whose task meanwhile took a third status is `409`, and one whose task left the plan
   or was removed is `404` (AU-21, 2026-12-05)); **sprint notes** (retro +
   RAD feedback log: `went_well` / `improve` / `action` / `feedback`,
-  with `action`/`feedback` convertible once into a task —
+  with `action`/`feedback` convertible once into a task, which
+  starts in the initial state of the task workflow in force (stamped done if that state is a done one), its opening
+  transition committed with it (AU-256) —
   `sprint_note_converted` audit); **`DevOps` event ingest** (`POST
   /api/devops/events`: deploy requires environment, recovery must
   reference its incident, incidents may declare `caused_by_deploy_pid`)
@@ -1879,6 +1927,16 @@ person away on none of the window's working days is not listed for it; one who i
 declared, as `no_declared_capacity` (2026-12-23). A person's own calendar is not read: declared
 capacity is the same for everyone in the answer.
 
+**By plan (AU-270).** `by=plan` answers `utilization` as a list, one group figure for each plan with effort in the
+window that the caller may read, in plan order, each with its `plan_pid` and `people_counted`. A plan's figure is over
+the people who recorded effort on that plan: their whole declared capacity on that plan's working time, less their
+absences on that plan's calendar, against the effort recorded on that plan. A person on several plans is in each
+denominator, so the figures do not add up to the team's. Each is withheld as `small_group` or `below_floor` as a team's
+is. Somebody away who recorded nothing on a plan is not in its figure. The top-level `people_counted` counts the people
+across the listed plans. `omitted_unreadable` counts only the plans refused by the readability check made after the entries
+are read; private, hidden and deleted plans are left out of the read itself and are not counted. `window_days` is 28 when absent; outside 1 to 366
+it is `422`.
+
 ## Financial year (WW-1.5)
 
 The financial year starts on the first of `PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH` (1 to 12). Unset,
@@ -1933,9 +1991,19 @@ layout is not done: it is the named limit, and the HTML view is the route for ev
 
 ## Search and matching across scripts (WW-1.10, limits)
 
-The search index tokenizes on any non-alphanumeric character with Unicode's default lower-casing (`search/mod.rs`
-`tokenize`): there is no word segmentation for Chinese, Japanese or Thai (a run of such text is one token, so a word
-inside it is found only by a fuzzy or whole-run query) and no locale-aware case folding (Turkish `İ`/`ı`). Its phonetic
+The search index tokenizes on any non-alphanumeric character with Unicode's default lower-casing (`search/index.rs`,
+`search/mod.rs` `tokenize`), and keeps a token of any length (AU-253: the index's default tokenizer dropped one of 40
+bytes or more, so a Chinese name of 14 characters was neither found nor a duplicate candidate). There is no word
+segmentation for Chinese, Japanese or Thai: a run of such text is one token, so the search finds it by the whole run (a
+fuzzy search allows two edits), not by a word inside it. Duplicate candidates have a second route for Han, kana, Thai,
+Lao, Khmer and Myanmar text: a stored plan whose names hold at least half of the pairs of adjacent characters of one of
+the query's names or alternate names (`name_grams`). The candidates are, first, the plans that hold every word of one of
+the query's identifier values; then those that the fuzzy, phonetic and identifier-word routes find together, with every
+fourth place for the next plan the pairs find. So of the places that no identifier takes, a quarter is the pairs' (50 of
+the 200 that check-duplicates scores, 12 of the 50 of a bulk import row), from the beginning of the list, and a route
+with no more plans leaves its places to the other. Hidden plans are taken out of each route before
+the places are shared, so they take none (AU-58, AU-70). Search does not use the pairs. There is no locale-aware case folding
+(Turkish `İ`/`ı`). The index's phonetic
 field uses the matcher's Soundex, which is Latin script only. These are stated limits. The matcher's Unicode `code()`
 and Latin-only Soundex (matcher spec §8 and §9, 2026-10-31) are not yet in the released crate this service depends on
 (0.2.1).
@@ -2108,6 +2176,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
     longest open are the last to be left out;
   - the evidence pack holds the 2,000 oldest audit rows of its window (`truncated`; a CSV says it in the header
     `x-report-truncated` and in its file name);
+  - `GET /api/time-reports` reads 20,000 entries; as CSV it says a cut in the header `x-report-truncated` and the file
+    name `time-report-truncated.csv`, and the entries left out as unreadable in `x-report-omitted-unreadable` (AU-271);
   - `GET /api/capacity-commitments` filters first and cuts after: it keeps the 1,000 latest months, oldest first (`truncated`);
   - `GET /api/tolerances` and the weekly digest measure at most 200 plans, only plans that have a tolerance, their own or
     inherited; the digest says when more have one (`plans_not_measured`, and a sentence in the message);
@@ -2181,7 +2251,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   `running` after 6 hours counts as failed. Every claim checks for active runs across all six hours, even for
   five-minute and hourly jobs. Completed runs count only within their own interval (AU-234). The digest is written for each recipient by itself, under a lock
   for that recipient from the look for this week's to the write, and a run that is tried again keeps the week of its first run
-  (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. Tests:
+  (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. A digest run
+  with a recipient it cannot address is a failed run, so it is tried again and counted as failed, and the task exits
+  with an error; one with no recipient configured is `ok` and says so (FR-16e6; AU-267). Tests:
   `tests/weekly_digest.rs`,
   `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs` (`a_late_draft_is_kept_whatever_the_last_attempt_said`), `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
@@ -2194,6 +2266,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   write, so a fill ends however many plans are being created. Plans are read by id, a page after the last id of the
   page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. The `search_reindex`
   task clears it first and needs the service stopped, as the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
+- **An index of another shape is made again.** Opening an index whose fields or tokenizer are not those of the running version removes
+  the `complete` file and makes an empty index in its place, so the start fills it; until then search and the duplicate check find only
+  what is written meanwhile. It is not done while another process holds the index for writing, and it replaces only Tantivy's own files
+  (AU-253). With `SEARCH_BOOT_REINDEX` off, run `search_reindex`. Tests: `search/mod.rs`.
 - **The search index follows every change of a plan, whoever made it.** A trigger gives each plan the number of the transaction that last
   wrote it (`plans.changed_in`, migration `20261223000146`). A start, and then every `SEARCH_FOLLOW_SECS` seconds a look, writes to the index each plan
   changed since the look before: one saved, changed or deleted through another replica, and one whose own write to this index failed or
@@ -2273,7 +2349,7 @@ replaced by the default, the nearest bound or "off". `0` where the range starts 
 | `SUPPRESSION_FLOOR_MINUTES` | 0 to 100 000 | 2 400 |
 | `MIN_GROUP_PEOPLE` | 2 to 1 000 | 5 |
 
-Thirteen settings are words or patterns, not numbers, and follow the same rule (`src/settings.rs`, `CHOICES`): absent or blank takes the reader's
+Some settings are words or patterns, not numbers, and follow the same rule (`src/settings.rs`, `CHOICES`): absent or blank takes the reader's
 default; any other value that is not one of its words stops start-up and names the setting.
 
 | Setting (`PROJECT_PORTFOLIO_MANAGEMENT_` …) | Valid values | Absent |
@@ -2287,6 +2363,7 @@ default; any other value that is not one of its words stops start-up and names t
 | `SCHEDULE_HEALTH_THRESHOLDS` | a JSON object whose fields, if present, are whole numbers inside their ranges | the preset |
 | `DEFAULT_MODULES` | `all`, or a comma-separated list of known module names | every module |
 | `ERASURE_POLICY` | `pseudonymise` or `delete`, any case | `pseudonymise` |
+| `EVENT_TRANSPORT` | `memory` or `outbox`, any case | `memory` |
 
 The ranges are the implementer's, chosen wide so no working deployment is refused (RCA-DECL-3: they need the
 maintainers' review). A value that used to be accepted and is now refused: `BULK_TTL_HOURS=0` (was raised to 1),
@@ -2324,6 +2401,17 @@ required**: no peer is refused for lacking it. No document says the project is q
 **Not built:** a metric of the group each connection agreed (guidance rule 9): neither sqlx, `redis`, `lettre` nor
 `reqwest` tells the service. Signatures (tokens, certificates, releases) are unchanged.
 
+## Critical marks on the plan schedule (PPM-6, AU-265, 2027-01-01)
+
+`GET /api/plans/{pid}/schedule` marks `on_critical_path` on the children that its own `cpm` block calls `critical` (total
+float zero or less) and lists them in `critical_path`, by early start and then as the children are listed. Each link's type
+(`fs`, `ss`, `ff`, `sf`) and lag, the planned start and the plan's calendar are therefore read as `cpm` reads them. The list
+is the set of critical items and need not be one chain: `cpm.critical_chains` has the chains. The plan the schedule is of
+is a summary and is never marked, a child without both dates is not marked, and with a dependency cycle nothing is marked.
+`violations` still judges finish-to-start links only. Checked by
+`controllers::visibility::dependencies::tests::the_marks_read_the_link_type` and
+`requests::visibility::the_schedule_marks_follow_the_link_type`.
+
 ## Critical chain ordering (CC-1, AU-91, 2026-12-10)
 
 The critical chain (`domain/src/critical_chain.rs`) follows its dependency and resource links in a topological order of
@@ -2350,6 +2438,22 @@ and `…::equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_ord
 
 Checked by `critical_chain::tests::a_part_time_persons_days_off_do_not_break_a_resource_link`,
 `buffers::tests::the_room_before_a_join_counts_the_links_lag_and_kind`, `…::the_room_before_a_join_leaves_out_days_the_feeders_person_does_not_work` and two database tests in `tests/requests/cpm.rs`.
+
+## The drum's capacity buffer (CC-5, AU-264, 2027-01-01)
+
+A project that the drum cannot carry on its own dates is proposed to start later. At the proposed dates, no day on which
+it uses the drum is within the capacity buffer (`PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS` calendar days) of a day
+on which the projects already placed leave no room for it. This holds **before and after** each use of the drum, so a gap
+between two uses is taken only if it holds the project with the buffer on each side. Uses that the drum can carry at the
+same time need no buffer. The explanation names the project and the end date of the use that the start follows:
+"after {project}'s drum use that ends on {date}, plus a {n}-day capacity buffer". That need not be the project's last use.
+Where that project was itself moved, the date is not one it is booked for, and the sentence says "{project}'s proposed
+drum use".
+
+A project that the drum carries on its own dates keeps them and is asked for no buffer, so it may sit next to another
+use. The starts tried are those that put the project's **first** use after the end of a placed use plus the buffer; for a
+project with several uses an earlier start may exist and is not found. Checked by
+`drum::tests::the_buffer_is_kept_before_a_later_use_of_the_drum_too` and the other drum tests from there to the end of the module.
 
 ## Earned-value snapshots (SC-5, AU-25, 2026-12-05)
 

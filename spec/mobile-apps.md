@@ -27,9 +27,17 @@ UI; the dashboards, governance, scheduling, cost, merge and administration scree
 | MA-1.5 | Move a task to another status | `PATCH /api/plans/{pid}/tasks/{tid}` with `{"status": …}` |
 | MA-1.6 | New plan: name (required), kind, status, code, start and target dates | `POST /api/plans` |
 
+The search (MA-1.3) is the service's, which matches **whole words**: a plan is found by any one whole word typed, in any
+letter case, and part of a word (`harb` for *Harbour*) finds nothing. The apps still search as the person types, so a search
+that finds nothing says that it finds whole words (AU-277).
+
 The answer of the address check belongs to the address that was checked: editing the address takes the answer away, an
 answer that arrives after an edit is dropped, and one check runs at a time (the button is off while one runs)
 (AU-102).
+
+The address is the service's only when it answers with success and a JSON object whose `ok` is `true` (more members are
+ignored). Any other successful answer, and a `404`, is said as "answered, but not as the portfolio service". No answer
+and a `5xx` are said as MA-3 says them, and another status as an answer the app did not expect (AU-275).
 
 Each time the new-plan form is opened it is empty. A save that succeeds after the person has left the form (Back or
 Cancel) opens nothing and closes nothing; the service may still have created the plan.

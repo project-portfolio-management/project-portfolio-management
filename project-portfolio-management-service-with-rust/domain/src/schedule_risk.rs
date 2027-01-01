@@ -237,7 +237,17 @@ impl Rng {
     fn gamma(&mut self, shape: f64) -> f64 {
         let d = shape - 1.0 / 3.0;
         let c = 1.0 / (9.0 * d).sqrt();
+        // For a shape of 1 or more this accepts over nine draws in ten, so a thousand rejections running is a fault in
+        // the sampler or its inputs, not chance: a debug build says so instead of looping (AU-278).
+        let mut rejected = 0_u32;
         loop {
+            debug_assert!(
+                {
+                    rejected += 1;
+                    rejected <= 1_000
+                },
+                "gamma({shape}) rejected a thousand draws"
+            );
             let x = self.normal();
             let v = (1.0 + c * x).powi(3);
             if v <= 0.0 {
@@ -901,7 +911,8 @@ mod tests {
         );
         assert_eq!(outcome.tasks[0].source, Source::Milestone);
 
-        let too_many = vec![node(1, 1, true); MAX_WORK / MAX_ITERATIONS + 1];
+        // Unanchored, so a cap that let this through would answer "nothing scheduled" at once, not simulate it (AU-278).
+        let too_many = vec![node(1, 1, false); MAX_WORK / MAX_ITERATIONS + 1];
         assert!(matches!(
             simulate(
                 &too_many,
@@ -1130,14 +1141,15 @@ mod tests {
         assert_eq!(resolve(&nodes, &estimates(&[(1, 3, 4)]), 20)[0].2, 5);
     }
 
-    /// Work of exactly [`MAX_WORK`] is allowed: the run goes on to the network (here a cycle) instead of refusing.
+    /// Work of exactly [`MAX_WORK`] is allowed: the run goes on to the network (here one with no anchor) instead of
+    /// refusing. Nothing in it can be simulated, so a fault in the network check cannot start the whole run (AU-278).
     #[test]
     fn work_of_exactly_the_cap_is_allowed() {
-        let nodes: Vec<Node> = (1..=250).map(|n| node(n, 1, true)).collect();
+        let nodes: Vec<Node> = (1..=250).map(|n| node(n, 1, false)).collect();
         assert_eq!(nodes.len() * MAX_ITERATIONS, MAX_WORK);
         let out = simulate(
             &nodes,
-            &[fs(1, 1, 2), fs(2, 2, 1)],
+            &[],
             &WorkCalendar::mon_fri(),
             &[],
             &HashMap::new(),
@@ -1147,7 +1159,7 @@ mod tests {
                 ..Params::default()
             },
         );
-        assert!(matches!(out, Err(RunError::Cycle(_))), "{out:?}");
+        assert!(matches!(out, Err(RunError::NothingScheduled)), "{out:?}");
     }
 
     /// An event that cannot fire (no probability, or a task not in the network) takes no draw from the stream, so

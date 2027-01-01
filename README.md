@@ -6,9 +6,9 @@ or Program; any plan may contain any other) with explainable duplicate
 matching, plus a project-management workspace (tasks, schedule, cost,
 resources, governance).
 
-**Version 0.4.4** checks that a what-if preview still matches the edits being saved and rejects amounts
-that would lose precision. It also protects scenario commitments and funding changes during concurrent edits.
-Before upgrading, check for queued bulk jobs. The container starts a worker by default. Critical-chain
+**Version 0.5.0** fixes bulk imports that erased or overwrote plans, and other faults found by the audit of
+31 December 2026. Several behaviours change, so read the
+[upgrade guide](operations/upgrade-and-migration.md#upgrading-to-050) before upgrading. Critical-chain
 schedules still have limitations for overlapping and part-time work (AU-213 and AU-214).
 See the [release notes](CHANGELOG.md) for details.
 
@@ -22,7 +22,7 @@ See the [release notes](CHANGELOG.md) for details.
 | [`project-portfolio-management.github.io`](project-portfolio-management.github.io) | Public docs site (static SvelteKit, GitHub Pages) | `pnpm install && pnpm dev` | `pnpm run check`, `pnpm run test:unit`, `pnpm run build`, `npx playwright test` |
 
 The Rust toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml)
-(1.100.1). The UI needs Node 26 and pnpm; its e2e tests stub the backend, so
+(1.101.0). The UI needs Node 26 and pnpm; its e2e tests stub the backend, so
 they do not need the service. Run `pkill -f 'vite preview'` before
 `npx playwright test` if an earlier preview server may still be running.
 

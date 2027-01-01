@@ -6534,10 +6534,14 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Un nombre de 0 à 1000, écrit comme vous écrivez habituellement les nombres. Zéro retire un chiffre de demande envoyé au service des effectifs.",
   "p.commitments.delivered": "Livré (équivalent temps plein, facultatif)",
   "p.commitments.delivered_hint":
-    "Ce qui a réellement été livré, s'il est connu.",
+    "Ce qui a réellement été livré, s'il est connu. Si le champ reste vide, le chiffre déjà enregistré est conservé.",
   "p.commitments.fte_invalid":
     "Un nombre de 0 à 1000, écrit comme vous écrivez habituellement les nombres.",
   "p.commitments.note": "Note (facultatif)",
+  "p.commitments.note_hint":
+    "Si le champ reste vide, la note déjà enregistrée est conservée.",
+  "p.commitments.clear_delivered": "Supprimer le chiffre livré enregistré",
+  "p.commitments.clear_note": "Supprimer la note enregistrée",
   "p.commitments.save": "Enregistrer l'engagement",
   "p.commitments.saved": "Enregistré : {pool}, {plan}, {month}.",
   "p.commitments.not_found":

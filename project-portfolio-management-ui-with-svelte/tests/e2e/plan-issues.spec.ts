@@ -5,6 +5,7 @@
 // it came from; removing asks first (Cancel sends nothing); where only an administrator may remove it that is said
 // before anything is sent; a 403 and a 404 say the catalogue's sentence, never the service's text.
 
+import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
 import { holdFirst, PID, settle } from "./fixtures";
@@ -35,9 +36,15 @@ async function stub(
     options?: unknown;
     refuseDelete?: number;
     stored?: Record<string, unknown>;
+    dated?: boolean;
   } = {},
 ) {
-  let issues = [issue({})];
+  let issues = [
+    issue({}),
+    ...(opts.dated
+      ? [issue({ pid: "i9", title: "Dated one", due_date: "2026-09-12" })]
+      : []),
+  ];
   const sent: { method: string; url: string; body: unknown }[] = [];
   let fromRiskCalls = 0;
   await page.route(`**/api/plans/${PID}/issues**`, async (route) => {
@@ -208,6 +215,23 @@ test("an issue is raised, edited and raised from a risk", async ({ page }) => {
   await expect(page.getByRole("alert")).not.toContainText(
     "An open issue already exists",
   );
+});
+
+test("an export holds the due date as sent, and an empty cell without one (AU-274)", async ({
+  page,
+}) => {
+  await stub(page, { dated: true });
+  await page.goto(`/en-001/plans/${PID}/issues`);
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV" }).click();
+  const text = readFileSync((await (await download).path())!, "utf8");
+  const [head, ...rows] = text
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.split(",").map((c) => c.replace(/^"|"$/g, "")));
+  const due = head!.findIndex((h) => /due/i.test(h));
+  expect(rows.map((r) => r[due])).toEqual(["", "2026-09-12"]);
 });
 
 test("the page reads in Welsh", async ({ page }) => {

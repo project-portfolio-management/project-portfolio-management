@@ -9,6 +9,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { onMount } from "svelte";
   import { PpmClient, type IssueRegister, type IssueType } from "#lib/api/ppm.js";
@@ -56,7 +57,7 @@
     { id: "status", header: t("p.issues.status_col"), format: (_, r) => issueStatusLabel(rowOf<Issue>(r)) },
     { id: "owner_ref", header: t("p.issues.owner_col"), format: (v) => (v ? String(v) : t("p.issues.no_owner")) },
     { id: "age_calendar_days", header: t("p.issues.age_col"), align: "end" },
-    { id: "due_date", header: t("p.issues.due_col"), format: (v) => (v ? String(v) : t("p.issues.no_due")), cell: dueCell },
+    { id: "due_date", header: t("p.issues.due_col"), format: (v) => (v ? formatDate(String(v)) : t("p.issues.no_due")), exportValue: (r) => rowOf<Issue>(r).due_date ?? null, cell: dueCell },
   ]);
 </script>
 

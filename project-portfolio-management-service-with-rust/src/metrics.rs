@@ -39,6 +39,7 @@
 //! | `ppm_event_outbox_rows` | gauge vec | `status` (`pending`, `claimed`, `held`, `failed`, `tampered`) |
 //! | `ppm_event_outbox_oldest_owed_seconds` | gauge | — |
 //! | `ppm_event_outbox_last_refresh_timestamp_seconds` | gauge | — |
+//! | `ppm_event_relay_running` | gauge | — (set where a relay was to start; `0` until it relays) |
 //! | `ppm_allocator_allocated_bytes` | gauge | — (jemalloc's figure, read at each render) |
 //! | `ppm_allocator_resident_bytes` | gauge | — (jemalloc's figure, read at each render) |
 //!
@@ -149,6 +150,9 @@ pub struct Metrics {
     pub event_outbox_oldest_owed_seconds: GaugeVec,
     /// Unix time of the relay's last read. No labels. Alert on it going stale.
     pub event_outbox_last_refresh_timestamp_seconds: GaugeVec,
+    /// `1` while this process's relay is relaying, `0` when it was to start and has not. No labels; absent where no
+    /// relay was to start. Alert on `0`.
+    pub event_relay_running: GaugeVec,
     /// Bytes allocated through jemalloc and not freed ([`crate::allocator`]); read at each render. jemalloc's symbols
     /// are prefixed, so what C libraries such as aws-lc allocate with the system malloc is not in it.
     pub allocator_allocated_bytes: Gauge,
@@ -274,6 +278,7 @@ struct OutboxGauges {
     rows: GaugeVec,
     oldest_owed_seconds: GaugeVec,
     last_refresh_timestamp_seconds: GaugeVec,
+    relay_running: GaugeVec,
 }
 
 impl OutboxGauges {
@@ -299,12 +304,38 @@ impl OutboxGauges {
             "Unix time of the relay's last read of the event outbox; alert on it going stale.",
             &[],
         )?;
+        let event_relay_running = outbox_vec(
+            "ppm_event_relay_running",
+            "1 once this process's outbox relay has started relaying; 0 when it was to start and has not.",
+            &[],
+        )?;
         Ok(Self {
             rows: event_outbox_rows,
             oldest_owed_seconds: event_outbox_oldest_owed_seconds,
             last_refresh_timestamp_seconds: event_outbox_last_refresh_timestamp_seconds,
+            relay_running: event_relay_running,
         })
     }
+}
+
+/// The counter of scheduled job runs, registered, with every series at 0. A labelled counter has no series until it is
+/// first counted, and `increase()` sees no rise in a series that first appears at 1: without these the failed-job alert
+/// misses the first failure after a restart (AU-280).
+fn scheduled_job_runs(registry: &Registry) -> Result<IntCounterVec, prometheus::Error> {
+    let runs = IntCounterVec::new(
+        Opts::new(
+            "scheduled_job_runs_total",
+            "Runs of the jobs the service schedules for itself, labeled by job and outcome.",
+        ),
+        &["job", "outcome"],
+    )?;
+    registry.register(Box::new(runs.clone()))?;
+    for job in crate::scheduled_jobs::ALL {
+        for outcome in ["ok", "failed"] {
+            runs.with_label_values(&[job.name(), outcome]);
+        }
+    }
+    Ok(runs)
 }
 
 impl Metrics {
@@ -363,14 +394,6 @@ impl Metrics {
             &["method", "path", "status"],
         )?;
 
-        let scheduled_job_runs_total = IntCounterVec::new(
-            Opts::new(
-                "scheduled_job_runs_total",
-                "Runs of the jobs the service schedules for itself, labeled by job and outcome.",
-            ),
-            &["job", "outcome"],
-        )?;
-
         for collector in [
             Box::new(plan_created_total.clone()) as Box<dyn prometheus::core::Collector>,
             Box::new(plan_updated_total.clone()),
@@ -384,7 +407,7 @@ impl Metrics {
             registry.register(collector)?;
         }
         registry.register(Box::new(http_requests_total.clone()))?;
-        registry.register(Box::new(scheduled_job_runs_total.clone()))?;
+        let scheduled_job_runs_total = scheduled_job_runs(&registry)?;
 
         let allocator_allocated_bytes = Gauge::with_opts(Opts::new(
             "ppm_allocator_allocated_bytes",
@@ -423,6 +446,7 @@ impl Metrics {
             event_outbox_rows: outbox.rows,
             event_outbox_oldest_owed_seconds: outbox.oldest_owed_seconds,
             event_outbox_last_refresh_timestamp_seconds: outbox.last_refresh_timestamp_seconds,
+            event_relay_running: outbox.relay_running,
             allocator_allocated_bytes,
             allocator_resident_bytes,
         })
@@ -435,6 +459,13 @@ impl Metrics {
             self.allocator_allocated_bytes.set(reading.allocated as f64);
             self.allocator_resident_bytes.set(reading.resident as f64);
         }
+    }
+
+    /// Say whether this process's relay is relaying. Called only where a relay was to start.
+    pub fn publish_relay_running(&self, running: bool) {
+        self.event_relay_running
+            .with_label_values(&[] as &[&str])
+            .set(if running { 1.0 } else { 0.0 });
     }
 
     /// Publish one read of the outbox.
@@ -580,6 +611,21 @@ mod tests {
             .expect("the resident figure is rendered");
         assert!(resident.parse::<f64>().unwrap() > 0.0, "{resident}");
         assert!(text.contains("ppm_allocator_allocated_bytes "), "{text}");
+    }
+
+    /// AU-268: absent where no relay was to start; `0` and `1` are both said where one was.
+    #[test]
+    fn the_relay_running_gauge_is_absent_until_a_relay_is_to_start() {
+        let metrics = Metrics::isolated();
+        assert!(!metrics.render().unwrap().contains("ppm_event_relay"));
+        for (running, line) in [
+            (false, "ppm_event_relay_running 0"),
+            (true, "ppm_event_relay_running 1"),
+        ] {
+            metrics.publish_relay_running(running);
+            let text = metrics.render().unwrap();
+            assert!(text.lines().any(|l| l == line), "no {line} in {text}");
+        }
     }
 
     #[test]
@@ -795,6 +841,22 @@ mod tests {
         );
     }
 
+    /// Every job and outcome pair is there from the start, at 0 (AU-280): `increase()` sees no rise in a series that
+    /// first appears at 1, so the failed-job alert would miss the first failure after a restart.
+    #[test]
+    fn every_scheduled_job_and_outcome_starts_at_zero() {
+        let text = Metrics::isolated().render().unwrap();
+        for job in crate::scheduled_jobs::ALL {
+            for outcome in ["ok", "failed"] {
+                let line = format!(
+                    r#"scheduled_job_runs_total{{job="{}",outcome="{outcome}"}} 0"#,
+                    job.name()
+                );
+                assert!(text.lines().any(|l| l == line), "no {line} in {text}");
+            }
+        }
+    }
+
     /// The exposed content type matches the Prometheus text format version
     /// the handler advertises.
     /// The shipped alert rules (`operations/prometheus/alerts.yml`) name only metrics this registry
@@ -823,6 +885,7 @@ mod tests {
             },
             0.0,
         );
+        metrics.publish_relay_running(true);
         let text = metrics.render().unwrap();
         let mut named = Vec::new();
         for line in RULES.lines().filter(|l| !l.trim_start().starts_with('#')) {

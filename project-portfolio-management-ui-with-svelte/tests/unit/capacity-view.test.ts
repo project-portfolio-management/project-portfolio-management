@@ -116,7 +116,7 @@ describe("loadModel", () => {
     );
     expect(m.label).toContain("80% committed against a capacity as low as 40%");
     expect(m.label).toContain(
-      "over capacity from 2026-10-12 to 2026-10-18 (80% asked, 40% available)",
+      "over capacity from 12 Oct 2026 to 18 Oct 2026 (80% asked, 40% available)",
     );
     expect(m.label).toContain(
       "50% proposed, not counted; committing it would put them over capacity",
@@ -153,7 +153,9 @@ describe("spanSegments", () => {
     const [s] = spanSegments("2026-10-05", "2026-10-18", spans);
     expect(s!.startPct).toBeCloseTo(50);
     expect(s!.widthPct).toBeCloseTo(50);
-    expect(s!.label).toBe("2026-10-12 to 2026-10-18: 80% asked, 40% available");
+    expect(s!.label).toBe(
+      "12 Oct 2026 to 18 Oct 2026: 80% asked, 40% available",
+    );
   });
   it("clips a run that starts before the window and skips one outside it", () => {
     const [s] = spanSegments("2026-10-14", "2026-10-20", spans);
@@ -169,7 +171,7 @@ describe("spanSegments", () => {
     const [s] = spanSegments("2026-10-12", "2026-10-12", [
       { from: "2026-10-12", to: "2026-10-12", demand: 10, capacity: 0 },
     ]);
-    expect(s!.label).toBe("2026-10-12: 10% asked, 0% available");
+    expect(s!.label).toBe("12 Oct 2026: 10% asked, 0% available");
   });
 });
 

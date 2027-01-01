@@ -764,7 +764,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the first %lld plans are shown. To find another, search for more of its name."
+            "value": "Only the first %lld plans are shown. To find another, search for more words of its name."
           }
         }
       }
@@ -800,7 +800,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No plans match “%@”."
+            "value": "No plans match “%@”. Search finds whole words."
           }
         }
       }
@@ -993,6 +993,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "The OIDC issuer the service trusts. Leave it empty only for a service on this device that needs no sign-in."
+          }
+        }
+      }
+    },
+    "server.notTheService": {
+      "comment": "Error after the readiness check: something else answered at the address",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address answered, but not as the portfolio service. Check the address, with any path it needs."
           }
         }
       }

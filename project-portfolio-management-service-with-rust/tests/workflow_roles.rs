@@ -69,6 +69,22 @@ fn auth_header(token: &str) -> (axum::http::HeaderName, axum::http::HeaderValue)
 const ALICE: &str = "3f2c6b7e-0000-4000-8000-00000000000a";
 const BOB: &str = "3f2c6b7e-0000-4000-8000-00000000000b";
 
+/// A workflow with no `todo` state, moves restricted to backlog -> doing -> shipped.
+fn ship_it(plan: &str) -> Value {
+    json!({
+        "name": "Ship it", "applies_to": "task", "plan_pid": plan,
+        "states": [
+            { "key": "backlog", "label": "Backlog", "category": "todo", "is_initial": true },
+            { "key": "doing", "label": "Doing", "category": "active" },
+            { "key": "shipped", "label": "Shipped", "category": "done", "is_terminal": true },
+        ],
+        "transitions": [
+            { "from": "backlog", "to": "doing" },
+            { "from": "doing", "to": "shipped" },
+        ],
+    })
+}
+
 /// RM-2 acceptance: a move restricted to `lead` is refused 403 for another
 /// role and writes no transition row; the same move by a `lead` succeeds; an
 /// unrestricted move is open to anyone; the refusal names the allowed roles.
@@ -232,6 +248,108 @@ async fn a_default_workflow_in_use_is_not_withdrawn() {
             .await
             .assert_status_ok();
         withdraw().await.assert_status_ok();
+    })
+    .await;
+}
+
+/// AU-256: a sprint note converted to a task is a new task like any other. It starts in the initial state of the
+/// workflow in force, with its opening transition, so that it can be moved and the flow figures have its start.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main workflow_roles:: -- --ignored`"]
+async fn a_converted_sprint_note_starts_in_the_initial_state() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so no other test races the
+    // process-wide verifier `OnceLock` it sets.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+    }
+    let (ak, av) = auth_header(&mint(&kid, ADMIN, &[]));
+
+    request::<App, _, _>(|mut request, _ctx| async move {
+        request.add_header(ak, av);
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Own workflow" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().expect("plan pid").to_string();
+        request
+            .post("/api/workflows")
+            .json(&ship_it(&p))
+            .await
+            .assert_status_ok();
+        let sprint: Value = request
+            .post(&format!("/api/plans/{p}/sprints"))
+            .json(&json!({ "name": "S1", "starts_on": "2026-12-01", "ends_on": "2026-12-14" }))
+            .await
+            .json();
+        let s = sprint["pid"].as_str().expect("sprint pid");
+        let note: Value = request
+            .post(&format!("/api/plans/{p}/sprints/{s}/notes"))
+            .json(&json!({ "category": "action", "body": "Automate the smoke tests" }))
+            .await
+            .json();
+        let n = note["pid"].as_str().expect("note pid");
+
+        let converted: Value = request
+            .post(&format!("/api/plans/{p}/sprints/{s}/notes/{n}/convert"))
+            .await
+            .json();
+        assert_eq!(converted["task"]["status"], "backlog", "{converted}");
+        let t = converted["task"]["pid"].as_str().expect("task pid");
+
+        let log: Value = request
+            .get(&format!("/api/plans/{p}/tasks/{t}/transitions"))
+            .await
+            .json();
+        let entries = log["transitions"].as_array().expect("transitions");
+        assert_eq!(entries.len(), 1, "creation writes the opening transition");
+        assert_eq!(entries[0]["from_status"], Value::Null);
+        assert_eq!(entries[0]["to_status"], "backlog");
+        assert_eq!(entries[0]["backfilled"], false);
+
+        request
+            .patch(&format!("/api/plans/{p}/tasks/{t}"))
+            .json(&json!({ "status": "doing" }))
+            .await
+            .assert_status_ok();
+
+        // A workflow that starts work finished: the task is stamped done, as one created on the board is.
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Log only" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().expect("plan pid").to_string();
+        request
+            .post("/api/workflows")
+            .json(&json!({
+                "name": "Log", "applies_to": "task", "plan_pid": p,
+                "states": [
+                    { "key": "logged", "label": "Logged", "category": "done", "is_initial": true, "is_terminal": true },
+                ],
+            }))
+            .await
+            .assert_status_ok();
+        let sprint: Value = request
+            .post(&format!("/api/plans/{p}/sprints"))
+            .json(&json!({ "name": "S1", "starts_on": "2026-12-01", "ends_on": "2026-12-14" }))
+            .await
+            .json();
+        let s = sprint["pid"].as_str().expect("sprint pid");
+        let note: Value = request
+            .post(&format!("/api/plans/{p}/sprints/{s}/notes"))
+            .json(&json!({ "category": "action", "body": "Write it down" }))
+            .await
+            .json();
+        let n = note["pid"].as_str().expect("note pid");
+        let converted: Value = request
+            .post(&format!("/api/plans/{p}/sprints/{s}/notes/{n}/convert"))
+            .await
+            .json();
+        assert_eq!(converted["task"]["status"], "logged", "{converted}");
+        assert!(converted["task"]["done_at"].is_string(), "{converted}");
     })
     .await;
 }

@@ -6282,10 +6282,14 @@ export const PAGES_EN = {
   "p.commitments.committed_hint":
     "A number from 0 to 1000, written as you write numbers. Zero withdraws a demand figure sent to the workforce service.",
   "p.commitments.delivered": "Delivered (full-time equivalent, optional)",
-  "p.commitments.delivered_hint": "What was actually delivered, if known.",
+  "p.commitments.delivered_hint":
+    "What was actually delivered, if known. Left blank, a figure already saved is kept.",
   "p.commitments.fte_invalid":
     "A number from 0 to 1000, written as you write numbers.",
   "p.commitments.note": "Note (optional)",
+  "p.commitments.note_hint": "Left blank, a note already saved is kept.",
+  "p.commitments.clear_delivered": "Remove the saved delivered figure",
+  "p.commitments.clear_note": "Remove the saved note",
   "p.commitments.save": "Save the commitment",
   "p.commitments.saved": "Saved: {pool}, {plan}, {month}.",
   "p.commitments.not_found":

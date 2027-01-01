@@ -273,14 +273,17 @@ fn capability_paths() -> Value {
         "/api/reviews/{pid}/respond": { "post": { "tags": ["collaboration"],
             "summary": "Reviewer accepts or declines the invitation",
             "responses": { "200": { "description": "The updated invitation" },
+                           "409": { "description": "The review changed while this request ran; nothing is written" },
                            "422": { "description": "Illegal transition" } } } },
         "/api/reviews/{pid}/submit": { "post": { "tags": ["collaboration"],
             "summary": "Submit the verdict (score 0-100 optional, recommendation advance|hold|reject); only an accepted invitation may submit",
             "responses": { "200": { "description": "The submitted review" },
+                           "409": { "description": "The review changed while this request ran; nothing is written" },
                            "422": { "description": "Illegal transition / validation failure" } } } },
         "/api/reviews/{pid}": { "delete": { "tags": ["collaboration"],
             "summary": "Withdraw an invitation; a submitted verdict cannot be withdrawn",
             "responses": { "204": { "description": "Withdrawn" },
+                           "409": { "description": "The review changed while this request ran; nothing is written" },
                            "422": { "description": "Already final" } } } },
         // --- assignees --------------------------------------------------
         "/api/plans/{pid}/tasks/{t_pid}/assign": { "post": { "tags": ["collaboration"],
@@ -1297,7 +1300,7 @@ fn effort_paths() -> Value {
             "get": {
                 "tags": ["effort"],
                 "summary": "Recorded effort against declared capacity, by plan, team or person",
-                "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
+                "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. by=plan answers utilization as a list, one group figure for each plan with effort in the window that the caller may read, in plan order, with plan_pid and people_counted: each is over the people who recorded effort on that plan, on that plan's working time and calendar, so the figures do not add up to the team's; omitted_unreadable counts only the plans refused by the readability check made after the entries are read; private, hidden and deleted plans are left out of the read itself and are not counted. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
                 "parameters": [
                     { "name": "by", "in": "query",
                       "schema": { "type": "string", "enum": ["plan", "team", "person"], "default": "team" } },
@@ -1309,7 +1312,7 @@ fn effort_paths() -> Value {
                 "responses": {
                     "200": { "description": "Derived view (ETag-conditional)" },
                     "304": { "description": "Not modified" },
-                    "422": { "description": "by is not plan, team or person" }
+                    "422": { "description": "by is not plan, team or person, or window_days is outside 1 to 366" }
                 }
             }
         }
@@ -1424,6 +1427,7 @@ fn value_paths() -> Value {
             "post": {
                 "tags": ["value"],
                 "summary": "Record a satisfaction response (NPS or CSAT)",
+                "description": "NPS answers are reported by GET /api/plans/{pid}/performance. CSAT answers are stored and no route reports them yet.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Recorded" },
@@ -1449,7 +1453,7 @@ fn value_paths() -> Value {
             "get": {
                 "tags": ["value"],
                 "summary": "The strategic-performance view: stakeholder NPS, schedule and financial indices",
-                "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 survey answers are read; stakeholder.truncated says that there are more.",
+                "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 NPS answers are read; stakeholder.truncated says that there are more. CSAT answers are not reported, and no response rate is given.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Derived view (ETag-conditional; carries as_of)" },
@@ -1550,7 +1554,7 @@ fn canvas_paths() -> Value {
                 "responses": {
                     "200": { "description": "Promoted ({ kind, pid })" },
                     "404": { "description": "Unknown canvas or item" },
-                    "409": { "description": "Already promoted" },
+                    "409": { "description": "Already promoted, or promoted or deleted while this request ran; nothing is written" },
                     "422": { "description": "Unknown target, an item with no text, or a risk without a plan or without probability and impact" }
                 }
             }

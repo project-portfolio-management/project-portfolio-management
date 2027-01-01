@@ -121,17 +121,25 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/bulk.rs",
-        "duplicate_hits",
+        "export",
+        1,
+        Says::Word("narrow the filter"),
+    ),
+    (
+        "controllers/bulk.rs",
+        "top_up",
         1,
         Says::NotCut(
-            "the nearest 50 of the search index are compared; the best match decides, not the number",
+            "a batch of the plans an import reads for their keys; the next is read until none is left",
         ),
     ),
     (
         "controllers/bulk.rs",
-        "export",
+        "near_key_hits",
         1,
-        Says::Word("narrow the filter"),
+        Says::NotCut(
+            "plans sharing a key with one imported row, oldest first; the row is held for a person if one of these matches",
+        ),
     ),
     ("GET /api/plans/bulk-jobs", "", 2, Says::Word("say_cut(")),
     ("GET /api/plans/review-queue", "", 2, Says::Word("say_cut(")),
@@ -836,6 +844,14 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         "path_area",
         1,
         Says::NotCut("the first two parts of a path, for a log label"),
+    ),
+    (
+        "search/mod.rs",
+        "shared_places",
+        2,
+        Says::Described(
+            "the caller gives the number of candidates: check-duplicates says it scores the nearest 200, and an import row is compared with 50, where the best match decides, not the number; identifiers come first and every fourth place after them is for the character pairs",
+        ),
     ),
     (
         "streaming.rs",

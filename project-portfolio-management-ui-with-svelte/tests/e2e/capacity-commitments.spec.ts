@@ -328,6 +328,161 @@ test("the form is reached from the heatmap and a programme's plan page, and read
   await audit(page);
 });
 
+// AU-255: saving again must not erase what a blank box stands for; removing a saved value is a choice of its own.
+test("a blank delivered figure and note are not sent, and each is removed only when ticked", async ({
+  page,
+}) => {
+  const puts: Record<string, unknown>[] = [];
+  await stub(page, (b) => saved(b), puts);
+  await page.goto(`/en-001/capacity-commitments?plan=${PLAN}`);
+  await page.getByLabel("Skill pool", { exact: true }).selectOption(POOL);
+  await page.getByLabel("Committed (full-time equivalent)").fill("1");
+  const save = page.getByRole("button", { name: "Save the commitment" });
+  const done = page.getByTestId("commit-done");
+  await save.click();
+  await expect(done).toBeVisible();
+  expect(puts.at(-1)).not.toHaveProperty("delivered_fte");
+  expect(puts.at(-1)).not.toHaveProperty("note");
+
+  const delivered = page.getByLabel(
+    "Delivered (full-time equivalent, optional)",
+  );
+  const note = page.getByLabel("Note (optional)");
+  const removeDelivered = page.getByLabel("Remove the saved delivered figure");
+  const removeNote = page.getByLabel("Remove the saved note");
+  await delivered.fill("0.5");
+  await note.fill("agreed");
+  await removeDelivered.check();
+  await removeNote.check();
+  await expect(delivered).toBeDisabled();
+  await expect(note).toBeDisabled();
+  await audit(page);
+  await save.click();
+  await expect.poll(() => puts.length).toBe(2);
+  expect(puts.at(-1)).toMatchObject({ delivered_fte: null, note: null });
+
+  // Once removed, nothing is left ticked or typed that would remove or restore it at the next save.
+  await expect(removeDelivered).not.toBeChecked();
+  await expect(removeNote).not.toBeChecked();
+  await expect(delivered).toHaveValue("");
+  await expect(note).toHaveValue("");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => puts.length).toBe(3);
+  expect(puts.at(-1)).not.toHaveProperty("delivered_fte");
+  expect(puts.at(-1)).not.toHaveProperty("note");
+});
+
+const DELIVERED = "Delivered (full-time equivalent, optional)";
+const REMOVE_DELIVERED = "Remove the saved delivered figure";
+const REMOVE_NOTE = "Remove the saved note";
+
+async function formFor(page: Page, puts: Record<string, unknown>[]) {
+  await stub(page, (b) => saved(b), puts);
+  await page.goto(`/en-001/capacity-commitments?plan=${PLAN}`);
+  await page.getByLabel("Skill pool", { exact: true }).selectOption(POOL);
+  await page.getByLabel("Month", { exact: true }).fill("2027-03");
+  await page.getByLabel("Committed (full-time equivalent)").fill("1");
+}
+
+// AU-255: a figure or note typed for one commitment must not be sent again for the next one.
+test("the delivered figure and note are emptied after every save", async ({
+  page,
+}) => {
+  const puts: Record<string, unknown>[] = [];
+  await formFor(page, puts);
+  const delivered = page.getByLabel(DELIVERED);
+  const note = page.getByLabel("Note (optional)");
+  await delivered.fill("0.5");
+  await note.fill("agreed for March");
+  const save = page.getByRole("button", { name: "Save the commitment" });
+  await save.click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).toMatchObject({
+    delivered_fte: 0.5,
+    note: "agreed for March",
+  });
+  await expect(delivered).toHaveValue("");
+  await expect(note).toHaveValue("");
+
+  await page.getByLabel("Month", { exact: true }).fill("2027-04");
+  await save.click();
+  await expect.poll(() => puts.length).toBe(2);
+  expect(puts[1]).toMatchObject({ month: "2027-04" });
+  expect(puts[1]).not.toHaveProperty("delivered_fte");
+  expect(puts[1]).not.toHaveProperty("note");
+});
+
+// AU-255: a tick was made for the commitment the form named then, not for another one.
+test("a tick to remove is dropped when the form names another commitment", async ({
+  page,
+}) => {
+  const puts: Record<string, unknown>[] = [];
+  await formFor(page, puts);
+  const removeDelivered = page.getByLabel(REMOVE_DELIVERED);
+  const removeNote = page.getByLabel(REMOVE_NOTE);
+  const changes: [string, () => Promise<unknown>][] = [
+    [
+      "pool",
+      () => page.getByLabel("Skill pool", { exact: true }).selectOption(""),
+    ],
+    [
+      "programme",
+      () =>
+        page.getByLabel("Programme", { exact: true }).selectOption(OTHER_PLAN),
+    ],
+    [
+      "organization",
+      () => page.getByLabel("Partner organization (optional)").fill("Acme"),
+    ],
+    [
+      "kind",
+      () =>
+        page.getByLabel("Supply: capacity promised to the programme").check(),
+    ],
+    ["month", () => page.getByLabel("Month", { exact: true }).fill("2027-04")],
+  ];
+  for (const [field, change] of changes) {
+    await removeDelivered.check();
+    await removeNote.check();
+    await change();
+    await expect(removeDelivered, field).not.toBeChecked();
+    await expect(removeNote, field).not.toBeChecked();
+  }
+  await page.getByLabel("Skill pool", { exact: true }).selectOption(POOL);
+  await page.getByRole("button", { name: "Save the commitment" }).click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).not.toHaveProperty("delivered_fte");
+  expect(puts[0]).not.toHaveProperty("note");
+});
+
+test("a box ticked to be removed shows no text, hint or error", async ({
+  page,
+}) => {
+  await formFor(page, []);
+  const delivered = page.getByLabel(DELIVERED);
+  const note = page.getByLabel("Note (optional)");
+  await delivered.fill("lots");
+  await note.fill("old words");
+  await page.getByRole("button", { name: "Save the commitment" }).click();
+  await expect(delivered).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#c-delivered-error")).toBeVisible();
+
+  await page.getByLabel(REMOVE_DELIVERED).check();
+  await page.getByLabel(REMOVE_NOTE).check();
+  await expect(delivered).toHaveValue("");
+  await expect(note).toHaveValue("");
+  await expect(delivered).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#c-delivered-error")).toHaveCount(0);
+  await expect(page.locator("#c-delivered-hint")).toHaveCount(0);
+  await expect(page.locator("#c-note-hint")).toHaveCount(0);
+  await audit(page);
+
+  // Unticked again, what was typed is back: it is what would be sent.
+  await page.getByLabel(REMOVE_NOTE).uncheck();
+  await expect(note).toHaveValue("old words");
+});
+
 // Audited as populated (the form and the recent sends) in the light and the dark theme: under the dark theme the
 // theme's primary colour, used as is for links and the sign-in button, once fell below 4.5:1.
 for (const colorScheme of ["light", "dark"] as const) {

@@ -8,10 +8,15 @@
 //! `#[ignore]`d: needs PostgreSQL via `DB_URL`, and the right to create a database. Run with
 //! `cargo test --test main migrations:: -- --ignored --test-threads=1`.
 
+use crate::otlp_collector::wait_for;
+use project_portfolio_management::metrics::Metrics;
+use project_portfolio_management::relay;
 use project_portfolio_management_migration::{self as migrations, Bridged, Error, MIGRATOR};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::str::FromStr;
+use std::sync::Arc;
+use std::time::Duration;
 
 /// The server's own database, from which the throwaway ones are made.
 pub(crate) fn server_url() -> String {
@@ -444,6 +449,47 @@ async fn the_relay_accepts_the_outbox_the_migrations_made() {
             .map_err(|e| e.to_string());
     db.drop_it().await;
     assert_eq!(connected, Ok(()));
+}
+
+/// AU-268: a relay that refuses the schema exports `ppm_event_relay_running 0`, which an alert reads, and 1 once the
+/// migrations are run and it connects.
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn a_relay_that_refuses_the_schema_says_it_is_not_running() {
+    axa_test::own_process!();
+    project_portfolio_management::tls::install_provider();
+    let db = Scratch::new().await;
+    // The outbox as it was before migration 148, which axa 0.31's relay refuses.
+    MIGRATOR.run_to(20_261_225_000_147, &db.pool).await.unwrap();
+    let url = with_database(&server_url(), &db.name);
+    assert!(
+        axa::outbox::Outbox::connect_existing(&url, relay::options())
+            .await
+            .is_err(),
+        "the crate refuses the older guards"
+    );
+
+    let (stop, stopped) = tokio::sync::watch::channel(false);
+    let sink: Arc<dyn relay::EventSink> = Arc::new(relay::LoggingSink);
+    let uri = url.clone();
+    let task = tokio::spawn(async move { relay::serve(&uri, async { Some(sink) }, stopped).await });
+    let says = |line: &'static str| {
+        move || {
+            Metrics::global()
+                .and_then(|m| m.render().ok())
+                .is_some_and(|text| text.lines().any(|l| l == line))
+        }
+    };
+    let not_running = wait_for(Duration::from_secs(20), says("ppm_event_relay_running 0")).await;
+
+    migrations::up(&db.pool).await.unwrap();
+    // It tries again every 5 s.
+    let running = wait_for(Duration::from_secs(60), says("ppm_event_relay_running 1")).await;
+    stop.send(true).unwrap();
+    task.await.unwrap();
+    db.drop_it().await;
+    assert!(not_running, "0 while the schema is refused");
+    assert!(running, "1 once it connects");
 }
 
 /// The migrations make the outbox as the crate's own statements do, so an upgrade of the crate that changes a column, a

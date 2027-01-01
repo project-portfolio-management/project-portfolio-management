@@ -203,8 +203,10 @@ a strict CSP with no `'unsafe-inline'` for scripts or style elements, so compute
 directive, never a `style="…"` attribute. CORS MUST be an exact allow-list with no wildcards.
 *Evidence:* `src/http_security.rs` (unit tests `cors_list_is_exact_and_refuses_wildcards`,
 `the_permissions_policy_is_no_weaker_than_axas_default`); `tests/hardening.rs`; UI `src/lib/security-headers.ts` and
-`tests/e2e/security-headers.spec.ts`; the CI `container` job's header check; the CI `zap` job (ZAP baseline, every
-finding fails except the two reviewed in [`.zap/rules.tsv`](../.zap/rules.tsv)).
+`tests/e2e/security-headers.spec.ts`; the CI `container` job's header check; the CI `zap` job (ZAP passive
+scans of the API and the web client; every finding fails except those listed with their reasons in
+[`.zap/rules.tsv`](../.zap/rules.tsv); a successful `/api/` response, outside `/api/public/`, whose `Cache-Control` has
+`public`, or a `max-age` or `s-maxage` above zero, and no `no-store`, fails too).
 
 ## 7. Cryptography and secrets
 
@@ -306,7 +308,8 @@ request, and the single aggregate job `ci-ok` fails if any job fails, is cancell
 
 10.5. **Security testing.** The project runs, besides the gates:
 
-- a passive ZAP baseline scan of the running stack on every CI run (the `zap` job);
+- passive ZAP scans of the running stack on every CI run (the `zap` job): the API from its OpenAPI document with a
+  test token, and the web client without signing in. No active attack is made, and signed-in pages are not scanned;
 - a restore drill of a real backup, plain and encrypted (the `restore` job);
 - mutation testing of the matcher: the changed lines on every CI run (the `mutants` job, a merge gate) and every
   mutant weekly ([`mutants.yml`](../.github/workflows/mutants.yml)); the same for the service's domain crate (its pure

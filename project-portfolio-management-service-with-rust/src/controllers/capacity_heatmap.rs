@@ -443,12 +443,20 @@ pub(crate) struct CommitBody {
     month: String,
     /// Committed full-time equivalents, 0 to 1000; stored in thousandths.
     committed_fte: f64,
-    /// Delivered FTE, 0 to 1000; absent means no delivery reported yet, not zero.
-    #[serde(default)]
-    delivered_fte: Option<f64>,
-    /// Free-text note; blank is stored as absent.
-    #[serde(default)]
-    note: Option<String>,
+    /// Delivered FTE, 0 to 1000. Left out keeps what is stored (on the first save: not reported yet, not zero); `null` removes it.
+    #[serde(default, deserialize_with = "super::issues::present")]
+    #[expect(
+        clippy::option_option,
+        reason = "left out and `null` mean different things here"
+    )]
+    delivered_fte: Option<Option<f64>>,
+    /// Free-text note. Left out keeps what is stored; `null` or blank removes it.
+    #[serde(default, deserialize_with = "super::issues::present")]
+    #[expect(
+        clippy::option_option,
+        reason = "left out and `null` mean different things here"
+    )]
+    note: Option<Option<String>>,
 }
 
 /// Convert FTE to thousandths, rounded; `None` for a non-finite value or one outside 0 to 1000.
@@ -461,7 +469,8 @@ fn milli(f: f64) -> Option<i32> {
 }
 
 /// `PUT /api/capacity-commitments` — set capacity promised to (supply) or work owed on (demand) a programme
-/// for a pool and a month. One per pool, programme, organization, kind and month; setting it again replaces it.
+/// for a pool and a month. One per pool, programme, organization, kind and month; setting it again replaces the
+/// committed figure, and keeps a delivered figure or note the body leaves out (AU-255).
 #[debug_handler]
 #[expect(clippy::too_many_lines)]
 async fn set_commitment(
@@ -482,15 +491,17 @@ async fn set_commitment(
     if committed.is_none() {
         problems.push("committed_fte must be a number from 0 to 1000");
     }
+    // Outer `None`: left out, so what is stored stays. Inner `None`: remove it (AU-255).
     let delivered = match b.delivered_fte {
-        None => None,
-        Some(d) => {
+        Some(Some(d)) => {
             let m = milli(d);
             if m.is_none() {
                 problems.push("delivered_fte must be a number from 0 to 1000");
             }
-            m
+            Some(m)
         }
+        Some(None) => Some(None),
+        None => None,
     };
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
@@ -575,23 +586,26 @@ async fn set_commitment(
     }?;
     let note = b
         .note
-        .map(|n| n.trim().to_string())
-        .filter(|n| !n.is_empty());
+        .map(|n| n.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()));
     let actor = caller.actor().map(str::to_string);
     // The commitment and its audit row in one transaction (before SQ-1 batch 5 they were two statements on the pool).
     let mut tx = crate::db::begin(&ctx).await?;
     let row: commitments::Model = if let Some(e) = existing {
         sqlx::query_as(
             "UPDATE capacity_commitments
-             SET organization_pid = $1, committed_milli_fte = $2, delivered_milli_fte = $3, note = $4,
-                 updated_by = $5
-             WHERE id = $6
+             SET organization_pid = $1, committed_milli_fte = $2,
+                 delivered_milli_fte = CASE WHEN $3 THEN $4 ELSE delivered_milli_fte END,
+                 note = CASE WHEN $5 THEN $6 ELSE note END,
+                 updated_by = $7
+             WHERE id = $8
              RETURNING *",
         )
         .bind(org_pid)
         .bind(committed)
-        .bind(delivered)
-        .bind(note)
+        .bind(delivered.is_some())
+        .bind(delivered.flatten())
+        .bind(note.is_some())
+        .bind(note.flatten())
         .bind(actor)
         .bind(e.id)
         .fetch_one(tx.conn())
@@ -612,8 +626,8 @@ async fn set_commitment(
         .bind(&b.kind)
         .bind(month)
         .bind(committed)
-        .bind(delivered)
-        .bind(note)
+        .bind(delivered.flatten())
+        .bind(note.flatten())
         .bind(actor)
         .fetch_one(tx.conn())
         .await?

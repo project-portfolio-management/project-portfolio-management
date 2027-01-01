@@ -585,6 +585,7 @@
             "type": "number"
           },
           "delivered_fte": {
+            "description": "Left out keeps what is stored; null removes it (AU-255).",
             "maximum": 1000,
             "minimum": 0,
             "nullable": true,
@@ -602,6 +603,7 @@
             "type": "string"
           },
           "note": {
+            "description": "Left out keeps what is stored; null or blank removes it (AU-255).",
             "nullable": true,
             "type": "string"
           },
@@ -4139,7 +4141,7 @@
   "info": {
     "description": "Registry of plan identities in one recursive collection (any plan may contain any other via parent_ref; kind is an optional descriptive label): CRUD + matching. The request/response body is the project-portfolio-management-matcher Plan shape. Validation failures (blank name, blank goal title, malformed identifier, malformed parent_ref / in_language, or a containment cycle) return 422. Matching is not gated by kind.",
     "title": "Project Portfolio Management Service API",
-    "version": "0.4.4"
+    "version": "0.5.0"
   },
   "openapi": "3.0.3",
   "paths": {
@@ -6532,7 +6534,7 @@
             "description": "Unknown canvas or item"
           },
           "409": {
-            "description": "Already promoted"
+            "description": "Already promoted, or promoted or deleted while this request ran; nothing is written"
           },
           "422": {
             "description": "Unknown target, an item with no text, or a risk without a plan or without probability and impact"
@@ -6602,7 +6604,7 @@
         ]
       },
       "put": {
-        "description": "Body: pool_pid, plan_pid (a programme), organization (a partner's name as a label; omit for the organization's own), kind (supply: capacity committed to the programme; demand: work owed), month (YYYY-MM), committed_fte, optional delivered_fte and note. One per pool, programme, organization, kind and month; setting it again replaces it. Audited. On a pool linked to the workforce service, a demand commitment also sends the programme's total demand for the pool and month to WPM (POST /api/capacity/peer-demand, programme thing:<plan pid>, in hundredths of an FTE) under the caller's own token, after the write and without holding it up; each send carries sent_at, the time of the write, so WPM can ignore an older event arriving after a newer one; a total of zero is sent as fte_centi 0, which withdraws the figure in WPM (FB-5). peer_demand_send says what was started or why nothing was sent, and the list shows the latest outcome.",
+        "description": "Body: pool_pid, plan_pid (a programme), organization (a partner's name as a label; omit for the organization's own), kind (supply: capacity committed to the programme; demand: work owed), month (YYYY-MM), committed_fte, optional delivered_fte and note. One per pool, programme, organization, kind and month; setting it again replaces the committed figure. delivered_fte and note: left out keeps what is stored, null removes it, and so does a blank note (AU-255). Audited. On a pool linked to the workforce service, a demand commitment also sends the programme's total demand for the pool and month to WPM (POST /api/capacity/peer-demand, programme thing:<plan pid>, in hundredths of an FTE) under the caller's own token, after the write and without holding it up; each send carries sent_at, the time of the write, so WPM can ignore an older event arriving after a newer one; a total of zero is sent as fte_centi 0, which withdraws the figure in WPM (FB-5). peer_demand_send says what was started or why nothing was sent, and the list shows the latest outcome.",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -6684,7 +6686,7 @@
     },
     "/api/capacity/utilization": {
       "get": {
-        "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
+        "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. by=plan answers utilization as a list, one group figure for each plan with effort in the window that the caller may read, in plan order, with plan_pid and people_counted: each is over the people who recorded effort on that plan, on that plan's working time and calendar, so the figures do not add up to the team's; omitted_unreadable counts only the plans refused by the readability check made after the entries are read; private, hidden and deleted plans are left out of the read itself and are not counted. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
         "parameters": [
           {
             "description": "Grouping: `plan`, `team` or `person`; absent means `team`.",
@@ -6701,7 +6703,7 @@
             }
           },
           {
-            "description": "Window length in days, counted back from today; values outside 1 to 366 fall back to the 28-day default.",
+            "description": "Window length in days, counted back from today; absent means 28, and a value outside 1 to 366 is `422`.",
             "in": "query",
             "name": "window_days",
             "schema": {
@@ -6729,7 +6731,7 @@
             "description": "Not modified"
           },
           "422": {
-            "description": "by is not plan, team or person"
+            "description": "by is not plan, team or person, or window_days is outside 1 to 366"
           }
         },
         "summary": "Recorded effort against declared capacity, by plan, team or person",
@@ -14859,7 +14861,7 @@
     },
     "/api/plans/import": {
       "post": {
-        "description": "Formats: jsonl (one plan object per line, the lossless reference) and csv (RFC 4180 with every repeated or nested field as compact JSON in its cell, so it round-trips exactly as jsonl does). Send the file as the request body; format=jsonl|csv and on_keyless=review|create are query parameters, and an Idempotency-Key header makes a retried request return the original job (200, replayed true). Each row goes through the same validation, cycle check, events and audit as POST /api/plans. A row is matched to an existing plan by its stable key, in this order: pid; a globally-unique external identifier (Jira key, Asana gid, Trello id, MS Project id, GitHub project id, Linear id, URI, UUID); owner_org_id plus code (a bare code is not a key, nor is a code with no letter or digit). A keyed row is created, updated, or reported unchanged (re-importing the same file changes nothing). A pid that names no plan is an error row, never a silent create. A keyless row is checked for duplicates and, if it looks like one, held in the review queue (provenance import) rather than created or merged (on_keyless=create skips the check). One bad row never aborts the load, and the counts always reconcile: created + updated + unchanged + queued_for_review + failed equals total. Import is a destructive action at the guard; per-row record-level stage policy is not applied because the background worker has no claims.",
+        "description": "Formats: jsonl (one plan object per line, the lossless reference) and csv (RFC 4180 with every repeated or nested field as compact JSON in its cell, so it round-trips exactly as jsonl does). Send the file as the request body; format=jsonl|csv and on_keyless=review|create are the only query parameters (there is no dry run), and an Idempotency-Key header makes a retried request return the original job (200, replayed true). Each row goes through the same validation, cycle check, events and audit as POST /api/plans. A row is matched to an existing plan by its stable key, in this order: pid; a globally-unique external identifier (Jira key, Asana gid, Trello id, MS Project id, GitHub project id, Linear id, URI, UUID); owner_org_id plus code (a bare code is not a key, nor is a code with no letter or digit). A keyed row is created, updated, or reported unchanged; one that finds no plan by its keys as written but shares an identifier or owner code with a plan as the matcher compares them (case, for one) is held in the review queue, whatever on_keyless says. Re-importing the same file writes nothing more for rows that were created or updated, but a row that is still held is queued again by each import. A pid that names no plan is an error row, never a silent create. A keyless row is checked for duplicates and, if it looks like one, held in the review queue (provenance import) rather than created or merged (on_keyless=create skips the check). One bad row never aborts the load, and the counts always reconcile: created + updated + unchanged + queued_for_review + failed equals total. Import is a destructive action at the guard; per-row record-level stage policy is not applied because the background worker has no claims.",
         "parameters": [
           {
             "description": "jsonl (default) or csv",
@@ -14898,6 +14900,9 @@
           },
           "202": {
             "description": "{ job_id, status }"
+          },
+          "400": {
+            "description": "A query parameter the import does not have, such as dry_run; nothing was stored"
           },
           "422": {
             "description": "Empty body, over the size limit, or an unknown format"
@@ -15043,7 +15048,7 @@
     },
     "/api/plans/review-queue": {
       "get": {
-        "description": "Keyless imported rows that the matcher scores as probable duplicates are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job. At most 500, oldest first; the header x-list-truncated: true says that there are more.",
+        "description": "Keyless imported rows that the matcher scores as probable duplicates, and keyed rows whose key differs from a plan's only as the matcher ignores, are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job. At most 500, oldest first; the header x-list-truncated: true says that there are more.",
         "parameters": [
           {
             "description": "pending (default), confirmed or rejected",
@@ -15103,7 +15108,7 @@
     },
     "/api/plans/review-queue/{pid}/confirm": {
       "post": {
-        "description": "Creates the held candidate through the normal create path. A decided item is 409. Merging into a match is not offered here: reject the item and use the merge endpoint.",
+        "description": "Creates the held candidate through the normal create path. A decided item is 409, and so is one of whose keys a plan now has (reject it). Merging into a match is not offered here: reject the item and use the merge endpoint.",
         "parameters": [
           {
             "in": "path",
@@ -15123,7 +15128,7 @@
             "description": "Unknown item"
           },
           "409": {
-            "description": "Already decided"
+            "description": "Already decided, or a plan now has one of the row's keys"
           },
           "422": {
             "description": "The candidate is no longer valid"
@@ -24659,7 +24664,7 @@
     },
     "/api/plans/{pid}/performance": {
       "get": {
-        "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 survey answers are read; stakeholder.truncated says that there are more.",
+        "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 NPS answers are read; stakeholder.truncated says that there are more. CSAT answers are not reported, and no response rate is given.",
         "parameters": [
           {
             "in": "path",
@@ -27581,6 +27586,7 @@
     },
     "/api/plans/{pid}/satisfaction": {
       "post": {
+        "description": "NPS answers are reported by GET /api/plans/{pid}/performance. CSAT answers are stored and no route reports them yet.",
         "parameters": [
           {
             "in": "path",
@@ -27710,7 +27716,7 @@
     },
     "/api/plans/{pid}/schedule": {
       "get": {
-        "description": "`GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its children's timeframes, the dependency edges among them, finish-start violations, and the critical path. Any plan may contain children, so this is no longer restricted to a `Portfolio`-kind plan.",
+        "description": "`GET /api/plans/{pid}/schedule` — the roadmap view for one plan: its children's timeframes, the dependency edges among them, finish-start violations, and the critical path. Any plan may contain children, so this is no longer restricted to a `Portfolio`-kind plan. The critical path is the items with no total float in the `cpm` block, which reads each link's type and lag.",
         "parameters": [
           {
             "in": "path",
@@ -31949,7 +31955,7 @@
     },
     "/api/portfolio-pipeline": {
       "get": {
-        "description": "Inputs: the drum (named, or the most overloaded pool; see portfolio-drum), the drum pool's lowest monthly supply in the window as capacity, and the firm allocations of people in the drum pool's roles on plans the caller may read (proposed bookings and plans the caller cannot read are not looked at). Projects are taken in order of first need, then by name; a project is proposed to start later only when those already placed leave no room, to after an earlier project's last drum use plus the capacity buffer (PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS, calendar days, default 7, echoed). Each project says as_planned, staggered, exceeds_drum (it alone asks more than the drum has) or no_slot, with a sentence explaining it (no start within 1,500 days fits, or none of the first 400 possible ones). This proposes only; no start date is changed. state no_drum with a reason when there is no drum, and no_capacity when the drum pool has no supply recorded in the window.",
+        "description": "Inputs: the drum (named, or the most overloaded pool; see portfolio-drum), the drum pool's lowest monthly supply in the window as capacity, and the firm allocations of people in the drum pool's roles on plans the caller may read (proposed bookings and plans the caller cannot read are not looked at). Projects are taken in order of first need, then by name; a project is proposed to start later only when those already placed leave no room, to after the end of an earlier project's drum use plus the capacity buffer (PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS, calendar days, default 7, echoed), keeping the same buffer before any later use, of the projects already placed, that the drum could not carry at the same time (a project placed later that keeps its own dates is not asked for it). Each project says as_planned, staggered, exceeds_drum (it alone asks more than the drum has) or no_slot, with a sentence explaining it (no start within 1,500 days fits, or none of the first 400 possible ones). This proposes only; no start date is changed. state no_drum with a reason when there is no drum, and no_capacity when the drum pool has no supply recorded in the window.",
         "parameters": [
           {
             "description": "YYYY-MM, default this month",
@@ -34395,6 +34401,9 @@
           "204": {
             "description": "Withdrawn"
           },
+          "409": {
+            "description": "The review changed while this request ran; nothing is written"
+          },
           "422": {
             "description": "Already final"
           }
@@ -34440,6 +34449,9 @@
         "responses": {
           "200": {
             "description": "The updated invitation"
+          },
+          "409": {
+            "description": "The review changed while this request ran; nothing is written"
           },
           "422": {
             "description": "Illegal transition"
@@ -34499,6 +34511,9 @@
         "responses": {
           "200": {
             "description": "The submitted review"
+          },
+          "409": {
+            "description": "The review changed while this request ran; nothing is written"
           },
           "422": {
             "description": "Illegal transition / validation failure"
@@ -36337,7 +36352,7 @@
     },
     "/api/time-reports": {
       "get": {
-        "description": "All figures are whole minutes, and billable and non-billable are always carried apart (a combined total only ever appears beside the split). A figure with no evidence is null with a reason (no_entries), never zero. Dates are calendar dates (no zone); the default window is the last 90 calendar days. JSON, or CSV with format=csv. Plans the caller cannot read are omitted and counted; at most 20000 entries are read and the response says truncated if more exist.",
+        "description": "All figures are whole minutes, and billable and non-billable are always carried apart (a combined total only ever appears beside the split). A figure with no evidence is null with a reason (no_entries), never zero. Dates are calendar dates (no zone); the default window is the last 90 calendar days. JSON, or CSV with format=csv. Plans the caller cannot read are omitted and counted; at most 20000 entries are read and the response says truncated if more exist. A CSV has no field for that: x-report-truncated: true and a file name ending -truncated say it, and x-report-omitted-unreadable counts the entries omitted.",
         "parameters": [
           {
             "description": "person, plan, category, billable or month",

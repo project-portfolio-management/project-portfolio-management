@@ -170,6 +170,48 @@ async fn check_duplicates_finds_a_deterministic_twin() {
     .await;
 }
 
+/// AU-253: a long name with no space, one token of 40 bytes or more, is found by the search, and a near-duplicate of it
+/// is returned by check-duplicates.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn a_long_name_without_spaces_is_found_and_checked_for_duplicates() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let name = "北京市朝阳区老旧小区供水管网更新改造工程项目";
+        let created: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": name }))
+            .await
+            .json();
+        let pid = created["pid"].as_str().expect("plan pid").to_string();
+        let among = |found: &Value| {
+            found
+                .as_array()
+                .is_some_and(|a| a.iter().any(|h| h["pid"] == pid.as_str()))
+        };
+
+        let found: Value = request
+            .get("/api/plans/search")
+            .add_query_param("q", name)
+            .await
+            .json();
+        assert!(among(&found), "search: {found}");
+
+        // The second differs by four characters, more than a fuzzy term allows: only the character pairs find it.
+        for query in [name, "北京市朝阳区老旧小区供水管网更新改造二期工程建设项目"]
+        {
+            let hits: Value = request
+                .post("/api/plans/check-duplicates")
+                .json(&json!({ "kind": "Project", "name": query }))
+                .await
+                .json();
+            assert!(among(&hits), "check-duplicates {query}: {hits}");
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL"]

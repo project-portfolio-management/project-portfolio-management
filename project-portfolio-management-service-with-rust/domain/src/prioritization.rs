@@ -22,6 +22,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::strategy::MAX_OBJECTIVE_WEIGHT;
+
 /// A component's identity and default weight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ComponentSpec {
@@ -85,7 +87,7 @@ pub struct ScoreFacts {
     /// Return on investment in basis points (`(realized - spent) / spent`), from the plan's benefits and budget lines;
     /// `None` with no benefit in money, nothing spent, or more than one currency.
     pub roi_basis_points: Option<i64>,
-    /// Strongest objective-link weight `0..=100`.
+    /// Strongest objective-link weight, 1 to [`crate::strategy::MAX_OBJECTIVE_WEIGHT`].
     pub objective_weight: Option<i64>,
     /// Mean submitted expert-review score `0..=100`.
     pub review_score: Option<i64>,
@@ -196,7 +198,9 @@ fn normalize(name: &str, facts: &ScoreFacts) -> Option<f64> {
         "roi" => facts
             .roi_basis_points
             .map(|bp| clamp01(bp as f64 / ROI_FULL_MARKS_BP as f64)),
-        "strategic_alignment" => facts.objective_weight.map(|w| clamp01(w as f64 / 100.0)),
+        "strategic_alignment" => facts
+            .objective_weight
+            .map(|w| clamp01(w as f64 / f64::from(MAX_OBJECTIVE_WEIGHT))),
         "expert_review" => facts.review_score.map(|s| clamp01(s as f64 / 100.0)),
         // Less exposure is better: an inverted, bounded scale.
         "risk" => facts
@@ -311,7 +315,7 @@ mod tests {
     fn full_facts() -> ScoreFacts {
         ScoreFacts {
             roi_basis_points: Some(20_000),
-            objective_weight: Some(100),
+            objective_weight: Some(i64::from(MAX_OBJECTIVE_WEIGHT)),
             review_score: Some(100),
             risk_exposure: Some(0),
             votes: Some(20),
@@ -337,10 +341,39 @@ mod tests {
     }
 
     #[test]
+    fn the_heaviest_objective_link_is_full_marks_and_never_lowers_a_score() {
+        // AU-254: the weights the API accepts are 1 to 5
+        // (`strategy::valid_weight`), so 5 is the whole component.
+        let unlinked = ScoreFacts {
+            objective_weight: None,
+            ..full_facts()
+        };
+        let linked = ScoreFacts {
+            objective_weight: Some(5),
+            ..full_facts()
+        };
+        let before = smart_score(&unlinked, &Weights::default());
+        let after = smart_score(&linked, &Weights::default());
+        let alignment = after
+            .components
+            .iter()
+            .find(|c| c.name == "strategic_alignment")
+            .expect("present");
+        assert!(approx(alignment.raw, 1.0), "{}", alignment.raw);
+        assert!(
+            after.score >= before.score,
+            "linking lowered {:?} to {:?}",
+            before.score,
+            after.score
+        );
+    }
+
+    #[test]
     fn a_worst_case_plan_scores_0_and_bands_low() {
         let facts = ScoreFacts {
             roi_basis_points: Some(0),
-            objective_weight: Some(0),
+            // No link can weigh nothing, so the worst case has none.
+            objective_weight: None,
             review_score: Some(0),
             risk_exposure: Some(MAX_RISK_EXPOSURE),
             votes: Some(0),
@@ -388,7 +421,7 @@ mod tests {
     fn coverage_reports_how_much_evidence_backed_the_score() {
         let facts = ScoreFacts {
             roi_basis_points: Some(0),
-            objective_weight: Some(50),
+            objective_weight: Some(3),
             ..ScoreFacts::default()
         };
         let s = smart_score(&facts, &Weights::default());
@@ -572,16 +605,6 @@ mod tests {
             (
                 raw(
                     ScoreFacts {
-                        objective_weight: Some(50),
-                        ..ScoreFacts::default()
-                    },
-                    "strategic_alignment",
-                ),
-                0.5,
-            ),
-            (
-                raw(
-                    ScoreFacts {
                         review_score: Some(50),
                         ..ScoreFacts::default()
                     },
@@ -611,6 +634,18 @@ mod tests {
             ),
         ];
         for (got, want) in half {
+            assert!(approx(got, want), "{got} != {want}");
+        }
+        // Objective weights are whole numbers, 1 to 5: a fifth each.
+        for weight in 1..=MAX_OBJECTIVE_WEIGHT {
+            let got = raw(
+                ScoreFacts {
+                    objective_weight: Some(i64::from(weight)),
+                    ..ScoreFacts::default()
+                },
+                "strategic_alignment",
+            );
+            let want = f64::from(weight) / 5.0;
             assert!(approx(got, want), "{got} != {want}");
         }
         let band = |b: &str| {

@@ -80,6 +80,7 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
         data object None : CheckState
         data object Checking : CheckState
         data object Ready : CheckState
+        data object NotTheService : CheckState
         data class Failed(val error: ApiError) : CheckState
     }
 
@@ -106,7 +107,7 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
             val result = withContext(graph.io) { ApiClient(url, graph.transport).checkReady() }
             if (mine != checks) return@launch
             check = when (result) {
-                is ApiResult.Ok -> CheckState.Ready
+                is ApiResult.Ok -> if (result.value) CheckState.Ready else CheckState.NotTheService
                 is ApiResult.Failed -> CheckState.Failed(result.error)
             }
         }
@@ -174,6 +175,10 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
                     message = stringResource(R.string.server_ready),
                     kind = AlertKind.Success,
                     politeness = Politeness.Polite,
+                )
+                ServerViewModel.CheckState.NotTheService -> LilyAlert(
+                    message = stringResource(R.string.server_not_the_service),
+                    kind = AlertKind.Error,
                 )
                 is ServerViewModel.CheckState.Failed -> ErrorAlert(check.error)
             }

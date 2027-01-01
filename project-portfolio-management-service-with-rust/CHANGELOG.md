@@ -14,6 +14,233 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `cargo mutants` runs the tests with cargo-nextest, which kills a test that a mutant makes hang. Install `cargo-nextest` to run it.
   Nextest runs no doctests; check a missed mutant with `--test-tool cargo`.
 
+## [0.5.0] - 2027-01-01
+
+Released with `domain` 0.5.0 (its public API changed) and `migration` 0.2.2; `datetime` stays at 0.2.0 and the service
+requires `matcher` 0.3.1. Several behaviours change: read
+[Upgrading to 0.5.0](../operations/upgrade-and-migration.md#upgrading-to-050) before upgrading.
+
+### Fixed
+
+- **A partial import row no longer erases the fields it leaves out** (AU-250). A row that found its plan replaced it,
+  so a CSV of `pid,name,status` cleared the code, owner, lead, dates, goals, keywords, tags and identifiers and
+  reported `updated`. A row now changes only the CSV columns it has a cell for, or the keys of its JSONL object. A
+  field it states as empty (a blank cell, `null`, or `[]`) is still cleared. **To keep a field, leave its column or
+  key out, not its cell blank.** This includes the lead: a row from a caller who reads in full now removes it only by
+  naming it empty, not by leaving it out (the masking test names it so). A full export imported unchanged changes
+  nothing, except that CSV turns a stored empty string into none and a key stored with outer spaces comes back trimmed,
+  as before. A row that names no `parent_ref` is now applied when the plan is reparented while the import runs, keeping
+  the new parent, where it failed as `moved`. Not run: the whole request suite, only the database suites that import.
+  Not done: a row still has to carry `name`; nothing restores fields an earlier import already cleared (the audit log
+  and backups are the only record); a row with fewer cells than the header is still accepted. Not verified: two writers
+  at once (the row is applied over the locked plan, but no test races it).
+
+- **Importing an unchanged masked bulk export no longer removes a plan's lead** (AU-252). It did so for a plan with a
+  lead and no owner, where nothing showed that the row was masked. A masked bulk export now has no `lead_ref` column or key, and
+  an import row without one keeps the stored lead. **Behaviour changes:** a consumer that expects the `lead_ref` column
+  in a masked CSV will not find it (match columns by name); and leaving `lead_ref` out of a row no longer removes a
+  lead, so name it as empty (`null`, or a blank cell), from a full export or by a caller who reads in full (the masking
+  test names it so). Not done: a masked file exported before this change still carries an empty lead, and still removes
+  it; export it again. Leads already removed are not restored. **Not changed:** `GET /api/plans/{pid}/export`, when it
+  masks, still carries `record.lead_ref: null`, and `GET /api/plans/{pid}/masked` still carries `lead_ref: null`; a
+  caller who reads in full and sends such a record back (an edit, or an import row) still removes the lead of a plan
+  with no owner. Not run: the whole request suite, only the database suites that import.
+
+- **A placeholder identifier, owner or code is no longer an import key** (AU-251). Rows that each carried `N/A` as a
+  Jira project key updated one another's plans. A value with no letter or digit, one ending `://`, the all-zero UUID,
+  and `n/a`, `n.a.`, `na`, `tbd`, `tbc`, `none`, `unknown`, `null` or `nil` (any case; spaces and a leading `#` aside)
+  no longer finds a plan, as an identifier, an owner or an owner's code. **Warning: `NA`, `TBD`, `TBC`, `NONE`,
+  `UNKNOWN`, `NULL` and `NIL` can be real keys, owners or codes, and no longer make a key.** Such a row needs its
+  `pid` or another key, or it is treated as keyless: held for review, or, with `on_keyless=create`, **created again
+  beside the plan it meant to update**. The service takes matcher 0.3.1 from crates.io, which still scores 1.0 two
+  plans that share such an identifier, or an owner (a placeholder one too) and a placeholder word such as `TBD` as
+  code (a code with no letter or digit it already ignores), so a keyless row may be held for review against the other.
+  Not done: plans an earlier import overwrote are not restored; the matcher change is in matcher 0.3.2, which the
+  service does not require yet. Not run: the whole
+  request suite, only the database suites that import.
+- **Smart Score strategic alignment (AU-254).** The heaviest objective link's weight is now divided by 5, the greatest
+  weight the API accepts, not by 100. A link of weight 5 is full marks and never lowers a score. Scores, bands, the
+  ranked queue, generated scenario drafts and frontier values change for plans with a link. A link below weight 5 can
+  still lower a score that is otherwise higher, as any weak evidence does. Not verified: the effect on a real estate's
+  ranking.
+
+- **A converted sprint note starts where the workflow starts (AU-256).** The task takes the initial state of the task
+  workflow in force, is stamped done if that state is a done one, and has its opening transition logged with it. Tasks converted before this keep their status and
+  have no opening transition. One left in an undeclared status under restricted moves can be freed by an
+  administrator, who moves it to another plan and back (`POST /api/tasks/move`); that drops its component, sprint and
+  parent, and a task with subtasks is refused until they are detached. Not fixed: the `set_task_status` automation
+  action writes any status with no transition, and registering a workflow does not check the tasks already on the plan.
+  Not done: conversion still does not ask for required custom fields, records no `task_created` audit entry (only
+  `sprint_note_converted`), publishes no live event and adds no watcher. Not verified: the web client against a custom
+  workflow, or how many stored tasks are affected.
+
+- **The drum's capacity buffer is kept on both sides (AU-264).** A proposed start could fall the day before an earlier
+  project took the drum again, or right after a longer use of it, while the reason said it came after "last drum use plus
+  a capacity buffer". A moved project is now kept clear, before and after, of every use of the projects already placed that the drum could
+  not carry with it, and the reason names the end date of the use it follows, saying "proposed" where that use was itself
+  moved. Proposals can be later than before. Not changed: a project that fits on its own dates is asked for no buffer, so
+  one placed later may sit directly beside a proposed use; only starts aligned to the project's first use are tried, so
+  a project with several uses may not be given the earliest start that would do. Not verified: the `/pipeline` page in a
+  browser with the new sentence.
+
+- **The plan schedule's critical marks read the link type (AU-265).** `on_critical_path` and `critical_path` of
+  `GET /api/plans/{pid}/schedule` were a longest chain that treated every link as finish-to-start; they are now the
+  children the answer's own `cpm` block calls critical, and the old computation is removed. What changes besides link
+  types: `critical_path` can hold several parallel chains; the plan itself is never marked; undated children are never
+  marked; a child with spare days before the next one starts is no longer marked; with no links, the children that finish
+  last are marked, not the longest one. Not changed: the `cpm` block counts a child's calendar days as business days, so
+  under a plan calendar with days off the marks follow that too. The web client needed no code change. Not verified: the
+  schedule and Gantt pages in a browser against this service. Database suites run: `requests::`, `cross_plan::` and `private_aggregates::`
+  (435 passed), which include the new test in `tests/requests/visibility.rs`; the other database suites were not run.
+
+- **A misspelt event transport stops the start (AU-266).** `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT` accepts
+  `memory` or `outbox`, in any case; any other word was read as `memory`, so no event was stored, no relay ran and no
+  webhook was sent, with no log line. A server that starts with the relay switched on or webhook targets set under
+  `memory` now logs an `error`; under `outbox` with webhook targets and the relay off it logs a `warn`, as another
+  process may run the relay. **Operators:** a deployment with any other value now stops at start.
+- Not verified: no test captures the two log lines or boots the service with the bad value; the tests cover the
+  setting check and the choice of message. A value that is not valid UTF-8 still reads as unset, as for every setting.
+  Webhook targets under `outbox` with the relay off everywhere are still not sent, and no metric or alert says so.
+
+- **A relay that is not running raises an alert (AU-268).** A relay that refused the outbox's schema (before migration
+  `20261230000148`) retried every 5 seconds with a warning, while readiness stayed green and `/metrics.prom` had no
+  outbox series, so no rule could fire. A process whose relay is to start now exports `ppm_event_relay_running`: `0`
+  until it has its outbox and its sink, `1` once it relays, and `0` where it would not start (a Fluvio endpoint without
+  the feature, or refused TLS settings). The new `PpmEventRelayNotRunning` rule fires per process after 5 minutes at `0`.
+- Not covered: readiness is unchanged. Once at `1` it stays there, so a database or broker lost later, or a relay task
+  that dies, is left to the backlog and stale-count rules, which take the `max()` over all relays. Where no relay is to
+  start the series is absent and nothing alerts. No test drives the Fluvio, TLS or unreachable-broker paths, or the
+  readiness answer on the old schema.
+
+- `scheduled_job_runs_total` is exposed at 0 for every job and outcome from start-up, so the
+  `PpmScheduledJobFailed` alert sees the first failure after a restart (AU-280).
+
+- The image has no health check, and never had one: the OCI build drops `HEALTHCHECK` (AU-281). Pass
+  `--health-cmd` as in `operations/deployment.md`, or use `compose.yaml`.
+
+- **Two steps on one review no longer both succeed (AU-257).** Respond, submit and withdraw checked the status and then
+  wrote by id alone, so a second verdict could replace a final one, a withdrawal could remove one, and a verdict
+  could be written to an invitation just withdrawn, each answering `200`. The write now also requires the status the request
+  read and a live row; otherwise it is `409` and changes nothing. A withdrawal that meets an acceptance made at the
+  same moment is also `409` and has to be sent again. Verdicts already replaced or removed are not repaired or
+  detected. The same condition covers an expiry that lands in between; that case has no test. Not changed or tested: two invitations to one reviewer sent at the same moment, and the web client,
+  which has no message of its own for this `409`.
+
+- **A canvas item is promoted once (AU-258).** The "already promoted" check ran before the write, which updated by id
+  alone, so two promotions made together both answered `200` and created two targets, one of them unreferenced. The
+  write now also requires a live, unpromoted item; the loser is `409` and its target and audit rows are rolled back.
+  An item deleted while being promoted is now `409` as well. Targets already duplicated are not found or removed.
+
+- **The CSV time report says what it left out (AU-271).** `GET /api/time-reports?format=csv` sent neither the
+  truncation nor the omitted count that the JSON answer carries. A cut report now has `x-report-truncated: true` and
+  the file name `time-report-truncated.csv`; omitted entries are counted in `x-report-omitted-unreadable`. Both headers
+  are exposed to cross-origin pages. The CSV body is unchanged, so a saved file whose name was changed, or a script that
+  ignores headers, still cannot tell; omitted entries are not named in the file. Not tested: the cross-origin header in
+  a browser.
+
+- **A weekly exceptions digest that misses a named recipient is a failed run (AU-267).** The scheduled run reported
+  `ok`, with `0 sent`, when an entry could not be addressed, and an `ok` run blocks the next for seven days. It is now
+  `failed`: tried again after 1, 5, 25 and 125 minutes, counted in `scheduled_job_runs_total{outcome="failed"}`, and
+  the `exceptions_digest` task exits with an error. The record gives counts only. Entries that can be addressed are
+  still sent to, once. With no recipients configured the run stays `ok`, as nobody was to be told; its record now says
+  that the setting names nobody, and the scheduled run logs a warning.
+- Not covered: a job switched on with no recipients raises no alert, and that `ok` run still holds the next for seven
+  days. A recipient who has turned the digest off still counts as a good run, even when every recipient has. A
+  well-formed reference to a user id that does not exist is still counted as sent. After the fifth failed attempt the
+  job waits until a week after the first; run the task to send sooner.
+
+- **A malformed import file is no longer accepted silently** (AU-259). A CSV row with more cells than the header, and
+  a JSONL key the format does not have, now fail their row (`decode`, `unmapped_field`). A CSV header that names a
+  column twice, and a carriage return outside quotes with no line feed after it (so also a file with CR line ends
+  only), now fail the job, and nothing in the file is imported. A leading UTF-8 byte order mark is ignored. Not
+  refused: a CSV row with fewer cells than the header; an unknown key inside a nested value (a goal, an identifier); a
+  key written twice in one JSONL object (the last is read). Nothing repairs plans an earlier import made from shifted
+  rows.
+
+- **`dry_run` on a plan import no longer writes** (AU-260). `POST /api/plans/import` read only `format` and
+  `on_keyless` and passed over every other query parameter, so `dry_run=true` imported the file. Any other parameter,
+  `dry_run` and `dedupe_mode` included and whatever its value, is now `400` and nothing is stored. A caller that
+  sent an extra parameter, such as `dry_run=false`, must drop it. Not built: a dry run of this import, and a
+  `dedupe_mode`, which the API specification had listed. Other routes that ignore an unknown parameter are unchanged.
+  Plans a past `dry_run` wrote are not removed.
+
+- **An import row with an unknown `pid` no longer overwrites another plan** (AU-261). A `pid` that named no live plan
+  was passed over for the row's identifier, or its owner and code, and the plan found that way was updated. The row now
+  fails with `unknown_pid`, and no other key is tried. This includes the `pid` of a deleted plan, and a file exported
+  from another installation: take the `pid` column or keys out to match such a file by its other keys. Not done:
+  plans an earlier import wrote over this way are not found or restored.
+
+- **Import keys that differ only in case no longer make certain duplicates** (AU-262). `BILL` and `bill` created two
+  plans. A keyed row that finds no plan by its keys as written, but shares an identifier (case, width and outer spaces
+  aside) or an owner's code (also punctuation aside, as the matcher reads codes) with a visible plan, is now held in the
+  review queue, also with `on_keyless=create`. Codes such as `A-11` and `A1-1` are held too. The row is not written over
+  the plan: confirm it to create it, or reject it and edit its key to update. Confirming a held row
+  answers `409` when a live plan has one of its keys, so two held rows with one key do not make two plans; a held row is
+  queued again by each import that carries it. The refusal on confirmation compares keys as written, so two
+  held rows whose keys differ only in case (`bill`, `Bill`) can both be confirmed. A job that creates or queues a keyed row reads every live plan once, 500
+  documents at a time and inside that row's transaction under the import lock, and keeps their keys in memory; its time
+  and memory use on a large registry was not measured. Not done:
+  duplicates already in the registry are left; `POST /api/plans` is unchanged. Not covered: an owner id that differs in
+  case; a key another writer gives an existing plan, or a restored plan, while the job runs; two jobs' rows are serialised
+  as before (AU-174), but no test races them with keys that differ in case.
+
+
+### Fixed — a long name with no space is found and checked for duplicates (AU-253)
+
+- The search index dropped a word of 40 bytes or more. A Chinese or Japanese name has no space, so one of 14 characters or
+  more was **not found by search, and raised no duplicate warning** from check-duplicates or a bulk import. A word is now
+  kept at any length.
+- Duplicate candidates for Han, kana, Thai, Lao, Khmer and Myanmar names also come from the pairs of adjacent characters two
+  names share (at least half of the query's), so a near-duplicate that differs by more than two characters is offered to the
+  matcher. Candidates are now ordered: first the plans that hold the query's identifier (when more hold it than there
+  are places, only that many are scored); then those found by similar words and sounds, with every fourth place kept for
+  the pairs (a quarter: 50 of the 200 that check-duplicates scores, 12 of the 50 of a bulk import row); places one of
+  these does not use go to the other. So for a name in these scripts, short words, which are "similar" to any other,
+  cannot take the pairs' places. A Latin-script name has no pairs, and such words can still fill every place, as before.
+  Hidden plans take no place. This applies to short names in these scripts too, so check-duplicates and a bulk import
+  may report matches that they did not before. Search is unchanged: it still finds such a name by the whole run, not by a word inside it.
+- **Operators:** the index is made again at the first start and filled from the database; until then search and the duplicate
+  check find only what has been filled. With `SEARCH_BOOT_REINDEX` off, run `task search_reindex`. Before going back to an
+  older version, delete the index directory's contents.
+- Not verified: the size of the index and the time of a fill on a large portfolio, recall on real Chinese, Japanese or Thai
+  portfolios, and an upgrade of a running deployment (the rebuild is tested on an index of the old shape in a temporary
+  directory). Thai, Lao, Khmer and Myanmar text is split at some combining marks, as before. Of the request suites, only
+  `plans`, `bulk`, `search_reindex`, `coverage_wave7` and `privacy_lookup_failure` were run. The signed-in authorisation
+  tests (`--ignored`, PostgreSQL 19) of `list_search_check_duplicates_authz`, `list_paging`, `masking` and `guests` ran and
+  passed; those of the other modules were not run.
+
+### Changed
+
+- `PUT /api/capacity-commitments` keeps the stored `delivered_fte` and `note` when the body leaves them out, and
+  removes one only on `null` (or, for the note, blank). Before, every save without them wrote both as absent
+  (AU-255). **Clients** that relied on leaving one out to remove it must send `null`. What was already erased is not
+  restored, and the audit entry still does not record either field.
+
+- `domain`: the schedule-risk gamma sampler asserts, in debug builds, that it has not rejected a thousand draws
+  running; a release build is unchanged. With the list of known looping mutants (`.cargo/mutants-loops.txt`, AU-278)
+  and faster-failing tests, this is meant to stop the weekly mutation run failing on timeouts it can never clear. Not
+  verified on a hosted runner.
+- **Utilization by plan is a figure for each plan (AU-270).** `GET /api/capacity/utilization?by=plan` answered the team's
+  figure under another label. **Its `utilization` is now a list** (it was one object), one row for each plan with effort
+  in the window that the caller may read, with `plan_pid` and `people_counted`, plus `omitted_unreadable`. A plan's
+  figure is over the whole declared capacity of the people who recorded effort on it, so rows do not add up to the
+  team's. A client that reads the old object must change; the web client does not ask for `by=plan`.
+- **A `window_days` outside 1 to 366 is `422` (AU-270).** It was answered as 28 days.
+
+Not tested: a plan's own calendar in a `by=plan` row, the
+`omitted_unreadable` count, and the time a request takes with many plans.
+
+
+### Documentation
+
+- **CSAT answers are recorded and not reported (AU-269).** The specification said the stakeholder aggregate covered NPS
+  and CSAT with a response count and rate. Only NPS is reported, with its count. This corrects the claim rather than
+  building the report: which of the 0 to 10 answers count as satisfied is not decided, and the number of people asked is
+  not recorded, so there can be no rate. CSAT answers are still accepted and stored, and no route reads them back. The
+  API table for value, performance, TPC and controls now lists the routes that are mounted; it listed reads, edits,
+  deletes and a portfolio-wide performance route that are not. Only that table was checked: the other tables of the API
+  specification were not corrected.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at
@@ -108,7 +335,8 @@ Released together with web client `0.4.2` and `project-portfolio-management-doma
 ### Changed — rootless Podman `FROM scratch` OCI image and `*_FILE` secret mounts (2026-12-25)
 
 - Replaced `Dockerfile` / `Dockerfile.fluvio-cli` with `Containerfile` / `Containerfile.fluvio-cli` building a minimal
-  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`,
+  `FROM scratch` runtime (90.2 MB, 31 MB `.oci.tar`, `USER 1000:1000`, built-in executable-form `HEALTHCHECK`
+  (corrected 2026-12-31, AU-281: the OCI build drops it, so the image has none),
   exact `ldd`-resolved loader/libraries, CA certs, zoneinfo, minimal `/etc/{passwd,group,nsswitch.conf}`, sliced
   `/var/lib/dpkg/status`, and embedded CycloneDX 1.5 SBOM).
 - Added `src/secret_file.rs` (`read_env_or_file`) accepting `PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL_FILE`,

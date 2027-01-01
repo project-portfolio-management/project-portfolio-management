@@ -5664,3 +5664,133 @@ production rollout are still pending.
 - [x] **REL-8 — Publish the crates.** Published and verified on crates.io: `project-portfolio-management-domain` 0.4.1,
   `project-portfolio-management` 0.4.3, and `project-portfolio-management` 0.4.4 (with locked dependencies),
   alongside `matcher` 0.3.1, `datetime` 0.2.0, and `migration` 0.2.1.
+
+## Code audit of [31 December 2026](docs/audits/2026-12-31.md) (AU-250 to AU-282)
+
+Each item is the audit finding of the same order (AU-250 is finding 01). The P2 items are in the audit only.
+
+- [x] **AU-250 (service, P0) — A partial bulk import row erases every field it omits.**
+  Done 2027-01-01 (0.5.0).
+- [ ] **AU-251 (service, P0) — Placeholder tool identifiers overwrite unrelated plans on import.**
+  Partly done 2027-01-01 (0.5.0). In part: the service takes matcher 0.3.1, so the matcher change (0.3.2) does not reach its duplicate scoring yet.
+- [x] **AU-252 (service, P0) — Re-importing a masked export removes the lead of a plan with no owner.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-253 (service, P0) — Long Chinese and Japanese names are not searchable or detected as duplicates.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-254 (service, P0) — Linking a plan to an objective lowers its Smart Score.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-255 (web, P0) — Saving a capacity commitment again erases its delivered figure and note.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-256 (service, P0) — A converted sprint note can get a status that no move accepts.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-257 (service, P1) — A submitted review verdict can be replaced or withdrawn by a concurrent request.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-258 (service, P1) — A canvas item can be promoted twice.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-259 (service, P1) — Malformed import data is accepted silently.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-260 (service, P1) — `dry_run` on a plan import writes.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-261 (service, P1) — A row with an unknown `pid` can overwrite another plan.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-262 (service, P1) — Keys that differ only in case create duplicates.**
+  Done 2027-01-01 (0.5.0).
+- [ ] **AU-263 (service, P1) — SPI(t) reports delay where no work was planned (confirm the rule).**
+- [x] **AU-264 (service, P1) — The drum stagger text and buffer are wrong before a later block.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-265 (service, P1) — Plan schedule critical marks ignore the link type.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-266 (service, P1) — A misspelt `EVENT_TRANSPORT` silently turns off durable events.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-267 (service, P1) — The exceptions digest is `ok` when it told nobody.**
+  Done 2027-01-01 (0.5.0). In part: a run with an entry it cannot address or a notification it cannot write now fails; a run with no recipient configured is still `ok`, and says that it told nobody.
+- [x] **AU-268 (service, P1) — A relay that refuses the schema raises no alert.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-269 (service, P1) — CSAT answers are never reported; route table lists unmounted routes.**
+  Done 2027-01-01 (0.5.0). The documents now say that CSAT answers are stored and reported by no route; no CSAT report was built.
+- [x] **AU-270 (service, P1) — Utilization by plan is the team figure relabelled.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-271 (service, P1) — The CSV time report hides that it was cut.**
+  Done 2027-01-01 (0.5.0).
+- [ ] **AU-272 (web, P1) — Failed reads look like empty data.**
+  Partly done 2027-01-01 (0.5.0). In part: four pages fixed; `/automations`, `/reviews` and `/capacity-commitments` still show their empty text beside the error.
+- [x] **AU-273 (web, P1) — Proposals stop at 200 without saying so.**
+  Done 2027-01-01 (0.5.0).
+- [ ] **AU-274 (web, P1) — Dates bypass the formatter and its guard.**
+  Partly done 2027-01-01 (0.5.0). In part: the table columns and the places listed in the web changelog; some sentences still show ISO dates.
+- [x] **AU-275 (mobile, P1) — Check address accepts any site that answers.**
+  Done 2027-01-01; the mobile apps are unreleased.
+- [x] **AU-276 (mobile, P1) — Android says nothing when a sign-in is lost to process death.**
+  Done 2027-01-01; the mobile apps are unreleased.
+- [x] **AU-277 (mobile, P1) — Search-as-you-type meets a whole-word search.**
+  Done 2027-01-01; the mobile apps are unreleased.
+- [x] **AU-278 (CI, P1) — The weekly mutation run cannot become green.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-279 (CI, P1) — The ZAP gate scans three refusals.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-280 (operations, P1) — The failed-job alert misses the first failure after a restart.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-281 (operations, P1) — Image health checks are discarded.**
+  Done 2027-01-01 (0.5.0).
+- [x] **AU-282 (CI, P1) — The weekly rescan does not scan the released image.**
+  Done 2027-01-01 (0.5.0).
+
+### P2 findings of the 31 December audit (not started)
+
+Evidence and probes: [the audit](docs/audits/2026-12-31.md), "P2: hygiene and edge cases". Check each against the code first:
+0.5.0 may have changed some.
+
+- [ ] **AU-283 (service, P2)** Recovery time can be negative: a recovery dated before its incident is accepted (`controllers/engineering/devops.rs`).
+- [ ] **AU-284 (service, P2)** Two simultaneous replacements of a plan's issue types keep both lists; `milestone_signoffs.rs` has the same pattern.
+- [ ] **AU-285 (service, P2)** An issue accepts any `source_task_pid` or `source_risk_pid`.
+- [ ] **AU-286 (service, P2)** The audit rows for a contingent-worker mark and in `pack_rhythm.rs` name nobody; decide and record whether this is data minimisation.
+- [ ] **AU-287 (service, P2)** The deprecated proxy setting's warning is written before the logger starts.
+- [ ] **AU-288 (service, P2)** The relay logs `event_type="unknown"` for every event (the field is `kind`).
+- [ ] **AU-289 (service, P2)** `axa = "0.31"` admits a patch of its outbox crate that refuses this schema.
+- [ ] **AU-290 (service, P2)** The snapshot ticker waits a whole period after each start and takes no claim across replicas.
+- [ ] **AU-291 (service, P2)** Webhooks and sinks never retry 408 or 429.
+- [ ] **AU-292 (service, P2)** `FLOW_METRICS_SECS=5m` turns the loop off silently; `SMTP_PORT` and four other numbers skip the start check.
+- [ ] **AU-293 (matcher, P2)** Code normalisation joins digit groups (`WP-1.11` equals `WP-11.1`) and drops `+` (`C` equals `C++`).
+- [ ] **AU-294 (service, P2)** A technology-radar tie between `adopt` and `hold` gives `adopt`; decide which ring is the cautious one.
+- [ ] **AU-295 (service, P2)** The down file of migration `20261006000048` leaves a trigger that breaks inserts (current databases cannot reach it).
+- [ ] **AU-296 (operations, P2)** AU-246 gap: two Compose files and `container-smoke.sh` still probe the database socket, which answers before TCP does.
+- [ ] **AU-297 (tests, P2)** AU-249 gap: six of its new locks have no test.
+- [ ] **AU-298 (service, P2)** AU-238 gap: creating a budget line does not hold its funding source.
+- [ ] **AU-299 (web, P2)** AU-215 gap: an amount with too many decimals is refused with the wrong message on the costs and cost-rates pages.
+- [ ] **AU-300 (service, P2)** AU-248 gap: a notice that can never be delivered is examined every five minutes without a limit.
+- [ ] **AU-301 (mobile, P2)** iOS shows "A plan like this already exists." for a 409 on a task move.
+- [ ] **AU-302 (mobile, P2)** Android can open the provider's sign-out page over a new sign-in.
+- [ ] **AU-303 (mobile, P2)** The iOS stub hides child plans from the list; the service returns them.
+- [ ] **AU-304 (mobile, P2)** The real Keychain test is skipped in every workflow.
+- [ ] **AU-305 (CI, P2)** CI on a push does not compile the fuzz targets.
+- [ ] **AU-306 (CI, P2)** A release moves `latest` before it attests the image; release candidates are also marked `latest`.
+- [ ] **AU-307 (operations, P2)** `scripts/container-verify.sh` needs a signature that published images do not have.
+- [ ] **AU-308 (CI, P2)** The port guard accepts `0.0.0.0:1241:1241`; the job-timeout guard leaves out the chaos, fuzz and mutation workflows.
+- [ ] **AU-309 (CI, P2)** No scheduled workflow tells anyone when it fails.
+- [ ] **AU-310 (documents, P2)** `README.md`, `llms.json`, `llms.txt` and the maintainer skill: check for stale Rust version strings.
+- [ ] **AU-311 (documents, P2)** `COMPARISONS.md` says there is no mobile app and no screen to decide change requests; both exist.
+- [ ] **AU-312 (documents, P2)** `spec/bulk-import-export.md` claims an `id` order and a property test; `operations/email-with-stalwart.md` names a route that does not exist.
+- [ ] **AU-313 (documents, P2)** `operations/upgrade-and-migration.md` gives a wrong historical minimum Rust version.
+
+## Handoff, 1 January 2027 (after 0.5.0)
+
+- [ ] **AU-263 (owner decision)** SPI(t) across unfunded gaps. Options: keep; Lipke's formula; the end of a flat stretch,
+  capped at elapsed days, with no value when nothing is earned and nothing due; funded days only.
+- [ ] Rest of AU-251: take matcher 0.3.2 in the service once the publish-age rule allows (published 2027-01-01). Decide the
+  placeholder word list: some words (`NA`, `TBD`) can be real keys, and `N.A`, `N-A` and `TBA` are still accepted.
+- [ ] Rest of AU-267: a digest switched on with no recipients still reports `ok`; decide whether that is a failure.
+- [ ] Rest of AU-272 (`/automations`, `/reviews`, `/capacity-commitments`) and AU-274 (ISO dates left in sentences).
+- [ ] AU-254 follow-up: setting a primary aim links weight 3, which still lowers a score above 60.
+- [ ] AU-262 follow-up: confirming held rows compares keys as written, so `bill` and `Bill` can both be confirmed. Short
+  CSV rows are still accepted.
+- [ ] iOS accessibility audit failed on `main` at the release commit (`testTheNewPlanFormWithItsErrors`: the audit did not
+  run; `testTheServerAndSignInScreens`: text clipped). It passed on the pull request; the rerun got no runner. Rerun and,
+  if it repeats, fix.
+- [ ] The weekly container rescan checks the pinned ZAP image against upstream and fails while the pin is behind.
+- [ ] The GHCR package refuses anonymous pulls: decide whether it should be public.
+- [ ] Side findings, unfixed: the `set_task_status` automation writes any status; registering a task workflow does not check
+  existing tasks; converting a control or meeting action leaves `done_at` null; a CPM block counts calendar days as business
+  days; `spec/09` may list routes that are not mounted.
+- [ ] Pull requests still open from earlier work (#92 to #175) will meet 0.5.0: rebase each and check it again. Change #126
+  before merging (keep the candidate clauses in `identifier_query`, without deleting by `same_as`); keep the placeholder skip
+  of AU-251 ahead of the URL normalisation in #107.

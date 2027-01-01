@@ -247,9 +247,9 @@ pub enum EventTransport {
 }
 
 impl EventTransport {
-    /// Parse the `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT` value. `outbox` selects the
-    /// outbox; `memory` and **any unrecognized value** fall back to
-    /// `memory` (fail-safe to today's behaviour), case-insensitively.
+    /// Parse the `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT` value, case-insensitively. `outbox` selects the
+    /// outbox, anything else is `memory`. A value that is neither word never gets this far in the service:
+    /// [`crate::settings::validate`] stops the start on it (AU-266).
     #[must_use]
     pub fn parse(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {

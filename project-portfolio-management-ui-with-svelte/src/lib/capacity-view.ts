@@ -10,7 +10,7 @@
 import { dayNumber } from "./lily-grids";
 import type { OverCapacitySpan } from "./api/ppm";
 import { t } from "./i18n.svelte.js";
-import { formatPercentValue } from "./locale-format.js";
+import { formatPercentValue, formatDate } from "./locale-format.js";
 
 /** The slice of a capacity row the model needs. */
 export interface CapacityPerson {
@@ -87,16 +87,18 @@ export function loadModel(p: CapacityPerson): LoadModel {
       excess(b) > excess(a) ? b : a,
     );
     const v =
-      worst.to === worst.from ? "" : t("l.capacity_view.to", { to: worst.to });
+      worst.to === worst.from
+        ? ""
+        : t("l.capacity_view.to", { to: formatDate(worst.to) });
     parts.push(
       worst.capacity === null
         ? t("l.capacity_view.over_capacity_from_asked_undeclared", {
-            from: worst.from,
+            from: formatDate(worst.from),
             v,
             demand: formatPercentValue(worst.demand),
           })
         : t("l.capacity_view.over_capacity_from_asked_available", {
-            from: worst.from,
+            from: formatDate(worst.from),
             v,
             demand: worst.demand,
             capacity: worst.capacity,
@@ -161,13 +163,19 @@ export function spanSegments(
         label:
           s.capacity === null
             ? t("l.capacity_view.asked_undeclared", {
-                from: s.from,
-                v: s.to === s.from ? "" : t("l.capacity_view.to", { to: s.to }),
+                from: formatDate(s.from),
+                v:
+                  s.to === s.from
+                    ? ""
+                    : t("l.capacity_view.to", { to: formatDate(s.to) }),
                 demand: formatPercentValue(s.demand),
               })
             : t("l.capacity_view.asked_available", {
-                from: s.from,
-                v: s.to === s.from ? "" : t("l.capacity_view.to", { to: s.to }),
+                from: formatDate(s.from),
+                v:
+                  s.to === s.from
+                    ? ""
+                    : t("l.capacity_view.to", { to: formatDate(s.to) }),
                 demand: s.demand,
                 capacity: s.capacity,
               }),

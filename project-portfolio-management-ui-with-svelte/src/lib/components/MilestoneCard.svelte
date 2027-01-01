@@ -14,6 +14,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
   import type { MilestoneView, MilestoneMode, PpmClient, Task } from "#lib/api/ppm.js";
   import { rebased } from "#lib/rebase.js";
   import { Openings } from "#lib/openings.js";
@@ -155,7 +156,7 @@
     </p>
   </header>
   <p class="small">
-    {t("c.MilestoneCard.due", { due: item.due, kind: enumLabel("milestone_kind", item.kind) })}
+    {t("c.MilestoneCard.due", { due: formatDate(item.due), kind: enumLabel("milestone_kind", item.kind) })}
     {#if item.schedule.state}· <strong>{STATE_TEXT[item.schedule.state]}</strong>{/if}
     · <a href={localeHref(`/plans/${item.plan_pid}`)}>{t("c.MilestoneCard.view_plan")}</a>
   </p>

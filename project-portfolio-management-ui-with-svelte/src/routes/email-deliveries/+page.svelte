@@ -37,15 +37,14 @@
   onMount(() => void load());
 
   const word = (s: string) => tDynamic(`p.email_deliveries.status_${s}`);
-  const when = (v: unknown) => (typeof v === "string" ? v.slice(0, 16).replace("T", " ") : "");
   const columns: DataGridColumn[] = $derived([
     { id: "recipient", header: t("p.email_deliveries.col_recipient"), rowHeader: true },
     { id: "subject", header: t("p.email_deliveries.col_subject") },
     { id: "status", header: t("p.email_deliveries.col_status"), format: (v) => word(String(v)), cell: statusCell, cellClass: (c) => ({ sent: "cell-green", failed: "cell-red", retry: "cell-amber", queued: "cell-amber" })[String(c.value)] ?? "" },
     { id: "attempts", header: t("p.email_deliveries.col_attempts"), align: "end" },
     { id: "last_error", header: t("p.email_deliveries.col_error"), format: (v) => (v ? String(v) : "") },
-    { id: "next_attempt_at", header: t("p.email_deliveries.col_next"), format: when },
-    { id: "sent_at", header: t("p.email_deliveries.col_sent"), format: when },
+    { id: "next_attempt_at", header: t("p.email_deliveries.col_next") },
+    { id: "sent_at", header: t("p.email_deliveries.col_sent") },
   ]);
 </script>
 

@@ -613,6 +613,30 @@ mod tests {
             movable,
         }
     }
+    /// Every task's scheduled finish is within fifty years of the fixtures' Monday. Levelling walks a person's work day by
+    /// day, so a fault in the calendar arithmetic that dates work centuries away must fail here, at once, and not after
+    /// that walk (AU-278).
+    fn assert_within_reach(input: &Input) {
+        let limit = monday()
+            .checked_add_signed(Duration::try_days(50 * 365).unwrap())
+            .unwrap();
+        let plan = analyze_with(
+            input.nodes,
+            input.edges,
+            input.calendar,
+            input.own,
+            Options::default(),
+        )
+        .unwrap();
+        for n in &plan.nodes {
+            assert!(
+                n.early_finish < limit,
+                "{} finishes on {}",
+                n.pid,
+                n.early_finish
+            );
+        }
+    }
     fn go(
         nodes: &[Node],
         edges: &[Edge],
@@ -621,18 +645,16 @@ mod tests {
         params: Params,
     ) -> Proposal {
         let cal = WorkCalendar::mon_fri();
-        propose(
-            &Input {
-                nodes,
-                edges,
-                calendar: &cal,
-                own: &[],
-                demands,
-                resources,
-            },
-            params,
-        )
-        .unwrap()
+        let input = Input {
+            nodes,
+            edges,
+            calendar: &cal,
+            own: &[],
+            demands,
+            resources,
+        };
+        assert_within_reach(&input);
+        propose(&input, params).unwrap()
     }
 
     #[test]
@@ -971,6 +993,7 @@ mod tests {
                 demands: &demands,
                 resources: &resources,
             };
+            assert_within_reach(&input);
             let p = propose(&input, Params::default()).unwrap();
             assert!(!p.critical_moved);
             assert_eq!(p.finish_before, p.finish_after, "finish never moves");

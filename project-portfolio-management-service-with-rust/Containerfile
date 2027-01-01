@@ -245,7 +245,9 @@ ENV APP_ENV=production \
     PORT=1241 \
     SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
-# Executable-form healthcheck using the binary's built-in probe (no curl, no shell).
+# Executable-form healthcheck using the binary's built-in probe (no curl, no shell). The OCI build drops this line
+# (`--format oci`): the image carries no health check (AU-281). It states the probe that operations/deployment.md gives
+# for `--health-cmd`; scripts/check-containerization.py keeps the two the same.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/app/project-portfolio-management", "health"]
 

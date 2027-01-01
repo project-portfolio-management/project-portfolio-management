@@ -355,7 +355,7 @@
                 <button type="button" onclick={() => act(run, () => ppm.resumeProcessRun(run.pid))}>{t("p.processes.resume")}</button>
               {/if}
               <h3>{t("p.processes.log")}</h3>
-              <ul>{#each detail.log ?? [] as entry, i (i)}<li class="small">{entry.at} — {happened(entry)}{entry.actor ? ` (${entry.actor})` : ""}{entry.note ? `: ${entry.note}` : ""}</li>{/each}</ul>
+              <ul>{#each detail.log ?? [] as entry, i (i)}<li class="small">{formatDateTime(entry.at)} — {happened(entry)}{entry.actor ? ` (${entry.actor})` : ""}{entry.note ? `: ${entry.note}` : ""}</li>{/each}</ul>
             </div>
           {/if}
         </li>

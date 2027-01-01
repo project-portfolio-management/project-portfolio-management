@@ -405,10 +405,54 @@ pub(crate) struct ReportParams {
     format: Option<String>,
 }
 
+/// The time report as CSV. It has no field for what was left out, so the headers and the file's name say it (AU-271).
+fn csv_report(groups: &[rules::Group], truncated: bool, omitted: usize) -> Response {
+    let mut csv = String::from("group,entries,billable_minutes,non_billable_minutes,minutes\n");
+    for g in groups {
+        let _ = writeln!(
+            csv,
+            "{},{},{},{},{}",
+            crate::visibility::csv_field(&g.key),
+            g.entries,
+            g.split.billable,
+            g.split.non_billable,
+            g.minutes
+        );
+    }
+    let mut response = (
+        StatusCode::OK,
+        [(
+            header::CONTENT_TYPE,
+            header::HeaderValue::from_static("text/csv"),
+        )],
+        csv,
+    )
+        .into_response();
+    let headers = response.headers_mut();
+    if truncated {
+        headers.insert(
+            super::visibility::TRUNCATED_HEADER,
+            header::HeaderValue::from_static("true"),
+        );
+        headers.insert(
+            header::CONTENT_DISPOSITION,
+            header::HeaderValue::from_static("attachment; filename=\"time-report-truncated.csv\""),
+        );
+    }
+    if omitted > 0 {
+        headers.insert(
+            "x-report-omitted-unreadable",
+            header::HeaderValue::from(omitted),
+        );
+    }
+    response
+}
+
 /// `GET /api/time-reports?group_by=&from=&to=&plan=&person=&format=` — time
 /// grouped by `person` / `plan` / `category` / `billable` / `month`. Dates are
 /// calendar dates; default window is the last 90 calendar days. Plans the caller cannot
-/// read are omitted and counted.
+/// read are omitted and counted. A CSV says a report that was cut in the `x-report-truncated`
+/// header and its file name, and how many entries were omitted in `x-report-omitted-unreadable`.
 #[debug_handler]
 async fn time_report(
     State(ctx): State<AppContext>,
@@ -463,27 +507,7 @@ async fn time_report(
         - facts.len();
     let groups = rules::report(&facts, by);
     if p.format.as_deref() == Some("csv") {
-        let mut csv = String::from("group,entries,billable_minutes,non_billable_minutes,minutes\n");
-        for g in &groups {
-            let _ = writeln!(
-                csv,
-                "{},{},{},{},{}",
-                crate::visibility::csv_field(&g.key),
-                g.entries,
-                g.split.billable,
-                g.split.non_billable,
-                g.minutes
-            );
-        }
-        return Ok((
-            StatusCode::OK,
-            [(
-                header::CONTENT_TYPE,
-                header::HeaderValue::from_static("text/csv"),
-            )],
-            csv,
-        )
-            .into_response());
+        return Ok(csv_report(&groups, truncated, omitted));
     }
     let split: rules::Split = groups.iter().fold(rules::Split::default(), |mut s, g| {
         s.billable += g.split.billable;

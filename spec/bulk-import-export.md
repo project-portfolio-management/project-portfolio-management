@@ -66,6 +66,10 @@ GET  /api/plans/bulk-jobs      the caller's newest 200 jobs (an admin: everyone'
 GET  /api/plans/bulk-jobs/{id}/errors   the per-row error report (§6)
 ```
 
+The import's query parameters are `format` and `on_keyless`. Any other is `400`, and nothing is stored: a
+`dry_run` that was passed over would write what its sender meant only to rehearse (AU-260). A dry run of this
+import and a `dedupe_mode` are not built.
+
 `POST` returns `202` after inserting the job row (and, for import,
 storing the uploaded source), never after the work. A job carries what was
 hidden from its caller, so a `POST` whose visibility lookup fails answers
@@ -107,8 +111,12 @@ For each row, in file order, independently (one failure never aborts):
       keyless row that would create a plan the file meant to update: AU-96);
    2. a **deterministic identifier** in `identifiers[]` (`JiraProjectKey`,
       `AsanaGid`, `TrelloBoardId`, `MsProjectId`, `GitHubProjectId`,
-      `LinearId`, `Uri`, `Uuid`) — globally unique;
-   3. `(owner_org_id, code)` — only when `owner_org_id` is present, and
+      `LinearId`, `Uri`, `Uuid`) — globally unique. **A placeholder is not a key** (AU-251): after NFKC, trimming and
+      lowercasing, a value with no letter or digit (`-`, `#`), one that ends `://` (a scheme and no more), the all-zero
+      UUID, or, with its spaces and any leading `#` removed, `n/a`, `n.a.`, `na`, `tbd`, `tbc`, `none`, `unknown`, `null`
+      or `nil`. The same holds for `code` below. Such a row is keyless unless it has another
+      key; the value is stored as written;
+   3. `(owner_org_id, code)` — only when `owner_org_id` is present and is not a placeholder (as above), and
       same-owner only. A `code` without an owner is **not** a key, nor is one with
       no letter or digit, such as `--` (AU-44): such a row is keyless.
 4. **Keyed row:** look up the existing plan.
@@ -116,12 +124,31 @@ For each row, in file order, independently (one failure never aborts):
      (`updated`, honouring record-level ABAC on the stored `stage`, so a
      gate-locked plan is refused as an error row, not silently skipped);
    - not found → `create_in_tx` (`created`).
+   - a supplied `pid` that names no live plan is an error row (`unknown_pid` on `pid`), and **no other key of the
+     row is tried** (AU-261): the row neither creates a plan nor changes the one its identifier or code names. To
+     load a file from another installation by those keys, take its `pid` column or keys out.
+
+   **A row changes only what it states** (AU-250). Over a found plan, a row gives the values of the CSV columns it has
+   a cell for, or of the keys of its JSONL object; every other field stays as stored (a row with fewer cells than the
+   header states nothing about the columns it does not reach). A stated field that is empty is **cleared**: a blank
+   CSV cell, a JSONL `null`, or `[]` for a list (`null` for a list is still a `decode` error). A **full** export
+   states every field, so importing it unchanged changes nothing, with two exceptions older than this rule: an empty
+   string in a text field such as `owner_org_name` comes back from CSV as none, and a `code` or `owner_org_id` stored
+   with outer spaces comes back trimmed (§9). The default **masked** export does not name the lead, so importing it
+   keeps the stored one (AU-252, §8). A row still has to carry `name`. A create takes
+   the row as it is, and so does a row held for review.
 5. **Keyless row:** run the normal duplicate detection
    (`SearchIndex::candidates` → matcher). No match → `create_in_tx`.
    A match above threshold → **`review_queue`** (§5.1), counted
    `queued_for_review`, never auto-merged. If the search index is
    unavailable the row is an error row (`search_unavailable`) — the same
    "do not guess" stance `check-duplicates` takes.
+   **A keyed row that differs only in case (AU-262):** before a keyed row creates a plan, its keys are compared as
+   the matcher compares them: an identifier value without regard to case, width or outer spaces, a code by its
+   letters and digits. A row that shares such a key with a visible plan the matcher takes for it is held in the
+   `review_queue`, whatever `on_keyless` says. It is never written over that plan: `keys_of` alone, as written,
+   decides what is updated. Not seen: a key another writer gave an existing plan, or a plan restored, after the job
+   first read the plans' keys.
    **Two imports at once (AU-174):** imports make plans one at a time. A row about to make one looks again inside
    its transaction, under that lock: for its keys (found → the row is handled as in step 4), or, keyless, for a
    plan of the same name (a match → `review_queue`), as the index learns of a plan only after its commit. A plan made
@@ -151,11 +178,13 @@ the existing `merge_plans`), `POST .../{pid}/reject`. Reviewing is
 `Action::Write`; confirming-as-merge is `Destructive`. The plan and the decision on the row are one transaction, and the
 row is locked first: a row is decided once, and a second decision answers `409` (AU-110). A rejection writes its audit row
 (`import_row_rejected`: the job and the line, not the candidate) in the same transaction (AU-159); a confirmation is on
-record as the plan it creates.
+record as the plan it creates. A confirmation looks again for the row's identifiers and owner code, as written, under the
+lock imports make plans under, and answers `409` if a live plan has one: two held rows with one key do not make two plans
+(AU-262). Such a row stays pending until it is rejected. A plan made by `POST /api/plans` at the same moment is not seen.
 
 ### 5.2 `bulk_job_rows`: what became of each row (AU-88)
 
-A keyed row is idempotent, but a keyless row created with `on_keyless=create`
+A keyed row that creates or updates is idempotent (one held for review is queued again by each import), but a keyless row created with `on_keyless=create`
 is not, and a job's counts and error report used to live only in the worker's
 memory. So each row's outcome is a record, written in the **same transaction**
 as the row's own writes (the plan, its event and its audit row; or the
@@ -227,7 +256,17 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
 
 - **Masked** (default) applies `privacy::mask_plan`: `lead_ref` dropped,
   owner organization fields partially hidden. Operational content is never
-  masked.
+  masked. The file does not name the lead at all (no CSV column, no JSONL key),
+  and **an import row that does not name `lead_ref` keeps the stored lead**
+  (AU-252), whoever asks, so importing a masked bulk export removes none. The per-plan
+  `GET /api/plans/{pid}/export` and `/masked` answers are not bulk files: they still carry `lead_ref: null`, and a
+  row or edit made from one removes the lead. To remove a
+  lead by import, name it as empty: `"lead_ref": null`, or a `lead_ref` column
+  with a blank cell. That takes a caller who reads the plan in full, and a row
+  that does not carry the owner still redacted (a redacted owner keeps the lead);
+  a `full` export gives such a row. A masked file exported before this rule
+  carries `lead_ref: null` or a blank cell, and still removes the lead of a plan
+  with no owner: export it again.
 - **`full`** requires `Action::Destructive` on the caller, because it
   carries people references (personal data).
 - **`include_soft_deleted=true`** requires the same gate.
@@ -256,11 +295,21 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
   written, outer spaces kept and JSON-looking text such as `[2026]` left as
   text; the natural key's columns (`code`, `owner_org_id`) are text too, never
   read as JSON, but trimmed, since a row is matched by the trimmed key; any other scalar cell is trimmed, and a `status` cell may be a tagged
-  value such as `{"Custom":"Paused"}`; a blank cell is no value. **Every repeated or nested field**
+  value such as `{"Custom":"Paused"}`; a blank cell is no value (over a found plan it clears that field, §5). **Every repeated or nested field**
   (`alternate_names`, `goals`, `keywords`, `tags`, `identifiers`,
   `same_as`, `relationships`) is one cell of **compact JSON**, so CSV is
   also lossless. Unknown columns are an `unmapped_field` error record per
   row (reported, never dropped silently), not a job failure.
+- **Malformed input is refused, never read as something else** (AU-259). A key
+  of a JSONL object that is no column is an `unmapped_field` error for that
+  row. A CSV row with more cells than the header (an unquoted comma shifts the
+  values) is a `decode` error for that row. A CSV header that names a column
+  twice (blank names aside), or a carriage return outside quotes with no line
+  feed after it (other than another CR or the end of the file), fails the job:
+  nothing is read. A leading UTF-8 byte order mark is ignored in both formats.
+  Not refused: a CSV row with fewer cells than the header; a key the plan format
+  does not have inside a nested value; a key written twice in one JSONL object,
+  of which the last is read.
 - **Parquet** — export only, behind a cargo feature, later.
 
 Format is chosen by the `format` param, falling back to the upload's

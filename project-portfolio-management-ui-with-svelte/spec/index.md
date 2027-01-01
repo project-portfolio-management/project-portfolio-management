@@ -388,7 +388,10 @@ A string that fills a count is a plural group (`<base>_one`, `<base>_other`, and
 a language uses them) chosen by `tn(base, count, values)` with `Intl.PluralRules` in the page's locale, as WPM's `tn`;
 code never picks `_one` with `n === 1`. A locale with no text for a group reads English by English's rules, as for any
 missing key. `tests/unit/locale-format.test.ts` scans `src/` (not the catalogues) for `toFixed`, `toLocale*`, a percent
-sign glued to a number, a timestamp sliced to a date and an ISO date field put straight into markup or a placeholder;
+sign glued to a number, a timestamp sliced to a date or cut by hand, an ISO date field (also one ending `.at` or
+`.due`, or a window's `from` and `to`) put straight into markup or a placeholder, and a date column that prints its
+value (AU-274). The scan reads one line at a time: a date passed on a line of its own, or as a function's argument, is
+not seen;
 `tests/unit/plurals.test.ts` holds the plural forms and scans `src/` for a plural form chosen by hand.
 Russian holds `_one`, `_few` and `_other` for every group (`many` reads `_other`), and `_one` shows the number, as it is also
 chosen for 21 (AU-49). Arabic holds `_one`, `_two`, `_few` (3 to 10), `_many` (11 to 99) and `_other` for every group, and 0
@@ -396,7 +399,8 @@ reads `_other`; Welsh holds `_two`, `_few` (3) and `_many` (6) wherever the numb
 `_other` does (AU-208): it is also the form for 0 in French, Portuguese, Hindi and Bengali (AU-142), and in a newer runtime in Vietnamese. Only "every day" does not, as its count is never 0.
 
 **Tables and chart labels (WW-1.16, 2026-10-31).** `DataTable` shows any plain column whose value is an ISO civil date
-as the locale's date (sorting and export keep the ISO value; a column with its own `format`, `cell` or `type` is left
+as the locale's date, and (AU-274) one whose value is a timestamp with its zone as a date and time in the reader's time
+zone, to the minute (sorting and export keep the ISO value; a column with its own `format`, `cell` or `type` is left
 alone); the critical-path Gantt's and the Gantt view's axis labels, the network diagram's early start and finish, the
 variance table's ranges (`formatDateRange`), the leveling table's moves and the calendar's week heading are
 locale-formatted, and every "→" meaning "becomes" or "then" is `arrow()`, which points along the writing direction.
@@ -1753,7 +1757,12 @@ other apps, shares a session with them, or fails when they are down.
   `PUT /api/capacity-commitments`: skill pool (active pools only; a linked one says so), programme (every plan the
   reader can list; `?plan=<pid>` chooses one, and a plan not in the list is fetched by id), supply or demand,
   optional partner organization, month (`<input type="month">`), committed and optional delivered full-time
-  equivalents read in the reader's own number format through `parseAmount` (0 to 1000), and a note. Every wrong
+  equivalents read in the reader's own number format through `parseAmount` (0 to 1000), and a note. The form does
+  not show what is already saved, so a blank delivered figure or note is left out of the body and the service keeps
+  the saved one (AU-255); "Remove the saved delivered figure" and "Remove the saved note" each send `null`, and
+  while ticked their box is off and empty, without its hint or error. A tick is dropped when the pool, programme,
+  organization, kind or month changes. After every successful save the delivered and note boxes are emptied and
+  unticked, so neither is written again for another commitment. Every wrong
   field is named under it (`aria-invalid`, `aria-describedby`) and nothing is sent until all are right; the
   service's 404 and 422 are said in the catalogue's own sentences. After a save of a demand commitment the page
   says what happened to the demand sent to the workforce service (`peer_demand_send`) in plain words: started (a
@@ -3253,7 +3262,9 @@ catalogue's sentence by action and status; the service's text is never shown. Ru
   start of its reference, a category and billable in words, a month in the reader's locale, a person by reference)
   with entries, billable, not billable and total in hours and minutes, and a sentence with the three; no entries is a
   sentence, never a row of zeros; the entries in plans the reader cannot read are counted (a plural); a truncated read
-  is said; and the same report as the service's CSV (a link, `format=csv`). A 422 says the report was not accepted.
+  is said; and the same report as the service's CSV (a link, `format=csv`), whose
+  file name ends `-truncated` when it was cut (the proxy passes on the name and the `x-report-truncated` and
+  `x-report-omitted-unreadable` headers, AU-271). A 422 says the report was not accepted.
 - **Decided (the plainest option):** the planner, the feed, what is followed and the work over time are sections of
   `/me`, not pages of their own; the work over time is read on asking, as it rolls up every readable plan; the time
   form on `/me/timesheet` opens on asking; recording time is asked first, as it is final; the feed addresses are shown
@@ -3487,8 +3498,8 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   currency, on the day, from the person's own table or their role's, and since when; none in force is said, never a
   zero. A 404 says rates are shown to finance only (the service answers anyone else as if there were none).
 - **`/capacity`: effort against capacity (PJ-3, `UtilizationView.svelte`), on asking.** A closed section; opening it
-  reads the plans. The team or by person, the days back from today (1 to 366, checked first, as the service would
-  quietly read another as 28; 28 not sent) and optionally a plan: `GET /api/capacity/utilization`. The team's figure,
+  reads the plans. The team or by person, the days back from today (1 to 366, checked first, as the service refuses
+  another; 28 not sent) and optionally a plan: `GET /api/capacity/utilization`. The team's figure,
   or a table by person: the use of capacity as a percentage, "▲ … at or over capacity: a warning, not an achievement",
   or why there is none in words (no capacity declared, away the whole window (not 0%), too little to report, too few
   people to show); effort, available and away in hours; the people counted; what is withheld.
@@ -3514,7 +3525,7 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   adoption it reads; the hours, skill gaps, rate, use of capacity and plan score are read on asking; deleting tasks is
   part of choosing many, one call each after one question; a move, a delete, a commitment and removing a placeholder
   are asked first, a copy is not (it only adds); utilization is offered for the team and by person (the service's
-  `by=plan` answers the same single figure as the team).
+  `by=plan` list is not offered).
 - **Not built:** an action item turned into a task (`POST /api/actions/{pid}/convert`): no screen lists a control's
   actions yet (part o); `POST /api/plans/{pid}/satisfaction` waits for SM-15; a bulk edit of the component (no
   component picker yet, part n); the hours by person and unplanned time by person for a manager (the totals and counts
@@ -3528,8 +3539,7 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   them; `GET /api/plans/{pid}/skill-gap`, `GET /api/plans/{pid}/okr`, `GET /api/objectives/{pid}/key-results` and `GET
   /api/key-results/{pid}/check-ins` take no caller and check no plan's readability; a skill gap's `reason`, the hours'
   `note` (which still says an 8-hour day while the code reads the organization's working day), the utilization's
-  `note` and the commitment's `note` are English; `…/utilization` quietly reads a window outside 1 to 366 as 28 days
-  and answers `by=plan` as one team figure; `GET /api/cost-rates/lookup` answers a reader outside finance 404, and
+  `note` and the commitment's `note` are English; `GET /api/cost-rates/lookup` answers a reader outside finance 404, and
   does not check `person_ref`; every adoption refusal is one 422 `unprocessable` with English text.
 - **Tests:** `tests/unit/board-bulk-view.test.ts` (the edit body with only the fields set, nothing for no change,
   every problem, copy and move with a move to the same plan refused, the outcome naming the refused, refusals, the
@@ -4059,14 +4069,30 @@ shows it with `lang="en"` and `dir="ltr"`, so a screen reader reads it as Englis
 catalogue. What a person wrote is not marked. `tests/unit/service-text.test.ts` refuses the fields that only hold such a sentence without the
 mark. **Not built:** these sentences in the reader's language.
 
+## A read that failed is not an empty one (AU-272)
+
+A page says its "there is nothing" text only of an answer it received. A read that is refused or whose connection drops
+is said in an alert, on:
+
+- `/plans/[pid]/work`: the plan's tasks, and beside *Work over time* the work profile. "No scheduled tasks" is said only
+  after the tasks were read;
+- `/ledger` (`LedgerWrites.svelte`): the cost codes ("No cost code is mapped yet" is said only of a list that was read),
+  the funding sources and the plans to choose from;
+- `/gantt`: the plans and a plan's schedule. A schedule whose items have no dates lists them as undated and does not say
+  that there are no plans;
+- `/plans/[pid]/critical-chain`: the buffers. Buffers read before stay on the page beside the alert.
+
+`tests/e2e/failed-reads.spec.ts` refuses each of these reads (503, dropped connection). **Not covered:** other pages and
+other reads; `/automations`, `/reviews` and `/capacity-commitments` still show their empty text beside the error.
+
 ## A list that was cut says so (AU-183)
 
-The service answers at most 200 ideas and bulk jobs, 500 held rows, approvals and email deliveries (the page asks for that many), 500 of any list that is a
+The service answers at most 200 ideas, proposals and bulk jobs, 500 held rows, approvals and email deliveries (the page asks for that many), 500 of any list that is a
 plain array, such as a plan's risks and milestones, and says itself when a plan has more tasks or issues than it lists. Under such a list, and under every
 chooser of a plan's tasks, risks, milestones or issues, `ListStops.svelte` says "The list
 stops at 200. There may be more." The numbers are in `src/lib/list-stops.ts`; `tests/unit/list-stops.test.ts` compares them with the service's
 source, and refuses a component that offers these records without the note. A chooser of several kinds (meetings, lessons, status updates) has a note for each kind that
-was cut, with the kind's name. A list exactly as long as the cut gets the note too, as the service does not say which it is.
+was cut, with the kind's name, as does `/roadmap` for its ideas and proposals (AU-273). A list exactly as long as the cut gets the note too, as the service does not say which it is.
 
 - **Costs:** with the plan's tasks tool off, the page reads the planned and recorded costs as before and says that no expense can be put on a task. Only a `404` that is
   not `module_disabled` means that costs are not for this reader.

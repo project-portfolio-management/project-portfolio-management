@@ -220,6 +220,8 @@ run_docs() {
   run_step "containerization rules" "python3 scripts/check-containerization.py --self-test && python3 scripts/check-containerization.py"
   run_step "vulnerability scanner self-test" "python3 scripts/scan-vulnerabilities.py --self-test"
   run_step "digest updater self-test" "python3 scripts/update-image-digests.py --self-test"
+  run_step "ZAP scan gate tests" "bash scripts/test-zap-scan.sh"
+  run_step "released image rescan tests" "bash scripts/test-rescan-released.sh"
   run_step "locale sitemaps" "python3 scripts/generate-locale-sitemaps.py --check"
   run_step "public identifiers" "python3 scripts/check-public-identifiers.py --self-test && python3 scripts/check-public-identifiers.py"
   run_step "relative links" "python3 scripts/check-links.py ."

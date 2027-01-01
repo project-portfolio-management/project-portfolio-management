@@ -8,11 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       image:
-        description: Optional published OCI image reference to rescan (default builds from HEAD)
+        description: "Optional published OCI image reference to rescan (default: the latest release's image, by digest)"
         default: ""
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   rescan:
@@ -24,19 +25,28 @@ jobs:
         with:
           persist-credentials: false
       - name: Check for upstream digest updates on pinned OCI images
-        run: python3 scripts/update-image-digests.py --dry-run
-      - name: Rescan service image with Grype and Syft
+        run: scripts/rescan-released.sh pins
+      # The steps below run when the pins are behind too: an old pin must not hide a finding in the released image.
+      - name: Log in to the registry
+        if: ${{ !cancelled() }}
         env:
+          REGISTRY: ${{ vars.OCI_REGISTRY || 'ghcr.io' }}
+          ACTOR: ${{ github.actor }}
+          REG_TOKEN: ${{ secrets.OCI_REGISTRY_TOKEN || github.token }}
+        run: printf '%s' "$REG_TOKEN" | podman login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Pull the latest released image by digest
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
           TARGET_IMAGE: ${{ inputs.image }}
-        run: |
-          set -euo pipefail
-          if [ -n "$TARGET_IMAGE" ]; then
-            podman pull "$TARGET_IMAGE"
-            podman save --format oci-archive -o "$RUNNER_TEMP/service.oci.tar" "$TARGET_IMAGE"
-          else
-            scripts/container-build.sh --target base,service
-            podman save --format oci-archive -o "$RUNNER_TEMP/service.oci.tar" project-portfolio-management-service:local
-          fi
-          python3 scripts/scan-vulnerabilities.py image "oci-archive:$RUNNER_TEMP/service.oci.tar" \
-            --expect-app-type rust-crate \
-            --config governance/vulnerability-exceptions.toml
+        run: scripts/rescan-released.sh fetch "$RUNNER_TEMP/released" "$TARGET_IMAGE"
+      # Before the scanners are downloaded and run: they need neither the login nor a token.
+      - name: Log out of the registry
+        id: logout
+        if: always()
+        env:
+          REGISTRY: ${{ vars.OCI_REGISTRY || 'ghcr.io' }}
+        run: podman logout "$REGISTRY"
+      - name: Rescan the released image with Grype and Syft
+        if: ${{ !cancelled() && steps.logout.outcome == 'success' }}
+        run: scripts/rescan-released.sh scan "$RUNNER_TEMP/released"

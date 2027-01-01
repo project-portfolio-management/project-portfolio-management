@@ -67,7 +67,7 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
     (`Uri`, `Uuid`, `JiraProjectKey`, `AsanaGid`, `TrelloBoardId`,
     `MsProjectId`, `GitHubProjectId`, `LinearId`); the owner-scoped
     `Code` / `LocalId` and `Custom` are **excluded**;
-  - **R-1**: same `owner_org_id`, not blank, + equal normalized `code`, not empty;
+  - **R-1**: same `owner_org_id`, one that names something, + equal normalized `code`, not empty;
   - **R-2**: any `same_as` URL overlap, the scheme and host compared without case and the rest exactly
     (AU-97). The service has this from the matcher release after 0.2.2; with 0.2.2 the whole URL is lowercased.
 - **FR-8** Probabilistic components (matcher), renormalized weighted
@@ -78,7 +78,7 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
   | Name | 0.30 | Best Jaro-Winkler over `name` + `alternate_names` (alternate against alternate too, first 16 non-blank of each); Soundex +0.05 bonus capped at 0.95 |
   | Goals | 0.15 | Jaccard over folded goal *titles* |
   | Code | 0.15 | Same `owner_org_id`: 1.0/0.0; differing or missing owner: skipped |
-  | Owner org | 0.10 | `owner_org_id` exact `EntityRef`; skipped when either unset or blank |
+  | Owner org | 0.10 | `owner_org_id` exact `EntityRef`; skipped when either is unset or names nothing |
   | Parent | 0.08 | `parent_ref` exact parent-plan match; skipped when either unset |
   | Timeframe | 0.07 | Date proximity over `start_date` / `target_date`; skipped when no dates |
   | Keywords | 0.05 | Jaccard over folded sets |
@@ -225,7 +225,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
   plurality reports none), a `null` mean until somebody scores, and the
   count still outstanding. A review of a plan, or of a proposal that became
   one, is hidden with that plan from everyone but the invited reviewer:
-  the invitation is the disclosure decision.
+  the invitation is the disclosure decision. Of two steps made on one
+  review at the same time, the later is refused (`409`), so a verdict is
+  not replaced (AU-257).
 - **FR-16b Assignee management.** Assign / unassign a task
   (`…/tasks/{t_pid}/assign`; `null` unassigns) and read the open
   workload per assignee, which surfaces the **unassigned** pile rather
@@ -252,7 +254,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
 - **FR-16e Smart Score (data-driven prioritization).** A derived,
   renormalized weighted average over ROI, strategic alignment, expert
   review, risk (inverted), demand, MoSCoW priority, and momentum, with a
-  full per-component breakdown. **Absent evidence is dropped and
+  full per-component breakdown. **Strategic alignment** is the weight of
+  the plan's heaviest objective link over the greatest weight a link takes
+  (5), so weight 1 is a fifth and weight 5 is full marks (AU-254). **Absent evidence is dropped and
   disclosed** (`missing` + `coverage`), never scored zero; no evidence at
   all ⇒ `null` / `unscored`, sorted last rather than as a zero. ROI is
   computed only within a single currency (no FX conversion), and only once a
@@ -309,7 +313,12 @@ matcher payload (§5.6); every mutation audits (§6.6).
   `PROJECT_PORTFOLIO_MANAGEMENT_DIGEST_RECIPIENTS`; a recipient who already has this week's (Monday to Sunday of the
   deployment's "today") is skipped. A recipient whose notification fails does not keep the others from theirs, and
   has it from the next run; a run that is tried again keeps the week of its first run, so one that failed on a Sunday does
-  not send a second one on Monday, and two senders at one moment send one. Not built: recipients as an administrator setting or a per-person subscription;
+  not send a second one on Monday, and two senders at one moment send one. A run, scheduled or by the task, **fails**
+  when an entry is not a `person:` or `worker:` reference with a user id, or when a notification could not be written
+  (AU-267); a scheduled run's record gives counts only, and the others still have theirs. A recipient who has turned the digest off
+  is not a failure, and neither is a run with no recipient configured: nobody was to be told. Such a scheduled run is
+  `ok`, its record and a warning in the log say that the setting names nobody, and it is the week's run for the
+  scheduler; the task only prints that and succeeds. Not built: recipients as an administrator setting or a per-person subscription;
   per-recipient content (every recipient gets the same digest); a screen.
 - **FR-16e7 Status updates on a cadence (NC-4).** A plan sets how often it expects a status update
   (`PUT /api/plans/{pid}/status-cadence`, 1 to 92 days; setting it restarts the clock). A person posts an
@@ -330,7 +339,8 @@ matcher payload (§5.6); every mutation audits (§6.6).
   and retention, a week for the digest). A replica claims a job in a short transaction that takes a PostgreSQL advisory
   lock and writes a `scheduled_job_runs` row; one that finds a run started within the interval skips, so several
   replicas run a job once. Each run is audited at its start and its end as `system:scheduler` and counted in
-  `scheduled_job_runs_total{job,outcome}`. Retention is a dry run unless
+  `scheduled_job_runs_total{job,outcome}`, where every job and outcome is there at `0` from start-up, so that
+  `increase()` sees the first failure after a restart (AU-280). Retention is a dry run unless
   `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is on. Not built: a notice to the plan lead on an automatic
   escalation (who the plan lead is is owner question §70.6); an endpoint to read the runs.
   **Trying again (AU-138).** A job that failed runs again within its interval after 1, 5, 25 and 125 minutes, five runs
@@ -634,7 +644,8 @@ matcher payload (§5.6); every mutation audits and emits its event
   interface says it for all three (AU-37, 2026-12-05). A saved report run that
   stopped also sends `x-report-truncated: true`, as a CSV has no field to say
   it in; a CSV download, and the file a scheduled run stores (CSV or JSON),
-  have names ending `-truncated`. The reports page draws a grouped run as one
+  have names ending `-truncated`. The time report's CSV says the same, and how many
+  entries it left out as unreadable, in `x-report-omitted-unreadable` (AU-271). The reports page draws a grouped run as one
   row per group and currency (AU-56, 2026-12-05).
   The release register, the capacity commitments and the duplicate-demand check
   likewise leave a private plan out before their limits, and the commitments
@@ -649,7 +660,8 @@ matcher payload (§5.6); every mutation audits and emits its event
   start, so later scope change reads as change rather than as a moved
   goalpost. A sprint with no tasks has nothing to commit (`422`). Daily blockers convert into issues (FR-14); `action` and
   `feedback` retrospective notes convert into tasks, so an improvement
-  gets an owner. Sprint burndown and velocity stay **sprint-scoped and
+  gets an owner. Such a task starts in the initial state of the task workflow in force and its opening transition is
+  logged (AU-256). Sprint burndown and velocity stay **sprint-scoped and
   count-based**, and are neither derived from nor merged into the
   item-scoped Flow Framework metrics.
 - **FR-30 Project phases.** A plan carries `phase` (§5.9.4) and a
@@ -734,7 +746,9 @@ sentiment.
 
 - **FR-34 Strategic performance metrics.** `GET /api/plans/{pid}/performance`
   and the portfolio-wide `GET /api/performance`, organized in the six
-  dimensions the source framework uses:
+  dimensions the source framework uses. **Built so far:** the per-plan route
+  with NPS and the schedule and cost performance indices; there is no
+  portfolio-wide route (§9.2c).
 
   | Dimension | Metric | Formula | State |
   |---|---|---|---|
@@ -759,7 +773,8 @@ sentiment.
 
 - **FR-35 Utilization, including per person.** Report effective effort
   against available capacity at **plan, team, and individual** level
-  (`/api/capacity/utilization?by=plan|team|person`). Effort comes from
+  (`/api/capacity/utilization?by=plan|team|person`; by plan, one figure for each plan, over the people who recorded
+  effort on it). Effort comes from
   `time_entries` (FR-28); available capacity from `allocations` plus the
   deployment's working-time configuration.
 
@@ -857,7 +872,11 @@ sentiment.
   standard aggregate with its **response count and response rate**. A
   score without them is not reportable — an NPS of 100 from two
   respondents is not a finding. Responses store a role, never an
-  identity (§5.9.6).
+  identity (§5.9.6). **Built so far:** NPS and CSAT answers are recorded,
+  and NPS is reported with its response count. **Not built:** a CSAT
+  aggregate (no rule yet says which of the 0–10 answers count as satisfied),
+  so CSAT answers are stored and no route reports them; and the response
+  rate, as the number of people asked is not recorded.
 
 ### 6.4d Scheduling, cost, people and governance extensions — service
 

@@ -72,6 +72,9 @@
      [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
    - migration `20261223000146` adds a column, a trigger and an index to `plans`, for the search index of each replica. Nobody can read or write plans while
      it runs: 0.06 seconds for 40,000 plans on a laptop. At the first start after it the service fills its search index once more, while it serves;
+   - the service makes its search index again at its first start (AU-253). Until the fill ends, search and the duplicate check find only
+     what it has filled so far. With `SEARCH_BOOT_REINDEX` off, run `task search_reindex` before the service starts. To go back to an
+     older version, first delete everything in `SEARCH_INDEX_PATH`: it cannot write to the new index;
    - migration `20261223000145` builds three indexes on `plans`. Reads go on; every write to a plan waits until they are
      built (a `SHARE` lock). It took 0.13 seconds for 50,000 plans of 1.4 kB on a laptop. A write of a plan then costs more: for 20,000 plans of about 1 kB, 212 ms
      and not 149 to insert them, 159 to 179 ms and not 63 to 109 to update them all;
@@ -102,6 +105,34 @@
    backup you have seen restore.
 3. Check free disk space (the database grows during a migration that rewrites a table).
 4. Note the current tag so you can go back.
+
+## Upgrading to 0.5.0
+
+From 0.4.4. Take the backup above first, and **run the migration before you start the new service**.
+
+- **Database.** Migration `20261230000148` rebuilds the outbox's `axa_outbox_owed_line` index and replaces two guard
+  functions. The relay of axa 0.31 does not connect to the older ones: the service starts, but the relay sends nothing
+  until the migration has run. Allow time for the index on a large backlog. Check the unique indexes on `axa_queue`
+  first; see axa's `help/upgrading-to-0.31`.
+- **Search index.** It is made again and filled at the first start; the time on a large registry was not measured.
+  Before going back to an older version, delete the index directory's contents.
+- **Settings.** `EVENT_TRANSPORT` must be `memory` or `outbox`: any other value now stops the start. Load the new
+  Prometheus alert rules (`PpmEventRelayNotRunning`). The images carry no health check: pass `--health-cmd` as in
+  [the deployment guide](deployment.md).
+- **Bulk import.** A row changes only the columns or keys it has; a stated empty value clears. A masked bulk export has
+  no `lead_ref` column or key; a masked file exported by an earlier version still removes the lead of a plan with no
+  owner, so export again. Extra CSV cells, unknown JSONL keys, a repeated CSV header, CR-only line ends, a query
+  parameter the import does not have (`dry_run` above all) and a `pid` that names no live plan are refused.
+  Placeholders such as `N/A` or `TBD` are no longer keys, so a row that has only those is treated as keyless. A key that
+  differs from a plan's only in case (or, for codes, punctuation) is held for review; confirming a held row answers
+  `409` when a plan has one of its keys.
+- **Other API answers.** `GET /api/capacity/utilization?by=plan` answers a list, one figure for each plan, and
+  `window_days` outside 1 to 366 is `422`. A second verdict step on a review, or a second promotion of a canvas item, is
+  `409`. `PUT /api/capacity-commitments` keeps a `delivered_fte` or `note` that the body leaves out; send `null` to
+  remove it. A cut CSV time report says so in `x-report-truncated` and in its file name.
+- **Figures and jobs.** Smart Scores of plans linked to objectives change, and so may ranked queues, scenario drafts
+  and frontier values. Critical marks on a schedule follow the link types, and may differ; the drum proposal's reason
+  may name a later period; check-duplicates and a bulk import may report matches they did not before. A weekly digest run with a recipient it cannot address or tell now fails.
 
 ## Upgrade (Compose)
 
@@ -215,8 +246,8 @@ routes. Do these first, in every environment, then deploy. Each item names the o
    the setting, if one is still old.
 2. **Repoint every probe before upgrading.** Liveness on `/_ping` or `/_health` goes to `/_health/live`; readiness on
    `/_readiness` goes to `/_health/ready`; add a startup probe on `/_health/startup` if the service is slow to boot. The
-   same for load balancers, uptime checks and the image's own `HEALTHCHECK` (the new image already uses
-   `/_health/live`). The old routes answer `404`, or `401` with login on, so a probe left on one restarts the
+   same for load balancers, uptime checks and any `--health-cmd` or Compose `healthcheck` you pass (the image
+   carries none of its own; [health checks](deployment.md#health-checks)). The old routes answer `404`, or `401` with login on, so a probe left on one restarts the
    container again and again or never marks it ready. The new routes do not exist on the old version either, so repoint
    in the same change that deploys the new image (and back again if you roll back).
 3. **Set `SHUTDOWN_DRAIN_SECONDS` on Kubernetes** (0 by default, which keeps the old behaviour): a little above the

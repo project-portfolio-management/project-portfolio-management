@@ -3,6 +3,16 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 1 January 2027 — Version 0.5.0
+
+Service and web client 0.5.0 fix bulk imports that erased or overwrote plans, search for long Chinese and Japanese
+names, the Smart Score, capacity commitments, and other faults found by the audit of 31 December 2026. Some fixes are
+partial, and some findings of the audit are still open.
+
+Several behaviours change. Run the database migration before starting the new service, and read
+[Upgrading to 0.5.0](operations/upgrade-and-migration.md#upgrading-to-050). Critical-chain scheduling for overlapping
+or part-time work still needs review (AU-213 and AU-214). Non-English text remains machine-written and not reviewed.
+
 ## 27 December 2026 — Version 0.4.4
 
 Service and web client 0.4.4 supersede `v0.4.3` with the release-workflow fix allowing Podman's registry login to

@@ -59,6 +59,11 @@ available locally and in continuous integration (CI).
 - Test the final image on each supported architecture with the intended
   runtime restrictions. Check startup, readiness, normal operation, and
   graceful shutdown. Exercise DNS, TLS, and persistent storage where used.
+- An OCI image carries no health check: the format has no field for one, and `podman build --format oci` drops
+  `HEALTHCHECK`. Never say a published image has one. Declare probes where the container is run (Compose,
+  Kubernetes, `podman run --health-cmd`), and keep the documented command the same as the Containerfile's line. A check
+  compares them for the service and web images only, not Redis (AU-281). A documented `--health-cmd` array never
+  begins with `"CMD"`: Podman before 5.8 misreads it, and the check refuses it.
 - Scan operating-system packages and application dependencies, including
   libraries compiled into static binaries. Check scanner coverage before
   interpreting a report with zero findings.
@@ -73,6 +78,12 @@ available locally and in continuous integration (CI).
   verification material needed to restore or migrate a release.
 - Automate digest update proposals, rebuilds, and tests. Rescan released
   images regularly, even when application code has not changed.
+- The weekly rescan (AU-282) scans the image of the latest release, by the digest its release notes give, on every
+  released architecture: not a build of the current tree, and not a tag, which can move. The latest release is the
+  highest version whose tag has no pre-release suffix. It fails when a pinned base or tool image is behind upstream,
+  when a registry query fails, when the release or its image cannot be read, when a pulled image is not of the
+  architecture asked for, and on a finding (`scripts/rescan-released.sh`). The registry login is removed before the
+  scanners run. An outdated pin does not stop the image scan. Older releases are not rescanned.
 
 ## Test independence
 

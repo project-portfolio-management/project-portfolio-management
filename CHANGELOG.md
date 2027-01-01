@@ -31,6 +31,9 @@ It is pre-1.0; the first release cut from the root release workflow is
   owner, code or `same_as` URL, but that reaches the service only with a matcher release. A real key, owner or code
   spelled `NA`, `TBD`, `NONE` or the like no longer counts (the service changelog lists them). Plans already
   overwritten are not restored.
+- Service: a Chinese or Japanese name of about 14 characters or more was not found by search and raised no duplicate
+  warning (AU-253). **Operators:** the search index is made again and filled at the first start. Recall on real portfolios
+  and the fill time on a large one were not measured.
 - Upgraded to `axa` 0.31 and `axa-test` 0.22. Rust 1.101.0 toolchain, minimum supported Rust 1.99.
 - **Operators:** check the unique indexes on `axa_queue` before deploying over an existing database; see axa's
   `help/upgrading-to-0.31`.

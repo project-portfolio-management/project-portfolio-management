@@ -47,6 +47,30 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   Not done: plans an earlier import overwrote are not restored; no release of the matcher change. Not run: the whole
   request suite, only the database suites that import.
 
+### Fixed — a long name with no space is found and checked for duplicates (AU-253)
+
+- The search index dropped a word of 40 bytes or more. A Chinese or Japanese name has no space, so one of 14 characters or
+  more was **not found by search, and raised no duplicate warning** from check-duplicates or a bulk import. A word is now
+  kept at any length.
+- Duplicate candidates for Han, kana, Thai, Lao, Khmer and Myanmar names also come from the pairs of adjacent characters two
+  names share (at least half of the query's), so a near-duplicate that differs by more than two characters is offered to the
+  matcher. Candidates are now ordered: first the plans that hold the query's identifier (when more hold it than there
+  are places, only that many are scored); then those found by similar words and sounds, with every fourth place kept for
+  the pairs (a quarter: 50 of the 200 that check-duplicates scores, 12 of the 50 of a bulk import row); places one of
+  these does not use go to the other. So for a name in these scripts, short words, which are "similar" to any other,
+  cannot take the pairs' places. A Latin-script name has no pairs, and such words can still fill every place, as before.
+  Hidden plans take no place. This applies to short names in these scripts too, so check-duplicates and a bulk import
+  may report matches that they did not before. Search is unchanged: it still finds such a name by the whole run, not by a word inside it.
+- **Operators:** the index is made again at the first start and filled from the database; until then search and the duplicate
+  check find only what has been filled. With `SEARCH_BOOT_REINDEX` off, run `task search_reindex`. Before going back to an
+  older version, delete the index directory's contents.
+- Not verified: the size of the index and the time of a fill on a large portfolio, recall on real Chinese, Japanese or Thai
+  portfolios, and an upgrade of a running deployment (the rebuild is tested on an index of the old shape in a temporary
+  directory). Thai, Lao, Khmer and Myanmar text is split at some combining marks, as before. Of the request suites, only
+  `plans`, `bulk`, `search_reindex`, `coverage_wave7` and `privacy_lookup_failure` were run. The signed-in authorisation
+  tests (`--ignored`, PostgreSQL 19) of `list_search_check_duplicates_authz`, `list_paging`, `masking` and `guests` ran and
+  passed; those of the other modules were not run.
+
 ## [0.4.4] - 2026-12-27
 
 Supersedes `v0.4.3` (whose release run `52124882903` pushed the multi-arch GHCR image but failed at

@@ -26,11 +26,28 @@
 use std::path::Path;
 
 use tantivy::{
-    Index, IndexReader, IndexWriter, ReloadPolicy,
-    schema::{FAST, Field, STORED, STRING, Schema, TEXT},
+    Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy,
+    directory::{Directory, INDEX_WRITER_LOCK, MmapDirectory},
+    schema::{
+        FAST, Field, IndexRecordOption, STORED, STRING, Schema, TextFieldIndexing, TextOptions,
+    },
+    tokenizer::{LowerCaser, SimpleTokenizer, TextAnalyzer},
 };
 
-use super::{Result, err};
+use super::{COMPLETE_FILE, Result, err};
+
+/// The tokenizer of the full-text fields: words of letters and digits, lower-cased, **of any length**. Tantivy's default
+/// drops a word of 40 bytes or more, and a name in a script written without spaces is one word (AU-253).
+const TOKENIZER: &str = "plan_text";
+
+/// Tantivy's `TEXT` with [`TOKENIZER`].
+fn full_text() -> TextOptions {
+    TextOptions::default().set_indexing_options(
+        TextFieldIndexing::default()
+            .set_tokenizer(TOKENIZER)
+            .set_index_option(IndexRecordOption::WithFreqsAndPositions),
+    )
+}
 
 /// The Tantivy [`Schema`] plus typed handles to each [`Field`], built
 /// once and reused for every index/query operation.
@@ -71,28 +88,32 @@ pub struct PlanIndexSchema {
     pub status: Field,
     /// Active flag as `"true"`/`"false"` (STRING, FAST).
     pub active: Field,
+    /// Pairs of adjacent characters of the names' words in scripts written without spaces (STRING, multi-valued), for
+    /// [`super::SearchEngine::candidates`] only (AU-253).
+    pub name_grams: Field,
 }
 
 impl PlanIndexSchema {
     /// Build the schema, registering every field with its index options
-    /// (STRING for exact-match fields, TEXT for full-text fields).
+    /// (STRING for exact-match fields, the `plan_text` tokenizer for full-text fields).
     #[must_use]
     pub fn new() -> Self {
         let mut b = Schema::builder();
         let pid = b.add_text_field("pid", STRING | STORED);
-        let name = b.add_text_field("name", TEXT);
-        let alternate_names = b.add_text_field("alternate_names", TEXT);
-        let name_phonetic = b.add_text_field("name_phonetic", TEXT);
-        let identifiers = b.add_text_field("identifiers", TEXT);
-        let keywords = b.add_text_field("keywords", TEXT);
-        let tags = b.add_text_field("tags", TEXT);
-        let goals = b.add_text_field("goals", TEXT);
-        let owner_org_name = b.add_text_field("owner_org_name", TEXT);
+        let name = b.add_text_field("name", full_text());
+        let alternate_names = b.add_text_field("alternate_names", full_text());
+        let name_phonetic = b.add_text_field("name_phonetic", full_text());
+        let identifiers = b.add_text_field("identifiers", full_text());
+        let keywords = b.add_text_field("keywords", full_text());
+        let tags = b.add_text_field("tags", full_text());
+        let goals = b.add_text_field("goals", full_text());
+        let owner_org_name = b.add_text_field("owner_org_name", full_text());
         let code = b.add_text_field("code", STRING);
         let owner_org_id = b.add_text_field("owner_org_id", STRING);
         let kind = b.add_text_field("kind", STRING);
         let status = b.add_text_field("status", STRING);
         let active = b.add_text_field("active", STRING | FAST);
+        let name_grams = b.add_text_field("name_grams", STRING);
         let schema = b.build();
         Self {
             schema,
@@ -110,6 +131,7 @@ impl PlanIndexSchema {
             kind,
             status,
             active,
+            name_grams,
         }
     }
 }
@@ -158,21 +180,61 @@ impl PlanIndex {
     /// Open the index if a `meta.json` already exists at `path`,
     /// otherwise create a fresh one. The boot-time entry point.
     ///
+    /// An index whose schema is not [`PlanIndexSchema`]'s is replaced by an
+    /// empty one, without the [`COMPLETE_FILE`], so that the start fills it.
+    ///
     /// # Errors
     ///
     /// When the underlying [`open`](Self::open) / [`create`](Self::create)
-    /// call fails.
+    /// call fails, or the index to replace is being written to.
     pub fn create_or_open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let p = path.as_ref();
-        if p.join("meta.json").exists() {
-            Self::open(p)
-        } else {
-            Self::create(p)
+        if !p.join("meta.json").exists() {
+            return Self::create(p);
         }
+        let found = Self::open(p)?;
+        if found.index.schema() == found.schema.schema {
+            return Ok(found);
+        }
+        tracing::info!(path = %p.display(), "the search index has another shape; making it again");
+        Self::replace(p, found)
+    }
+
+    /// Make an empty index where `old` is. Only Tantivy's files are written over; it takes out those of the old index at a
+    /// later commit.
+    fn replace(path: &Path, old: Self) -> Result<Self> {
+        // Not under a process that is writing to it, a service that still runs for one.
+        let _lock = old
+            .index
+            .directory()
+            .acquire_lock(&INDEX_WRITER_LOCK)
+            .map_err(|e| err(&format!("replace index: {e}")))?;
+        // First, so that a stop part of the way leaves no empty index that is marked complete.
+        match std::fs::remove_file(path.join(COMPLETE_FILE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(err(&format!("replace index: {e}")));
+            }
+            _ => {}
+        }
+        let directory =
+            MmapDirectory::open(path).map_err(|e| err(&format!("replace index: {e}")))?;
+        let index = Index::create(
+            directory,
+            old.schema.schema.clone(),
+            IndexSettings::default(),
+        )
+        .map_err(|e| err(&format!("replace index: {e}")))?;
+        Self::with_reader(index, old.schema)
     }
 
     /// Attach a commit-reloading reader to an opened index.
     fn with_reader(index: Index, schema: PlanIndexSchema) -> Result<Self> {
+        index.tokenizers().register(
+            TOKENIZER,
+            TextAnalyzer::builder(SimpleTokenizer::default())
+                .filter(LowerCaser)
+                .build(),
+        );
         let reader = index
             .reader_builder()
             .reload_policy(ReloadPolicy::OnCommitWithDelay)

@@ -433,6 +433,202 @@ async fn hidden_candidates_take_no_place_from_a_visible_duplicate_in_an_import()
     .await;
 }
 
+/// A name with no space, in a script written so.
+const UNSPACED: &str = "北京市朝阳区老旧小区供水管网更新改造工程项目";
+
+/// Write access for all, a private index, and the authentication on: for one test in a process of its own.
+fn writers_with_private_plans(index: &str, artifacts: &std::path::Path, keys: &Value) {
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY",
+            json!({ "rules": [{ "effect": "allow", "actions": ["*"], "when": { "access": ["write"] } }] }).to_string(),
+        );
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
+            std::env::temp_dir().join(format!("ppm-{index}-index-{}", std::process::id())),
+        );
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", artifacts);
+    }
+}
+
+/// Create `body` as a plan `count` times; the pids.
+async fn create_plans(
+    request: &axum_test::TestServer,
+    kid: &str,
+    count: usize,
+    body: impl Fn(usize) -> Value,
+) -> Vec<String> {
+    let mut pids = Vec::with_capacity(count);
+    for i in 0..count {
+        let (k, v) = auth_header(&mint(kid, &[("access", &["write"])]));
+        let r = request
+            .post("/api/plans")
+            .add_header(k, v)
+            .json(&body(i))
+            .await;
+        assert_eq!(r.status_code(), 200, "{}", r.text());
+        pids.push(r.json::<Value>()["pid"].as_str().expect("pid").to_string());
+    }
+    pids
+}
+
+async fn make_private(ctx: &axa::AppContext, pids: &[String]) {
+    for pid in pids {
+        sqlx::query("INSERT INTO plan_access_settings (pid, plan_pid, private, members, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, true, '[]', now(), now())")
+            .bind(pid)
+            .execute(project_portfolio_management::db::pool(ctx))
+            .await
+            .expect("make private");
+    }
+}
+
+/// Import `row` without a key; the pids that it was held for review against.
+async fn held_against(
+    request: &axum_test::TestServer,
+    ctx: &axa::AppContext,
+    kid: &str,
+    row: &Value,
+) -> Vec<String> {
+    let (k, v) = auth_header(&mint(kid, &[("access", &["write"])]));
+    let queued = request
+        .post("/api/plans/import?format=jsonl&on_keyless=review")
+        .add_header(k, v)
+        .content_type("text/plain")
+        .bytes(axum::body::Bytes::from(row.to_string()))
+        .await;
+    assert_eq!(queued.status_code(), 202, "{}", queued.text());
+    let job = queued.json::<Value>()["job_id"]
+        .as_str()
+        .expect("job")
+        .to_string();
+    let matches: Vec<Value> =
+        sqlx::query_scalar("SELECT matches FROM review_queue_items WHERE job_pid = $1::uuid")
+            .bind(job)
+            .fetch_all(project_portfolio_management::db::pool(ctx))
+            .await
+            .expect("the queue");
+    matches
+        .iter()
+        .flat_map(|list| list.as_array().into_iter().flatten())
+        .filter_map(|hit| hit["pid"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The pids that check-duplicates answers with.
+async fn duplicates_of(request: &axum_test::TestServer, kid: &str, query: &Value) -> Vec<String> {
+    let (k, v) = auth_header(&mint(kid, &[("access", &["write"])]));
+    let r = request
+        .post("/api/plans/check-duplicates")
+        .add_header(k, v)
+        .json(query)
+        .await;
+    assert_eq!(r.status_code(), 200, "{}", r.text());
+    r.json::<Vec<Value>>()
+        .iter()
+        .map(|hit| hit["pid"].as_str().expect("pid").to_string())
+        .collect()
+}
+
+/// AU-253 with AU-58 and AU-70: a hidden plan takes no place of the character pairs. The words routes are full, and more
+/// hidden plans than the pairs have places rank above the one visible near-duplicate that only its pairs find.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main list_search_check_duplicates_authz:: -- --ignored`"]
+async fn hidden_pair_hits_take_no_place_from_a_visible_near_duplicate() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    let dir = tempfile::tempdir().expect("tempdir");
+    writers_with_private_plans("hidden-pairs", dir.path(), &keys);
+
+    request::<App, _, _>(|request, ctx| async move {
+        let tag = std::process::id();
+        let word = format!("Gromwell{tag}");
+        create_plans(
+            &request,
+            &kid,
+            200,
+            |i| json!({ "name": format!("{word} filler{i:03}") }),
+        )
+        .await;
+        let hidden = create_plans(
+            &request,
+            &kid,
+            70,
+            |_| json!({ "name": format!("{UNSPACED}补充工程") }),
+        )
+        .await;
+        make_private(&ctx, &hidden).await;
+        let near = create_plans(
+            &request,
+            &kid,
+            1,
+            |_| json!({ "name": "北京市朝阳区老旧小区供水管网更新改造二期工程建设项目" }),
+        )
+        .await
+        .remove(0);
+        let query = json!({ "name": UNSPACED, "alternate_names": [word] });
+        let found = duplicates_of(&request, &kid, &query).await;
+        assert!(found.contains(&near), "check-duplicates: {found:?}");
+        let held = held_against(&request, &ctx, &kid, &query).await;
+        assert!(held.contains(&near), "import: {held:?}");
+    })
+    .await;
+}
+
+/// AU-253 with AU-70: a hidden plan takes no place of the words or the identifier route either. The hidden plans hold the
+/// query's identifier and rank above the one visible duplicate that only its words find, there are as many of them as
+/// check-duplicates has places, and the pairs have enough plans to fill what is left.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main list_search_check_duplicates_authz:: -- --ignored`"]
+async fn hidden_word_hits_take_no_place_from_a_visible_duplicate_in_an_import() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    let dir = tempfile::tempdir().expect("tempdir");
+    writers_with_private_plans("hidden-words", dir.path(), &keys);
+
+    request::<App, _, _>(|request, ctx| async move {
+        let tag = std::process::id();
+        let name = format!("Toadflax Ledger {tag}");
+        // Not a scheme that is an import key, so the row stays keyless.
+        let identifiers = json!([{ "scheme": "Code", "value": format!("TOAD-ID-{tag}") }]);
+        // The name twice ranks these above the visible plan.
+        let hidden = create_plans(
+            &request,
+            &kid,
+            200,
+            |_| json!({ "name": name, "code": "TOAD-1", "alternate_names": [name], "identifiers": identifiers }),
+        )
+        .await;
+        make_private(&ctx, &hidden).await;
+        create_plans(
+            &request,
+            &kid,
+            60,
+            |_| json!({ "name": format!("{UNSPACED}补充工程") }),
+        )
+        .await;
+        // Not the very same name, which the import would find without the index.
+        let visible = create_plans(
+            &request,
+            &kid,
+            1,
+            |_| json!({ "name": format!("Toadflax Ledgers {tag}"), "code": "TOAD-1" }),
+        )
+        .await
+        .remove(0);
+        let query = json!({ "name": name, "code": "TOAD-1", "alternate_names": [UNSPACED], "identifiers": identifiers });
+        let found = duplicates_of(&request, &kid, &query).await;
+        assert!(found.contains(&visible), "check-duplicates: {found:?}");
+        let held = held_against(&request, &ctx, &kid, &query).await;
+        assert!(held.contains(&visible), "import: {held:?}");
+    })
+    .await;
+}
+
 /// `GET /api/capacity-commitments` filters first and cuts after: what it lists, and whether it says it was cut,
 /// follows from the commitments it can list (AU-172).
 #[tokio::test]

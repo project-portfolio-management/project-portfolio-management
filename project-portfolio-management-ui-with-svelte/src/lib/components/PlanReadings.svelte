@@ -12,7 +12,7 @@
   import { i18n, t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { arrow, formatDecimal, formatInteger, formatBasisPoints, formatPercent } from "#lib/locale-format.js";
   import { durationText } from "#lib/timesheet-view.js";
-  import { rowOf } from "#lib/row-of.js";
+  import { numericValue, rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import {
@@ -94,19 +94,19 @@
     { id: "tasks", header: t("p.readings.col_tasks"), align: "end" },
     { id: "finished", header: t("p.readings.col_finished"), align: "end" },
     { id: "work_in_progress", header: t("p.readings.col_wip"), align: "end" },
-    { id: "eff", header: t("p.readings.col_efficiency"), accessor: (r) => ratio(rowOf<ByPlan>(r).flow_efficiency.value) },
+    { id: "eff", header: t("p.readings.col_efficiency"), ...numericValue<ByPlan>((r) => r.flow_efficiency.value, (r) => ratio(r.flow_efficiency.value)) },
   ]);
   type Who = PlanEffort["by_assignee"][number];
   type What = PlanEffort["by_task"][number];
   const whoColumns: DataGridColumn[] = $derived([
     { id: "actor_ref", header: t("p.readings.col_person"), rowHeader: true },
-    { id: "total", header: t("p.readings.col_time"), accessor: (r) => durationText(rowOf<Who>(r).totals.minutes) },
-    { id: "billable", header: t("p.readings.col_billable"), accessor: (r) => durationText(rowOf<Who>(r).totals.billable_minutes) },
+    { id: "total", header: t("p.readings.col_time"), ...numericValue<Who>((r) => r.totals.minutes, (r) => durationText(r.totals.minutes)) },
+    { id: "billable", header: t("p.readings.col_billable"), ...numericValue<Who>((r) => r.totals.billable_minutes, (r) => durationText(r.totals.billable_minutes)) },
   ]);
   const taskColumns: DataGridColumn[] = $derived([
     { id: "task", header: t("p.readings.col_task"), rowHeader: true, accessor: (r) => titles.get(rowOf<What>(r).task_pid) ?? t("p.readings.task_unnamed", { ref: rowOf<What>(r).task_pid.slice(0, 8) }) },
-    { id: "total", header: t("p.readings.col_time"), accessor: (r) => durationText(rowOf<What>(r).totals.minutes) },
-    { id: "billable", header: t("p.readings.col_billable"), accessor: (r) => durationText(rowOf<What>(r).totals.billable_minutes) },
+    { id: "total", header: t("p.readings.col_time"), ...numericValue<What>((r) => r.totals.minutes, (r) => durationText(r.totals.minutes)) },
+    { id: "billable", header: t("p.readings.col_billable"), ...numericValue<What>((r) => r.totals.billable_minutes, (r) => durationText(r.totals.billable_minutes)) },
   ]);
   const stateOf = (key: string) => {
     const s = workflow?.workflow.states.find((x) => x.key === key);

@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import { latestRequest } from "#lib/resource.svelte.js";
-  import { rowOf } from "#lib/row-of.js";
+  import { numericValue, rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDate, formatDateTime, formatInteger } from "#lib/locale-format.js";
@@ -41,6 +41,7 @@
     MIN_MINUTES,
     MIN_REASON,
     accessRefusalKey,
+    grantEndTime,
     grantState,
     openBody,
     openProblems,
@@ -268,7 +269,7 @@
     { id: "plan_pid", header: t("p.access.col_plan"), rowHeader: true, accessor: (r) => planText(rowOf<GrantRow>(r).plan_pid), cell: grantPlanCell },
     { id: "sub", header: t("p.access.col_holder") },
     { id: "opened_at", header: t("p.access.col_opened"), format: (v) => formatDateTime(String(v)) },
-    { id: "expires_at", header: t("p.access.col_ends"), accessor: (r) => endsText(rowOf<GrantRow>(r)) },
+    { id: "expires_at", header: t("p.access.col_ends"), ...numericValue<GrantRow>(grantEndTime, endsText) },
     { id: "reason", header: t("p.access.col_reason") },
     { id: "notify_ref", header: t("p.access.col_told") },
     { id: "pid", header: t("p.access.col_act"), sortable: false, cell: actCell },

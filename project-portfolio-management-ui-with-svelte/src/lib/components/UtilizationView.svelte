@@ -11,7 +11,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatBasisPoints, formatNumber, formatInteger } from "#lib/locale-format.js";
-  import { rowOf } from "#lib/row-of.js";
+  import { numericValue, rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
@@ -84,10 +84,10 @@
   const figures = $derived(data ? figuresOf(data.utilization) : []);
   const columns: DataGridColumn[] = $derived([
     { id: "actor_ref", header: t("p.util.col_person"), rowHeader: true },
-    { id: "figure", header: t("p.util.col_figure"), accessor: (r) => figure(rowOf<UtilizationFigure>(r)) },
-    { id: "effort", header: t("p.util.col_effort"), align: "end", accessor: (r) => hours(rowOf<UtilizationFigure>(r).effort_minutes) },
-    { id: "available", header: t("p.util.col_available"), align: "end", accessor: (r) => hours(rowOf<UtilizationFigure>(r).available_minutes) },
-    { id: "away", header: t("p.util.col_away"), align: "end", accessor: (r) => hours(rowOf<UtilizationFigure>(r).non_working_minutes) },
+    { id: "figure", header: t("p.util.col_figure"), ...numericValue<UtilizationFigure>((f) => f.basis_points, figure) },
+    { id: "effort", header: t("p.util.col_effort"), align: "end", ...numericValue<UtilizationFigure>((r) => r.effort_minutes, (r) => hours(r.effort_minutes)) },
+    { id: "available", header: t("p.util.col_available"), align: "end", ...numericValue<UtilizationFigure>((r) => r.available_minutes, (r) => hours(r.available_minutes)) },
+    { id: "away", header: t("p.util.col_away"), align: "end", ...numericValue<UtilizationFigure>((r) => r.non_working_minutes, (r) => hours(r.non_working_minutes)) },
   ]);
 </script>
 

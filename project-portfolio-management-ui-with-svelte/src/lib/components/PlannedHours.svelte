@@ -10,7 +10,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatDate, formatNumber, formatInteger } from "#lib/locale-format.js";
-  import { rowOf } from "#lib/row-of.js";
+  import { numericValue, rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { PpmClient, type PlannedHours } from "#lib/api/ppm.js";
@@ -54,10 +54,10 @@
   type Row = PlannedHours["plans"][number];
   const columns: DataGridColumn[] = $derived([
     { id: "plan", header: t("p.hours.col_plan"), rowHeader: true, accessor: (r) => planName(rowOf<Row>(r).plan_pid) },
-    { id: "planned", header: t("p.hours.col_planned"), align: "end", accessor: (r) => hours(rowOf<Row>(r).planned_minutes) },
-    { id: "placeholder", header: t("p.hours.col_placeholder"), align: "end", accessor: (r) => hours(rowOf<Row>(r).placeholder_planned_minutes) },
-    { id: "actual", header: t("p.hours.col_actual"), align: "end", accessor: (r) => hours(rowOf<Row>(r).actual_minutes) },
-    { id: "variance", header: t("p.hours.col_variance"), align: "end", accessor: (r) => { const v = rowOf<Row>(r).variance_minutes; return v === null ? "—" : t("p.hours.h", { h: formatNumber(hoursOf(v), { maximumFractionDigits: 1 }) }); } },
+    { id: "planned", header: t("p.hours.col_planned"), align: "end", ...numericValue<Row>((r) => r.planned_minutes, (r) => hours(r.planned_minutes)) },
+    { id: "placeholder", header: t("p.hours.col_placeholder"), align: "end", ...numericValue<Row>((r) => r.placeholder_planned_minutes, (r) => hours(r.placeholder_planned_minutes)) },
+    { id: "actual", header: t("p.hours.col_actual"), align: "end", ...numericValue<Row>((r) => r.actual_minutes, (r) => hours(r.actual_minutes)) },
+    { id: "variance", header: t("p.hours.col_variance"), align: "end", ...numericValue<Row>((r) => r.variance_minutes, (r) => r.variance_minutes === null ? "—" : hours(r.variance_minutes)) },
   ]);
 </script>
 

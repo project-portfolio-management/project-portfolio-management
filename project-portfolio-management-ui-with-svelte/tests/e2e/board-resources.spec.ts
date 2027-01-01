@@ -963,6 +963,74 @@ test("a refused placeholder is the catalogue's sentence", async ({ page }) => {
   await expect(page.getByText("service text")).toHaveCount(0);
 });
 
+test("planned hours sort numerically and export the displayed hours in order", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route("**/api/resource-plan/hours*", (route) =>
+    route.fulfill({
+      json: {
+        from: "2026-10-22",
+        to: "2026-11-18",
+        plans: [900, 1200, 80, 90].map((hours, i) => ({
+          plan_pid: [PID, P2, T1, T2][i],
+          planned_minutes: hours * 60,
+          placeholder_planned_minutes: 0,
+          actual_minutes: i === 1 ? null : 90 * 60,
+          actual_reason: i === 1 ? "no_actuals" : null,
+          variance_minutes: i === 1 ? null : (90 - hours) * 60,
+        })),
+        unplanned_actuals: [],
+        total_planned_minutes: 2270 * 60,
+        total_actual_minutes: 270 * 60,
+        total_actual_reason: null,
+        truncated: false,
+        masked: false,
+        note: "service text",
+      },
+    }),
+  );
+  await open(page, "/resources");
+  const h = page.getByTestId("planned-hours");
+  await h.getByRole("button", { name: "Read the hours" }).click();
+  const sort = h
+    .getByRole("columnheader", { name: /^Planned/ })
+    .getByRole("button")
+    .first();
+  const cells = h.locator("tbody tr > :nth-child(2)");
+  const ascending = ["80 h", "90 h", "900 h", "1,200 h"];
+  await sort.click();
+  await expect(cells).toHaveText(ascending);
+  await sort.click();
+  const descending = ascending.toReversed();
+  await expect(cells).toHaveText(descending);
+
+  const download = page.waitForEvent("download");
+  await h.getByRole("button", { name: "TSV", exact: true }).click();
+  const file = await download;
+  const tsv = (await import("node:fs")).readFileSync(
+    (await file.path())!,
+    "utf8",
+  );
+  expect(
+    tsv
+      .trimEnd()
+      .split(/\r?\n/)
+      .slice(1)
+      .map((line) => line.split("\t")[1]),
+  ).toEqual(descending);
+
+  const variance = h
+    .getByRole("columnheader", { name: /Recorded less planned/ })
+    .getByRole("button")
+    .first();
+  const differences = h.locator("tbody tr > :nth-child(5)");
+  await variance.click();
+  await expect(differences).toHaveText(["-810 h", "0 h", "10 h", "—"]);
+  await variance.click();
+  await expect(differences).toHaveText(["10 h", "0 h", "-810 h", "—"]);
+});
+
 test("hours, skill gaps and the rate in force: checked first, the defaults not sent", async ({
   page,
 }) => {

@@ -4064,6 +4064,22 @@ shows it with `lang="en"` and `dir="ltr"`, so a screen reader reads it as Englis
 catalogue. What a person wrote is not marked. `tests/unit/service-text.test.ts` refuses the fields that only hold such a sentence without the
 mark. **Not built:** these sentences in the reader's language.
 
+## A read that failed is not an empty one (AU-272)
+
+A page says its "there is nothing" text only of an answer it received. A read that is refused or whose connection drops
+is said in an alert, on:
+
+- `/plans/[pid]/work`: the plan's tasks, and beside *Work over time* the work profile. "No scheduled tasks" is said only
+  after the tasks were read;
+- `/ledger` (`LedgerWrites.svelte`): the cost codes ("No cost code is mapped yet" is said only of a list that was read),
+  the funding sources and the plans to choose from;
+- `/gantt`: the plans and a plan's schedule. A schedule whose items have no dates lists them as undated and does not say
+  that there are no plans;
+- `/plans/[pid]/critical-chain`: the buffers. Buffers read before stay on the page beside the alert.
+
+`tests/e2e/failed-reads.spec.ts` refuses each of these reads (503, dropped connection). **Not covered:** other pages and
+other reads; `/automations`, `/reviews` and `/capacity-commitments` still show their empty text beside the error.
+
 ## A list that was cut says so (AU-183)
 
 The service answers at most 200 ideas and bulk jobs, 500 held rows, approvals and email deliveries (the page asks for that many), 500 of any list that is a

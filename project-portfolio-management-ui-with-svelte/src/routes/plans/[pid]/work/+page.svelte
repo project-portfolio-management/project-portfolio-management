@@ -42,6 +42,10 @@
   let nodes = $state<CpmNode[]>([]);
   let profile = $state<WorkProfile | null>(null);
   let error = $state<string | null>(null);
+  // A work profile that was not read is said beside its section, apart from the plan's own error (AU-272).
+  let profileError = $state<string | null>(null);
+  /** Whether the plan's tasks were read, so that none is only said of an answer. */
+  let read = $state(false);
   let grain = $state<Grain>("week");
   /** What the last change did, per task. */
   let said = $state<Record<string, string>>({});
@@ -71,8 +75,9 @@
       const stored = Object.fromEntries(nodes.map((n) => [n.pid, formOf(n)]));
       form = rebasedForms(filled, $state.snapshot(form), stored);
       filled = stored;
-      await loadProfile();
+      read = true;
       error = null;
+      await loadProfile();
     } catch (err) {
       if (!mine()) return;
       error = errorText(err, "p.plans.pid.work.could_not_load_the_plan");
@@ -85,10 +90,11 @@
       const answer = await ppm.workProfile(pid, { period: grain });
       if (!mine()) return;
       profile = answer;
+      profileError = null;
     } catch (err) {
       if (!mine()) return;
       profile = null;
-      error = errorText(err, "p.plans.pid.work.could_not_load_the_work");
+      profileError = errorText(err, "p.plans.pid.work.could_not_load_the_work");
     }
   }
   onMount(load);
@@ -165,7 +171,7 @@
 {#if error}<p class="banner error" role="alert">{error}</p>{/if}
 
 <h2>{t("p.plans.pid.work.tasks")}</h2>
-{#if nodes.length === 0 && !error}
+{#if read && nodes.length === 0}
   <p class="muted">{t("p.plans.pid.work.this_plan_has_no_scheduled")}</p>
 {/if}
 <ul class="stack tasks">
@@ -242,6 +248,7 @@
     <option value="month">{t("p.plans.pid.work.month")}</option>
   </select>
 </label>
+{#if profileError}<p class="banner error" role="alert">{profileError}</p>{/if}
 {#if profile && profile.reason === "no_assignments"}
   <p class="muted">{t("p.plans.pid.work.no_task_carries_work_yet")}</p>
 {:else if profile && profile.totals.buckets}

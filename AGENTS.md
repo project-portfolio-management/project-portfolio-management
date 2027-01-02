@@ -71,7 +71,7 @@ cargo nextest run --test main
 # restore drill, as CI runs it (reads the restored copy through the service; `seed` first gives a test source a file to read back, never a live one; run it alone):
 #   export SERVICE=project-portfolio-management-service-with-rust/target/debug/project-portfolio-management ARTIFACT_DIR=<a directory>
 #   scripts/restored-probe.sh seed <database> && scripts/restore-test.sh -t 'scripts/restored-probe.sh check'
-# mutation test of the service's domain crate (CI's `mutants-domain` job; weekly, every mutant in eight shards):
+# mutation tests need cargo-nextest (`.cargo/mutants.toml`). The service's domain crate (CI's `mutants-domain` job; weekly, every mutant in eight shards):
 #   cd project-portfolio-management-service-with-rust && git diff --relative origin/main -- domain > /tmp/d && cargo mutants --package project-portfolio-management-domain --in-diff /tmp/d
 # mutation test of the matcher (CI's `mutants` job mutates the changed lines; weekly, every mutant):
 #   cd project-portfolio-management-matcher-with-rust && git diff --relative origin/main -- . > /tmp/d && cargo mutants --in-diff /tmp/d

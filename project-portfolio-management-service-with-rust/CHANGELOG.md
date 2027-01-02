@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- `cargo mutants` runs the tests with cargo-nextest, which kills a test that a mutant makes hang. Install `cargo-nextest` to run it.
+  Nextest runs no doctests; check a missed mutant with `--test-tool cargo`.
+
 ## [0.5.0] - 2027-01-01
 
 Released with `domain` 0.5.0 (its public API changed) and `migration` 0.2.2; `datetime` stays at 0.2.0 and the service

@@ -5,6 +5,9 @@
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
 # apart. Each says why, as the matcher's do. All 16 shards have been read once (one viability survivor waits on AU-108).
 profile = "mutants"
+# cargo-nextest runs the tests, each in a process of its own, and kills one that a mutant makes hang, even if it ignores
+# SIGTERM. It runs no doctests: check a missed mutant with `--test-tool cargo`.
+test_tool = "nextest"
 exclude_re = [
     # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
     # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near
